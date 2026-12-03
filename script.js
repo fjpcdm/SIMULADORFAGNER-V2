@@ -3,7 +3,7 @@
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + DIA/NOITE + PREFIXOS
 // ============================================================
 
-const STORAGE_KEY_STATE = 'simulador_bus_estado_v11';
+const STORAGE_KEY_STATE = 'simulador_bus_estado_v12';
 
 const cssStyles = `
   * {
@@ -1080,31 +1080,30 @@ const COLOR_PRESETS = {
   'vermelho_vivo': { name: 'Vermelho Rodoviário', bodyColor: '#dc2626', stripeColor: '#0f172a' }
 };
 
-const BUS_MODEL_CATALOG = [
-  { id: 'torino_s_move', name: 'Marcopolo Torino S (MOVE BH)', category: 'move', lengthScale: 1.12, roofType: 'move', hatchCount: 2 },
-  { id: 'apache_vip_v', name: 'Caio Apache VIP V (Padron / Convencional)', category: 'urbano', lengthScale: 1.0, roofType: 'vip', hatchCount: 2 },
-  { id: 'torino_s_alim', name: 'Marcopolo Torino S (Convencional / Alimentador)', category: 'urbano', lengthScale: 0.94, roofType: 'torino_s', hatchCount: 1 },
-  { id: 'invictus_1200', name: 'Comil Invictus 1200', category: 'rodoviario', lengthScale: 1.16, roofType: 'rodoviario', hatchCount: 2 },
-  { id: 'paradiso_g8_1800_dd', name: 'Marcopolo Paradiso G8 1800 DD (Double Decker)', category: 'rodoviario', lengthScale: 1.22, roofType: 'dd', hatchCount: 3 },
-  { id: 'millennium_v', name: 'Caio Millennium V (BRT Metropolitano / Superpadron)', category: 'metropolitano', lengthScale: 1.15, roofType: 'millennium', hatchCount: 2 },
-  { id: 'torino_2014', name: 'Marcopolo Torino (Geração 2014 / Torino S)', category: 'urbano', lengthScale: 0.98, roofType: 'torino_2014', hatchCount: 1 },
-  { id: 'mb_of_1721_1619l', name: 'Mercedes-Benz OF-1721 / OF-1619L', category: 'urbano', lengthScale: 0.96, roofType: 'mb_of', hatchCount: 1 }
+// Apenas 1 modelo por categoria
+const CATEGORY_MODEL_CATALOG = [
+  { id: 'urbano', name: 'Urbano (Convencional)', category: 'urbano', lengthScale: 1.0, roofType: 'vip', hatchCount: 1 },
+  { id: 'move', name: 'MOVE / Padron', category: 'move', lengthScale: 1.12, roofType: 'move', hatchCount: 2 },
+  { id: 'metropolitano', name: 'Metropolitano', category: 'metropolitano', lengthScale: 1.15, roofType: 'millennium', hatchCount: 2 },
+  { id: 'rodoviario', name: 'Rodoviário', category: 'rodoviario', lengthScale: 1.2, roofType: 'rodoviario', hatchCount: 2 }
 ];
 
-const BUS_MODEL_MAP = BUS_MODEL_CATALOG.reduce((acc, m) => {
+const CATEGORY_MODEL_MAP = CATEGORY_MODEL_CATALOG.reduce((acc, m) => {
   acc[m.id] = m;
   return acc;
 }, {});
 
-function getModelMeta(modelId) {
-  if (BUS_MODEL_MAP[modelId]) return BUS_MODEL_MAP[modelId];
-  if (modelId === 'rodoviario') return BUS_MODEL_MAP['invictus_1200'];
-  if (modelId === 'metropolitano') return BUS_MODEL_MAP['millennium_v'];
-  return BUS_MODEL_MAP['torino_s_move'];
+function getModelMeta(categoryOrId) {
+  const key = String(categoryOrId || '').toLowerCase();
+  if (CATEGORY_MODEL_MAP[key]) return CATEGORY_MODEL_MAP[key];
+  if (key.includes('rodov')) return CATEGORY_MODEL_MAP['rodoviario'];
+  if (key.includes('metro')) return CATEGORY_MODEL_MAP['metropolitano'];
+  if (key.includes('move') || key.includes('brt')) return CATEGORY_MODEL_MAP['move'];
+  return CATEGORY_MODEL_MAP['urbano'];
 }
 
-function getBusModelOptionsHtml() {
-  return BUS_MODEL_CATALOG.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
+function getCategoryOptionsHtml() {
+  return CATEGORY_MODEL_CATALOG.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
 }
 
 function getLinesDatabase() {
@@ -1238,7 +1237,7 @@ for (const key in COLOR_PRESETS) {
   colorOptionsHtml += `<option value="${key}">${COLOR_PRESETS[key].name}</option>`;
 }
 
-const busModelOptionsHtml = getBusModelOptionsHtml();
+const categoryOptionsHtml = getCategoryOptionsHtml();
 
 setupModal.innerHTML = `
   <div class="setup-card" id="cardMainMenu">
@@ -1267,14 +1266,14 @@ setupModal.innerHTML = `
       <input type="text" id="inputBusPrefixLine" inputmode="numeric" maxlength="6" value="38185" placeholder="Ex: 38185" />
     </div>
     <div class="form-group">
-      <label>Modelo do Ônibus:</label>
-      <select id="selectModelLine">${busModelOptionsHtml}</select>
+      <label>Categoria do Ônibus:</label>
+      <select id="selectModelLine">${categoryOptionsHtml}</select>
     </div>
     <div class="bus-side-preview-box" id="previewBoxLine">
       <div class="bus-side-stage">
         <img class="bus-side-img" id="previewSideImgLine" alt="Perfil lateral do ônibus" />
       </div>
-      <div class="bus-side-caption" id="previewSideCaptionLine">Marcopolo Torino S (MOVE BH)</div>
+      <div class="bus-side-caption" id="previewSideCaptionLine">Urbano (Convencional)</div>
     </div>
     <div class="form-group">
       <label>Cor do Veículo:</label>
@@ -1294,14 +1293,14 @@ setupModal.innerHTML = `
   <div class="setup-card" id="cardFreeMode" style="display: none;">
     <h2>🗺️ Modo Livre</h2>
     <div class="form-group">
-      <label>Modelo do Ônibus:</label>
-      <select id="selectModelFree">${busModelOptionsHtml}</select>
+      <label>Categoria do Ônibus:</label>
+      <select id="selectModelFree">${categoryOptionsHtml}</select>
     </div>
     <div class="bus-side-preview-box" id="previewBoxFree">
       <div class="bus-side-stage">
         <img class="bus-side-img" id="previewSideImgFree" alt="Perfil lateral do ônibus" />
       </div>
-      <div class="bus-side-caption" id="previewSideCaptionFree">Marcopolo Torino S (MOVE BH)</div>
+      <div class="bus-side-caption" id="previewSideCaptionFree">Urbano (Convencional)</div>
     </div>
     <div class="form-group">
       <label>Cor do Veículo:</label>
@@ -1336,24 +1335,25 @@ cockpitOverlay.innerHTML = `
 `;
 document.body.appendChild(cockpitOverlay);
 
-function getBusSideProfileSvg(bodyColor, stripeColor, modelId) {
-  const meta = getModelMeta(modelId);
+function getBusSideProfileSvg(bodyColor, stripeColor, categoryId) {
+  const meta = getModelMeta(categoryId);
   const bodyFill = bodyColor || '#e2e8f0';
   const stripeFill = stripeColor || '#1e293b';
-  const isDD = meta.roofType === 'dd';
-  const isRodoviario = meta.roofType === 'rodoviario' || isDD;
-  const upperDeckHtml = isDD
-    ? `<rect x="44" y="18" width="232" height="12" rx="4" fill="#0f172a" opacity="0.88" />`
-    : '';
+  const isRodoviario = meta.roofType === 'rodoviario';
+  const isMove = meta.roofType === 'move';
+  const isMetro = meta.roofType === 'millennium';
+
   const roofPodsHtml = isRodoviario
     ? `
-      <rect x="74" y="9" width="26" height="4" rx="1.5" fill="#cbd5e1" />
-      <rect x="148" y="9" width="32" height="4" rx="1.5" fill="#cbd5e1" />
+      <rect x="74" y="9" width="28" height="4" rx="1.5" fill="#cbd5e1" />
+      <rect x="150" y="9" width="34" height="4" rx="1.5" fill="#cbd5e1" />
     `
-    : `
-      <rect x="92" y="9" width="24" height="4" rx="1.5" fill="#cbd5e1" />
-      <rect x="176" y="9" width="22" height="4" rx="1.5" fill="#cbd5e1" />
-    `;
+    : (isMove || isMetro)
+      ? `
+        <rect x="86" y="8" width="32" height="5" rx="1.5" fill="#cbd5e1" />
+        <rect x="172" y="8" width="28" height="5" rx="1.5" fill="#cbd5e1" />
+      `
+      : `<rect x="128" y="9" width="24" height="4" rx="1.5" fill="#cbd5e1" />`;
 
   const sideSvg = `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 82" width="320" height="82">
@@ -1361,7 +1361,6 @@ function getBusSideProfileSvg(bodyColor, stripeColor, modelId) {
       ${roofPodsHtml}
       <path d="M 32,20 C 34,14 42,13 54,13 L 268,13 C 278,13 284,18 286,28 L 288,58 L 28,58 L 30,28 Z"
             fill="${bodyFill}" stroke="#0f172a" stroke-width="2" />
-      ${upperDeckHtml}
       <path d="M 48,22 L 264,22 L 268,36 L 44,36 Z" fill="#0f172a" opacity="0.88" />
       <rect x="30" y="42" width="256" height="6" fill="${stripeFill}" opacity="0.95" />
       <rect x="274" y="24" width="11" height="14" rx="2" fill="#38bdf8" opacity="0.55" />
@@ -1384,12 +1383,12 @@ function renderSidePreview(scope = 'line') {
   const captionEl = document.getElementById(isLine ? 'previewSideCaptionLine' : 'previewSideCaptionFree');
   if (!modelSelect || !colorSelect || !imgEl) return;
 
-  const modelId = modelSelect.value || 'torino_s_move';
+  const categoryId = modelSelect.value || 'urbano';
   const colorKey = colorSelect.value || 'vermelho';
   const preset = COLOR_PRESETS[colorKey] || COLOR_PRESETS['vermelho'];
-  const meta = getModelMeta(modelId);
+  const meta = getModelMeta(categoryId);
 
-  imgEl.src = getBusSideProfileSvg(preset.bodyColor, preset.stripeColor, modelId);
+  imgEl.src = getBusSideProfileSvg(preset.bodyColor, preset.stripeColor, categoryId);
   if (captionEl) captionEl.textContent = meta.name;
 }
 
@@ -1434,14 +1433,14 @@ function refreshLinesDropdown() {
   }
 }
 
-function inferModelFromLine(lineData) {
-  if (!lineData) return 'torino_s_move';
+function inferCategoryFromLine(lineData) {
+  if (!lineData) return 'urbano';
   const tipo = (lineData.tipo || '').toLowerCase();
   const nome = (lineData.nome || '').toLowerCase();
-  if (tipo === 'rodoviario' || nome.includes('rodovi')) return 'invictus_1200';
-  if (tipo === 'metropolitano' || nome.includes('metropolitano') || nome.includes('terminal')) return 'millennium_v';
-  if (nome.includes('move')) return 'torino_s_move';
-  return 'apache_vip_v';
+  if (tipo === 'rodoviario' || nome.includes('rodovi')) return 'rodoviario';
+  if (tipo === 'metropolitano' || nome.includes('metropolitano') || nome.includes('terminal')) return 'metropolitano';
+  if (nome.includes('move') || nome.includes('brt')) return 'move';
+  return 'urbano';
 }
 
 function syncLineModelWithSelectedLine() {
@@ -1451,7 +1450,7 @@ function syncLineModelWithSelectedLine() {
   const db = getLinesDatabase();
   const selectedKey = lineSelect.value;
   if (selectedKey && db[selectedKey]) {
-    modelLineSelect.value = inferModelFromLine(db[selectedKey]);
+    modelLineSelect.value = inferCategoryFromLine(db[selectedKey]);
     renderSidePreview('line');
   }
 }
@@ -1480,7 +1479,7 @@ function applySavedPreferencesToUI() {
   if (prefs.colorFree && colorFreeSelect && COLOR_PRESETS[prefs.colorFree]) {
     colorFreeSelect.value = prefs.colorFree;
   }
-  if (prefs.modelFree && modelFreeSelect && BUS_MODEL_MAP[prefs.modelFree]) {
+  if (prefs.modelFree && modelFreeSelect && CATEGORY_MODEL_MAP[prefs.modelFree]) {
     modelFreeSelect.value = prefs.modelFree;
   }
   if (prefs.timeMode && (prefs.timeMode === 'day' || prefs.timeMode === 'night')) {
@@ -1493,7 +1492,7 @@ function applySavedPreferencesToUI() {
 
   refreshLinesDropdown();
 
-  if (prefs.modelLine && modelLineSelect && BUS_MODEL_MAP[prefs.modelLine]) {
+  if (prefs.modelLine && modelLineSelect && CATEGORY_MODEL_MAP[prefs.modelLine]) {
     modelLineSelect.value = prefs.modelLine;
   } else {
     syncLineModelWithSelectedLine();
@@ -1703,7 +1702,7 @@ let animationFrameId = null;
 
 let currentGameMode = 'line';
 let activePresetKey = 'vermelho';
-let currentVehicleType = 'torino_s_move';
+let currentVehicleType = 'urbano';
 let activeLetreiroText = 'EXECUTIVO';
 let playerBusPrefix = '38185';
 
@@ -1909,7 +1908,6 @@ function applyRightLaneOffset(lng, lat, headingDeg, lateralMeters) {
   ];
 }
 
-// Função única de avanço sobre activePath compartilhada entre o carro titular e os carros auxiliares
 function advanceAlongActivePath(stateObj, distanceMeters) {
   let remDist = distanceMeters;
   while (remDist > 0 && stateObj.segIndex < activePath.length - 1) {
@@ -1987,7 +1985,7 @@ document.getElementById('btnToggleHud').addEventListener('pointerdown', (e) => {
   hudContainer.classList.toggle('mobile-visible');
 });
 
-function createBusMarkerElement(bodyColor, stripeColor, modelKey, letreiroText, prefixCode = '', opacity = '1') {
+function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroText, prefixCode = '', opacity = '1') {
   const wrap = document.createElement('div');
   wrap.className = 'bus-marker-wrap';
   wrap.style.opacity = opacity;
@@ -1997,7 +1995,7 @@ function createBusMarkerElement(bodyColor, stripeColor, modelKey, letreiroText, 
 
   const img = document.createElement('img');
   img.className = 'bus-marker-img';
-  img.src = getBusSvg(bodyColor, stripeColor, modelKey, letreiroText);
+  img.src = getBusSvg(bodyColor, stripeColor, categoryKey, letreiroText);
 
   wrap.appendChild(beam);
   wrap.appendChild(img);
@@ -2133,10 +2131,10 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
     return;
   }
 
-  const chosenModel = document.getElementById('selectModelLine')?.value || inferModelFromLine(lineData);
-  const modelMeta = getModelMeta(chosenModel);
-  saveUserPreferences({ modelLine: chosenModel });
-  currentVehicleType = chosenModel;
+  const chosenCategory = document.getElementById('selectModelLine')?.value || inferCategoryFromLine(lineData);
+  const modelMeta = getModelMeta(chosenCategory);
+  saveUserPreferences({ modelLine: chosenCategory });
+  currentVehicleType = chosenCategory;
   activeLetreiroText = (lineData.nome || modelMeta.name).slice(0, 22);
 
   cruiseSpeedKmh = CRUISE_TARGET_KMH;
@@ -2190,16 +2188,16 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
   currentGameMode = 'free';
   syncModeBodyClass();
-  const chosenFreeModel = document.getElementById('selectModelFree')?.value || 'torino_s_move';
-  const modelMeta = getModelMeta(chosenFreeModel);
+  const chosenFreeCategory = document.getElementById('selectModelFree')?.value || 'urbano';
+  const modelMeta = getModelMeta(chosenFreeCategory);
   playerBusPrefix = '';
-  currentVehicleType = chosenFreeModel;
+  currentVehicleType = chosenFreeCategory;
   activeLetreiroText = modelMeta.name.slice(0, 22);
   activePresetKey = document.getElementById('selectColorFree').value || 'vermelho';
   const chosenTimeMode = document.getElementById('selectTimeModeFree')?.value || 'day';
   const locationQuery = document.getElementById('inputFreeLocation').value.trim();
   saveUserPreferences({
-    modelFree: chosenFreeModel,
+    modelFree: chosenFreeCategory,
     colorFree: activePresetKey,
     timeMode: chosenTimeMode,
     freeLocation: locationQuery
@@ -2392,15 +2390,13 @@ function mostrarRelatorioFinal() {
   });
 }
 
-// Visual top-down com tejadilho detalhado por modelo, vidro traseiro e sombra projetada
-function getBusSvg(bodyColor, stripeColor, tipo = 'torino_s_move', letreiroText = 'EXECUTIVO') {
-  const meta = getModelMeta(tipo);
+function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText = 'EXECUTIVO') {
+  const meta = getModelMeta(categoryKey);
   const isCustomTone = bodyColor && bodyColor.toLowerCase() !== '#ffffff';
   const roofFill = isCustomTone ? bodyColor : '#f4f6f8';
   const roofAccent = stripeColor || '#1e293b';
 
-  const isDoubleDecker = meta.roofType === 'dd';
-  const isRodoviario = meta.roofType === 'rodoviario' || isDoubleDecker;
+  const isRodoviario = meta.roofType === 'rodoviario';
   const isMoveOrBrt = meta.roofType === 'move' || meta.roofType === 'millennium';
 
   const hatchStroke = isRodoviario ? '#94a3b8' : '#b8c0c8';
@@ -2410,13 +2406,6 @@ function getBusSvg(bodyColor, stripeColor, tipo = 'torino_s_move', letreiroText 
     ? `
       <rect x="32" y="64" width="14" height="22" rx="2"
             fill="${hatchFill}" stroke="${hatchStroke}" stroke-width="1.1" />
-    `
-    : '';
-
-  const ddDeckStripeSvg = isDoubleDecker
-    ? `
-      <line x1="25" y1="54" x2="53" y2="54" stroke="${roofAccent}" stroke-width="2" opacity="0.85" />
-      <line x1="25" y1="154" x2="53" y2="154" stroke="${roofAccent}" stroke-width="2" opacity="0.85" />
     `
     : '';
 
@@ -2436,45 +2425,34 @@ function getBusSvg(bodyColor, stripeColor, tipo = 'torino_s_move', letreiroText 
         </linearGradient>
       </defs>
 
-      <!-- Sombra projetada para baixo/trás do veículo no asfalto -->
       <path d="M 24,58 L 58,58 L 63,234 C 63,240 58,244 41,244 C 24,244 21,239 21,232 Z" fill="url(#busShadowGrad)" />
-
-      <!-- Bordas laterais sutis da carroceria / faixa -->
       <rect x="20" y="24" width="3" height="176" rx="1.5" fill="${roofAccent}" opacity="0.85" />
       <rect x="55" y="24" width="3" height="176" rx="1.5" fill="${roofAccent}" opacity="0.85" />
 
-      <!-- Corpo principal / tejadilho do ônibus -->
       <path d="M 22,26 C 22,18 28,16 39,16 C 50,16 56,18 56,26 L 56,192 C 56,201 50,204 39,204 C 28,204 22,201 22,192 Z"
             fill="${roofFill}" stroke="#334155" stroke-width="1.4" />
 
-      <!-- Pequeno detalhe frontal no teto -->
       <circle cx="39" cy="28" r="1.3" fill="#475569" opacity="0.7" />
       <rect x="37.5" y="36" width="3" height="3" rx="0.6" fill="#64748b" opacity="0.55" />
 
       ${movePodsSvg}
-      ${ddDeckStripeSvg}
       ${extraHatchesSvg}
 
-      <!-- Escotilha / alçapão central no tejadilho -->
       <rect x="31" y="102" width="16" height="34" rx="2.2"
             fill="${hatchFill}" stroke="${hatchStroke}" stroke-width="1.3" />
       <rect x="33" y="105" width="12" height="28" rx="1.2"
             fill="none" stroke="#cbd5e1" stroke-width="0.8" />
 
-      <!-- Pequeno respiro / detalhe traseiro do teto -->
       <circle cx="48" cy="148" r="1.4" fill="#475569" opacity="0.7" />
 
-      <!-- Vidro traseiro escuro na parte inferior do ônibus -->
       <path d="M 25,168 L 53,168 L 54,193 C 54,197 49,200 39,200 C 29,200 24,197 24,193 Z"
             fill="#1f2933" stroke="#0f172a" stroke-width="1.2" />
 
-      <!-- Grade superior do vidro traseiro -->
       <rect x="28" y="171" width="22" height="7" rx="1" fill="#111827" />
       <line x1="33" y1="171" x2="33" y2="178" stroke="#374151" stroke-width="0.9" />
       <line x1="39" y1="171" x2="39" y2="178" stroke="#374151" stroke-width="0.9" />
       <line x1="45" y1="171" x2="45" y2="178" stroke="#374151" stroke-width="0.9" />
 
-      <!-- Faixa e lanternas traseiras -->
       <rect x="25" y="185" width="28" height="3" rx="1" fill="${roofAccent}" opacity="0.9" />
       <rect x="25" y="191" width="6" height="4.5" rx="1" fill="#dc2626" />
       <rect x="47" y="191" width="6" height="4.5" rx="1" fill="#f8fafc" />
@@ -2671,8 +2649,8 @@ function spawnSupportCarFromStart(seqNumber) {
   const prefixCode = generateSupportPrefix(playerBusPrefix, sameDirTraffic.usedPrefixes);
   const palette = SUPPORT_CAR_COLORS[(seqNumber - 1) % SUPPORT_CAR_COLORS.length];
   const modelKey = sameDirTraffic.isRoadLine
-    ? 'invictus_1200'
-    : (getModelMeta(currentVehicleType).category === 'rodoviario' ? 'torino_s_move' : currentVehicleType);
+    ? 'rodoviario'
+    : (getModelMeta(currentVehicleType).category === 'rodoviario' ? 'move' : currentVehicleType);
 
   const initialLanePos = applyRightLaneOffset(
     p0[0],
