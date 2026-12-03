@@ -1,9 +1,9 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + DIA/NOITE + PREFIXOS + 360°
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + DIA/NOITE + PREFIXOS
 // ============================================================
 
-const STORAGE_KEY_STATE = 'simulador_bus_estado_v10';
+const STORAGE_KEY_STATE = 'simulador_bus_estado_v11';
 
 const cssStyles = `
   * {
@@ -201,7 +201,7 @@ const cssStyles = `
     font-size: 0.88rem;
   }
 
-  .bus-360-preview-box {
+  .bus-side-preview-box {
     background: #0f172a;
     border: 1px solid #334155;
     border-radius: 12px;
@@ -210,90 +210,39 @@ const cssStyles = `
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
   }
 
-  .bus-360-stage {
+  .bus-side-stage {
     width: 100%;
-    height: 126px;
+    height: 94px;
     border-radius: 10px;
-    background: radial-gradient(circle at 50% 50%, rgba(56, 189, 248, 0.14) 0%, rgba(2, 6, 23, 0.92) 78%);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(2, 6, 23, 0.98) 100%);
     border: 1px solid rgba(56, 189, 248, 0.25);
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
     position: relative;
+    padding: 8px 12px;
   }
 
-  .bus-360-img {
-    width: 34px;
-    height: 112px;
+  .bus-side-img {
+    width: 100%;
+    max-width: 290px;
+    height: 68px;
     object-fit: contain;
-    transition: transform 0.05s linear;
-    filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.85));
+    filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.85));
   }
 
-  .bus-360-angle-badge {
-    position: absolute;
-    top: 6px;
-    right: 8px;
-    background: rgba(15, 23, 42, 0.88);
-    border: 1px solid #38bdf8;
-    color: #7dd3fc;
-    font-family: monospace;
+  .bus-side-caption {
     font-size: 0.72rem;
     font-weight: 700;
-    padding: 2px 6px;
-    border-radius: 6px;
-  }
-
-  .bus-360-model-caption {
-    position: absolute;
-    bottom: 6px;
-    left: 8px;
-    max-width: 76%;
-    background: rgba(15, 23, 42, 0.88);
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    color: #e2e8f0;
-    font-size: 0.68rem;
-    font-weight: 600;
-    padding: 2px 7px;
-    border-radius: 6px;
+    color: #cbd5e1;
+    text-align: center;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-
-  .bus-360-controls {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .bus-360-slider {
-    flex: 1;
-    accent-color: #38bdf8;
-    cursor: pointer;
-  }
-
-  .btn-360-spin {
-    background: #0284c7;
-    border: 1px solid #38bdf8;
-    color: #ffffff;
-    font-size: 0.72rem;
-    font-weight: 700;
-    padding: 5px 9px;
-    border-radius: 7px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-
-  .btn-360-spin.spinning {
-    background: #f59e0b;
-    border-color: #fbbf24;
-    color: #0f172a;
+    max-width: 100%;
   }
 
   .btn-start-sim {
@@ -1028,8 +977,8 @@ const cssStyles = `
   }
 
   .bus-marker-wrap {
-    width: 68px;
-    height: 104px;
+    width: 78px;
+    height: 122px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1065,8 +1014,8 @@ const cssStyles = `
     top: -36px;
     left: 50%;
     transform: translateX(-50%);
-    width: 46px;
-    height: 60px;
+    width: 52px;
+    height: 66px;
     background: radial-gradient(ellipse at 50% 98%, rgba(254, 249, 195, 0.78) 0%, rgba(254, 240, 138, 0.32) 52%, rgba(254, 240, 138, 0) 100%);
     clip-path: polygon(35% 100%, 65% 100%, 100% 0%, 0% 0%);
     opacity: 0;
@@ -1080,8 +1029,8 @@ const cssStyles = `
   }
 
   .bus-marker-img {
-    width: 20px !important;
-    height: 68px !important;
+    width: 26px !important;
+    height: 88px !important;
     display: block !important;
     position: relative;
     z-index: 2;
@@ -1321,16 +1270,11 @@ setupModal.innerHTML = `
       <label>Modelo do Ônibus:</label>
       <select id="selectModelLine">${busModelOptionsHtml}</select>
     </div>
-    <div class="bus-360-preview-box" id="previewBoxLine">
-      <div class="bus-360-stage">
-        <span class="bus-360-model-caption" id="previewCaptionLine">Marcopolo Torino S (MOVE BH)</span>
-        <span class="bus-360-angle-badge" id="previewAngleBadgeLine">0°</span>
-        <img class="bus-360-img" id="previewImgLine" alt="Prévia 360°" />
+    <div class="bus-side-preview-box" id="previewBoxLine">
+      <div class="bus-side-stage">
+        <img class="bus-side-img" id="previewSideImgLine" alt="Perfil lateral do ônibus" />
       </div>
-      <div class="bus-360-controls">
-        <input type="range" min="0" max="360" value="0" class="bus-360-slider" id="previewSliderLine" aria-label="Girar 360 graus" />
-        <button type="button" class="btn-360-spin" id="btnSpin360Line">🔄 Girar 360°</button>
-      </div>
+      <div class="bus-side-caption" id="previewSideCaptionLine">Marcopolo Torino S (MOVE BH)</div>
     </div>
     <div class="form-group">
       <label>Cor do Veículo:</label>
@@ -1353,16 +1297,11 @@ setupModal.innerHTML = `
       <label>Modelo do Ônibus:</label>
       <select id="selectModelFree">${busModelOptionsHtml}</select>
     </div>
-    <div class="bus-360-preview-box" id="previewBoxFree">
-      <div class="bus-360-stage">
-        <span class="bus-360-model-caption" id="previewCaptionFree">Marcopolo Torino S (MOVE BH)</span>
-        <span class="bus-360-angle-badge" id="previewAngleBadgeFree">0°</span>
-        <img class="bus-360-img" id="previewImgFree" alt="Prévia 360°" />
+    <div class="bus-side-preview-box" id="previewBoxFree">
+      <div class="bus-side-stage">
+        <img class="bus-side-img" id="previewSideImgFree" alt="Perfil lateral do ônibus" />
       </div>
-      <div class="bus-360-controls">
-        <input type="range" min="0" max="360" value="0" class="bus-360-slider" id="previewSliderFree" aria-label="Girar 360 graus" />
-        <button type="button" class="btn-360-spin" id="btnSpin360Free">🔄 Girar 360°</button>
-      </div>
+      <div class="bus-side-caption" id="previewSideCaptionFree">Marcopolo Torino S (MOVE BH)</div>
     </div>
     <div class="form-group">
       <label>Cor do Veículo:</label>
@@ -1397,89 +1336,62 @@ cockpitOverlay.innerHTML = `
 `;
 document.body.appendChild(cockpitOverlay);
 
-// Controle de prévia 360° nos menus
-const preview360State = {
-  lineAngle: 0,
-  freeAngle: 0,
-  lineAutoSpin: false,
-  freeAutoSpin: false,
-  spinTimer: null
-};
+function getBusSideProfileSvg(bodyColor, stripeColor, modelId) {
+  const meta = getModelMeta(modelId);
+  const bodyFill = bodyColor || '#e2e8f0';
+  const stripeFill = stripeColor || '#1e293b';
+  const isDD = meta.roofType === 'dd';
+  const isRodoviario = meta.roofType === 'rodoviario' || isDD;
+  const upperDeckHtml = isDD
+    ? `<rect x="44" y="18" width="232" height="12" rx="4" fill="#0f172a" opacity="0.88" />`
+    : '';
+  const roofPodsHtml = isRodoviario
+    ? `
+      <rect x="74" y="9" width="26" height="4" rx="1.5" fill="#cbd5e1" />
+      <rect x="148" y="9" width="32" height="4" rx="1.5" fill="#cbd5e1" />
+    `
+    : `
+      <rect x="92" y="9" width="24" height="4" rx="1.5" fill="#cbd5e1" />
+      <rect x="176" y="9" width="22" height="4" rx="1.5" fill="#cbd5e1" />
+    `;
 
-function render360Preview(scope = 'line') {
+  const sideSvg = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 82" width="320" height="82">
+      <ellipse cx="160" cy="72" rx="138" ry="6" fill="rgba(0, 0, 0, 0.45)" />
+      ${roofPodsHtml}
+      <path d="M 32,20 C 34,14 42,13 54,13 L 268,13 C 278,13 284,18 286,28 L 288,58 L 28,58 L 30,28 Z"
+            fill="${bodyFill}" stroke="#0f172a" stroke-width="2" />
+      ${upperDeckHtml}
+      <path d="M 48,22 L 264,22 L 268,36 L 44,36 Z" fill="#0f172a" opacity="0.88" />
+      <rect x="30" y="42" width="256" height="6" fill="${stripeFill}" opacity="0.95" />
+      <rect x="274" y="24" width="11" height="14" rx="2" fill="#38bdf8" opacity="0.55" />
+      <circle cx="82" cy="58" r="13" fill="#090d16" stroke="#475569" stroke-width="2" />
+      <circle cx="82" cy="58" r="6" fill="#cbd5e1" />
+      <circle cx="238" cy="58" r="13" fill="#090d16" stroke="#475569" stroke-width="2" />
+      <circle cx="238" cy="58" r="6" fill="#cbd5e1" />
+      <rect x="283" y="47" width="5" height="6" rx="1" fill="#fef08a" />
+      <rect x="28" y="47" width="5" height="6" rx="1" fill="#ef4444" />
+    </svg>
+  `;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(sideSvg.trim());
+}
+
+function renderSidePreview(scope = 'line') {
   const isLine = scope === 'line';
   const modelSelect = document.getElementById(isLine ? 'selectModelLine' : 'selectModelFree');
   const colorSelect = document.getElementById(isLine ? 'selectColorLine' : 'selectColorFree');
-  const imgEl = document.getElementById(isLine ? 'previewImgLine' : 'previewImgFree');
-  const sliderEl = document.getElementById(isLine ? 'previewSliderLine' : 'previewSliderFree');
-  const badgeEl = document.getElementById(isLine ? 'previewAngleBadgeLine' : 'previewAngleBadgeFree');
-  const captionEl = document.getElementById(isLine ? 'previewCaptionLine' : 'previewCaptionFree');
+  const imgEl = document.getElementById(isLine ? 'previewSideImgLine' : 'previewSideImgFree');
+  const captionEl = document.getElementById(isLine ? 'previewSideCaptionLine' : 'previewSideCaptionFree');
   if (!modelSelect || !colorSelect || !imgEl) return;
 
   const modelId = modelSelect.value || 'torino_s_move';
   const colorKey = colorSelect.value || 'vermelho';
   const preset = COLOR_PRESETS[colorKey] || COLOR_PRESETS['vermelho'];
   const meta = getModelMeta(modelId);
-  const angle = isLine ? preview360State.lineAngle : preview360State.freeAngle;
-  const normalizedAngle = ((angle % 360) + 360) % 360;
 
-  imgEl.src = getBusSvg(preset.bodyColor, preset.stripeColor, modelId, meta.name);
-  imgEl.style.transform = `rotate(${normalizedAngle}deg)`;
-  if (sliderEl) sliderEl.value = String(Math.round(normalizedAngle));
-  if (badgeEl) badgeEl.textContent = `${Math.round(normalizedAngle)}°`;
+  imgEl.src = getBusSideProfileSvg(preset.bodyColor, preset.stripeColor, modelId);
   if (captionEl) captionEl.textContent = meta.name;
 }
-
-function startPreview360Loop() {
-  if (preview360State.spinTimer) return;
-  preview360State.spinTimer = setInterval(() => {
-    let changed = false;
-    if (preview360State.lineAutoSpin) {
-      preview360State.lineAngle = (preview360State.lineAngle + 3) % 360;
-      render360Preview('line');
-      changed = true;
-    }
-    if (preview360State.freeAutoSpin) {
-      preview360State.freeAngle = (preview360State.freeAngle + 3) % 360;
-      render360Preview('free');
-      changed = true;
-    }
-    if (!changed && !preview360State.lineAutoSpin && !preview360State.freeAutoSpin) {
-      clearInterval(preview360State.spinTimer);
-      preview360State.spinTimer = null;
-    }
-  }, 35);
-}
-
-function toggleAutoSpin360(scope) {
-  const isLine = scope === 'line';
-  const btn = document.getElementById(isLine ? 'btnSpin360Line' : 'btnSpin360Free');
-  if (isLine) {
-    preview360State.lineAutoSpin = !preview360State.lineAutoSpin;
-    if (btn) btn.classList.toggle('spinning', preview360State.lineAutoSpin);
-  } else {
-    preview360State.freeAutoSpin = !preview360State.freeAutoSpin;
-    if (btn) btn.classList.toggle('spinning', preview360State.freeAutoSpin);
-  }
-  startPreview360Loop();
-}
-
-document.getElementById('previewSliderLine').addEventListener('input', (e) => {
-  preview360State.lineAutoSpin = false;
-  document.getElementById('btnSpin360Line')?.classList.remove('spinning');
-  preview360State.lineAngle = Number(e.target.value) || 0;
-  render360Preview('line');
-});
-
-document.getElementById('previewSliderFree').addEventListener('input', (e) => {
-  preview360State.freeAutoSpin = false;
-  document.getElementById('btnSpin360Free')?.classList.remove('spinning');
-  preview360State.freeAngle = Number(e.target.value) || 0;
-  render360Preview('free');
-});
-
-document.getElementById('btnSpin360Line').addEventListener('click', () => toggleAutoSpin360('line'));
-document.getElementById('btnSpin360Free').addEventListener('click', () => toggleAutoSpin360('free'));
 
 function refreshLinesDropdown() {
   const select = document.getElementById('selectLine');
@@ -1540,7 +1452,7 @@ function syncLineModelWithSelectedLine() {
   const selectedKey = lineSelect.value;
   if (selectedKey && db[selectedKey]) {
     modelLineSelect.value = inferModelFromLine(db[selectedKey]);
-    render360Preview('line');
+    renderSidePreview('line');
   }
 }
 
@@ -1587,8 +1499,8 @@ function applySavedPreferencesToUI() {
     syncLineModelWithSelectedLine();
   }
 
-  render360Preview('line');
-  render360Preview('free');
+  renderSidePreview('line');
+  renderSidePreview('free');
 }
 
 document.getElementById('selectCategoryType').addEventListener('change', (e) => {
@@ -1608,7 +1520,7 @@ document.getElementById('inputBusPrefixLine').addEventListener('input', (e) => {
 
 document.getElementById('selectModelLine').addEventListener('change', (e) => {
   saveUserPreferences({ modelLine: e.target.value });
-  render360Preview('line');
+  renderSidePreview('line');
   if (currentGameMode === 'line') {
     currentVehicleType = e.target.value;
     updateBusMarkerIcon(currentVehicleType, document.getElementById('selectColorLine')?.value);
@@ -1617,7 +1529,7 @@ document.getElementById('selectModelLine').addEventListener('change', (e) => {
 
 document.getElementById('selectModelFree').addEventListener('change', (e) => {
   saveUserPreferences({ modelFree: e.target.value });
-  render360Preview('free');
+  renderSidePreview('free');
   if (currentGameMode === 'free') {
     currentVehicleType = e.target.value;
     updateBusMarkerIcon(currentVehicleType, document.getElementById('selectColorFree')?.value);
@@ -1626,7 +1538,7 @@ document.getElementById('selectModelFree').addEventListener('change', (e) => {
 
 document.getElementById('selectColorLine').addEventListener('change', (e) => {
   saveUserPreferences({ colorLine: e.target.value });
-  render360Preview('line');
+  renderSidePreview('line');
   if (currentGameMode === 'line') {
     activePresetKey = e.target.value;
     updateBusMarkerIcon(currentVehicleType, activePresetKey);
@@ -1635,7 +1547,7 @@ document.getElementById('selectColorLine').addEventListener('change', (e) => {
 
 document.getElementById('selectColorFree').addEventListener('change', (e) => {
   saveUserPreferences({ colorFree: e.target.value });
-  render360Preview('free');
+  renderSidePreview('free');
   if (currentGameMode === 'free') {
     activePresetKey = e.target.value;
     updateBusMarkerIcon(currentVehicleType, activePresetKey);
@@ -1953,7 +1865,6 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
   showAlert(`⚡ Ritmo da viagem ajustado para ${speedMultiplier.toFixed(1)}x`);
 });
 
-// Visão mais aproximada da rua
 const ZOOM_FAR_LEVEL = 18.85;
 const ZOOM_NEAR_LEVEL = 19.65;
 let currentZoomLevel = ZOOM_FAR_LEVEL;
@@ -2162,27 +2073,23 @@ bindControlTouch('btnFreeBrake', 'Down');
 
 document.getElementById('btnSelectLineMode').addEventListener('click', () => {
   refreshLinesDropdown();
-  render360Preview('line');
+  renderSidePreview('line');
   document.getElementById('cardMainMenu').style.display = 'none';
   document.getElementById('cardLineMode').style.display = 'block';
 });
 
 document.getElementById('btnSelectFreeMode').addEventListener('click', () => {
-  render360Preview('free');
+  renderSidePreview('free');
   document.getElementById('cardMainMenu').style.display = 'none';
   document.getElementById('cardFreeMode').style.display = 'block';
 });
 
 document.getElementById('btnBackLine').addEventListener('click', () => {
-  preview360State.lineAutoSpin = false;
-  document.getElementById('btnSpin360Line')?.classList.remove('spinning');
   document.getElementById('cardLineMode').style.display = 'none';
   document.getElementById('cardMainMenu').style.display = 'block';
 });
 
 document.getElementById('btnBackFree').addEventListener('click', () => {
-  preview360State.freeAutoSpin = false;
-  document.getElementById('btnSpin360Free')?.classList.remove('spinning');
   document.getElementById('cardFreeMode').style.display = 'none';
   document.getElementById('cardMainMenu').style.display = 'block';
 });
@@ -2206,7 +2113,6 @@ btnTripToggle.addEventListener('click', () => {
 });
 
 document.getElementById('btnStartLineMode').addEventListener('click', () => {
-  preview360State.lineAutoSpin = false;
   currentGameMode = 'line';
   syncModeBodyClass();
   const selectedKey = document.getElementById('selectLine').value;
@@ -2282,7 +2188,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 });
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
-  preview360State.freeAutoSpin = false;
   currentGameMode = 'free';
   syncModeBodyClass();
   const chosenFreeModel = document.getElementById('selectModelFree')?.value || 'torino_s_move';
