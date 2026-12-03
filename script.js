@@ -3,7 +3,7 @@
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + DIA/NOITE + PREFIXOS
 // ============================================================
 
-const STORAGE_KEY_STATE = 'simulador_bus_estado_v12';
+const STORAGE_KEY_STATE = 'simulador_bus_estado_v13';
 
 const cssStyles = `
   * {
@@ -199,50 +199,6 @@ const cssStyles = `
     border: 1px solid #334155;
     color: #ffffff;
     font-size: 0.88rem;
-  }
-
-  .bus-side-preview-box {
-    background: #0f172a;
-    border: 1px solid #334155;
-    border-radius: 12px;
-    padding: 10px;
-    margin-bottom: 12px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .bus-side-stage {
-    width: 100%;
-    height: 94px;
-    border-radius: 10px;
-    background: linear-gradient(180deg, rgba(15, 23, 42, 0.92) 0%, rgba(2, 6, 23, 0.98) 100%);
-    border: 1px solid rgba(56, 189, 248, 0.25);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    padding: 8px 12px;
-  }
-
-  .bus-side-img {
-    width: 100%;
-    max-width: 290px;
-    height: 68px;
-    object-fit: contain;
-    filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.85));
-  }
-
-  .bus-side-caption {
-    font-size: 0.72rem;
-    font-weight: 700;
-    color: #cbd5e1;
-    text-align: center;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
   }
 
   .btn-start-sim {
@@ -1080,7 +1036,6 @@ const COLOR_PRESETS = {
   'vermelho_vivo': { name: 'Vermelho Rodoviário', bodyColor: '#dc2626', stripeColor: '#0f172a' }
 };
 
-// Apenas 1 modelo por categoria
 const CATEGORY_MODEL_CATALOG = [
   { id: 'urbano', name: 'Urbano (Convencional)', category: 'urbano', lengthScale: 1.0, roofType: 'vip', hatchCount: 1 },
   { id: 'move', name: 'MOVE / Padron', category: 'move', lengthScale: 1.12, roofType: 'move', hatchCount: 2 },
@@ -1100,10 +1055,6 @@ function getModelMeta(categoryOrId) {
   if (key.includes('metro')) return CATEGORY_MODEL_MAP['metropolitano'];
   if (key.includes('move') || key.includes('brt')) return CATEGORY_MODEL_MAP['move'];
   return CATEGORY_MODEL_MAP['urbano'];
-}
-
-function getCategoryOptionsHtml() {
-  return CATEGORY_MODEL_CATALOG.map(m => `<option value="${m.id}">${m.name}</option>`).join('');
 }
 
 function getLinesDatabase() {
@@ -1237,8 +1188,6 @@ for (const key in COLOR_PRESETS) {
   colorOptionsHtml += `<option value="${key}">${COLOR_PRESETS[key].name}</option>`;
 }
 
-const categoryOptionsHtml = getCategoryOptionsHtml();
-
 setupModal.innerHTML = `
   <div class="setup-card" id="cardMainMenu">
     <h2>🚍 Simulador de Ônibus & Trem</h2>
@@ -1266,16 +1215,6 @@ setupModal.innerHTML = `
       <input type="text" id="inputBusPrefixLine" inputmode="numeric" maxlength="6" value="38185" placeholder="Ex: 38185" />
     </div>
     <div class="form-group">
-      <label>Categoria do Ônibus:</label>
-      <select id="selectModelLine">${categoryOptionsHtml}</select>
-    </div>
-    <div class="bus-side-preview-box" id="previewBoxLine">
-      <div class="bus-side-stage">
-        <img class="bus-side-img" id="previewSideImgLine" alt="Perfil lateral do ônibus" />
-      </div>
-      <div class="bus-side-caption" id="previewSideCaptionLine">Urbano (Convencional)</div>
-    </div>
-    <div class="form-group">
       <label>Cor do Veículo:</label>
       <select id="selectColorLine">${colorOptionsHtml}</select>
     </div>
@@ -1292,16 +1231,6 @@ setupModal.innerHTML = `
 
   <div class="setup-card" id="cardFreeMode" style="display: none;">
     <h2>🗺️ Modo Livre</h2>
-    <div class="form-group">
-      <label>Categoria do Ônibus:</label>
-      <select id="selectModelFree">${categoryOptionsHtml}</select>
-    </div>
-    <div class="bus-side-preview-box" id="previewBoxFree">
-      <div class="bus-side-stage">
-        <img class="bus-side-img" id="previewSideImgFree" alt="Perfil lateral do ônibus" />
-      </div>
-      <div class="bus-side-caption" id="previewSideCaptionFree">Urbano (Convencional)</div>
-    </div>
     <div class="form-group">
       <label>Cor do Veículo:</label>
       <select id="selectColorFree">${colorOptionsHtml}</select>
@@ -1334,63 +1263,6 @@ cockpitOverlay.innerHTML = `
   <div class="pov-dashboard"></div>
 `;
 document.body.appendChild(cockpitOverlay);
-
-function getBusSideProfileSvg(bodyColor, stripeColor, categoryId) {
-  const meta = getModelMeta(categoryId);
-  const bodyFill = bodyColor || '#e2e8f0';
-  const stripeFill = stripeColor || '#1e293b';
-  const isRodoviario = meta.roofType === 'rodoviario';
-  const isMove = meta.roofType === 'move';
-  const isMetro = meta.roofType === 'millennium';
-
-  const roofPodsHtml = isRodoviario
-    ? `
-      <rect x="74" y="9" width="28" height="4" rx="1.5" fill="#cbd5e1" />
-      <rect x="150" y="9" width="34" height="4" rx="1.5" fill="#cbd5e1" />
-    `
-    : (isMove || isMetro)
-      ? `
-        <rect x="86" y="8" width="32" height="5" rx="1.5" fill="#cbd5e1" />
-        <rect x="172" y="8" width="28" height="5" rx="1.5" fill="#cbd5e1" />
-      `
-      : `<rect x="128" y="9" width="24" height="4" rx="1.5" fill="#cbd5e1" />`;
-
-  const sideSvg = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 82" width="320" height="82">
-      <ellipse cx="160" cy="72" rx="138" ry="6" fill="rgba(0, 0, 0, 0.45)" />
-      ${roofPodsHtml}
-      <path d="M 32,20 C 34,14 42,13 54,13 L 268,13 C 278,13 284,18 286,28 L 288,58 L 28,58 L 30,28 Z"
-            fill="${bodyFill}" stroke="#0f172a" stroke-width="2" />
-      <path d="M 48,22 L 264,22 L 268,36 L 44,36 Z" fill="#0f172a" opacity="0.88" />
-      <rect x="30" y="42" width="256" height="6" fill="${stripeFill}" opacity="0.95" />
-      <rect x="274" y="24" width="11" height="14" rx="2" fill="#38bdf8" opacity="0.55" />
-      <circle cx="82" cy="58" r="13" fill="#090d16" stroke="#475569" stroke-width="2" />
-      <circle cx="82" cy="58" r="6" fill="#cbd5e1" />
-      <circle cx="238" cy="58" r="13" fill="#090d16" stroke="#475569" stroke-width="2" />
-      <circle cx="238" cy="58" r="6" fill="#cbd5e1" />
-      <rect x="283" y="47" width="5" height="6" rx="1" fill="#fef08a" />
-      <rect x="28" y="47" width="5" height="6" rx="1" fill="#ef4444" />
-    </svg>
-  `;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(sideSvg.trim());
-}
-
-function renderSidePreview(scope = 'line') {
-  const isLine = scope === 'line';
-  const modelSelect = document.getElementById(isLine ? 'selectModelLine' : 'selectModelFree');
-  const colorSelect = document.getElementById(isLine ? 'selectColorLine' : 'selectColorFree');
-  const imgEl = document.getElementById(isLine ? 'previewSideImgLine' : 'previewSideImgFree');
-  const captionEl = document.getElementById(isLine ? 'previewSideCaptionLine' : 'previewSideCaptionFree');
-  if (!modelSelect || !colorSelect || !imgEl) return;
-
-  const categoryId = modelSelect.value || 'urbano';
-  const colorKey = colorSelect.value || 'vermelho';
-  const preset = COLOR_PRESETS[colorKey] || COLOR_PRESETS['vermelho'];
-  const meta = getModelMeta(categoryId);
-
-  imgEl.src = getBusSideProfileSvg(preset.bodyColor, preset.stripeColor, categoryId);
-  if (captionEl) captionEl.textContent = meta.name;
-}
 
 function refreshLinesDropdown() {
   const select = document.getElementById('selectLine');
@@ -1443,23 +1315,9 @@ function inferCategoryFromLine(lineData) {
   return 'urbano';
 }
 
-function syncLineModelWithSelectedLine() {
-  const modelLineSelect = document.getElementById('selectModelLine');
-  const lineSelect = document.getElementById('selectLine');
-  if (!modelLineSelect || !lineSelect) return;
-  const db = getLinesDatabase();
-  const selectedKey = lineSelect.value;
-  if (selectedKey && db[selectedKey]) {
-    modelLineSelect.value = inferCategoryFromLine(db[selectedKey]);
-    renderSidePreview('line');
-  }
-}
-
 function applySavedPreferencesToUI() {
   const prefs = loadUserPreferences();
   const catSelect = document.getElementById('selectCategoryType');
-  const modelLineSelect = document.getElementById('selectModelLine');
-  const modelFreeSelect = document.getElementById('selectModelFree');
   const colorLineSelect = document.getElementById('selectColorLine');
   const colorFreeSelect = document.getElementById('selectColorFree');
   const timeLineSelect = document.getElementById('selectTimeModeLine');
@@ -1479,9 +1337,6 @@ function applySavedPreferencesToUI() {
   if (prefs.colorFree && colorFreeSelect && COLOR_PRESETS[prefs.colorFree]) {
     colorFreeSelect.value = prefs.colorFree;
   }
-  if (prefs.modelFree && modelFreeSelect && CATEGORY_MODEL_MAP[prefs.modelFree]) {
-    modelFreeSelect.value = prefs.modelFree;
-  }
   if (prefs.timeMode && (prefs.timeMode === 'day' || prefs.timeMode === 'night')) {
     if (timeLineSelect) timeLineSelect.value = prefs.timeMode;
     if (timeFreeSelect) timeFreeSelect.value = prefs.timeMode;
@@ -1491,15 +1346,6 @@ function applySavedPreferencesToUI() {
   }
 
   refreshLinesDropdown();
-
-  if (prefs.modelLine && modelLineSelect && CATEGORY_MODEL_MAP[prefs.modelLine]) {
-    modelLineSelect.value = prefs.modelLine;
-  } else {
-    syncLineModelWithSelectedLine();
-  }
-
-  renderSidePreview('line');
-  renderSidePreview('free');
 }
 
 document.getElementById('selectCategoryType').addEventListener('change', (e) => {
@@ -1509,7 +1355,6 @@ document.getElementById('selectCategoryType').addEventListener('change', (e) => 
 
 document.getElementById('selectLine').addEventListener('change', (e) => {
   saveUserPreferences({ lastLineKey: e.target.value });
-  syncLineModelWithSelectedLine();
 });
 
 document.getElementById('inputBusPrefixLine').addEventListener('input', (e) => {
@@ -1517,27 +1362,8 @@ document.getElementById('inputBusPrefixLine').addEventListener('input', (e) => {
   saveUserPreferences({ busPrefix: clean });
 });
 
-document.getElementById('selectModelLine').addEventListener('change', (e) => {
-  saveUserPreferences({ modelLine: e.target.value });
-  renderSidePreview('line');
-  if (currentGameMode === 'line') {
-    currentVehicleType = e.target.value;
-    updateBusMarkerIcon(currentVehicleType, document.getElementById('selectColorLine')?.value);
-  }
-});
-
-document.getElementById('selectModelFree').addEventListener('change', (e) => {
-  saveUserPreferences({ modelFree: e.target.value });
-  renderSidePreview('free');
-  if (currentGameMode === 'free') {
-    currentVehicleType = e.target.value;
-    updateBusMarkerIcon(currentVehicleType, document.getElementById('selectColorFree')?.value);
-  }
-});
-
 document.getElementById('selectColorLine').addEventListener('change', (e) => {
   saveUserPreferences({ colorLine: e.target.value });
-  renderSidePreview('line');
   if (currentGameMode === 'line') {
     activePresetKey = e.target.value;
     updateBusMarkerIcon(currentVehicleType, activePresetKey);
@@ -1546,7 +1372,6 @@ document.getElementById('selectColorLine').addEventListener('change', (e) => {
 
 document.getElementById('selectColorFree').addEventListener('change', (e) => {
   saveUserPreferences({ colorFree: e.target.value });
-  renderSidePreview('free');
   if (currentGameMode === 'free') {
     activePresetKey = e.target.value;
     updateBusMarkerIcon(currentVehicleType, activePresetKey);
@@ -2071,13 +1896,11 @@ bindControlTouch('btnFreeBrake', 'Down');
 
 document.getElementById('btnSelectLineMode').addEventListener('click', () => {
   refreshLinesDropdown();
-  renderSidePreview('line');
   document.getElementById('cardMainMenu').style.display = 'none';
   document.getElementById('cardLineMode').style.display = 'block';
 });
 
 document.getElementById('btnSelectFreeMode').addEventListener('click', () => {
-  renderSidePreview('free');
   document.getElementById('cardMainMenu').style.display = 'none';
   document.getElementById('cardFreeMode').style.display = 'block';
 });
@@ -2131,9 +1954,8 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
     return;
   }
 
-  const chosenCategory = document.getElementById('selectModelLine')?.value || inferCategoryFromLine(lineData);
+  const chosenCategory = inferCategoryFromLine(lineData);
   const modelMeta = getModelMeta(chosenCategory);
-  saveUserPreferences({ modelLine: chosenCategory });
   currentVehicleType = chosenCategory;
   activeLetreiroText = (lineData.nome || modelMeta.name).slice(0, 22);
 
@@ -2188,7 +2010,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
   currentGameMode = 'free';
   syncModeBodyClass();
-  const chosenFreeCategory = document.getElementById('selectModelFree')?.value || 'urbano';
+  const chosenFreeCategory = 'urbano';
   const modelMeta = getModelMeta(chosenFreeCategory);
   playerBusPrefix = '';
   currentVehicleType = chosenFreeCategory;
@@ -2197,7 +2019,6 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   const chosenTimeMode = document.getElementById('selectTimeModeFree')?.value || 'day';
   const locationQuery = document.getElementById('inputFreeLocation').value.trim();
   saveUserPreferences({
-    modelFree: chosenFreeCategory,
     colorFree: activePresetKey,
     timeMode: chosenTimeMode,
     freeLocation: locationQuery
