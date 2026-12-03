@@ -934,7 +934,7 @@ const cssStyles = `
 
   .bus-marker-wrap {
     width: 68px;
-    height: 92px;
+    height: 104px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -985,10 +985,9 @@ const cssStyles = `
   }
 
   .bus-marker-img {
-    width: 18px !important;
-    height: 54px !important;
+    width: 20px !important;
+    height: 68px !important;
     display: block !important;
-    filter: drop-shadow(0px 3px 6px rgba(0, 0, 0, 0.95));
     position: relative;
     z-index: 2;
   }
@@ -2250,78 +2249,67 @@ function mostrarRelatorioFinal() {
   });
 }
 
+// Visual top-down com tejadilho detalhado, vidro traseiro e sombra projetada
 function getBusSvg(bodyColor, stripeColor, tipo = 'bhtrans', letreiroText = 'EXECUTIVO') {
-  const safeText = String(letreiroText || 'LINHA').replace(/[<>&"]/g, '').slice(0, 18);
   const modelKey = (tipo === 'rodoviario' || tipo === 'metropolitano' || tipo === 'bhtrans')
     ? tipo
     : 'bhtrans';
 
-  let svgContent = '';
+  const isCustomTone = bodyColor && bodyColor.toLowerCase() !== '#ffffff';
+  const roofFill = isCustomTone ? bodyColor : '#f4f6f8';
+  const roofAccent = stripeColor || '#1e293b';
+  const hatchStroke = modelKey === 'rodoviario' ? '#94a3b8' : '#b8c0c8';
+  const hatchFill = modelKey === 'rodoviario' ? '#e2e8f0' : '#f8fafc';
 
-  if (modelKey === 'metropolitano') {
-    svgContent = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200" width="100" height="200">
-        <rect x="6" y="6" width="88" height="188" rx="11" fill="rgba(0,0,0,0.45)" />
-        <path d="M 11,15 C 11,6 19,4 50,4 C 81,4 89,6 89,15 L 89,187 C 89,194 81,196 50,196 C 19,196 11,194 11,187 Z" fill="${bodyColor}" stroke="#0f172a" stroke-width="2" />
-        <rect x="12" y="42" width="76" height="114" rx="4" fill="#1e293b" opacity="0.86" />
-        <path d="M 12,112 L 88,112 L 88,148 L 12,148 Z" fill="${stripeColor}" opacity="0.95" />
-        <rect x="9" y="52" width="4" height="22" rx="1" fill="#f97316" />
-        <rect x="87" y="52" width="4" height="22" rx="1" fill="#f97316" />
-        <rect x="9" y="102" width="4" height="22" rx="1" fill="#f97316" />
-        <rect x="87" y="102" width="4" height="22" rx="1" fill="#f97316" />
-        <rect x="27" y="54" width="46" height="28" rx="4" fill="#e2e8f0" stroke="#334155" stroke-width="1.5" />
-        <line x1="35" y1="54" x2="35" y2="82" stroke="#64748b" stroke-width="1.1" />
-        <line x1="43" y1="54" x2="43" y2="82" stroke="#64748b" stroke-width="1.1" />
-        <line x1="51" y1="54" x2="51" y2="82" stroke="#64748b" stroke-width="1.1" />
-        <line x1="59" y1="54" x2="59" y2="82" stroke="#64748b" stroke-width="1.1" />
-        <line x1="67" y1="54" x2="67" y2="82" stroke="#64748b" stroke-width="1.1" />
-        <rect x="33" y="96" width="34" height="14" rx="3" fill="#0f172a" stroke="#fb923c" stroke-width="1.2" />
-        <path d="M 15,9 L 85,9 L 81,36 L 19,36 Z" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.4" />
-        <rect x="23" y="13" width="54" height="13" rx="2" fill="#020617" stroke="#fb923c" stroke-width="0.9" />
-        <text x="50" y="22" fill="#fb923c" font-size="7.2" font-weight="bold" font-family="monospace" text-anchor="middle">${safeText}</text>
-        <rect x="14" y="3" width="13" height="4" rx="1.5" fill="#fde047" />
-        <rect x="73" y="3" width="13" height="4" rx="1.5" fill="#fde047" />
-        <rect x="16" y="193" width="12" height="3.5" rx="1" fill="#ef4444" />
-        <rect x="72" y="193" width="12" height="3.5" rx="1" fill="#ef4444" />
-      </svg>
-    `;
-  } else if (modelKey === 'rodoviario') {
-    svgContent = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200" width="100" height="200">
-        <rect x="7" y="5" width="86" height="190" rx="16" fill="rgba(0,0,0,0.48)" />
-        <path d="M 14,22 C 14,8 24,3 50,3 C 76,3 86,8 86,22 L 88,184 C 88,193 78,197 50,197 C 22,197 12,193 12,184 Z" fill="${bodyColor}" stroke="#0f172a" stroke-width="2" />
-        <path d="M 14,44 C 24,38 76,38 86,44 L 87,158 L 13,158 Z" fill="#0f172a" opacity="0.92" />
-        <path d="M 13,144 L 87,144 L 87,165 L 13,165 Z" fill="${stripeColor}" opacity="0.92" />
-        <line x1="28" y1="50" x2="28" y2="138" stroke="#475569" stroke-width="1.4" stroke-dasharray="6 4" />
-        <line x1="72" y1="50" x2="72" y2="138" stroke="#475569" stroke-width="1.4" stroke-dasharray="6 4" />
-        <rect x="32" y="70" width="36" height="30" rx="5" fill="#1e293b" stroke="#64748b" stroke-width="1.2" />
-        <path d="M 18,10 C 30,6 70,6 82,10 L 79,36 C 64,33 36,33 21,36 Z" fill="#090d16" stroke="#cbd5e1" stroke-width="1.3" />
-        <rect x="26" y="13" width="48" height="12" rx="2" fill="#020617" stroke="#38bdf8" stroke-width="0.9" />
-        <text x="50" y="21.5" fill="#4ade80" font-size="6.8" font-weight="bold" font-family="monospace" text-anchor="middle">${safeText}</text>
-        <rect x="17" y="4" width="12" height="4" rx="1.5" fill="#fef08a" />
-        <rect x="71" y="4" width="12" height="4" rx="1.5" fill="#fef08a" />
-        <rect x="18" y="193" width="14" height="3.5" rx="1" fill="#dc2626" />
-        <rect x="68" y="193" width="14" height="3.5" rx="1" fill="#dc2626" />
-      </svg>
-    `;
-  } else {
-    svgContent = `
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 200" width="100" height="200">
-        <rect x="6" y="6" width="88" height="188" rx="10" fill="rgba(0,0,0,0.45)" />
-        <path d="M 10,14 C 10,6 18,4 50,4 C 82,4 90,6 90,14 L 90,187 C 90,194 82,196 50,196 C 18,196 10,194 10,187 Z" fill="${bodyColor}" stroke="#0f172a" stroke-width="2" />
-        <rect x="11" y="44" width="78" height="102" rx="3" fill="${stripeColor}" opacity="0.9" />
-        <rect x="24" y="52" width="52" height="84" rx="4" fill="#1e293b" stroke="#cbd5e1" stroke-width="1.2" />
-        <circle cx="50" cy="94" r="10" fill="#334155" stroke="#38bdf8" stroke-width="1.2" />
-        <path d="M 14,9 L 86,9 L 81,37 L 19,37 Z" fill="#0f172a" stroke="#e2e8f0" stroke-width="1.4" />
-        <rect x="23" y="13" width="54" height="13" rx="2" fill="#020617" stroke="#38bdf8" stroke-width="0.9" />
-        <text x="50" y="22" fill="#4ade80" font-size="7.2" font-weight="bold" font-family="monospace" text-anchor="middle">${safeText}</text>
-        <rect x="14" y="3" width="12" height="4" rx="1.5" fill="#fbbf24" />
-        <rect x="74" y="3" width="12" height="4" rx="1.5" fill="#fbbf24" />
-        <rect x="16" y="193" width="11" height="3.5" rx="1" fill="#ef4444" />
-        <rect x="73" y="193" width="11" height="3.5" rx="1" fill="#ef4444" />
-      </svg>
-    `;
-  }
+  const svgContent = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 260" width="80" height="260">
+      <defs>
+        <linearGradient id="busShadowGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="rgba(15, 23, 42, 0.42)" />
+          <stop offset="100%" stop-color="rgba(15, 23, 42, 0.06)" />
+        </linearGradient>
+      </defs>
+
+      <!-- Sombra projetada para baixo/trás do veículo no asfalto -->
+      <path d="M 24,58 L 58,58 L 63,234 C 63,240 58,244 41,244 C 24,244 21,239 21,232 Z" fill="url(#busShadowGrad)" />
+
+      <!-- Bordas laterais sutis da carroceria / faixa -->
+      <rect x="20" y="24" width="3" height="176" rx="1.5" fill="${roofAccent}" opacity="0.85" />
+      <rect x="55" y="24" width="3" height="176" rx="1.5" fill="${roofAccent}" opacity="0.85" />
+
+      <!-- Corpo principal / tejadilho do ônibus -->
+      <path d="M 22,26 C 22,18 28,16 39,16 C 50,16 56,18 56,26 L 56,192 C 56,201 50,204 39,204 C 28,204 22,201 22,192 Z"
+            fill="${roofFill}" stroke="#334155" stroke-width="1.4" />
+
+      <!-- Pequeno detalhe frontal no teto -->
+      <circle cx="39" cy="28" r="1.3" fill="#475569" opacity="0.7" />
+      <rect x="37.5" y="40" width="3" height="3" rx="0.6" fill="#64748b" opacity="0.55" />
+
+      <!-- Escotilha / alçapão central no tejadilho -->
+      <rect x="31" y="102" width="16" height="34" rx="2.2"
+            fill="${hatchFill}" stroke="${hatchStroke}" stroke-width="1.3" />
+      <rect x="33" y="105" width="12" height="28" rx="1.2"
+            fill="none" stroke="#cbd5e1" stroke-width="0.8" />
+
+      <!-- Pequeno respiro / detalhe traseiro do teto -->
+      <circle cx="48" cy="148" r="1.4" fill="#475569" opacity="0.7" />
+
+      <!-- Vidro traseiro escuro na parte inferior do ônibus -->
+      <path d="M 25,168 L 53,168 L 54,193 C 54,197 49,200 39,200 C 29,200 24,197 24,193 Z"
+            fill="#1f2933" stroke="#0f172a" stroke-width="1.2" />
+
+      <!-- Grade superior do vidro traseiro -->
+      <rect x="28" y="171" width="22" height="7" rx="1" fill="#111827" />
+      <line x1="33" y1="171" x2="33" y2="178" stroke="#374151" stroke-width="0.9" />
+      <line x1="39" y1="171" x2="39" y2="178" stroke="#374151" stroke-width="0.9" />
+      <line x1="45" y1="171" x2="45" y2="178" stroke="#374151" stroke-width="0.9" />
+
+      <!-- Faixa e lanternas traseiras -->
+      <rect x="25" y="185" width="28" height="3" rx="1" fill="${roofAccent}" opacity="0.9" />
+      <rect x="25" y="191" width="6" height="4.5" rx="1" fill="#dc2626" />
+      <rect x="47" y="191" width="6" height="4.5" rx="1" fill="#f8fafc" />
+    </svg>
+  `;
 
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
 }
@@ -2679,7 +2667,6 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates) {
   const radarRadiusMeters = sameDirTraffic.isRoadLine ? 950 : 600;
   const scale = (w * 0.42) / radarRadiusMeters;
 
-  // Rotaciona o minimapa conforme o rumo da câmera para alinhar visualmente a linha e os carros
   const bearingRad = (currentCameraBearing * Math.PI) / 180;
   const cosB = Math.cos(bearingRad);
   const sinB = Math.sin(bearingRad);
@@ -2731,7 +2718,6 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates) {
   ctx.arc(Math.max(6, Math.min(w - 6, stX)), Math.max(6, Math.min(h - 6, stY)), 3.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Carro titular sempre no centro apontando para cima
   ctx.fillStyle = '#38bdf8';
   ctx.beginPath();
   ctx.arc(w / 2, h / 2, 4.5, 0, Math.PI * 2);
@@ -2845,7 +2831,6 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now()) {
       : (sameDirTraffic.isRoadLine ? 78 : 66);
     const maxTrafficSpeed = sameDirTraffic.isRoadLine ? 125 : 102;
 
-    // Sem ultrapassagem lateral: mantém distância segura na mesma linha e pista do titular
     let targetSpeedKmh = activeRefSpeed;
     if (deltaAlongRouteMeters > 85) {
       targetSpeedKmh = Math.min(maxTrafficSpeed, Math.max(88, activeRefSpeed + 14));
@@ -2870,7 +2855,6 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now()) {
       continue;
     }
 
-    // Giro sincronizado com o ritmo da viagem e sem atraso em curvas acentuadas
     const prevSmooth = v.smoothHeading ?? v.heading;
     const desiredSmooth = lerpHeading(prevSmooth, v.heading, Math.min(1, 18.0 * deltaTime));
     let deltaAngle = (desiredSmooth - prevSmooth + 360) % 360;
@@ -2879,7 +2863,6 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now()) {
     const clampedDelta = Math.max(-maxTurnPerFrame, Math.min(maxTurnPerFrame, deltaAngle));
     v.smoothHeading = (prevSmooth + clampedDelta + 360) % 360;
 
-    // Reduz o offset perpendicular durante curvas fechadas para o marcador não "abrir" fora da pista
     let curveDiff = Math.abs((v.heading - v.smoothHeading + 360) % 360);
     if (curveDiff > 180) curveDiff = 360 - curveDiff;
     const curveFactor = Math.max(0.15, 1 - Math.min(1, curveDiff / 45));
