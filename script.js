@@ -509,60 +509,21 @@ const cssStyles = `
     color: #94a3b8;
   }
 
-  .route-pointer-pill {
-    position: fixed !important;
-    top: 112px !important;
-    left: 50% !important;
-    transform: translateX(-50%) !important;
-    z-index: 999999 !important;
-    background: rgba(15, 23, 42, 0.94);
-    border: 1.5px solid #38bdf8;
-    border-radius: 22px;
-    padding: 6px 14px;
-    display: none;
-    align-items: center;
-    gap: 10px;
-    color: #ffffff;
-    font-size: 0.78rem;
-    font-weight: 700;
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
-    pointer-events: none;
-    white-space: nowrap;
-  }
-
-  .route-pointer-arrow-circle {
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    background: #38bdf8;
-    color: #0f172a;
+  .road-arrow-marker {
+    width: 28px;
+    height: 28px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 1rem;
-    font-weight: 900;
-    line-height: 1;
-    transition: transform 0.08s linear;
-    flex-shrink: 0;
+    pointer-events: none !important;
+    z-index: 9999990 !important;
+    filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.85));
   }
 
-  .route-pointer-text {
-    display: flex;
-    flex-direction: column;
-    line-height: 1.2;
-  }
-
-  .route-pointer-label {
-    color: #7dd3fc;
-    font-size: 0.66rem;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-  }
-
-  .route-pointer-dist {
-    color: #f8fafc;
-    font-family: monospace;
-    font-size: 0.82rem;
+  .road-arrow-svg {
+    width: 24px;
+    height: 24px;
+    display: block;
   }
 
   .side-minimap-box {
@@ -798,25 +759,12 @@ const cssStyles = `
       display: none !important;
     }
 
-    .route-pointer-pill {
-      top: 50px !important;
-      padding: 5px 11px;
-      gap: 8px;
-      font-size: 0.72rem;
-    }
-
-    .route-pointer-arrow-circle {
-      width: 26px;
-      height: 26px;
-      font-size: 0.9rem;
-    }
-
     .hud {
-      top: 94px !important;
+      top: 54px !important;
       left: 8px !important;
       width: 224px;
       max-width: calc(100vw - 16px);
-      max-height: calc(100vh - 280px);
+      max-height: calc(100vh - 240px);
       padding: 10px !important;
     }
 
@@ -840,13 +788,6 @@ const cssStyles = `
   }
 
   @media (max-height: 540px) and (orientation: landscape) {
-    .route-pointer-pill {
-      top: 48px !important;
-      left: auto !important;
-      right: 12px !important;
-      transform: none !important;
-    }
-
     .side-minimap-box {
       display: none !important;
     }
@@ -866,7 +807,7 @@ const cssStyles = `
 
   .alert-toast {
     position: fixed;
-    top: 158px;
+    top: 114px;
     left: 50%;
     transform: translateX(-50%);
     background: #3b82f6;
@@ -1475,18 +1416,6 @@ mobileTopBar.innerHTML = `
 `;
 document.body.appendChild(mobileTopBar);
 
-const routePointerPill = document.createElement('div');
-routePointerPill.className = 'route-pointer-pill';
-routePointerPill.id = 'routePointerPill';
-routePointerPill.innerHTML = `
-  <div class="route-pointer-arrow-circle" id="routePointerArrow">➤</div>
-  <div class="route-pointer-text">
-    <span class="route-pointer-label" id="routePointerLabel">Rumo da Rota</span>
-    <span class="route-pointer-dist" id="routePointerDist">-- m</span>
-  </div>
-`;
-document.body.appendChild(routePointerPill);
-
 let hudContainer = document.createElement('div');
 hudContainer.className = 'hud';
 hudContainer.style.display = 'none';
@@ -1706,6 +1635,7 @@ const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
 let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
 let busVisualYawOffset = 0;
+const MAX_LINE_LATERAL_ADJUST_METERS = 1.1;
 
 let isLineFinished = false;
 let isTripActive = false;
@@ -1740,6 +1670,7 @@ let currentZoomLevel = ZOOM_FAR_LEVEL;
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
 
 function triggerFreeTapSteer(dir) {
+  if (currentGameMode !== 'free') return;
   freeTapImpulseRate = Math.max(-45, Math.min(45, freeTapImpulseRate + dir * 24));
   freeSteerRate = freeTapImpulseRate * 0.7;
 }
@@ -1824,60 +1755,101 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
   }
 }
 
-function updateRouteArrowIndicator() {
-  const pill = document.getElementById('routePointerPill');
-  const arrowEl = document.getElementById('routePointerArrow');
-  const labelEl = document.getElementById('routePointerLabel');
-  const distEl = document.getElementById('routePointerDist');
-  if (!pill || !arrowEl || !labelEl || !distEl) return;
+// ============================================================
+// SETAS NA PISTA QUE SUBSTITUEM A LINHA E SOMEM AO AVANÇAR
+// ============================================================
 
-  if (currentGameMode !== 'line' || !Array.isArray(activePath) || activePath.length < 2 || isLineFinished) {
-    pill.style.display = 'none';
-    return;
+const ROAD_ARROW_SPACING_METERS = 18;
+const ROAD_ARROW_MAX_COUNT = 14;
+const roadArrowsPool = [];
+
+function createRoadArrowElement() {
+  const el = document.createElement('div');
+  el.className = 'road-arrow-marker';
+  el.innerHTML = `
+    <svg class="road-arrow-svg" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="14" cy="14" r="12" fill="#0f172a" fill-opacity="0.72" stroke="#38bdf8" stroke-width="1.8" />
+      <path d="M14 5.5 L20.5 16.5 L16 15 L16 22.5 L12 22.5 L12 15 L7.5 16.5 Z" fill="#38bdf8" stroke="#ffffff" stroke-width="0.9" stroke-linejoin="round" />
+    </svg>
+  `;
+  return el;
+}
+
+function ensureRoadArrowsPool() {
+  if (!map) return;
+  while (roadArrowsPool.length < ROAD_ARROW_MAX_COUNT) {
+    const el = createRoadArrowElement();
+    const marker = new maplibregl.Marker({
+      element: el,
+      anchor: 'center',
+      rotationAlignment: 'map',
+      pitchAlignment: 'map'
+    })
+      .setLngLat([busLng || 0, busLat || 0])
+      .setRotation(0)
+      .addTo(map);
+    roadArrowsPool.push({ el, marker });
   }
+}
 
-  pill.style.display = 'flex';
-
-  const searchEnd = Math.min(activePath.length - 1, currentSegIndex + 30);
-  let nearestIdx = currentSegIndex;
-  let nearestDist = Infinity;
-  for (let i = currentSegIndex; i <= searchEnd; i++) {
-    const d = getMetersBetween([busLng, busLat], activePath[i]);
-    if (d < nearestDist) {
-      nearestDist = d;
-      nearestIdx = i;
+function clearRoadArrows() {
+  for (const item of roadArrowsPool) {
+    if (item.marker) {
+      try { item.marker.remove(); } catch (e) {}
     }
   }
+  roadArrowsPool.length = 0;
+}
 
-  if (nearestDist <= 35 && nearestIdx > currentSegIndex) {
-    currentSegIndex = nearestIdx;
-    segProgressMeters = 0;
-  }
-
-  const lastIdx = activePath.length - 1;
-  const distToEnd = getMetersBetween([busLng, busLat], activePath[lastIdx]);
-  if (currentSegIndex >= lastIdx - 2 && distToEnd <= 35 && isTripActive) {
-    isLineFinished = true;
-    pill.style.display = 'none';
-    mostrarRelatorioFinal();
+function updateRoadArrowsOnTrack() {
+  if (!map || currentGameMode !== 'line' || !Array.isArray(activePath) || activePath.length < 2 || isLineFinished) {
+    for (const item of roadArrowsPool) {
+      item.el.style.display = 'none';
+    }
     return;
   }
 
-  let waypointIdx = Math.min(lastIdx, currentSegIndex + 1);
-  while (waypointIdx < lastIdx && getMetersBetween([busLng, busLat], activePath[waypointIdx]) < 18) {
-    waypointIdx++;
+  ensureRoadArrowsPool();
+
+  const tempState = {
+    lng: busLng,
+    lat: busLat,
+    segIndex: currentSegIndex,
+    segProgress: segProgressMeters,
+    segLength: currentSegLength,
+    heading: targetHeading,
+    finished: false
+  };
+
+  let placed = 0;
+  for (let i = 0; i < ROAD_ARROW_MAX_COUNT; i++) {
+    advanceAlongActivePath(tempState, ROAD_ARROW_SPACING_METERS);
+    const slot = roadArrowsPool[i];
+    if (!slot) break;
+
+    if (tempState.finished) {
+      slot.el.style.display = 'none';
+      continue;
+    }
+
+    const laneCoord = applyRightLaneOffset(
+      tempState.lng,
+      tempState.lat,
+      tempState.heading,
+      BASE_RIGHT_LANE_OFFSET_METERS
+    );
+
+    const fadeFactor = Math.max(0.25, 1 - i / ROAD_ARROW_MAX_COUNT);
+    slot.el.style.display = 'flex';
+    slot.el.style.opacity = fadeFactor.toFixed(2);
+    slot.marker.setLngLat(laneCoord);
+    slot.marker.setRotation(tempState.heading);
+    placed++;
   }
 
-  const targetCoord = activePath[waypointIdx];
-  const distToWaypoint = getMetersBetween([busLng, busLat], targetCoord);
-  const bearingToTarget = calculateBearing([busLng, busLat], targetCoord);
-  const relativeAngle = (bearingToTarget - currentCameraBearing + 360) % 360;
-
-  arrowEl.style.transform = `rotate(${relativeAngle.toFixed(1)}deg)`;
-  labelEl.textContent = nearestDist > 35 ? 'Voltar para Rota' : 'Seta da Rota';
-  distEl.textContent = distToWaypoint >= 1000
-    ? `${(distToWaypoint / 1000).toFixed(2)} km`
-    : `${Math.round(distToWaypoint)} m`;
+  for (let j = placed; j < roadArrowsPool.length; j++) {
+    roadArrowsPool[j].el.style.display = 'none';
+  }
 }
 
 function startTripTimer() {
@@ -1967,7 +1939,7 @@ function bindControlTouch(elementId, keyName) {
     e.stopPropagation();
     if (keyName === 'Up') {
       handleAccelerate();
-      freeCruiseEngaged = true;
+      if (currentGameMode === 'free') freeCruiseEngaged = true;
     }
     if (keyName === 'Left') triggerFreeTapSteer(-1);
     if (keyName === 'Right') triggerFreeTapSteer(1);
@@ -2015,12 +1987,12 @@ btnTripToggle.addEventListener('click', () => {
   if (!isTripActive) {
     isTripActive = true;
     isLineFinished = false;
-    freeCruiseEngaged = true;
+    isAutopilotMoving = true;
     startTripTimer();
     updateTripStatus();
   } else {
     isTripActive = false;
-    freeCruiseEngaged = false;
+    isAutopilotMoving = false;
     holdBoostActive = false;
     currentSpeedKmh = 0;
     stopTripTimer();
@@ -2060,6 +2032,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 
   activePath = extractCoordinates(lineData.trajeto);
   clearSameDirTraffic();
+  clearRoadArrows();
   configureTrafficThresholdsForRoute(activePath, isRodoviarioModel, playerBusPrefix);
   setupRouteCheckpoints(activePath);
   speedMultiplier = 1.0;
@@ -2077,7 +2050,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   isLineFinished = false;
   isTripActive = false;
   isAutopilotMoving = false;
-  freeCruiseEngaged = false;
   holdBoostActive = false;
   playerYieldTimer = 0;
   currentSpeedKmh = 0;
@@ -2085,17 +2057,22 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
   busVisualYawOffset = 0;
-  freeSteerRate = 0;
-  freeTapImpulseRate = 0;
 
   targetHeading = calculateBearing(activePath[0], activePath[1]);
   smoothHeading = targetHeading;
   vehicleHeading = targetHeading;
   currentCameraBearing = targetHeading;
 
+  const initialLanePos = applyRightLaneOffset(
+    activePath[0][0],
+    activePath[0][1],
+    targetHeading,
+    BASE_RIGHT_LANE_OFFSET_METERS
+  );
+
   updateTripStatus();
-  startSimulation(activePath[0], activePath[0], chosenTimeMode === 'night');
-  showAlert('🧭 Siga a seta da rota • Acelere para iniciar');
+  startSimulation(activePath[0], initialLanePos, chosenTimeMode === 'night');
+  showAlert('⬆️ Acelere para o ônibus avançar seguindo as setas na pista');
 });
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
@@ -2116,6 +2093,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   });
 
   clearSameDirTraffic();
+  clearRoadArrows();
   activePath = [];
   routeCheckpointState.totalKm = 0;
   routeCheckpointState.milestones = [];
@@ -2175,11 +2153,9 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
   if (currentGameMode === 'free') {
     btnTripToggle.style.display = 'none';
     sideMinimapBox.style.display = 'none';
-    routePointerPill.style.display = 'none';
   } else {
     btnTripToggle.style.display = 'block';
     sideMinimapBox.style.display = 'flex';
-    routePointerPill.style.display = 'flex';
     drawSideMinimap(null, []);
   }
 
@@ -2207,6 +2183,7 @@ function hideRearIndicator() {
 function exitGame() {
   stopTripTimer();
   clearSameDirTraffic();
+  clearRoadArrows();
   setCabinView(false);
   applyDayNightTheme(false, true);
   currentGameMode = 'line';
@@ -2249,7 +2226,6 @@ function exitGame() {
   hudContainer.classList.remove('mobile-visible');
   speedBox.style.display = 'none';
   sideMinimapBox.style.display = 'none';
-  routePointerPill.style.display = 'none';
   mobileTopBar.style.display = 'none';
   bottomCockpitBar.style.display = 'none';
   mapBanner.style.display = 'none';
@@ -2265,9 +2241,9 @@ document.getElementById('btnExitGame').addEventListener('click', exitGame);
 
 function mostrarRelatorioFinal() {
   stopTripTimer();
+  clearRoadArrows();
   isTripActive = false;
   isAutopilotMoving = false;
-  freeCruiseEngaged = false;
   holdBoostActive = false;
   currentSpeedKmh = 0;
 
@@ -2436,7 +2412,7 @@ function initMap(startCoords) {
     map.resize();
     setTimeout(() => { if (map) map.resize(); }, 250);
     busMarker.setLngLat(startCoords);
-    updateRouteArrowIndicator();
+    updateRoadArrowsOnTrack();
     lastFrameTime = performance.now();
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     animationFrameId = requestAnimationFrame(gameLoop);
@@ -2751,7 +2727,7 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates) {
   for (let i = startIdx; i <= endIdx; i++) {
     const segBear = i < activePath.length - 1
       ? calculateBearing(activePath[i], activePath[i + 1])
-      : vehicleHeading;
+      : smoothHeading;
     const [lLng, lLat] = applyRightLaneOffset(
       activePath[i][0],
       activePath[i][1],
@@ -2880,7 +2856,7 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now()) {
         prefix: v.prefix,
         tag: deltaAlongRouteMeters < 110 ? 'próximo' : 'alcançando',
         distMeters: directDistMeters,
-        arrow: getRelativeBearingArrow([busLng, busLat], [v.lng, v.lat], vehicleHeading)
+        arrow: getRelativeBearingArrow([busLng, busLat], [v.lng, v.lat], smoothHeading)
       });
 
       if (directDistMeters <= 95 && (frameNow - sameDirTraffic.lastCloseAlertTime > 9000)) {
@@ -2968,7 +2944,6 @@ function handleAccelerate() {
   }
   mapBanner.style.display = 'none';
   isAutopilotMoving = true;
-  freeCruiseEngaged = true;
   updateTripStatus();
 }
 
@@ -2981,6 +2956,7 @@ function gameLoop(now) {
   lastFrameTime = now;
 
   const prev = [busLng, busLat];
+  let desiredSpeed = 0;
 
   if (keysPressed.Up) {
     if (!isTripActive && currentGameMode === 'line') {
@@ -2990,74 +2966,179 @@ function gameLoop(now) {
     mapBanner.style.display = 'none';
     isAutopilotMoving = true;
     holdBoostActive = true;
-    freeCruiseEngaged = true;
+    if (currentGameMode === 'free') freeCruiseEngaged = true;
     updateTripStatus();
   } else {
     holdBoostActive = false;
   }
 
-  const maxForwardSpeed = currentGameMode === 'line' ? boostSpeedKmh : FREE_MAX_SPEED_KMH;
+  let renderLng = busLng;
+  let renderLat = busLat;
+  let busWorldHeading = vehicleHeading;
 
-  if (keysPressed.Up) {
-    freeCruiseEngaged = true;
-    if (currentSpeedKmh < 0) {
-      currentSpeedKmh = Math.min(currentSpeedKmh + 85 * deltaTime, CRUISE_TARGET_KMH);
-    } else if (currentSpeedKmh < CRUISE_TARGET_KMH) {
-      currentSpeedKmh = Math.min(CRUISE_TARGET_KMH, currentSpeedKmh + 65 * deltaTime);
+  if (currentGameMode === 'line') {
+    if (playerYieldTimer > 0) {
+      playerYieldTimer = Math.max(0, playerYieldTimer - deltaTime);
+    }
+
+    if (isTripActive && isAutopilotMoving && !isLineFinished) {
+      if (keysPressed.Down) {
+        desiredSpeed = 0;
+        currentSpeedKmh = Math.max(currentSpeedKmh - 65 * deltaTime, 0);
+        if (currentSpeedKmh <= 2) {
+          isAutopilotMoving = false;
+        }
+      } else if (playerYieldTimer > 0) {
+        desiredSpeed = Math.max(38, CRUISE_TARGET_KMH - 28);
+      } else if (holdBoostActive) {
+        const boostedTarget = Math.min(boostSpeedKmh, Math.max(CRUISE_TARGET_KMH, currentSpeedKmh + 28 * deltaTime));
+        desiredSpeed = boostedTarget;
+      } else {
+        desiredSpeed = CRUISE_TARGET_KMH;
+      }
+
+      const playerRouteMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
+      for (const v of sameDirTraffic.vehicles) {
+        if (v.finished) continue;
+        const vRouteMeters = getRouteProgressMeters(v.segIndex, v.segProgress);
+        const gapAhead = vRouteMeters - playerRouteMeters;
+        if (gapAhead > 0 && gapAhead < 28) {
+          desiredSpeed = Math.min(desiredSpeed, Math.max(20, v.speedKmh - 8));
+        }
+      }
+    }
+
+    if (currentSpeedKmh < desiredSpeed) {
+      currentSpeedKmh = Math.min(currentSpeedKmh + 48 * deltaTime, desiredSpeed);
+    } else if (currentSpeedKmh > desiredSpeed) {
+      currentSpeedKmh = Math.max(currentSpeedKmh - 38 * deltaTime, desiredSpeed);
+    }
+
+    if (currentSpeedKmh > 0 && !isLineFinished && isTripActive) {
+      const speedMps = (currentSpeedKmh / 3.6) * speedMultiplier;
+      const playerPathState = {
+        lng: busLng,
+        lat: busLat,
+        segIndex: currentSegIndex,
+        segProgress: segProgressMeters,
+        segLength: currentSegLength,
+        heading: targetHeading,
+        finished: false
+      };
+
+      advanceAlongActivePath(playerPathState, speedMps * deltaTime);
+
+      busLng = playerPathState.lng;
+      busLat = playerPathState.lat;
+      currentSegIndex = playerPathState.segIndex;
+      segProgressMeters = playerPathState.segProgress;
+      currentSegLength = playerPathState.segLength;
+      targetHeading = playerPathState.heading;
+
+      if (playerPathState.finished) {
+        isLineFinished = true;
+        updateRoadArrowsOnTrack();
+        mostrarRelatorioFinal();
+      }
+
+      const speedFactor = Math.min(1, Math.max(0.15, currentSpeedKmh / 35));
+      const maxLateralSpeed = 1.4 * speedFactor;
+      let targetLateralVel = 0;
+
+      if (keysPressed.Left) {
+        targetLateralVel = -maxLateralSpeed;
+      } else if (keysPressed.Right) {
+        targetLateralVel = maxLateralSpeed;
+      }
+
+      lineLateralVelocity += (targetLateralVel - lineLateralVelocity) * Math.min(1, 9.0 * deltaTime);
+      lineLateralCorrectionMeters = Math.max(
+        -MAX_LINE_LATERAL_ADJUST_METERS,
+        Math.min(MAX_LINE_LATERAL_ADJUST_METERS, lineLateralCorrectionMeters + lineLateralVelocity * deltaTime)
+      );
+
+      if (!keysPressed.Left && !keysPressed.Right) {
+        lineLateralCorrectionMeters += (0 - lineLateralCorrectionMeters) * Math.min(1, 6.5 * deltaTime);
+      }
+
+      const targetYawOffset = (lineLateralVelocity / Math.max(0.5, maxLateralSpeed)) * 7;
+      busVisualYawOffset += (targetYawOffset - busVisualYawOffset) * Math.min(1, 10.0 * deltaTime);
     } else {
-      currentSpeedKmh = Math.min(maxForwardSpeed, currentSpeedKmh + 34 * deltaTime);
+      lineLateralVelocity = 0;
+      busVisualYawOffset += (0 - busVisualYawOffset) * Math.min(1, 9.0 * deltaTime);
     }
-  } else if (keysPressed.Down) {
-    freeCruiseEngaged = false;
-    if (currentSpeedKmh > 0) {
-      currentSpeedKmh = Math.max(currentSpeedKmh - 85 * deltaTime, 0);
-    } else {
-      currentSpeedKmh = Math.max(currentSpeedKmh - 32 * deltaTime, MAX_REVERSE_SPEED_KMH);
-    }
-  } else if (freeCruiseEngaged && (currentGameMode === 'free' || isTripActive)) {
-    if (currentSpeedKmh < CRUISE_TARGET_KMH) {
-      currentSpeedKmh = Math.min(CRUISE_TARGET_KMH, currentSpeedKmh + 48 * deltaTime);
-    } else if (currentSpeedKmh > CRUISE_TARGET_KMH) {
-      currentSpeedKmh = Math.max(CRUISE_TARGET_KMH, currentSpeedKmh - 34 * deltaTime);
-    }
+
+    smoothHeading = lerpHeading(smoothHeading, targetHeading, 14.0 * deltaTime);
+
+    const totalRightOffset = BASE_RIGHT_LANE_OFFSET_METERS + lineLateralCorrectionMeters;
+    const lanePos = applyRightLaneOffset(busLng, busLat, smoothHeading, totalRightOffset);
+    renderLng = lanePos[0];
+    renderLat = lanePos[1];
+    busWorldHeading = (smoothHeading + busVisualYawOffset + 360) % 360;
+
+    updateRoadArrowsOnTrack();
   } else {
-    if (currentSpeedKmh > 0) {
-      currentSpeedKmh = Math.max(currentSpeedKmh - 26 * deltaTime, 0);
-    } else if (currentSpeedKmh < 0) {
-      currentSpeedKmh = Math.min(currentSpeedKmh + 26 * deltaTime, 0);
+    if (keysPressed.Up) {
+      freeCruiseEngaged = true;
+      if (currentSpeedKmh < 0) {
+        currentSpeedKmh = Math.min(currentSpeedKmh + 85 * deltaTime, CRUISE_TARGET_KMH);
+      } else if (currentSpeedKmh < CRUISE_TARGET_KMH) {
+        currentSpeedKmh = Math.min(CRUISE_TARGET_KMH, currentSpeedKmh + 65 * deltaTime);
+      } else {
+        currentSpeedKmh = Math.min(FREE_MAX_SPEED_KMH, currentSpeedKmh + 34 * deltaTime);
+      }
+    } else if (keysPressed.Down) {
+      freeCruiseEngaged = false;
+      if (currentSpeedKmh > 0) {
+        currentSpeedKmh = Math.max(currentSpeedKmh - 85 * deltaTime, 0);
+      } else {
+        currentSpeedKmh = Math.max(currentSpeedKmh - 32 * deltaTime, MAX_REVERSE_SPEED_KMH);
+      }
+    } else if (freeCruiseEngaged) {
+      if (currentSpeedKmh < CRUISE_TARGET_KMH) {
+        currentSpeedKmh = Math.min(CRUISE_TARGET_KMH, currentSpeedKmh + 48 * deltaTime);
+      } else if (currentSpeedKmh > CRUISE_TARGET_KMH) {
+        currentSpeedKmh = Math.max(CRUISE_TARGET_KMH, currentSpeedKmh - 34 * deltaTime);
+      }
+    } else {
+      if (currentSpeedKmh > 0) {
+        currentSpeedKmh = Math.max(currentSpeedKmh - 26 * deltaTime, 0);
+      } else if (currentSpeedKmh < 0) {
+        currentSpeedKmh = Math.min(currentSpeedKmh + 26 * deltaTime, 0);
+      }
     }
-  }
 
-  const absSpeed = Math.abs(currentSpeedKmh);
-  const steerHold = (keysPressed.Right ? 1 : 0) - (keysPressed.Left ? 1 : 0);
+    const absSpeed = Math.abs(currentSpeedKmh);
+    const steerHold = (keysPressed.Right ? 1 : 0) - (keysPressed.Left ? 1 : 0);
 
-  freeTapImpulseRate *= Math.pow(0.015, deltaTime);
-  if (Math.abs(freeTapImpulseRate) < 0.8) freeTapImpulseRate = 0;
+    freeTapImpulseRate *= Math.pow(0.015, deltaTime);
+    if (Math.abs(freeTapImpulseRate) < 0.8) freeTapImpulseRate = 0;
 
-  const rawTargetRate = steerHold * 48 + freeTapImpulseRate;
-  const steerResponsiveness = steerHold !== 0 ? 15.0 : 20.0;
-  freeSteerRate += (rawTargetRate - freeSteerRate) * Math.min(1, steerResponsiveness * deltaTime);
-  if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 0.6) {
-    freeSteerRate = 0;
-  }
+    const rawTargetRate = steerHold * 48 + freeTapImpulseRate;
+    const steerResponsiveness = steerHold !== 0 ? 15.0 : 20.0;
+    freeSteerRate += (rawTargetRate - freeSteerRate) * Math.min(1, steerResponsiveness * deltaTime);
+    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 0.6) {
+      freeSteerRate = 0;
+    }
 
-  if (absSpeed > 0.05 && (currentGameMode === 'free' || (isTripActive && !isLineFinished))) {
-    const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
-    vehicleHeading = (vehicleHeading + freeSteerRate * reverseDirFactor * deltaTime + 360) % 360;
+    if (absSpeed > 0.05) {
+      const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
+      vehicleHeading = (vehicleHeading + freeSteerRate * reverseDirFactor * deltaTime + 360) % 360;
 
-    const speedMps = (currentSpeedKmh / 3.6) * speedMultiplier;
-    const metersToMove = speedMps * deltaTime;
-    const metersPerDegreeLat = 111320;
-    const cosLat = Math.max(0.1, Math.cos(busLat * (Math.PI / 180)));
-    const metersPerDegreeLng = 111320 * cosLat;
+      const speedMps = (currentSpeedKmh / 3.6) * speedMultiplier;
+      const metersToMove = speedMps * deltaTime;
+      const metersPerDegreeLat = 111320;
+      const cosLat = Math.max(0.1, Math.cos(busLat * (Math.PI / 180)));
+      const metersPerDegreeLng = 111320 * cosLat;
 
-    const rad = (vehicleHeading * Math.PI) / 180;
-    busLng += (metersToMove * Math.sin(rad)) / metersPerDegreeLng;
-    busLat += (metersToMove * Math.cos(rad)) / metersPerDegreeLat;
-  }
+      const rad = (vehicleHeading * Math.PI) / 180;
+      busLng += (metersToMove * Math.sin(rad)) / metersPerDegreeLng;
+      busLat += (metersToMove * Math.cos(rad)) / metersPerDegreeLat;
+    }
 
-  if (currentGameMode === 'line' && !isLineFinished) {
-    updateRouteArrowIndicator();
+    renderLng = busLng;
+    renderLat = busLat;
+    busWorldHeading = vehicleHeading;
   }
 
   const distStep = getMetersBetween(prev, [busLng, busLat]) / 1000;
@@ -3077,14 +3158,15 @@ function gameLoop(now) {
   document.getElementById('speedValue').textContent = speedDisplay;
   document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
 
-  currentCameraBearing = lerpHeading(currentCameraBearing, vehicleHeading, 10.0 * deltaTime);
+  const rawTargetBearing = currentGameMode === 'line' ? smoothHeading : vehicleHeading;
+  currentCameraBearing = lerpHeading(currentCameraBearing, rawTargetBearing, 10.0 * deltaTime);
 
   updateSameDirTraffic(deltaTime, now);
 
-  const currentCoords = [busLng, busLat];
+  const currentCoords = [renderLng, renderLat];
   if (busMarker) {
     busMarker.setLngLat(currentCoords);
-    busMarker.setRotation(vehicleHeading);
+    busMarker.setRotation(busWorldHeading);
   }
 
   map.jumpTo({
@@ -3117,6 +3199,7 @@ window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'KeyW'].includes(e.code)) {
     if (!keysPressed.Up) {
       handleAccelerate();
+      if (currentGameMode === 'free') freeCruiseEngaged = true;
     }
     keysPressed.Up = true;
     document.getElementById('btnDpadUp')?.classList.add('pressed');
