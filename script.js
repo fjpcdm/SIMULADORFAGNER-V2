@@ -1627,9 +1627,8 @@ let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
 const MAX_REVERSE_SPEED_KMH = -25;
 
-let playerYieldTimer = 0;
-
 let vehicleHeading = 0;
+let laneLateralOffsetMeters = 0.85;
 let freeSteerRate = 0;
 let freeTapImpulseRate = 0;
 let distanceCoveredKm = 0;
@@ -1642,6 +1641,7 @@ let smoothHeading = 0;
 let currentCameraBearing = 0;
 
 const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
+const MAX_LINE_LATERAL_OFFSET_METERS = 4.2;
 let isLineFinished = false;
 let isTripActive = false;
 
@@ -1675,6 +1675,13 @@ let currentZoomLevel = ZOOM_FAR_LEVEL;
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
 
 function triggerFreeTapSteer(dir) {
+  if (currentGameMode === 'line') {
+    laneLateralOffsetMeters = Math.max(
+      -MAX_LINE_LATERAL_OFFSET_METERS,
+      Math.min(MAX_LINE_LATERAL_OFFSET_METERS, laneLateralOffsetMeters + dir * 0.65)
+    );
+    return;
+  }
   freeTapImpulseRate = Math.max(-45, Math.min(45, freeTapImpulseRate + dir * 24));
   freeSteerRate = freeTapImpulseRate * 0.7;
 }
@@ -1704,15 +1711,64 @@ function applyRightLaneOffset(lng, lat, headingDeg, lateralMeters) {
   const perpHeading = (headingDeg + 90) % 360;
   const perpRad = (perpHeading * Math.PI) / 180;
   const metersPerDegreeLat = 111320;
-  const metersPerDegreeLng = 111320 * Math.cos(lat * (Math.PI / 180));
+  const cosLat = Math.max(0.1, Math.cos(lat * (Math.PI / 180)));
+  const metersPerDegreeLng = 111320 * cosLat;
   return [
     lng + (lateralMeters * Math.sin(perpRad)) / metersPerDegreeLng,
     lat + (lateralMeters * Math.cos(perpRad)) / metersPerDegreeLat
   ];
 }
 
+function samplePathAtProgress(pathCoords, segIndex, segProgress) {
+  if (!Array.isArray(pathCoords) || pathCoords.length === 0) {
+    return { coord: [0, 0], heading: 0 };
+  }
+  if (pathCoords.length === 1) {
+    return { coord: [...pathCoords[0]], heading: 0 };
+  }
+  const safeIdx = Math.max(0, Math.min(pathCoords.length - 2, segIndex));
+  const p1 = pathCoords[safeIdx];
+  const p2 = pathCoords[safeIdx + 1];
+  const segLen = Math.max(0.1, getMetersBetween(p1, p2));
+  const ratio = Math.max(0, Math.min(1, segProgress / segLen));
+  return {
+    coord: [
+      p1[0] + (p2[0] - p1[0]) * ratio,
+      p1[1] + (p2[1] - p1[1]) * ratio
+    ],
+    heading: calculateBearing(p1, p2)
+  };
+}
+
 function advanceAlongActivePath(stateObj, distanceMeters) {
   let remDist = distanceMeters;
+
+  if (remDist < 0) {
+    let backDist = Math.abs(remDist);
+    while (backDist > 0 && (stateObj.segIndex > 0 || stateObj.segProgress > 0)) {
+      if (stateObj.segProgress >= backDist) {
+        stateObj.segProgress -= backDist;
+        backDist = 0;
+      } else {
+        backDist -= stateObj.segProgress;
+        if (stateObj.segIndex > 0) {
+          stateObj.segIndex--;
+          stateObj.segLength = Math.max(0.1, getMetersBetween(activePath[stateObj.segIndex], activePath[stateObj.segIndex + 1]));
+          stateObj.segProgress = stateObj.segLength;
+        } else {
+          stateObj.segProgress = 0;
+          backDist = 0;
+        }
+      }
+    }
+    const sampled = samplePathAtProgress(activePath, stateObj.segIndex, stateObj.segProgress);
+    stateObj.lng = sampled.coord[0];
+    stateObj.lat = sampled.coord[1];
+    stateObj.heading = sampled.heading;
+    stateObj.finished = false;
+    return;
+  }
+
   while (remDist > 0 && stateObj.segIndex < activePath.length - 1) {
     const p1 = activePath[stateObj.segIndex];
     const p2 = activePath[stateObj.segIndex + 1];
@@ -1743,8 +1799,12 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
       stateObj.segIndex++;
       stateObj.segProgress = 0;
       if (stateObj.segIndex >= activePath.length - 1) {
+        stateObj.segIndex = activePath.length - 2;
+        stateObj.segLength = Math.max(0.1, getMetersBetween(activePath[stateObj.segIndex], activePath[stateObj.segIndex + 1]));
+        stateObj.segProgress = stateObj.segLength;
         stateObj.lng = activePath[activePath.length - 1][0];
         stateObj.lat = activePath[activePath.length - 1][1];
+        stateObj.heading = calculateBearing(activePath[stateObj.segIndex], activePath[activePath.length - 1]);
         stateObj.finished = true;
         break;
       } else {
@@ -1827,7 +1887,8 @@ function updateRoadArrowsOnTrack() {
   let placed = 0;
   const maxIdx = activePath.length - 1;
   let scanIdx = Math.max(0, currentSegIndex);
-  let lastPlacedCoord = [busLng, busLat];
+  const currentPos = [busLng, busLat];
+  let lastPlacedCoord = currentPos;
 
   while (scanIdx < maxIdx && placed < ROAD_ARROW_MAX_COUNT) {
     const p1 = activePath[scanIdx];
@@ -1836,16 +1897,18 @@ function updateRoadArrowsOnTrack() {
     const turnAngle = getStreetTurnAngleAt(scanIdx);
     const isStreetTurn = Math.abs(turnAngle) >= 18;
 
-    const candidateCoord = isStreetTurn
-      ? applyRightLaneOffset(p1[0], p1[1], segBear, BASE_RIGHT_LANE_OFFSET_METERS)
-      : applyRightLaneOffset(
-          (p1[0] + p2[0]) * 0.5,
-          (p1[1] + p2[1]) * 0.5,
-          segBear,
-          BASE_RIGHT_LANE_OFFSET_METERS
-        );
+    const baseCoord = isStreetTurn
+      ? p1
+      : [(p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5];
 
-    const distFromBus = getMetersBetween([busLng, busLat], candidateCoord);
+    const candidateCoord = applyRightLaneOffset(
+      baseCoord[0],
+      baseCoord[1],
+      segBear,
+      BASE_RIGHT_LANE_OFFSET_METERS
+    );
+
+    const distFromBus = getMetersBetween(currentPos, candidateCoord);
     const distFromLast = getMetersBetween(lastPlacedCoord, candidateCoord);
 
     if (distFromBus >= 10 && (isStreetTurn || distFromLast >= ROAD_ARROW_STEP_METERS)) {
@@ -1865,53 +1928,6 @@ function updateRoadArrowsOnTrack() {
 
   for (let j = placed; j < roadArrowsPool.length; j++) {
     roadArrowsPool[j].el.style.display = 'none';
-  }
-}
-
-function syncRouteProgressFromBusPosition() {
-  if (!Array.isArray(activePath) || activePath.length < 2) return;
-
-  const startSearch = Math.max(0, currentSegIndex - 10);
-  const endSearch = Math.min(activePath.length - 2, currentSegIndex + 35);
-
-  let bestSeg = currentSegIndex;
-  let bestDist = Infinity;
-  let bestProjT = 0;
-  let bestHeading = targetHeading;
-
-  for (let i = startSearch; i <= endSearch; i++) {
-    const a = activePath[i];
-    const b = activePath[i + 1];
-    const segLen = getMetersBetween(a, b);
-    if (segLen < 0.2) continue;
-
-    const dToA = getMetersBetween([busLng, busLat], a);
-    const dToB = getMetersBetween([busLng, busLat], b);
-    const dMid = getMetersBetween([busLng, busLat], [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5]);
-    const minSegDist = Math.min(dToA, dToB, dMid);
-
-    if (minSegDist < bestDist) {
-      bestDist = minSegDist;
-      bestSeg = i;
-      bestHeading = calculateBearing(a, b);
-      const totalAB = dToA + dToB;
-      bestProjT = totalAB > 0.1 ? Math.max(0, Math.min(1, dToA / totalAB)) : 0;
-    }
-  }
-
-  if (bestDist < 120) {
-    currentSegIndex = bestSeg;
-    currentSegLength = getMetersBetween(activePath[bestSeg], activePath[bestSeg + 1]);
-    segProgressMeters = bestProjT * currentSegLength;
-    targetHeading = bestHeading;
-  }
-
-  const endCoord = activePath[activePath.length - 1];
-  const distToGoal = getMetersBetween([busLng, busLat], endCoord);
-  if (currentSegIndex >= activePath.length - 3 && distToGoal <= 28 && isTripActive && !isLineFinished) {
-    isLineFinished = true;
-    updateRoadArrowsOnTrack();
-    mostrarRelatorioFinal();
   }
 }
 
@@ -2111,13 +2127,13 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   document.getElementById('lineBadgeDisplay').textContent = `${lineData.nome} • Carro ${playerBusPrefix}`;
   currentSegIndex = 0;
   segProgressMeters = 0;
-  currentSegLength = getMetersBetween(activePath[0], activePath[1]);
+  currentSegLength = Math.max(0.1, getMetersBetween(activePath[0], activePath[1]));
+  laneLateralOffsetMeters = BASE_RIGHT_LANE_OFFSET_METERS;
   isLineFinished = false;
   isTripActive = false;
   isAutopilotMoving = false;
   freeCruiseEngaged = false;
   holdBoostActive = false;
-  playerYieldTimer = 0;
   currentSpeedKmh = 0;
   distanceCoveredKm = 0;
   freeSteerRate = 0;
@@ -2132,7 +2148,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
     activePath[0][0],
     activePath[0][1],
     targetHeading,
-    BASE_RIGHT_LANE_OFFSET_METERS
+    laneLateralOffsetMeters
   );
 
   updateTripStatus();
@@ -2169,7 +2185,6 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   isAutopilotMoving = false;
   holdBoostActive = false;
   isLineFinished = false;
-  playerYieldTimer = 0;
   distanceCoveredKm = 0;
   cruiseSpeedKmh = CRUISE_TARGET_KMH;
   boostSpeedKmh = FREE_MAX_SPEED_KMH;
@@ -2267,8 +2282,8 @@ function exitGame() {
   isAutopilotMoving = false;
   holdBoostActive = false;
   isTripActive = false;
-  playerYieldTimer = 0;
   vehicleHeading = 0;
+  laneLateralOffsetMeters = BASE_RIGHT_LANE_OFFSET_METERS;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
   distanceCoveredKm = 0;
@@ -3070,55 +3085,102 @@ function gameLoop(now) {
   freeTapImpulseRate *= Math.pow(0.015, deltaTime);
   if (Math.abs(freeTapImpulseRate) < 0.8) freeTapImpulseRate = 0;
 
-  let routePullRate = 0;
-  let desiredRouteHeading = vehicleHeading;
-
   if (currentGameMode === 'line' && Array.isArray(activePath) && activePath.length >= 2 && !isLineFinished) {
-    let lookIdx = Math.min(activePath.length - 1, currentSegIndex + 1);
-    while (lookIdx < activePath.length - 1 && getMetersBetween([busLng, busLat], activePath[lookIdx]) < 14) {
-      lookIdx++;
-    }
-    const routePoint = activePath[lookIdx];
-    const distToRoute = getMetersBetween([busLng, busLat], routePoint);
-    desiredRouteHeading = calculateBearing([busLng, busLat], routePoint);
+    if (absSpeed > 0.05 && isTripActive) {
+      if (steerHold !== 0) {
+        const reverseDir = currentSpeedKmh < -0.5 ? -1 : 1;
+        laneLateralOffsetMeters = Math.max(
+          -MAX_LINE_LATERAL_OFFSET_METERS,
+          Math.min(
+            MAX_LINE_LATERAL_OFFSET_METERS,
+            laneLateralOffsetMeters + steerHold * reverseDir * 2.8 * deltaTime
+          )
+        );
+      } else {
+        laneLateralOffsetMeters += (BASE_RIGHT_LANE_OFFSET_METERS - laneLateralOffsetMeters) * Math.min(1, 3.2 * deltaTime);
+      }
 
-    let angleDiff = (desiredRouteHeading - vehicleHeading + 360) % 360;
-    if (angleDiff > 180) angleDiff -= 360;
+      const speedMps = (currentSpeedKmh / 3.6) * speedMultiplier;
+      const routeState = {
+        lng: busLng,
+        lat: busLat,
+        segIndex: currentSegIndex,
+        segProgress: segProgressMeters,
+        segLength: currentSegLength,
+        heading: targetHeading,
+        finished: false
+      };
 
-    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0) {
-      const pullStrength = distToRoute > 12 ? 3.2 : 2.1;
-      routePullRate = Math.max(-75, Math.min(75, angleDiff * pullStrength));
+      advanceAlongActivePath(routeState, speedMps * deltaTime);
+      currentSegIndex = routeState.segIndex;
+      segProgressMeters = routeState.segProgress;
+      currentSegLength = routeState.segLength;
+      targetHeading = routeState.heading;
+
+      const lookAheadState = {
+        lng: routeState.lng,
+        lat: routeState.lat,
+        segIndex: currentSegIndex,
+        segProgress: segProgressMeters,
+        segLength: currentSegLength,
+        heading: targetHeading,
+        finished: false
+      };
+      advanceAlongActivePath(lookAheadState, 12);
+
+      const desiredHeading = calculateBearing(
+        [routeState.lng, routeState.lat],
+        [lookAheadState.lng, lookAheadState.lat]
+      );
+      vehicleHeading = lerpHeading(vehicleHeading, desiredHeading, Math.min(1, 10.0 * deltaTime));
+
+      const manualYawOffset = steerHold * 7.5;
+      const renderedHeading = (vehicleHeading + manualYawOffset + 360) % 360;
+      const lanePos = applyRightLaneOffset(
+        routeState.lng,
+        routeState.lat,
+        vehicleHeading,
+        laneLateralOffsetMeters
+      );
+
+      busLng = lanePos[0];
+      busLat = lanePos[1];
+      smoothHeading = lerpHeading(smoothHeading, renderedHeading, Math.min(1, 14.0 * deltaTime));
+
+      if (routeState.finished) {
+        isLineFinished = true;
+        updateRoadArrowsOnTrack();
+        mostrarRelatorioFinal();
+      } else {
+        updateRoadArrowsOnTrack();
+      }
     } else {
-      routePullRate = Math.max(-25, Math.min(25, angleDiff * 0.65));
+      updateRoadArrowsOnTrack();
     }
-  }
+  } else {
+    const rawTargetRate = steerHold * 56 + freeTapImpulseRate;
+    const steerResponsiveness = steerHold !== 0 ? 16.0 : 20.0;
+    freeSteerRate += (rawTargetRate - freeSteerRate) * Math.min(1, steerResponsiveness * deltaTime);
+    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 0.6) {
+      freeSteerRate = 0;
+    }
 
-  const manualSteerRate = steerHold * 56 + freeTapImpulseRate;
-  const rawTargetRate = manualSteerRate + routePullRate;
-  const steerResponsiveness = (steerHold !== 0 || Math.abs(routePullRate) > 1) ? 16.0 : 20.0;
-  freeSteerRate += (rawTargetRate - freeSteerRate) * Math.min(1, steerResponsiveness * deltaTime);
-  if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(routePullRate) < 0.5 && Math.abs(freeSteerRate) < 0.6) {
-    freeSteerRate = 0;
-  }
+    if (absSpeed > 0.05 && (currentGameMode === 'free' || (isTripActive && !isLineFinished))) {
+      const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
+      vehicleHeading = (vehicleHeading + freeSteerRate * reverseDirFactor * deltaTime + 360) % 360;
 
-  if (absSpeed > 0.05 && (currentGameMode === 'free' || (isTripActive && !isLineFinished))) {
-    const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
-    vehicleHeading = (vehicleHeading + freeSteerRate * reverseDirFactor * deltaTime + 360) % 360;
+      const speedMps = (currentSpeedKmh / 3.6) * speedMultiplier;
+      const metersToMove = speedMps * deltaTime;
+      const metersPerDegreeLat = 111320;
+      const cosLat = Math.max(0.1, Math.cos(busLat * (Math.PI / 180)));
+      const metersPerDegreeLng = 111320 * cosLat;
 
-    const speedMps = (currentSpeedKmh / 3.6) * speedMultiplier;
-    const metersToMove = speedMps * deltaTime;
-    const metersPerDegreeLat = 111320;
-    const cosLat = Math.max(0.1, Math.cos(busLat * (Math.PI / 180)));
-    const metersPerDegreeLng = 111320 * cosLat;
+      const rad = (vehicleHeading * Math.PI) / 180;
+      busLng += (metersToMove * Math.sin(rad)) / metersPerDegreeLng;
+      busLat += (metersToMove * Math.cos(rad)) / metersPerDegreeLat;
+    }
 
-    const rad = (vehicleHeading * Math.PI) / 180;
-    busLng += (metersToMove * Math.sin(rad)) / metersPerDegreeLng;
-    busLat += (metersToMove * Math.cos(rad)) / metersPerDegreeLat;
-  }
-
-  if (currentGameMode === 'line' && !isLineFinished) {
-    syncRouteProgressFromBusPosition();
-    updateRoadArrowsOnTrack();
+    smoothHeading = lerpHeading(smoothHeading, vehicleHeading, 14.0 * deltaTime);
   }
 
   const distStep = getMetersBetween(prev, [busLng, busLat]) / 1000;
@@ -3138,15 +3200,14 @@ function gameLoop(now) {
   document.getElementById('speedValue').textContent = speedDisplay;
   document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
 
-  smoothHeading = lerpHeading(smoothHeading, vehicleHeading, 14.0 * deltaTime);
-  currentCameraBearing = lerpHeading(currentCameraBearing, vehicleHeading, 10.0 * deltaTime);
+  currentCameraBearing = lerpHeading(currentCameraBearing, smoothHeading, 10.0 * deltaTime);
 
   updateSameDirTraffic(deltaTime, now);
 
   const currentCoords = [busLng, busLat];
   if (busMarker) {
     busMarker.setLngLat(currentCoords);
-    busMarker.setRotation(vehicleHeading);
+    busMarker.setRotation(smoothHeading);
   }
 
   map.jumpTo({
