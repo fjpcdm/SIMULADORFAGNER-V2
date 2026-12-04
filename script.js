@@ -3,7 +3,7 @@
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM)
 // ============================================================
 
-const STORAGE_KEY_STATE = 'simulador_bus_estado_v21';
+const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
 
 const cssStyles = `
   * {
@@ -923,7 +923,7 @@ const cssStyles = `
     width: 100%;
     height: 100%;
     border-radius: 50%;
-    transition: transform 0.06s ease-out;
+    transition: transform 0.05s linear;
     filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.85));
     pointer-events: none;
   }
@@ -1867,7 +1867,7 @@ const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
 let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
 let busVisualYawOffset = 0;
-const MAX_LINE_LATERAL_ADJUST_METERS = 1.1;
+const MAX_LINE_LATERAL_ADJUST_METERS = 5.5;
 
 let isLineFinished = false;
 let isTripActive = false;
@@ -1903,8 +1903,8 @@ const keysPressed = { Up: false, Down: false, Left: false, Right: false };
 
 function triggerFreeTapSteer(dir) {
   if (currentGameMode !== 'free') return;
-  freeTapImpulseRate = Math.max(-45, Math.min(45, freeTapImpulseRate + dir * 24));
-  freeSteerRate = freeTapImpulseRate * 0.7;
+  freeTapImpulseRate = Math.max(-52, Math.min(52, freeTapImpulseRate + dir * 28));
+  freeSteerRate = freeTapImpulseRate * 0.85;
 }
 
 function calculateBearing(startCoord, endCoord) {
@@ -3554,8 +3554,8 @@ function gameLoop(now) {
         mostrarRelatorioFinal();
       }
 
-      const speedFactor = Math.min(1, Math.max(0.15, currentSpeedKmh / 35));
-      const maxLateralSpeed = 1.4 * speedFactor;
+      const speedFactor = Math.min(1, Math.max(0.35, currentSpeedKmh / 32));
+      const maxLateralSpeed = 3.8 * speedFactor;
       let targetLateralVel = 0;
 
       if (keysPressed.Left) {
@@ -3564,24 +3564,25 @@ function gameLoop(now) {
         targetLateralVel = maxLateralSpeed;
       }
 
-      lineLateralVelocity += (targetLateralVel - lineLateralVelocity) * Math.min(1, 9.0 * deltaTime);
+      lineLateralVelocity += (targetLateralVel - lineLateralVelocity) * Math.min(1, 24.0 * deltaTime);
       lineLateralCorrectionMeters = Math.max(
         -MAX_LINE_LATERAL_ADJUST_METERS,
         Math.min(MAX_LINE_LATERAL_ADJUST_METERS, lineLateralCorrectionMeters + lineLateralVelocity * deltaTime)
       );
 
       if (!keysPressed.Left && !keysPressed.Right) {
-        lineLateralCorrectionMeters += (0 - lineLateralCorrectionMeters) * Math.min(1, 6.5 * deltaTime);
+        lineLateralVelocity *= Math.pow(0.002, deltaTime);
+        lineLateralCorrectionMeters += (0 - lineLateralCorrectionMeters) * Math.min(1, 3.2 * deltaTime);
       }
 
-      const targetYawOffset = (lineLateralVelocity / Math.max(0.5, maxLateralSpeed)) * 7;
-      busVisualYawOffset += (targetYawOffset - busVisualYawOffset) * Math.min(1, 10.0 * deltaTime);
+      const targetYawOffset = (lineLateralVelocity / Math.max(0.5, maxLateralSpeed)) * 12;
+      busVisualYawOffset += (targetYawOffset - busVisualYawOffset) * Math.min(1, 18.0 * deltaTime);
     } else {
       lineLateralVelocity = 0;
-      busVisualYawOffset += (0 - busVisualYawOffset) * Math.min(1, 9.0 * deltaTime);
+      busVisualYawOffset += (0 - busVisualYawOffset) * Math.min(1, 14.0 * deltaTime);
     }
 
-    smoothHeading = lerpHeading(smoothHeading, targetHeading, 14.0 * deltaTime);
+    smoothHeading = lerpHeading(smoothHeading, targetHeading, 15.0 * deltaTime);
 
     const totalRightOffset = BASE_RIGHT_LANE_OFFSET_METERS + lineLateralCorrectionMeters;
     const lanePos = applyRightLaneOffset(busLng, busLat, smoothHeading, totalRightOffset);
@@ -3622,18 +3623,18 @@ function gameLoop(now) {
     const absSpeed = Math.abs(currentSpeedKmh);
     const steerHold = (keysPressed.Right ? 1 : 0) - (keysPressed.Left ? 1 : 0);
 
-    freeTapImpulseRate *= Math.pow(0.015, deltaTime);
-    if (Math.abs(freeTapImpulseRate) < 0.8) freeTapImpulseRate = 0;
+    freeTapImpulseRate *= Math.pow(0.0005, deltaTime);
+    if (Math.abs(freeTapImpulseRate) < 1.2) freeTapImpulseRate = 0;
 
-    const rawTargetRate = steerHold * 48 + freeTapImpulseRate;
-    const steerResponsiveness = steerHold !== 0 ? 15.0 : 20.0;
+    const rawTargetRate = steerHold * 62 + freeTapImpulseRate;
+    const steerResponsiveness = steerHold !== 0 ? 28.0 : 38.0;
     freeSteerRate += (rawTargetRate - freeSteerRate) * Math.min(1, steerResponsiveness * deltaTime);
-    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 0.6) {
+    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 1.2) {
       freeSteerRate = 0;
     }
 
-    const targetWheelDeg = Math.max(-95, Math.min(95, freeSteerRate * 1.2));
-    wheelAngleDeg += (targetWheelDeg - wheelAngleDeg) * Math.min(1, 18.0 * deltaTime);
+    const targetWheelDeg = Math.max(-95, Math.min(95, freeSteerRate * 1.35));
+    wheelAngleDeg += (targetWheelDeg - wheelAngleDeg) * Math.min(1, 28.0 * deltaTime);
     const wheelImg = document.getElementById('freeSteeringWheelImg');
     if (wheelImg) {
       wheelImg.style.transform = `rotate(${wheelAngleDeg.toFixed(1)}deg)`;
