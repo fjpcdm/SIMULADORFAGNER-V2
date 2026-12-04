@@ -1,9 +1,9 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - TRAJETO COM SETAS, RAIO, AUXILIARES E CONTRA-MÃO
+// MOTOR DE SIMULAÇÃO - GPS DE CURVAS, AUXILIARES (3KM / 12KM) E ULTRAPASSAGEM
 // ============================================================
 
-const STORAGE_KEY_STATE = 'simulador_bus_estado_v16';
+const STORAGE_KEY_STATE = 'simulador_bus_estado_v17';
 
 const cssStyles = `
   * {
@@ -314,6 +314,65 @@ const cssStyles = `
     color: #e0e7ff;
   }
 
+  .gps-turn-banner {
+    position: fixed !important;
+    top: 112px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 9999995 !important;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    background: rgba(15, 23, 42, 0.95);
+    border: 2px solid #fbbf24;
+    color: #ffffff;
+    padding: 7px 14px;
+    border-radius: 16px;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    max-width: 92vw;
+    white-space: nowrap;
+  }
+
+  .gps-turn-banner.urgent {
+    border-color: #10b981;
+    background: rgba(6, 78, 59, 0.95);
+  }
+
+  .gps-turn-icon {
+    font-size: 1.25rem;
+    line-height: 1;
+    color: #fbbf24;
+    font-weight: 900;
+  }
+
+  .gps-turn-banner.urgent .gps-turn-icon {
+    color: #34d399;
+  }
+
+  .gps-turn-text-group {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+  }
+
+  .gps-turn-action {
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: #fef08a;
+  }
+
+  .gps-turn-banner.urgent .gps-turn-action {
+    color: #a7f3d0;
+  }
+
+  .gps-turn-dist {
+    font-size: 0.7rem;
+    font-family: monospace;
+    color: #38bdf8;
+    font-weight: 700;
+  }
+
   .hud {
     position: absolute !important;
     top: 64px !important;
@@ -531,9 +590,9 @@ const cssStyles = `
   }
 
   .road-arrow-marker.turn-arrow .road-arrow-circle {
-    background: rgba(15, 23, 42, 0.88);
+    background: rgba(15, 23, 42, 0.92);
     border-color: #fbbf24;
-    box-shadow: 0 0 10px rgba(251, 191, 36, 0.65);
+    box-shadow: 0 0 12px rgba(251, 191, 36, 0.85);
   }
 
   .road-arrow-marker.turn-arrow .road-arrow-path {
@@ -779,6 +838,24 @@ const cssStyles = `
       font-size: 0.62rem;
     }
 
+    .gps-turn-banner {
+      top: 52px !important;
+      padding: 5px 11px;
+      gap: 7px;
+    }
+
+    .gps-turn-icon {
+      font-size: 1.05rem;
+    }
+
+    .gps-turn-action {
+      font-size: 0.74rem;
+    }
+
+    .gps-turn-dist {
+      font-size: 0.64rem;
+    }
+
     .speedometer-container {
       display: none !important;
     }
@@ -831,7 +908,7 @@ const cssStyles = `
 
   .alert-toast {
     position: fixed;
-    top: 114px;
+    top: 158px;
     left: 50%;
     transform: translateX(-50%);
     background: #3b82f6;
@@ -897,72 +974,6 @@ const cssStyles = `
     color: #38bdf8;
     font-family: monospace;
     font-size: 0.78rem;
-  }
-
-  .report-modal-overlay {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: 100vh;
-    background: rgba(15, 23, 42, 0.92);
-    z-index: 99999999;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 16px;
-  }
-
-  .report-card {
-    background: #1e293b;
-    border: 2px solid #10b981;
-    border-radius: 20px;
-    padding: 24px;
-    width: 100%;
-    max-width: 420px;
-    color: #ffffff;
-    box-shadow: 0 25px 50px rgba(0, 0, 0, 0.9);
-    text-align: center;
-  }
-
-  .report-card h2 {
-    color: #10b981;
-    font-size: 1.5rem;
-    margin-bottom: 12px;
-  }
-
-  .report-stats {
-    background: #0f172a;
-    border: 1px solid #334155;
-    border-radius: 12px;
-    padding: 14px;
-    margin: 16px 0;
-    text-align: left;
-    font-size: 0.95rem;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    color: #cbd5e1;
-  }
-
-  .report-stats strong {
-    color: #38bdf8;
-    float: right;
-    font-family: monospace;
-    font-size: 1.05rem;
-  }
-
-  .btn-close-report {
-    width: 100%;
-    padding: 14px;
-    background: #10b981;
-    border: none;
-    border-radius: 10px;
-    color: #ffffff;
-    font-weight: bold;
-    font-size: 1.05rem;
-    cursor: pointer;
-    margin-top: 10px;
   }
 
   .maplibregl-marker {
@@ -1040,6 +1051,18 @@ nightTintOverlay.className = 'night-tint-overlay';
 nightTintOverlay.id = 'nightTintOverlay';
 document.body.appendChild(nightTintOverlay);
 
+const gpsTurnBanner = document.createElement('div');
+gpsTurnBanner.className = 'gps-turn-banner';
+gpsTurnBanner.id = 'gpsTurnBanner';
+gpsTurnBanner.innerHTML = `
+  <span class="gps-turn-icon" id="gpsTurnIcon">↱</span>
+  <div class="gps-turn-text-group">
+    <span class="gps-turn-action" id="gpsTurnAction">Siga em frente</span>
+    <span class="gps-turn-dist" id="gpsTurnDist">-- m</span>
+  </div>
+`;
+document.body.appendChild(gpsTurnBanner);
+
 const alertToast = document.createElement('div');
 alertToast.className = 'alert-toast';
 document.body.appendChild(alertToast);
@@ -1053,7 +1076,7 @@ function showAlert(message, isRadiusWarning = false) {
   toastTimeoutId = setTimeout(() => {
     alertToast.style.display = 'none';
     alertToast.classList.remove('warning-radius');
-  }, 2600);
+  }, 2800);
 }
 
 const COLOR_PRESETS = {
@@ -1236,7 +1259,7 @@ setupModal.innerHTML = `
     <div class="form-group">
       <label>Tipo de Linha de Operação:</label>
       <select id="selectCategoryType">
-        <option value="urbano">Linhas Urbanas / Metropolitanas</option>
+        <option value="urbano">Linhas Municipais / Metropolitanas</option>
         <option value="rodoviario">Linhas Rodoviárias</option>
       </select>
     </div>
@@ -1667,10 +1690,15 @@ function calculateBearing(startCoord, endCoord) {
   return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 }
 
+function normalizeSignedAngle(deg) {
+  let a = (deg + 360) % 360;
+  if (a > 180) a -= 360;
+  return a;
+}
+
 function lerpHeading(current, target, factor) {
   const clampedFactor = Math.min(1, Math.max(0, factor));
-  let diff = (target - current + 360) % 360;
-  if (diff > 180) diff -= 360;
+  let diff = normalizeSignedAngle(target - current);
   return (current + diff * clampedFactor + 360) % 360;
 }
 
@@ -1835,7 +1863,7 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
 }
 
 // ============================================================
-// SETAS DO TRAJETO E SINALIZAÇÃO DE RAIO
+// GPS DE CURVAS (ESQUERDA / DIREITA), SETAS DO TRAJETO E RAIO
 // ============================================================
 
 const ROAD_ARROW_MAX_COUNT = 12;
@@ -1877,6 +1905,108 @@ function clearRoadArrows() {
     }
   }
   roadArrowsPool.length = 0;
+  if (gpsTurnBanner) {
+    gpsTurnBanner.style.display = 'none';
+  }
+}
+
+function detectUpcomingTurn(startSegIdx) {
+  if (!Array.isArray(activePath) || activePath.length < 3) return null;
+
+  const maxIdx = activePath.length - 2;
+  const startIdx = Math.max(0, startSegIdx);
+  let accumulatedMeters = 0;
+
+  for (let i = startIdx; i < maxIdx; i++) {
+    const pA = activePath[i];
+    const pB = activePath[i + 1];
+    const pC = activePath[i + 2];
+
+    const segLen = getMetersBetween(pA, pB);
+    const nextSegLen = getMetersBetween(pB, pC);
+    if (segLen < 2 || nextSegLen < 2) {
+      accumulatedMeters += segLen;
+      continue;
+    }
+
+    const distFromBusToCorner = (i === startIdx)
+      ? Math.max(0, getMetersBetween([busLng, busLat], pB))
+      : accumulatedMeters + segLen;
+
+    if (distFromBusToCorner > 220) break;
+
+    const b1 = calculateBearing(pA, pB);
+    const b2 = calculateBearing(pB, pC);
+    const turnDelta = normalizeSignedAngle(b2 - b1);
+
+    if (Math.abs(turnDelta) >= 22) {
+      const isRight = turnDelta > 0;
+      const isSharp = Math.abs(turnDelta) >= 75;
+      let actionLabel = isRight ? 'Vire à direita' : 'Vire à esquerda';
+      let iconSymbol = isRight ? '↱' : '↰';
+
+      if (isSharp) {
+        actionLabel = isRight ? 'Dobre à direita' : 'Dobre à esquerda';
+        iconSymbol = isRight ? '⤵' : '⤶';
+      }
+
+      return {
+        coord: pB,
+        distanceMeters: distFromBusToCorner,
+        turnDelta,
+        actionLabel,
+        iconSymbol,
+        isRight
+      };
+    }
+
+    accumulatedMeters += segLen;
+  }
+
+  return null;
+}
+
+function updateGpsTurnGuidance(upcomingTurn, outOfRadius) {
+  if (!gpsTurnBanner) return;
+
+  if (currentGameMode !== 'line' || isLineFinished || !Array.isArray(activePath) || activePath.length < 2) {
+    gpsTurnBanner.style.display = 'none';
+    return;
+  }
+
+  const iconEl = document.getElementById('gpsTurnIcon');
+  const actionEl = document.getElementById('gpsTurnAction');
+  const distEl = document.getElementById('gpsTurnDist');
+
+  if (outOfRadius) {
+    gpsTurnBanner.style.display = 'flex';
+    gpsTurnBanner.classList.remove('urgent');
+    if (iconEl) iconEl.textContent = '🧭';
+    if (actionEl) actionEl.textContent = 'Retorne para o trajeto';
+    if (distEl) distEl.textContent = `Limite ${ROUTE_CORRIDOR_RADIUS_METERS} m`;
+    return;
+  }
+
+  if (!upcomingTurn) {
+    gpsTurnBanner.style.display = 'flex';
+    gpsTurnBanner.classList.remove('urgent');
+    if (iconEl) iconEl.textContent = '⬆';
+    if (actionEl) actionEl.textContent = 'Siga em frente na rota';
+    if (distEl) distEl.textContent = 'Via principal';
+    return;
+  }
+
+  const isImminent = upcomingTurn.distanceMeters <= 45;
+  gpsTurnBanner.style.display = 'flex';
+  gpsTurnBanner.classList.toggle('urgent', isImminent);
+
+  if (iconEl) iconEl.textContent = upcomingTurn.iconSymbol;
+  if (actionEl) actionEl.textContent = upcomingTurn.actionLabel;
+  if (distEl) {
+    distEl.textContent = upcomingTurn.distanceMeters < 10
+      ? 'Agora'
+      : `em ${Math.round(upcomingTurn.distanceMeters)} m`;
+  }
 }
 
 function updateGuidanceArrowsAndRadius(closest, now = performance.now()) {
@@ -1884,6 +2014,7 @@ function updateGuidanceArrowsAndRadius(closest, now = performance.now()) {
     for (const item of roadArrowsPool) {
       item.el.style.display = 'none';
     }
+    if (gpsTurnBanner) gpsTurnBanner.style.display = 'none';
     isOutOfRouteRadius = false;
     sideMinimapBox.classList.remove('out-of-radius');
     return;
@@ -1908,17 +2039,20 @@ function updateGuidanceArrowsAndRadius(closest, now = performance.now()) {
   isOutOfRouteRadius = outOfRadius;
   sideMinimapBox.classList.toggle('out-of-radius', outOfRadius);
 
+  const upcomingTurn = detectUpcomingTurn(currentSegIndex);
+  updateGpsTurnGuidance(upcomingTurn, outOfRadius);
+
   const badgeEl = document.getElementById('minimapNextBadge');
   const infoEl = document.getElementById('minimapNextInfo');
   if (badgeEl) {
-    badgeEl.textContent = distToRouteMeters >= 1000
-      ? `${(distToRouteMeters / 1000).toFixed(2)} km`
-      : `${Math.round(distToRouteMeters)} m`;
+    badgeEl.textContent = upcomingTurn
+      ? (upcomingTurn.isRight ? `↱ Dir ${Math.round(upcomingTurn.distanceMeters)}m` : `↰ Esq ${Math.round(upcomingTurn.distanceMeters)}m`)
+      : (distToRouteMeters >= 1000 ? `${(distToRouteMeters / 1000).toFixed(2)} km` : `${Math.round(distToRouteMeters)} m`);
   }
   if (infoEl) {
     infoEl.textContent = outOfRadius
       ? `FORA DO RAIO (${ROUTE_CORRIDOR_RADIUS_METERS}m)`
-      : `Dentro do raio (${ROUTE_CORRIDOR_RADIUS_METERS}m)`;
+      : (upcomingTurn ? `${upcomingTurn.actionLabel}` : `Dentro do raio (${ROUTE_CORRIDOR_RADIUS_METERS}m)`);
   }
 
   let placed = 0;
@@ -1934,18 +2068,29 @@ function updateGuidanceArrowsAndRadius(closest, now = performance.now()) {
       ? calculateBearing(midCoord, closest.coord)
       : calculateBearing(p1, p2);
 
-    const distFromBus = getMetersBetween([busLng, busLat], midCoord);
-    const distFromLast = getMetersBetween(lastPlacedCoord, midCoord);
+    let isTurnPoint = false;
+    if (scanIdx + 1 < maxIdx) {
+      const bCurr = calculateBearing(p1, p2);
+      const bNext = calculateBearing(p2, activePath[scanIdx + 2]);
+      if (Math.abs(normalizeSignedAngle(bNext - bCurr)) >= 22) {
+        isTurnPoint = true;
+      }
+    }
 
-    if (distFromBus >= 8 && distFromLast >= 18) {
+    const targetCoord = isTurnPoint ? p2 : midCoord;
+    const distFromBus = getMetersBetween([busLng, busLat], targetCoord);
+    const distFromLast = getMetersBetween(lastPlacedCoord, targetCoord);
+
+    if (distFromBus >= 7 && (distFromLast >= 16 || isTurnPoint)) {
       const slot = roadArrowsPool[placed];
-      const fadeFactor = Math.max(0.35, 1 - placed / ROAD_ARROW_MAX_COUNT);
+      const fadeFactor = Math.max(0.4, 1 - placed / ROAD_ARROW_MAX_COUNT);
       slot.el.classList.toggle('off-radius-arrow', outOfRadius);
+      slot.el.classList.toggle('turn-arrow', !outOfRadius && isTurnPoint);
       slot.el.style.display = 'flex';
-      slot.el.style.opacity = fadeFactor.toFixed(2);
-      slot.marker.setLngLat(midCoord);
+      slot.el.style.opacity = isTurnPoint ? '1' : fadeFactor.toFixed(2);
+      slot.marker.setLngLat(targetCoord);
       slot.marker.setRotation(segBear);
-      lastPlacedCoord = midCoord;
+      lastPlacedCoord = targetCoord;
       placed++;
     }
     scanIdx++;
@@ -2170,7 +2315,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   const startCoord = [...activePath[0]];
   updateTripStatus();
   startSimulation(startCoord, startCoord, chosenTimeMode === 'night');
-  showAlert(`🚍 Auxiliares: ${isRodoviarioModel ? '12 km' : '2.5 km'} • Ultrapassagens e contra-mão ativos`);
+  showAlert(`🚍 Auxiliar: ${isRodoviarioModel ? '12 km' : '3 km'} a partir do início • GPS de curvas ativo`);
 });
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
@@ -2468,8 +2613,8 @@ function initMap(startCoords) {
 }
 
 // ============================================================
-// CARROS AUXILIARES: 2.5 KM (MUNICIPAL/METROPOLITANO) E 12 KM (RODOVIÁRIA)
-// ULTRAPASSAGENS + SENTIDO CONTRÁRIO NA OUTRA VIA
+// CARROS AUXILIARES: 3 KM (MUNICIPAL/METROPOLITANO) E 12 KM (RODOVIÁRIA)
+// SAÍDA DO PONTO INICIAL, AJUSTE PARA ROTAS CURTAS, ULTRAPASSAGENS E CONTRA-MÃO
 // ============================================================
 
 const SUPPORT_CAR_COLORS = [
@@ -2479,7 +2624,7 @@ const SUPPORT_CAR_COLORS = [
   { bodyColor: '#e2e8f0', stripeColor: '#334155' }
 ];
 
-const MUNICIPAL_METROPOLITAN_INTERVAL_KM = 2.5;
+const MUNICIPAL_METROPOLITAN_INTERVAL_KM = 3.0;
 const HIGHWAY_INTERVAL_KM = 12.0;
 
 const OPPOSITE_LANE_OFFSET_METERS = -2.6;
@@ -2493,6 +2638,9 @@ const auxTrafficState = {
   isHighway: false,
   spawnIntervalKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
   nextSpawnKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
+  shortRouteDispatchDelayMs: 22000,
+  elapsedActiveMs: 0,
+  nextTimeDispatchMs: 22000,
   spawnedSameDirCount: 0,
   spawnedOncomingCount: 0,
   lastToastMessage: '',
@@ -2510,10 +2658,25 @@ function computeRouteTotalMeters(pathCoords) {
 
 function configureAuxiliaryTraffic(pathCoords, isHighway = false, mainPrefix = '38185') {
   const intervalKm = isHighway ? HIGHWAY_INTERVAL_KM : MUNICIPAL_METROPOLITAN_INTERVAL_KM;
-  auxTrafficState.totalRouteMeters = computeRouteTotalMeters(pathCoords);
+  const totalMeters = computeRouteTotalMeters(pathCoords);
+  const totalKm = totalMeters / 1000;
+
+  // Para rotas curtas (menores que o intervalo de despacho), calcula um atraso proporcional
+  // baseado na extensão da rota e velocidade média para liberar o carro auxiliar do início
+  const isShortRoute = totalKm > 0 && totalKm < intervalKm;
+  const avgSpeedMps = (isHighway ? 88 : 68) / 3.6;
+  const computedDelaySec = isShortRoute
+    ? Math.max(16, Math.min(40, Math.round((totalMeters / avgSpeedMps) * 0.45)))
+    : intervalKm * 1000 / avgSpeedMps;
+  const delayMs = computedDelaySec * 1000;
+
+  auxTrafficState.totalRouteMeters = totalMeters;
   auxTrafficState.isHighway = Boolean(isHighway);
   auxTrafficState.spawnIntervalKm = intervalKm;
   auxTrafficState.nextSpawnKm = intervalKm;
+  auxTrafficState.shortRouteDispatchDelayMs = delayMs;
+  auxTrafficState.elapsedActiveMs = 0;
+  auxTrafficState.nextTimeDispatchMs = delayMs;
   auxTrafficState.spawnedSameDirCount = 0;
   auxTrafficState.spawnedOncomingCount = 0;
   auxTrafficState.lastToastMessage = '';
@@ -2535,6 +2698,7 @@ function clearAuxiliaryTraffic() {
   auxTrafficState.sameDirVehicles = [];
   auxTrafficState.oncomingVehicles = [];
   auxTrafficState.usedPrefixes = new Set([sanitizeBusPrefix(playerBusPrefix, '38185')]);
+  auxTrafficState.elapsedActiveMs = 0;
   auxTrafficState.spawnedSameDirCount = 0;
   auxTrafficState.spawnedOncomingCount = 0;
   auxTrafficState.lastToastMessage = '';
@@ -2592,6 +2756,7 @@ function advanceAlongReversedPath(stateObj, distanceMeters) {
   }
 }
 
+// Sempre sai do ponto inicial da rota (activePath[0]) para avançar e alcançar/ultrapassar o titular
 function spawnSameDirAuxiliaryCar(seqNum) {
   if (!map || !Array.isArray(activePath) || activePath.length < 2) return null;
   const p0 = activePath[0];
@@ -2601,11 +2766,11 @@ function spawnSameDirAuxiliaryCar(seqNum) {
   const palette = SUPPORT_CAR_COLORS[(seqNum - 1) % SUPPORT_CAR_COLORS.length];
   const modelKey = auxTrafficState.isHighway ? 'rodoviario' : currentVehicleType;
 
-  // Alterna carros mais rápidos (para ultrapassar) e mais lentos (para serem ultrapassados)
+  // Alterna auxiliar mais rápido (para ultrapassar o titular) e mais lento (para ser ultrapassado)
   const isFasterOvertaker = seqNum % 2 === 1;
   const baseSpeedKmh = auxTrafficState.isHighway
-    ? (isFasterOvertaker ? 116 : 68)
-    : (isFasterOvertaker ? 96 : 56);
+    ? (isFasterOvertaker ? 124 : 66)
+    : (isFasterOvertaker ? 102 : 54);
 
   const pos = applyRightLaneOffset(p0[0], p0[1], initialHeading, 0.85);
   const wrapEl = createBusMarkerElement(
@@ -2614,7 +2779,7 @@ function spawnSameDirAuxiliaryCar(seqNum) {
     modelKey,
     activeLetreiroText,
     prefixCode,
-    '0.97'
+    '0.98'
   );
 
   const marker = new maplibregl.Marker({
@@ -2655,7 +2820,7 @@ function spawnOncomingAuxiliaryCar(seqNum) {
   const palette = SUPPORT_CAR_COLORS[(seqNum + 1) % SUPPORT_CAR_COLORS.length];
   const modelKey = auxTrafficState.isHighway ? 'rodoviario' : currentVehicleType;
 
-  // Deslocamento lateral na direção do movimento do carro oposto (-2.6 m) coloca na outra via
+  // Deslocamento lateral na direção do sentido contrário (-2.6 m) posiciona na outra via
   const pos = applyRightLaneOffset(pEnd[0], pEnd[1], initialHeading, OPPOSITE_LANE_OFFSET_METERS);
   const wrapEl = createBusMarkerElement(
     palette.bodyColor,
@@ -2663,7 +2828,7 @@ function spawnOncomingAuxiliaryCar(seqNum) {
     modelKey,
     activeLetreiroText,
     prefixCode,
-    '0.95'
+    '0.96'
   );
 
   const marker = new maplibregl.Marker({
@@ -2686,45 +2851,59 @@ function spawnOncomingAuxiliaryCar(seqNum) {
     segLength: getMetersBetween(pEnd, pPrev),
     heading: initialHeading,
     smoothHeading: initialHeading,
-    speedKmh: auxTrafficState.isHighway ? 92 : 68,
+    speedKmh: auxTrafficState.isHighway ? 94 : 68,
     finished: false,
     marker
   };
 }
 
-function maybeSpawnAuxiliaryCars() {
-  if (currentGameMode !== 'line' || !Array.isArray(activePath) || activePath.length < 2 || isLineFinished) return;
+function dispatchAuxiliaryPair(reasonLabel) {
+  const activeSame = auxTrafficState.sameDirVehicles.filter(v => !v.finished).length;
+  if (activeSame < 4) {
+    auxTrafficState.spawnedSameDirCount++;
+    const sameCar = spawnSameDirAuxiliaryCar(auxTrafficState.spawnedSameDirCount);
+    if (sameCar) auxTrafficState.sameDirVehicles.push(sameCar);
+  }
 
+  const activeOpp = auxTrafficState.oncomingVehicles.filter(v => !v.finished).length;
+  if (activeOpp < 3) {
+    auxTrafficState.spawnedOncomingCount++;
+    const oppCar = spawnOncomingAuxiliaryCar(auxTrafficState.spawnedOncomingCount);
+    if (oppCar) auxTrafficState.oncomingVehicles.push(oppCar);
+  }
+
+  const msg = `🚌 Carro auxiliar (${reasonLabel}) saiu do início • Ultrapassagens ativas`;
+  if (auxTrafficState.lastToastMessage !== msg) {
+    auxTrafficState.lastToastMessage = msg;
+    showAlert(msg);
+  }
+}
+
+function maybeSpawnAuxiliaryCars(deltaTime) {
+  if (currentGameMode !== 'line' || !Array.isArray(activePath) || activePath.length < 2 || isLineFinished) return;
+  if (!isTripActive && Math.abs(currentSpeedKmh) < 0.2) return;
+
+  auxTrafficState.elapsedActiveMs += deltaTime * 1000 * speedMultiplier;
+
+  const kmIntervalLabel = auxTrafficState.isHighway ? '12 km' : '3 km';
   if (distanceCoveredKm >= auxTrafficState.nextSpawnKm) {
     auxTrafficState.nextSpawnKm += auxTrafficState.spawnIntervalKm;
+    auxTrafficState.nextTimeDispatchMs = auxTrafficState.elapsedActiveMs + auxTrafficState.shortRouteDispatchDelayMs;
+    dispatchAuxiliaryPair(kmIntervalLabel);
+    return;
+  }
 
-    const activeSame = auxTrafficState.sameDirVehicles.filter(v => !v.finished).length;
-    if (activeSame < 4) {
-      auxTrafficState.spawnedSameDirCount++;
-      const sameCar = spawnSameDirAuxiliaryCar(auxTrafficState.spawnedSameDirCount);
-      if (sameCar) auxTrafficState.sameDirVehicles.push(sameCar);
-    }
-
-    const activeOpp = auxTrafficState.oncomingVehicles.filter(v => !v.finished).length;
-    if (activeOpp < 3) {
-      auxTrafficState.spawnedOncomingCount++;
-      const oppCar = spawnOncomingAuxiliaryCar(auxTrafficState.spawnedOncomingCount);
-      if (oppCar) auxTrafficState.oncomingVehicles.push(oppCar);
-    }
-
-    const intervaloLabel = auxTrafficState.isHighway ? '12 km' : '2.5 km';
-    const msg = `🚌 Carro auxiliar (${intervaloLabel}) em operação na rota e contra-mão`;
-    if (auxTrafficState.lastToastMessage !== msg) {
-      auxTrafficState.lastToastMessage = msg;
-      showAlert(msg);
-    }
+  // Para linhas curtas em que ainda não atingiu 3 km / 12 km, libera após tempo proporcional da rota
+  if (auxTrafficState.elapsedActiveMs >= auxTrafficState.nextTimeDispatchMs) {
+    auxTrafficState.nextTimeDispatchMs += auxTrafficState.shortRouteDispatchDelayMs;
+    const secLabel = `${Math.round(auxTrafficState.shortRouteDispatchDelayMs / 1000)}s rota curta`;
+    dispatchAuxiliaryPair(secLabel);
   }
 }
 
 function getRelativeBearingArrow(fromCoord, toCoord, referenceHeadingDeg) {
   const bearingToTarget = calculateBearing(fromCoord, toCoord);
-  let relAngle = (bearingToTarget - referenceHeadingDeg + 360) % 360;
-  if (relAngle > 180) relAngle -= 360;
+  let relAngle = normalizeSignedAngle(bearingToTarget - referenceHeadingDeg);
   if (relAngle < -155 || relAngle > 155) return '⬇';
   if (relAngle < 0) return '↙';
   return '↘';
@@ -2738,7 +2917,7 @@ function updateRearDirectionalIndicator(trailingCandidates) {
   }
 
   const visibleItems = trailingCandidates
-    .filter(item => item.distMeters <= 1200)
+    .filter(item => item.distMeters <= 1500)
     .sort((a, b) => a.distMeters - b.distMeters)
     .slice(0, 2);
 
@@ -2749,7 +2928,7 @@ function updateRearDirectionalIndicator(trailingCandidates) {
 
   rearIndicatorEl.style.display = 'flex';
   rearIndicatorEl.innerHTML = visibleItems.map(item => {
-    const isClose = item.distMeters <= 90;
+    const isClose = item.distMeters <= 95;
     const distText = item.distMeters >= 1000
       ? `${(item.distMeters / 1000).toFixed(2)} km`
       : `${Math.round(item.distMeters)} m`;
@@ -2769,12 +2948,11 @@ function updateAuxiliaryTraffic(deltaTime, closestRouteInfo, frameNow = performa
     return;
   }
 
-  maybeSpawnAuxiliaryCars();
+  maybeSpawnAuxiliaryCars(deltaTime);
 
   const playerRouteMeters = closestRouteInfo ? closestRouteInfo.routeProgressMeters : 0;
   const trailingCandidates = [];
 
-  // 1. Carros auxiliares no mesmo sentido (permitindo ultrapassar e ser ultrapassado)
   for (const v of auxTrafficState.sameDirVehicles) {
     if (v.finished || !v.marker) continue;
 
@@ -2786,25 +2964,23 @@ function updateAuxiliaryTraffic(deltaTime, closestRouteInfo, frameNow = performa
     let desiredSpeed = v.baseSpeedKmh;
     let desiredLateral = 0;
 
-    if (absDeltaMeters < 55) {
-      // Próximo ao jogador: desvia lateralmente para permitir ultrapassagem sem travar
+    if (absDeltaMeters < 65) {
+      // Desvio lateral suave para permitir ultrapassagens limpas em ambos os sentidos
       desiredLateral = deltaAlongMeters >= 0 ? OVERTAKE_LANE_SHIFT_METERS : -OVERTAKE_LANE_SHIFT_METERS;
-      if (deltaAlongMeters > 0 && v.baseSpeedKmh < currentSpeedKmh) {
-        // Jogador alcançando carro à frente: abre faixa ou acelera levemente
-        desiredSpeed = Math.max(v.baseSpeedKmh, currentSpeedKmh * 0.72);
-      } else if (deltaAlongMeters < 0 && v.baseSpeedKmh > currentSpeedKmh) {
-        // Carro auxiliar ultrapassando o jogador
-        desiredSpeed = Math.max(v.baseSpeedKmh, currentSpeedKmh + 18);
+      if (deltaAlongMeters > 0 && v.baseSpeedKmh < currentSpeedKmh + 8) {
+        desiredSpeed = Math.max(42, Math.min(v.baseSpeedKmh, currentSpeedKmh * 0.78));
+      } else if (deltaAlongMeters < 0 && v.baseSpeedKmh > currentSpeedKmh - 6) {
+        desiredSpeed = Math.max(v.baseSpeedKmh, currentSpeedKmh + 22);
       }
     }
 
     if (v.speedKmh < desiredSpeed) {
-      v.speedKmh = Math.min(desiredSpeed, v.speedKmh + 38 * deltaTime);
+      v.speedKmh = Math.min(desiredSpeed, v.speedKmh + 40 * deltaTime);
     } else if (v.speedKmh > desiredSpeed) {
-      v.speedKmh = Math.max(desiredSpeed, v.speedKmh - 34 * deltaTime);
+      v.speedKmh = Math.max(desiredSpeed, v.speedKmh - 36 * deltaTime);
     }
 
-    v.lateralShift += (desiredLateral - v.lateralShift) * Math.min(1, 5.5 * deltaTime);
+    v.lateralShift += (desiredLateral - v.lateralShift) * Math.min(1, 6.0 * deltaTime);
 
     const speedMps = (v.speedKmh / 3.6) * speedMultiplier;
     advanceAlongActivePath(v, speedMps * deltaTime);
@@ -2820,22 +2996,21 @@ function updateAuxiliaryTraffic(deltaTime, closestRouteInfo, frameNow = performa
     v.marker.setLngLat(renderPos);
     v.marker.setRotation(v.smoothHeading);
 
-    if (deltaAlongMeters < -10 && directDist <= 900) {
+    if (deltaAlongMeters < -8 && directDist <= 1200) {
       trailingCandidates.push({
         prefix: v.prefix,
-        tag: v.baseSpeedKmh > currentSpeedKmh ? 'ultrapassando' : 'atrás',
+        tag: v.baseSpeedKmh > currentSpeedKmh ? 'ultrapassando' : 'na rota',
         distMeters: directDist,
         arrow: getRelativeBearingArrow([busLng, busLat], [v.lng, v.lat], smoothHeading)
       });
 
-      if (directDist <= 85 && (frameNow - auxTrafficState.lastCloseAlertTime > 8500)) {
+      if (directDist <= 90 && (frameNow - auxTrafficState.lastCloseAlertTime > 8500)) {
         auxTrafficState.lastCloseAlertTime = frameNow;
-        showAlert(`🚌 Carro ${v.prefix} próximo na rota`);
+        showAlert(`🚌 Carro auxiliar ${v.prefix} próximo para ultrapassagem`);
       }
     }
   }
 
-  // 2. Carros no sentido contrário (na outra via: OPPOSITE_LANE_OFFSET_METERS)
   for (const opp of auxTrafficState.oncomingVehicles) {
     if (opp.finished || !opp.marker) continue;
 
@@ -2924,7 +3099,6 @@ function drawSideMinimap(distToRouteMeters) {
   }
   ctx.stroke();
 
-  // Auxiliares mesmo sentido
   for (const v of auxTrafficState.sameDirVehicles) {
     if (v.finished) continue;
     const [vx, vy] = toRadarXY(v.lng, v.lat);
@@ -2934,7 +3108,6 @@ function drawSideMinimap(distToRouteMeters) {
     ctx.fill();
   }
 
-  // Auxiliares sentido contrário
   for (const opp of auxTrafficState.oncomingVehicles) {
     if (opp.finished) continue;
     const [ox, oy] = toRadarXY(opp.lng, opp.lat);
