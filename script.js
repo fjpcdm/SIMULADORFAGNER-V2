@@ -1,9 +1,9 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO LIVRE COM SETAS E RAIO
+// MOTOR DE SIMULAÇÃO - TRAJETO COM SETAS, DIREÇÃO FIRME E CONTENÇÃO DE RAIO
 // ============================================================
 
-const STORAGE_KEY_STATE = 'simulador_bus_estado_v14';
+const STORAGE_KEY_STATE = 'simulador_bus_estado_v15';
 
 const cssStyles = `
   * {
@@ -1186,34 +1186,6 @@ function sanitizeBusPrefix(rawPrefix, fallback = '38185') {
   return digits.length > 0 ? digits : fallback;
 }
 
-function generateSupportPrefix(playerPrefixStr, usedPrefixesSet) {
-  const cleanPlayer = sanitizeBusPrefix(playerPrefixStr, '38185');
-  const num = parseInt(cleanPlayer, 10);
-
-  if (Number.isFinite(num) && num >= 100) {
-    const rangeStart = Math.floor(num / 100) * 100;
-    const rangeEnd = rangeStart + 100;
-
-    for (let attempt = 0; attempt < 150; attempt++) {
-      const candidateNum = rangeStart + Math.floor(Math.random() * (rangeEnd - rangeStart + 1));
-      const candidateStr = String(candidateNum).padStart(cleanPlayer.length, '0');
-      if (candidateStr !== cleanPlayer && !usedPrefixesSet.has(candidateStr)) {
-        usedPrefixesSet.add(candidateStr);
-        return candidateStr;
-      }
-    }
-  }
-
-  for (let i = 100; i <= 999; i++) {
-    const fallbackStr = `${cleanPlayer.slice(0, 2)}${i}`;
-    if (fallbackStr !== cleanPlayer && !usedPrefixesSet.has(fallbackStr)) {
-      usedPrefixesSet.add(fallbackStr);
-      return fallbackStr;
-    }
-  }
-  return '38101';
-}
-
 const setupModal = document.createElement('div');
 setupModal.className = 'setup-modal-overlay';
 
@@ -1570,49 +1542,6 @@ document.getElementById('btnToggleTimeMode').addEventListener('pointerdown', (e)
   applyDayNightTheme(!isNightMode, false);
 });
 
-const routeCheckpointState = {
-  totalKm: 0,
-  milestones: [],
-  finalApproachNotified: false
-};
-
-function setupRouteCheckpoints(pathCoords) {
-  routeCheckpointState.totalKm = computeRouteTotalKm(pathCoords);
-  routeCheckpointState.finalApproachNotified = false;
-  const total = routeCheckpointState.totalKm;
-
-  if (total < 1.2) {
-    routeCheckpointState.milestones = [];
-    return;
-  }
-
-  routeCheckpointState.milestones = [
-    { km: total * 0.25, label: '🚏 Ponto de Referência (25% do trajeto)', triggered: false },
-    { km: total * 0.50, label: '🚏 Ponto Central / Integração (50% do trajeto)', triggered: false },
-    { km: total * 0.75, label: '🚏 Trecho Final da Linha (75% do trajeto)', triggered: false }
-  ];
-}
-
-function checkRouteProgressAlerts() {
-  if (currentGameMode !== 'line' || !isTripActive || isLineFinished) return;
-  const total = routeCheckpointState.totalKm;
-  if (total <= 0) return;
-
-  for (const m of routeCheckpointState.milestones) {
-    if (!m.triggered && distanceCoveredKm >= m.km) {
-      m.triggered = true;
-      showAlert(m.label);
-      return;
-    }
-  }
-
-  const remainingMeters = (total - distanceCoveredKm) * 1000;
-  if (!routeCheckpointState.finalApproachNotified && remainingMeters > 40 && remainingMeters <= 300) {
-    routeCheckpointState.finalApproachNotified = true;
-    showAlert('🏁 Aproximando do ponto final / terminal (menos de 300 m)');
-  }
-}
-
 function setCabinView(enabled) {
   isCabinViewActive = Boolean(enabled);
   const btnCam = document.getElementById('btnToggleCameraView');
@@ -1648,11 +1577,12 @@ let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
 const MAX_REVERSE_SPEED_KMH = -25;
 
-// Raio máximo de tolerância em relação à rota (em metros)
+// Raio máximo de tolerância em relação ao trajeto (em metros)
 const ROUTE_CORRIDOR_RADIUS_METERS = 75;
 let isOutOfRouteRadius = false;
 let lastOutOfRadiusAlertTime = 0;
 
+// Direção firme (resposta rápida e retorno estável quando solta o volante)
 let vehicleHeading = 0;
 let freeSteerRate = 0;
 let freeTapImpulseRate = 0;
@@ -1695,8 +1625,8 @@ let currentZoomLevel = ZOOM_FAR_LEVEL;
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
 
 function triggerFreeTapSteer(dir) {
-  freeTapImpulseRate = Math.max(-52, Math.min(52, freeTapImpulseRate + dir * 28));
-  freeSteerRate = freeTapImpulseRate * 0.72;
+  freeTapImpulseRate = Math.max(-48, Math.min(48, freeTapImpulseRate + dir * 24));
+  freeSteerRate = freeTapImpulseRate * 0.78;
 }
 
 function calculateBearing(startCoord, endCoord) {
@@ -1732,7 +1662,6 @@ function applyRightLaneOffset(lng, lat, headingDeg, lateralMeters) {
   ];
 }
 
-// Projeta um ponto (lng, lat) no segmento mais próximo de activePath para guiar as setas e medir o raio
 function findClosestPointOnRoute(lng, lat) {
   if (!Array.isArray(activePath) || activePath.length === 0) {
     return {
@@ -1808,7 +1737,7 @@ function findClosestPointOnRoute(lng, lat) {
 }
 
 // ============================================================
-// SETAS INDICADORAS DO TRAJETO (LIVRES NO MAPA, APONTANDO PARA A ROTA)
+// SETAS DO TRAJETO E SINALIZAÇÃO DE RAIO
 // ============================================================
 
 const ROAD_ARROW_MAX_COUNT = 12;
@@ -1852,7 +1781,7 @@ function clearRoadArrows() {
   roadArrowsPool.length = 0;
 }
 
-function updateGuidanceArrowsAndRadius(now = performance.now()) {
+function updateGuidanceArrowsAndRadius(closest, now = performance.now()) {
   if (!map || currentGameMode !== 'line' || !Array.isArray(activePath) || activePath.length < 2 || isLineFinished) {
     for (const item of roadArrowsPool) {
       item.el.style.display = 'none';
@@ -1864,19 +1793,18 @@ function updateGuidanceArrowsAndRadius(now = performance.now()) {
 
   ensureRoadArrowsPool();
 
-  const closest = findClosestPointOnRoute(busLng, busLat);
   currentSegIndex = closest.segIndex;
   const distToRouteMeters = closest.distanceMeters;
   const outOfRadius = distToRouteMeters > ROUTE_CORRIDOR_RADIUS_METERS;
 
   if (outOfRadius && !isOutOfRouteRadius) {
     lastOutOfRadiusAlertTime = now;
-    showAlert(`⚠️ Fora do raio (${Math.round(distToRouteMeters)} m / máx ${ROUTE_CORRIDOR_RADIUS_METERS} m) • Siga as setas para a rota`, true);
-  } else if (outOfRadius && (now - lastOutOfRadiusAlertTime > 7500)) {
+    showAlert(`⚠️ Fora do raio (${Math.round(distToRouteMeters)} m / máx ${ROUTE_CORRIDOR_RADIUS_METERS} m) • Retornando ao trajeto`, true);
+  } else if (outOfRadius && (now - lastOutOfRadiusAlertTime > 7000)) {
     lastOutOfRadiusAlertTime = now;
-    showAlert(`⚠️ Distante ${Math.round(distToRouteMeters)} m da rota • Retorne ao trajeto`, true);
+    showAlert(`⚠️ Distante ${Math.round(distToRouteMeters)} m da rota • Siga as setas`, true);
   } else if (!outOfRadius && isOutOfRouteRadius) {
-    showAlert('✅ Você retornou ao raio do trajeto', false);
+    showAlert('✅ Dentro do raio do trajeto', false);
   }
 
   isOutOfRouteRadius = outOfRadius;
@@ -1895,25 +1823,6 @@ function updateGuidanceArrowsAndRadius(now = performance.now()) {
       : `Dentro do raio (${ROUTE_CORRIDOR_RADIUS_METERS}m)`;
   }
 
-  if (outOfRadius) {
-    // Aponta uma seta principal do ônibus em direção ao ponto mais próximo da rota
-    const bearingToRoute = calculateBearing([busLng, busLat], closest.coord);
-    const arrowCoord = applyRightLaneOffset(busLng, busLat, bearingToRoute, 14);
-    const slot0 = roadArrowsPool[0];
-    slot0.el.classList.remove('turn-arrow');
-    slot0.el.classList.add('off-radius-arrow');
-    slot0.el.style.display = 'flex';
-    slot0.el.style.opacity = '1';
-    slot0.marker.setLngLat(arrowCoord);
-    slot0.marker.setRotation(bearingToRoute);
-
-    for (let i = 1; i < roadArrowsPool.length; i++) {
-      roadArrowsPool[i].el.style.display = 'none';
-    }
-    return;
-  }
-
-  // Dentro do raio: posiciona setas ao longo do trajeto adiante para indicar o caminho
   let placed = 0;
   const maxIdx = activePath.length - 1;
   let scanIdx = Math.max(0, currentSegIndex);
@@ -1923,16 +1832,17 @@ function updateGuidanceArrowsAndRadius(now = performance.now()) {
     const p1 = activePath[scanIdx];
     const p2 = activePath[scanIdx + 1];
     const midCoord = [(p1[0] + p2[0]) * 0.5, (p1[1] + p2[1]) * 0.5];
-    const segBear = calculateBearing(p1, p2);
+    const segBear = outOfRadius
+      ? calculateBearing(midCoord, closest.coord)
+      : calculateBearing(p1, p2);
 
     const distFromBus = getMetersBetween([busLng, busLat], midCoord);
     const distFromLast = getMetersBetween(lastPlacedCoord, midCoord);
 
     if (distFromBus >= 8 && distFromLast >= 18) {
       const slot = roadArrowsPool[placed];
-      const fadeFactor = Math.max(0.32, 1 - placed / ROAD_ARROW_MAX_COUNT);
-      slot.el.classList.remove('off-radius-arrow');
-      slot.el.classList.remove('turn-arrow');
+      const fadeFactor = Math.max(0.35, 1 - placed / ROAD_ARROW_MAX_COUNT);
+      slot.el.classList.toggle('off-radius-arrow', outOfRadius);
       slot.el.style.display = 'flex';
       slot.el.style.opacity = fadeFactor.toFixed(2);
       slot.marker.setLngLat(midCoord);
@@ -2129,10 +2039,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   boostSpeedKmh = isRodoviarioModel ? 160 : FREE_MAX_SPEED_KMH;
 
   activePath = extractCoordinates(lineData.trajeto);
-  clearSameDirTraffic();
   clearRoadArrows();
-  configureTrafficThresholdsForRoute(activePath, isRodoviarioModel, playerBusPrefix);
-  setupRouteCheckpoints(activePath);
   speedMultiplier = 1.0;
   updatePaceButtonUI();
 
@@ -2163,7 +2070,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   const startCoord = [...activePath[0]];
   updateTripStatus();
   startSimulation(startCoord, startCoord, chosenTimeMode === 'night');
-  showAlert('🚍 Ônibus livre • Setas guiam a rota • Raio de 75 m');
+  showAlert('🚍 Direção firme • Setas guiam a rota • Contenção no raio de 75 m');
 });
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
@@ -2183,11 +2090,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
     freeLocation: locationQuery
   });
 
-  clearSameDirTraffic();
   clearRoadArrows();
   activePath = [];
-  routeCheckpointState.totalKm = 0;
-  routeCheckpointState.milestones = [];
   document.getElementById('lineBadgeDisplay').textContent = `Modo Livre • ${modelMeta.name}`;
 
   currentSpeedKmh = CRUISE_TARGET_KMH;
@@ -2242,7 +2146,7 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
   } else {
     btnTripToggle.style.display = 'block';
     sideMinimapBox.style.display = 'flex';
-    drawSideMinimap(0, []);
+    drawSideMinimap(0);
   }
 
   busLng = baseCoords[0];
@@ -2268,7 +2172,6 @@ function hideRearIndicator() {
 
 function exitGame() {
   stopTripTimer();
-  clearSameDirTraffic();
   clearRoadArrows();
   setCabinView(false);
   applyDayNightTheme(false, true);
@@ -2454,91 +2357,15 @@ function initMap(startCoords) {
     map.resize();
     setTimeout(() => { if (map) map.resize(); }, 250);
     busMarker.setLngLat(startCoords);
-    updateGuidanceArrowsAndRadius(performance.now());
+    const closest = findClosestPointOnRoute(busLng, busLat);
+    updateGuidanceArrowsAndRadius(closest, performance.now());
     lastFrameTime = performance.now();
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     animationFrameId = requestAnimationFrame(gameLoop);
   });
 }
 
-// ============================================================
-// CARROS AUXILIARES E RADAR DE DISTÂNCIA ATÉ O TRAJETO
-// ============================================================
-
-const SUPPORT_CAR_COLORS = [
-  { bodyColor: '#1d5fa7', stripeColor: '#e2e8f0' },
-  { bodyColor: '#ea580c', stripeColor: '#ffff00' },
-  { bodyColor: '#16a34a', stripeColor: '#ffffff' },
-  { bodyColor: '#e2e8f0', stripeColor: '#334155' }
-];
-
-const URBAN_SPAWN_INTERVAL_KM = 2.5;
-const ROAD_SPAWN_INTERVAL_KM = 15.0;
-
-const sameDirTraffic = {
-  vehicles: [],
-  usedPrefixes: new Set(),
-  totalRouteKm: 0,
-  isRoadLine: false,
-  spawnIntervalKm: URBAN_SPAWN_INTERVAL_KM,
-  nextSpawnKm: URBAN_SPAWN_INTERVAL_KM,
-  spawnedCount: 0,
-  heldSpawnPending: false,
-  lastToastMessage: '',
-  lastCloseAlertTime: 0
-};
-
-function getRelativeBearingArrow(fromCoord, toCoord, referenceHeadingDeg) {
-  const bearingToTarget = calculateBearing(fromCoord, toCoord);
-  let relAngle = (bearingToTarget - referenceHeadingDeg + 360) % 360;
-  if (relAngle > 180) relAngle -= 360;
-  if (relAngle < -155 || relAngle > 155) return '⬇';
-  if (relAngle < 0) return '↙';
-  return '↘';
-}
-
-function computeRouteTotalKm(pathCoords) {
-  if (!Array.isArray(pathCoords) || pathCoords.length < 2) return 0;
-  let totalMeters = 0;
-  for (let i = 0; i < pathCoords.length - 1; i++) {
-    totalMeters += getMetersBetween(pathCoords[i], pathCoords[i + 1]);
-  }
-  return totalMeters / 1000;
-}
-
-function configureTrafficThresholdsForRoute(pathCoords, isRoad = false, mainPrefix = '38185') {
-  const totalKm = computeRouteTotalKm(pathCoords);
-  const intervalKm = isRoad ? ROAD_SPAWN_INTERVAL_KM : URBAN_SPAWN_INTERVAL_KM;
-  sameDirTraffic.totalRouteKm = totalKm;
-  sameDirTraffic.isRoadLine = Boolean(isRoad);
-  sameDirTraffic.spawnIntervalKm = intervalKm;
-  sameDirTraffic.nextSpawnKm = intervalKm;
-  sameDirTraffic.spawnedCount = 0;
-  sameDirTraffic.heldSpawnPending = false;
-  sameDirTraffic.lastToastMessage = '';
-  sameDirTraffic.lastCloseAlertTime = 0;
-  sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(mainPrefix, '38185')]);
-}
-
-function clearSameDirTraffic() {
-  for (const v of sameDirTraffic.vehicles) {
-    if (v.marker) {
-      try { v.marker.remove(); } catch (e) {}
-    }
-  }
-  sameDirTraffic.vehicles = [];
-  sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(playerBusPrefix, '38185')]);
-  sameDirTraffic.spawnedCount = 0;
-  sameDirTraffic.spawnIntervalKm = URBAN_SPAWN_INTERVAL_KM;
-  sameDirTraffic.nextSpawnKm = URBAN_SPAWN_INTERVAL_KM;
-  sameDirTraffic.heldSpawnPending = false;
-  sameDirTraffic.lastToastMessage = '';
-  sameDirTraffic.lastCloseAlertTime = 0;
-  hideRearIndicator();
-  drawSideMinimap(0, []);
-}
-
-function drawSideMinimap(distToRouteMeters, trailingCandidates) {
+function drawSideMinimap(distToRouteMeters) {
   const canvas = document.getElementById('sideMinimapCanvas');
   const currentBusEl = document.getElementById('radarCurrentBusVal');
   const badgeEl = document.getElementById('minimapNextBadge');
@@ -2586,7 +2413,6 @@ function drawSideMinimap(distToRouteMeters, trailingCandidates) {
     return [w / 2 + rightMeters * scale, h / 2 - forwardMeters * scale];
   };
 
-  // Desenha o trajeto de dados_rotas.js no radar
   ctx.strokeStyle = isOutOfRouteRadius ? '#ef4444' : '#38bdf8';
   ctx.lineWidth = 2.4;
   ctx.beginPath();
@@ -2604,7 +2430,6 @@ function drawSideMinimap(distToRouteMeters, trailingCandidates) {
   }
   ctx.stroke();
 
-  // Ônibus no centro do radar
   ctx.fillStyle = isOutOfRouteRadius ? '#fbbf24' : '#10b981';
   ctx.beginPath();
   ctx.arc(w / 2, h / 2, 4.8, 0, Math.PI * 2);
@@ -2617,16 +2442,6 @@ function drawSideMinimap(distToRouteMeters, trailingCandidates) {
   infoEl.textContent = isOutOfRouteRadius
     ? `FORA DO RAIO (${ROUTE_CORRIDOR_RADIUS_METERS}m)`
     : `Dentro do raio (${ROUTE_CORRIDOR_RADIUS_METERS}m)`;
-}
-
-function updateSameDirTraffic(deltaTime, frameNow = performance.now()) {
-  if (currentGameMode !== 'line' || !map) {
-    hideRearIndicator();
-    return;
-  }
-  const closest = findClosestPointOnRoute(busLng, busLat);
-  hideRearIndicator();
-  drawSideMinimap(closest.distanceMeters, []);
 }
 
 function updateTripStatus() {
@@ -2716,23 +2531,38 @@ function gameLoop(now) {
     }
   }
 
-  // Movimento livre do ônibus em qualquer direção (sem ficar preso ao trajeto)
   const absSpeed = Math.abs(currentSpeedKmh);
   const steerHold = (keysPressed.Right ? 1 : 0) - (keysPressed.Left ? 1 : 0);
 
-  freeTapImpulseRate *= Math.pow(0.015, deltaTime);
-  if (Math.abs(freeTapImpulseRate) < 0.8) freeTapImpulseRate = 0;
+  // Direção mais firme: decaimento rápido de impulso e resposta imediata ao virar
+  freeTapImpulseRate *= Math.pow(0.002, deltaTime);
+  if (Math.abs(freeTapImpulseRate) < 1.0) freeTapImpulseRate = 0;
 
-  const rawTargetRate = steerHold * 64 + freeTapImpulseRate;
-  const steerResponsiveness = steerHold !== 0 ? 18.0 : 22.0;
+  const rawTargetRate = steerHold * 58 + freeTapImpulseRate;
+  const steerResponsiveness = steerHold !== 0 ? 28.0 : 34.0;
   freeSteerRate += (rawTargetRate - freeSteerRate) * Math.min(1, steerResponsiveness * deltaTime);
-  if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 0.6) {
+  if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 0.8) {
     freeSteerRate = 0;
   }
 
   if (absSpeed > 0.05 && (currentGameMode === 'free' || (isTripActive && !isLineFinished))) {
     const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
     vehicleHeading = (vehicleHeading + freeSteerRate * reverseDirFactor * deltaTime + 360) % 360;
+
+    // Contenção suave de direção para não sair totalmente do trajeto no modo linha
+    if (currentGameMode === 'line' && Array.isArray(activePath) && activePath.length >= 2) {
+      const closest = findClosestPointOnRoute(busLng, busLat);
+      if (closest.distanceMeters > ROUTE_CORRIDOR_RADIUS_METERS * 0.72) {
+        const bearingToRoute = calculateBearing([busLng, busLat], closest.coord);
+        const excessRatio = Math.min(
+          1.4,
+          (closest.distanceMeters - ROUTE_CORRIDOR_RADIUS_METERS * 0.72) /
+            Math.max(15, ROUTE_CORRIDOR_RADIUS_METERS * 0.45)
+        );
+        const pullFactor = Math.min(0.65, 2.6 * excessRatio * deltaTime);
+        vehicleHeading = lerpHeading(vehicleHeading, bearingToRoute, pullFactor);
+      }
+    }
 
     const speedMps = (currentSpeedKmh / 3.6) * speedMultiplier;
     const metersToMove = speedMps * deltaTime;
@@ -2743,17 +2573,34 @@ function gameLoop(now) {
     const rad = (vehicleHeading * Math.PI) / 180;
     busLng += (metersToMove * Math.sin(rad)) / metersPerDegreeLng;
     busLat += (metersToMove * Math.cos(rad)) / metersPerDegreeLat;
+
+    // Limite máximo de afastamento para impedir sair totalmente do trajeto
+    if (currentGameMode === 'line' && Array.isArray(activePath) && activePath.length >= 2) {
+      const postClosest = findClosestPointOnRoute(busLng, busLat);
+      const hardLimitMeters = ROUTE_CORRIDOR_RADIUS_METERS * 1.45;
+      if (postClosest.distanceMeters > hardLimitMeters) {
+        const toBusBearing = calculateBearing(postClosest.coord, [busLng, busLat]);
+        const clampedPos = applyRightLaneOffset(
+          postClosest.coord[0],
+          postClosest.coord[1],
+          (toBusBearing - 90 + 360) % 360,
+          hardLimitMeters
+        );
+        busLng = clampedPos[0];
+        busLat = clampedPos[1];
+      }
+    }
   }
 
-  smoothHeading = lerpHeading(smoothHeading, vehicleHeading, 15.0 * deltaTime);
+  smoothHeading = lerpHeading(smoothHeading, vehicleHeading, 22.0 * deltaTime);
 
   const distStep = getMetersBetween(prev, [busLng, busLat]) / 1000;
   if (!isNaN(distStep)) {
     distanceCoveredKm += distStep;
   }
 
-  checkRouteProgressAlerts();
-  updateGuidanceArrowsAndRadius(now);
+  const currentClosest = findClosestPointOnRoute(busLng, busLat);
+  updateGuidanceArrowsAndRadius(currentClosest, now);
 
   const distFormatted = `${distanceCoveredKm.toFixed(2)} km`;
   const isReversing = currentSpeedKmh < -0.5;
@@ -2765,9 +2612,11 @@ function gameLoop(now) {
   document.getElementById('speedValue').textContent = speedDisplay;
   document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
 
-  currentCameraBearing = lerpHeading(currentCameraBearing, smoothHeading, 10.0 * deltaTime);
+  currentCameraBearing = lerpHeading(currentCameraBearing, smoothHeading, 14.0 * deltaTime);
 
-  updateSameDirTraffic(deltaTime, now);
+  if (currentGameMode === 'line') {
+    drawSideMinimap(currentClosest.distanceMeters);
+  }
 
   const currentCoords = [busLng, busLat];
   if (busMarker) {
