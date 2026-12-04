@@ -1,6 +1,6 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO (DIREÇÃO MANUAL + ROTA NA PISTA) + MODO LIVRE
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + DIA/NOITE + PREFIXOS
 // ============================================================
 
 const STORAGE_KEY_STATE = 'simulador_bus_estado_v13';
@@ -263,6 +263,7 @@ const cssStyles = `
     box-shadow: 0 4px 14px rgba(0,0,0,0.45);
     white-space: nowrap;
     max-width: calc(100vw - 12px);
+    overflow-x: auto;
   }
 
   .btn-toggle-hud {
@@ -274,6 +275,7 @@ const cssStyles = `
     font-size: 0.68rem;
     font-weight: bold;
     cursor: pointer;
+    flex-shrink: 0;
   }
 
   .btn-camera-view {
@@ -285,6 +287,7 @@ const cssStyles = `
     font-size: 0.68rem;
     font-weight: bold;
     cursor: pointer;
+    flex-shrink: 0;
   }
 
   .btn-camera-view.cabine-on {
@@ -302,6 +305,7 @@ const cssStyles = `
     font-size: 0.68rem;
     font-weight: bold;
     cursor: pointer;
+    flex-shrink: 0;
   }
 
   .btn-time-cycle.night-on {
@@ -312,16 +316,18 @@ const cssStyles = `
 
   .hud {
     position: absolute !important;
-    top: 88px !important;
+    top: 64px !important;
     left: 12px !important;
     z-index: 999999 !important;
-    background: rgba(15, 23, 42, 0.92) !important;
+    background: rgba(15, 23, 42, 0.94) !important;
     color: #ffffff !important;
     padding: 12px !important;
     border-radius: 12px !important;
     border: 1px solid rgba(255, 255, 255, 0.25) !important;
     width: 260px;
     max-width: calc(100vw - 24px);
+    max-height: calc(100vh - 230px);
+    overflow-y: auto;
     display: none;
     box-shadow: 0 10px 25px rgba(0,0,0,0.5);
   }
@@ -479,7 +485,7 @@ const cssStyles = `
 
   .speedometer-container {
     position: absolute !important;
-    top: 88px !important;
+    top: 62px !important;
     left: 50% !important;
     transform: translateX(-50%) !important;
     z-index: 999999 !important;
@@ -501,6 +507,62 @@ const cssStyles = `
     font-size: 0.8rem;
     font-weight: 600;
     color: #94a3b8;
+  }
+
+  .route-pointer-pill {
+    position: fixed !important;
+    top: 112px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 999999 !important;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1.5px solid #38bdf8;
+    border-radius: 22px;
+    padding: 6px 14px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 700;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.65);
+    pointer-events: none;
+    white-space: nowrap;
+  }
+
+  .route-pointer-arrow-circle {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #38bdf8;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    font-weight: 900;
+    line-height: 1;
+    transition: transform 0.08s linear;
+    flex-shrink: 0;
+  }
+
+  .route-pointer-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.2;
+  }
+
+  .route-pointer-label {
+    color: #7dd3fc;
+    font-size: 0.66rem;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  .route-pointer-dist {
+    color: #f8fafc;
+    font-family: monospace;
+    font-size: 0.82rem;
   }
 
   .side-minimap-box {
@@ -583,24 +645,9 @@ const cssStyles = `
     text-overflow: ellipsis;
   }
 
-  @media (max-width: 640px) {
-    .side-minimap-box {
-      right: 8px !important;
-      width: 136px;
-      padding: 6px;
-    }
-    .side-minimap-header {
-      font-size: 0.6rem;
-    }
-    .side-minimap-canvas {
-      width: 112px;
-      height: 112px;
-    }
-  }
-
   .bottom-cockpit-bar {
     position: fixed !important;
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(14px + env(safe-area-inset-bottom, 0px)) !important;
     left: 50% !important;
     transform: translateX(-50%) !important;
     z-index: 999999 !important;
@@ -611,96 +658,215 @@ const cssStyles = `
   }
 
   .cross-dpad {
-    display: none !important;
-  }
-
-  .free-mode-controls {
-    display: flex !important;
-    align-items: center;
-    justify-content: center;
-    gap: 18px;
-    pointer-events: auto;
-  }
-
-  .free-wheel-stage {
+    --pad-size: 148px;
+    --arm-w: 50px;
+    --arm-r: 14px;
     position: relative;
-    width: 218px;
-    height: 218px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    width: var(--pad-size);
+    height: var(--pad-size);
+    flex-shrink: 0;
+    pointer-events: auto;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.75));
   }
 
-  @media (max-width: 640px) {
-    .free-wheel-stage {
-      width: 184px;
-      height: 184px;
-    }
-  }
-
-  .free-steering-wheel {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    transition: transform 0.06s ease-out;
-    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.85));
+  .dpad-cross-v,
+  .dpad-cross-h {
+    position: absolute;
+    background: #020617;
+    border: 1.5px solid rgba(56, 189, 248, 0.45);
+    border-radius: var(--arm-r);
     pointer-events: none;
   }
 
-  .free-steer-zone {
+  .dpad-cross-v {
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--arm-w);
+    height: 100%;
+  }
+
+  .dpad-cross-h {
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 100%;
+    height: var(--arm-w);
+  }
+
+  .dpad-arm-btn {
     position: absolute;
-    top: 10%;
-    bottom: 10%;
-    width: 46%;
     background: transparent;
     border: none;
     cursor: pointer;
-    z-index: 3;
-    border-radius: 28px;
-  }
-
-  .free-steer-left {
-    left: 0;
-  }
-
-  .free-steer-right {
-    right: 0;
-  }
-
-  .free-pedals-col {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    z-index: 2;
+    transition: transform 0.06s ease;
   }
 
-  .free-pedal-btn {
-    width: 78px;
-    height: 68px;
-    border-radius: 14px;
-    border: 2px solid rgba(255, 255, 255, 0.25);
-    font-weight: 800;
-    font-size: 0.78rem;
-    color: #ffffff;
-    cursor: pointer;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+  .dpad-arm-btn svg {
+    width: 20px;
+    height: 20px;
+    fill: #ffffff;
+    pointer-events: none;
+    transition: fill 0.1s ease, transform 0.08s ease;
   }
 
-  .free-pedal-accel {
-    background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+  .dpad-arm-btn:active svg,
+  .dpad-arm-btn.pressed svg {
+    fill: #38bdf8;
+    transform: scale(0.9);
   }
 
-  .free-pedal-brake {
-    background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
+  .dpad-up {
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--arm-w);
+    height: var(--arm-w);
   }
 
-  .free-pedal-btn.pressed {
-    transform: scale(0.95);
-    filter: brightness(1.18);
+  .dpad-down {
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--arm-w);
+    height: var(--arm-w);
+  }
+
+  .dpad-left {
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--arm-w);
+    height: var(--arm-w);
+  }
+
+  .dpad-right {
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: var(--arm-w);
+    height: var(--arm-w);
+  }
+
+  @media (max-width: 1024px) {
+    .side-minimap-box {
+      right: 10px !important;
+      top: auto !important;
+      bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+      transform: none !important;
+      width: 138px;
+      padding: 6px;
+      gap: 4px;
+    }
+
+    .side-minimap-header {
+      font-size: 0.6rem;
+    }
+
+    .side-minimap-canvas {
+      width: 112px;
+      height: 112px;
+    }
+
+    .side-minimap-footer {
+      font-size: 0.6rem;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .mobile-top-bar {
+      top: 8px;
+      padding: 5px 10px;
+      gap: 6px;
+      font-size: 0.68rem;
+      border-radius: 16px;
+    }
+
+    .btn-toggle-hud,
+    .btn-camera-view,
+    .btn-time-cycle {
+      padding: 4px 6px;
+      font-size: 0.62rem;
+    }
+
+    .speedometer-container {
+      display: none !important;
+    }
+
+    .route-pointer-pill {
+      top: 50px !important;
+      padding: 5px 11px;
+      gap: 8px;
+      font-size: 0.72rem;
+    }
+
+    .route-pointer-arrow-circle {
+      width: 26px;
+      height: 26px;
+      font-size: 0.9rem;
+    }
+
+    .hud {
+      top: 94px !important;
+      left: 8px !important;
+      width: 224px;
+      max-width: calc(100vw - 16px);
+      max-height: calc(100vh - 280px);
+      padding: 10px !important;
+    }
+
+    .side-minimap-box {
+      right: 8px !important;
+      bottom: calc(162px + env(safe-area-inset-bottom, 0px)) !important;
+      width: 116px;
+      padding: 5px;
+    }
+
+    .side-minimap-canvas {
+      width: 96px;
+      height: 96px;
+    }
+
+    .cross-dpad {
+      --pad-size: 136px;
+      --arm-w: 46px;
+      --arm-r: 12px;
+    }
+  }
+
+  @media (max-height: 540px) and (orientation: landscape) {
+    .route-pointer-pill {
+      top: 48px !important;
+      left: auto !important;
+      right: 12px !important;
+      transform: none !important;
+    }
+
+    .side-minimap-box {
+      display: none !important;
+    }
+
+    .bottom-cockpit-bar {
+      left: auto !important;
+      right: 18px !important;
+      bottom: 10px !important;
+      transform: none !important;
+    }
+
+    .cross-dpad {
+      --pad-size: 120px;
+      --arm-w: 40px;
+    }
   }
 
   .alert-toast {
     position: fixed;
-    top: 132px;
+    top: 158px;
     left: 50%;
     transform: translateX(-50%);
     background: #3b82f6;
@@ -714,11 +880,12 @@ const cssStyles = `
     display: none;
     box-shadow: 0 4px 15px rgba(0,0,0,0.5);
     border: 2px solid #ffffff;
+    max-width: 90vw;
   }
 
   .rear-indicator-bar {
     position: fixed !important;
-    bottom: calc(234px + env(safe-area-inset-bottom, 0px)) !important;
+    bottom: calc(174px + env(safe-area-inset-bottom, 0px)) !important;
     left: 50% !important;
     transform: translateX(-50%) !important;
     z-index: 999999 !important;
@@ -891,12 +1058,6 @@ const cssStyles = `
     display: block !important;
     position: relative;
     z-index: 2;
-  }
-
-  @media (max-width: 768px) {
-    .speedometer-container {
-      display: none !important;
-    }
   }
 `;
 
@@ -1314,6 +1475,18 @@ mobileTopBar.innerHTML = `
 `;
 document.body.appendChild(mobileTopBar);
 
+const routePointerPill = document.createElement('div');
+routePointerPill.className = 'route-pointer-pill';
+routePointerPill.id = 'routePointerPill';
+routePointerPill.innerHTML = `
+  <div class="route-pointer-arrow-circle" id="routePointerArrow">➤</div>
+  <div class="route-pointer-text">
+    <span class="route-pointer-label" id="routePointerLabel">Rumo da Rota</span>
+    <span class="route-pointer-dist" id="routePointerDist">-- m</span>
+  </div>
+`;
+document.body.appendChild(routePointerPill);
+
 let hudContainer = document.createElement('div');
 hudContainer.className = 'hud';
 hudContainer.style.display = 'none';
@@ -1371,22 +1544,6 @@ sideMinimapBox.innerHTML = `
 `;
 document.body.appendChild(sideMinimapBox);
 
-function getSteeringWheelSvg() {
-  const wheelSvg = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-      <circle cx="100" cy="100" r="84" fill="none" stroke="#090d16" stroke-width="20"/>
-      <circle cx="100" cy="100" r="84" fill="none" stroke="#334155" stroke-width="5"/>
-      <path d="M 24 102 L 76 102" stroke="#0f172a" stroke-width="16" stroke-linecap="round"/>
-      <path d="M 124 102 L 176 102" stroke="#0f172a" stroke-width="16" stroke-linecap="round"/>
-      <path d="M 100 116 L 100 176" stroke="#0f172a" stroke-width="18" stroke-linecap="round"/>
-      <circle cx="100" cy="102" r="24" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/>
-      <path d="M 100 22 L 94 34 L 106 34 Z" fill="#f59e0b"/>
-      <text x="100" y="106" fill="#e2e8f0" font-size="9" font-weight="bold" font-family="sans-serif" text-anchor="middle">BUS</text>
-    </svg>
-  `;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(wheelSvg.trim());
-}
-
 let bottomCockpitBar = document.createElement('div');
 bottomCockpitBar.className = 'bottom-cockpit-bar';
 bottomCockpitBar.style.display = 'none';
@@ -1407,18 +1564,6 @@ bottomCockpitBar.innerHTML = `
       <svg viewBox="0 0 24 24"><path d="M12 19.5c-.6 0-1.2-.3-1.5-.9L3.7 7.4c-.7-1.1.1-2.6 1.5-2.6h13.6c1.4 0 2.2 1.5 1.5 2.6l-6.8 11.2c-.3.6-.9.9-1.5.9z"/></svg>
     </button>
   </div>
-
-  <div class="free-mode-controls" id="freeModeControls">
-    <div class="free-wheel-stage">
-      <img class="free-steering-wheel" id="freeSteeringWheelImg" src="${getSteeringWheelSvg()}" alt="Volante" />
-      <button class="free-steer-zone free-steer-left" id="btnWheelLeft" title="Virar Esquerda"></button>
-      <button class="free-steer-zone free-steer-right" id="btnWheelRight" title="Virar Direita"></button>
-    </div>
-    <div class="free-pedals-col">
-      <button class="free-pedal-btn free-pedal-accel" id="btnFreeAccel">▲ ACE</button>
-      <button class="free-pedal-btn free-pedal-brake" id="btnFreeBrake">▼ FRE</button>
-    </div>
-  </div>
 `;
 document.body.appendChild(bottomCockpitBar);
 
@@ -1434,7 +1579,6 @@ let playerBusPrefix = '38185';
 
 let isCabinViewActive = false;
 let isNightMode = false;
-let wheelAngleDeg = 0;
 
 function syncModeBodyClass() {
   document.body.classList.toggle('free-mode-active', currentGameMode === 'free');
@@ -1680,55 +1824,60 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
   }
 }
 
-function updateRouteTrailOnMap() {
-  if (!map || currentGameMode !== 'line' || !Array.isArray(activePath) || activePath.length < 2) return;
+function updateRouteArrowIndicator() {
+  const pill = document.getElementById('routePointerPill');
+  const arrowEl = document.getElementById('routePointerArrow');
+  const labelEl = document.getElementById('routePointerLabel');
+  const distEl = document.getElementById('routePointerDist');
+  if (!pill || !arrowEl || !labelEl || !distEl) return;
 
-  const source = map.getSource('route-line-source');
-  if (!source) return;
+  if (currentGameMode !== 'line' || !Array.isArray(activePath) || activePath.length < 2 || isLineFinished) {
+    pill.style.display = 'none';
+    return;
+  }
 
-  const searchEnd = Math.min(activePath.length - 1, currentSegIndex + 25);
-  let bestIdx = currentSegIndex;
-  let bestDist = Infinity;
+  pill.style.display = 'flex';
 
+  const searchEnd = Math.min(activePath.length - 1, currentSegIndex + 30);
+  let nearestIdx = currentSegIndex;
+  let nearestDist = Infinity;
   for (let i = currentSegIndex; i <= searchEnd; i++) {
     const d = getMetersBetween([busLng, busLat], activePath[i]);
-    if (d < bestDist) {
-      bestDist = d;
-      bestIdx = i;
+    if (d < nearestDist) {
+      nearestDist = d;
+      nearestIdx = i;
     }
   }
 
-  if (bestDist <= 35 && bestIdx > currentSegIndex) {
-    currentSegIndex = bestIdx;
+  if (nearestDist <= 35 && nearestIdx > currentSegIndex) {
+    currentSegIndex = nearestIdx;
     segProgressMeters = 0;
   }
 
   const lastIdx = activePath.length - 1;
-  if (currentSegIndex >= lastIdx - 2) {
-    const distToEnd = getMetersBetween([busLng, busLat], activePath[lastIdx]);
-    if (distToEnd <= 35 && isTripActive && !isLineFinished) {
-      isLineFinished = true;
-      source.setData({
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: [] }
-      });
-      mostrarRelatorioFinal();
-      return;
-    }
+  const distToEnd = getMetersBetween([busLng, busLat], activePath[lastIdx]);
+  if (currentSegIndex >= lastIdx - 2 && distToEnd <= 35 && isTripActive) {
+    isLineFinished = true;
+    pill.style.display = 'none';
+    mostrarRelatorioFinal();
+    return;
   }
 
-  const remainingCoords = activePath.slice(currentSegIndex);
-  if (bestDist <= 35 && remainingCoords.length >= 2) {
-    remainingCoords[0] = [busLng, busLat];
+  let waypointIdx = Math.min(lastIdx, currentSegIndex + 1);
+  while (waypointIdx < lastIdx && getMetersBetween([busLng, busLat], activePath[waypointIdx]) < 18) {
+    waypointIdx++;
   }
 
-  source.setData({
-    type: 'Feature',
-    geometry: {
-      type: 'LineString',
-      coordinates: remainingCoords.length >= 2 ? remainingCoords : []
-    }
-  });
+  const targetCoord = activePath[waypointIdx];
+  const distToWaypoint = getMetersBetween([busLng, busLat], targetCoord);
+  const bearingToTarget = calculateBearing([busLng, busLat], targetCoord);
+  const relativeAngle = (bearingToTarget - currentCameraBearing + 360) % 360;
+
+  arrowEl.style.transform = `rotate(${relativeAngle.toFixed(1)}deg)`;
+  labelEl.textContent = nearestDist > 35 ? 'Voltar para Rota' : 'Seta da Rota';
+  distEl.textContent = distToWaypoint >= 1000
+    ? `${(distToWaypoint / 1000).toFixed(2)} km`
+    : `${Math.round(distToWaypoint)} m`;
 }
 
 function startTripTimer() {
@@ -1839,10 +1988,6 @@ bindControlTouch('btnDpadUp', 'Up');
 bindControlTouch('btnDpadDown', 'Down');
 bindControlTouch('btnDpadLeft', 'Left');
 bindControlTouch('btnDpadRight', 'Right');
-bindControlTouch('btnWheelLeft', 'Left');
-bindControlTouch('btnWheelRight', 'Right');
-bindControlTouch('btnFreeAccel', 'Up');
-bindControlTouch('btnFreeBrake', 'Down');
 
 document.getElementById('btnSelectLineMode').addEventListener('click', () => {
   refreshLinesDropdown();
@@ -1942,7 +2087,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   busVisualYawOffset = 0;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
-  wheelAngleDeg = 0;
 
   targetHeading = calculateBearing(activePath[0], activePath[1]);
   smoothHeading = targetHeading;
@@ -1951,7 +2095,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 
   updateTripStatus();
   startSimulation(activePath[0], activePath[0], chosenTimeMode === 'night');
-  showAlert('🛣️ Siga o traço azul na pista • Acelere para iniciar');
+  showAlert('🧭 Siga a seta da rota • Acelere para iniciar');
 });
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
@@ -1994,7 +2138,6 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   targetHeading = 0;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
-  wheelAngleDeg = 0;
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
   busVisualYawOffset = 0;
@@ -2032,9 +2175,11 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
   if (currentGameMode === 'free') {
     btnTripToggle.style.display = 'none';
     sideMinimapBox.style.display = 'none';
+    routePointerPill.style.display = 'none';
   } else {
     btnTripToggle.style.display = 'block';
     sideMinimapBox.style.display = 'flex';
+    routePointerPill.style.display = 'flex';
     drawSideMinimap(null, []);
   }
 
@@ -2087,7 +2232,6 @@ function exitGame() {
   vehicleHeading = 0;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
-  wheelAngleDeg = 0;
   distanceCoveredKm = 0;
   speedMultiplier = 1.0;
   updatePaceButtonUI();
@@ -2105,6 +2249,7 @@ function exitGame() {
   hudContainer.classList.remove('mobile-visible');
   speedBox.style.display = 'none';
   sideMinimapBox.style.display = 'none';
+  routePointerPill.style.display = 'none';
   mobileTopBar.style.display = 'none';
   bottomCockpitBar.style.display = 'none';
   mapBanner.style.display = 'none';
@@ -2288,52 +2433,10 @@ function initMap(startCoords) {
     .addTo(map);
 
   map.on('load', () => {
-    if (currentGameMode === 'line' && Array.isArray(activePath) && activePath.length >= 2) {
-      map.addSource('route-line-source', {
-        type: 'geojson',
-        data: {
-          type: 'Feature',
-          geometry: {
-            type: 'LineString',
-            coordinates: activePath
-          }
-        }
-      });
-
-      map.addLayer({
-        id: 'route-line-casing',
-        type: 'line',
-        source: 'route-line-source',
-        layout: {
-          'line-join': 'round',
-          'line-cap': 'round'
-        },
-        paint: {
-          'line-color': '#0f172a',
-          'line-width': 11,
-          'line-opacity': 0.75
-        }
-      });
-
-      map.addLayer({
-        id: 'route-line-layer',
-        type: 'line',
-        source: 'route-line-source',
-        layout: {
-          'line-join': 'round',
-          'line-cap': 'round'
-        },
-        paint: {
-          'line-color': '#38bdf8',
-          'line-width': 7,
-          'line-opacity': 0.92
-        }
-      });
-    }
-
     map.resize();
     setTimeout(() => { if (map) map.resize(); }, 250);
     busMarker.setLngLat(startCoords);
+    updateRouteArrowIndicator();
     lastFrameTime = performance.now();
     if (animationFrameId) cancelAnimationFrame(animationFrameId);
     animationFrameId = requestAnimationFrame(gameLoop);
@@ -2938,13 +3041,6 @@ function gameLoop(now) {
     freeSteerRate = 0;
   }
 
-  const targetWheelDeg = Math.max(-95, Math.min(95, freeSteerRate * 1.2));
-  wheelAngleDeg += (targetWheelDeg - wheelAngleDeg) * Math.min(1, 18.0 * deltaTime);
-  const wheelImg = document.getElementById('freeSteeringWheelImg');
-  if (wheelImg) {
-    wheelImg.style.transform = `rotate(${wheelAngleDeg.toFixed(1)}deg)`;
-  }
-
   if (absSpeed > 0.05 && (currentGameMode === 'free' || (isTripActive && !isLineFinished))) {
     const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
     vehicleHeading = (vehicleHeading + freeSteerRate * reverseDirFactor * deltaTime + 360) % 360;
@@ -2961,7 +3057,7 @@ function gameLoop(now) {
   }
 
   if (currentGameMode === 'line' && !isLineFinished) {
-    updateRouteTrailOnMap();
+    updateRouteArrowIndicator();
   }
 
   const distStep = getMetersBetween(prev, [busLng, busLat]) / 1000;
@@ -3024,12 +3120,10 @@ window.addEventListener('keydown', (e) => {
     }
     keysPressed.Up = true;
     document.getElementById('btnDpadUp')?.classList.add('pressed');
-    document.getElementById('btnFreeAccel')?.classList.add('pressed');
   }
   if (['ArrowDown', 'KeyS'].includes(e.code)) {
     keysPressed.Down = true;
     document.getElementById('btnDpadDown')?.classList.add('pressed');
-    document.getElementById('btnFreeBrake')?.classList.add('pressed');
   }
   if (['ArrowLeft', 'KeyA'].includes(e.code)) {
     if (!keysPressed.Left) triggerFreeTapSteer(-1);
@@ -3047,12 +3141,10 @@ window.addEventListener('keyup', (e) => {
   if (['ArrowUp', 'KeyW'].includes(e.code)) {
     keysPressed.Up = false;
     document.getElementById('btnDpadUp')?.classList.remove('pressed');
-    document.getElementById('btnFreeAccel')?.classList.remove('pressed');
   }
   if (['ArrowDown', 'KeyS'].includes(e.code)) {
     keysPressed.Down = false;
     document.getElementById('btnDpadDown')?.classList.remove('pressed');
-    document.getElementById('btnFreeBrake')?.classList.remove('pressed');
   }
   if (['ArrowLeft', 'KeyA'].includes(e.code)) {
     keysPressed.Left = false;
