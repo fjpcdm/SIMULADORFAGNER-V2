@@ -2003,6 +2003,17 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
     BASE_RIGHT_LANE_OFFSET_METERS
   );
 
+  if (window.RotaGuiadaBH && Array.isArray(activePath) && activePath.length >= 2) {
+    const linhaParaGuiar = {
+      id: selectedKey,
+      nome: lineData.nome || `Linha ${selectedKey}`,
+      pontos: activePath.map(([lon, lat]) => ({ lat, lon }))
+    };
+    window.RotaGuiadaBH.tracarLinha(linhaParaGuiar).catch((err) => {
+      console.warn("RotaGuiadaBH:", err.message);
+    });
+  }
+
   updateTripStatus();
   startSimulation(activePath[0], initialLanePos, chosenTimeMode === 'night');
 });
@@ -3097,6 +3108,10 @@ function gameLoop(now) {
 
   updateSameDirTraffic(deltaTime, now);
 
+  if (window.RotaGuiadaBH && window.RotaGuiadaBH.rotaAtiva) {
+    window.RotaGuiadaBH.atualizarPosicaoVeiculo(busLat, busLng);
+  }
+
   const currentCoords = [renderLng, renderLat];
   if (busMarker) {
     busMarker.setLngLat(currentCoords);
@@ -3176,3 +3191,378 @@ window.addEventListener('keyup', (e) => {
     document.getElementById('btnDpadRight')?.classList.remove('pressed');
   }
 });
+
+
+// ============================================================
+// MÓDULO ROTA GUIADA BH (TRAÇADO VIA API OSRM + ORIENTAÇÃO MANUAL)
+// ============================================================
+(function () {
+  const OSRM_BASE_URL = "https://router.project-osrm.org/route/v1/driving";
+
+  const TRADUCAO_MANOBRA = {
+    depart: "Siga em frente na",
+    arrive: "Chegada ao destino em",
+    turn: "Vire",
+    "new name": "Continue na",
+    merge: "Entre na",
+    "on ramp": "Acesse a alça para",
+    "off ramp": "Saia pela alça para",
+    fork: "Mantenha-se",
+    "end of road": "No fim da via, vire",
+    continue: "Continue",
+    roundabout: "Na rotatória, pegue a saída",
+    rotary: "Na rotatória, pegue a saída",
+    "roundabout turn": "Na rotatória, vire",
+    notification: "Atenção na"
+  };
+
+  const TRADUCAO_DIRECAO = {
+    left: "à esquerda",
+    right: "à direita",
+    "slight left": "leve à esquerda",
+    "slight right": "leve à direita",
+    "sharp left": "acentuada à esquerda",
+    "sharp right": "acentuada à direita",
+    straight: "em frente",
+    uturn: "faça o retorno"
+  };
+
+  function distanciaMetros(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const toRad = (deg) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) *
+        Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function normalizarPonto(p) {
+    if (!p) return null;
+    if (Array.isArray(p) && p.length >= 2) {
+      const [a, b] = p;
+      if (Math.abs(a) < 30 && Math.abs(b) > 30) {
+        return { lat: Number(a), lon: Number(b) };
+      }
+      return { lat: Number(b), lon: Number(a) };
+    }
+    if (typeof p === "object") {
+      const lat = p.lat ?? p.latitude;
+      const lon = p.lon ?? p.lng ?? p.longitude;
+      if (lat !== undefined && lon !== undefined) {
+        return { lat: Number(lat), lon: Number(lon) };
+      }
+    }
+    return null;
+  }
+
+  function extrairPontosLinha(linha) {
+    const bruto =
+      linha?.pontos ||
+      linha?.waypoints ||
+      linha?.coords ||
+      linha?.coordenadas ||
+      linha?.rota ||
+      [];
+    return bruto.map(normalizarPonto).filter(Boolean);
+  }
+
+  function formatarOrientacao(step) {
+    const tipo = step?.maneuver?.type || "continue";
+    const mod = step?.maneuver?.modifier || "";
+    const via = step?.name ? ` ${step.name}` : "";
+    const base = TRADUCAO_MANOBRA[tipo] || "Siga";
+    const dir = TRADUCAO_DIRECAO[mod] ? ` ${TRADUCAO_DIRECAO[mod]}` : "";
+
+    if (tipo === "roundabout" || tipo === "rotary") {
+      const saida = step?.maneuver?.exit ? ` ${step.maneuver.exit}` : "";
+      return `${base}${saida}${via ? ` em${via}` : ""}`.trim();
+    }
+    return `${base}${dir}${via}`.trim();
+  }
+
+  class RotaGuiadaBH {
+    constructor() {
+      this.rotaAtiva = null;
+      this.indicePasso = 0;
+      this.hudEl = null;
+      this.menuEl = null;
+      this.onRotaPronta = null;
+      this._linhasMap = new Map();
+    }
+
+    listarLinhasBH() {
+      const db = window.linesDatabase;
+      if (!db) return [];
+
+      const entradas = Array.isArray(db)
+        ? db.map((item, idx) => [item.id ?? item.codigo ?? idx, item])
+        : Object.entries(db);
+
+      const linhasBH = entradas
+        .map(([id, dados]) => ({ id, ...dados }))
+        .filter((linha) => {
+          const texto = JSON.stringify(linha).toLowerCase();
+          return (
+            linha.cidade?.toLowerCase().includes("belo horizonte") ||
+            linha.regiao?.toLowerCase().includes("bh") ||
+            texto.includes("belo horizonte") ||
+            texto.includes("bhtrans") ||
+            texto.includes("move")
+          );
+        });
+
+      const listaFinal = linhasBH.length > 0 ? linhasBH : entradas.map(([id, dados]) => ({ id, ...dados }));
+      this._linhasMap.clear();
+      listaFinal.forEach((l, i) => {
+        const chave = String(l.id ?? i);
+        this._linhasMap.set(chave, l);
+      });
+      return listaFinal;
+    }
+
+    montarMenuSelecao() {
+      if (this.menuEl) return this.menuEl;
+
+      const linhas = this.listarLinhasBH();
+      const box = document.createElement("div");
+      box.id = "menu-rota-guiada-bh";
+      box.style.cssText = [
+        "position:fixed",
+        "bottom:156px",
+        "left:12px",
+        "z-index:999998",
+        "background:rgba(15,23,42,0.94)",
+        "color:#f8fafc",
+        "padding:12px 14px",
+        "border-radius:10px",
+        "font-family:system-ui,sans-serif",
+        "width:265px",
+        "max-width:calc(100vw - 24px)",
+        "box-shadow:0 8px 24px rgba(0,0,0,0.45)",
+        "border:1px solid rgba(56,189,248,0.45)"
+      ].join(";");
+
+      const optionsHtml =
+        linhas.length > 0
+          ? linhas
+              .map((l, i) => {
+                const val = String(l.id ?? i);
+                const rotulo = l.nome || l.titulo || l.codigo || `Linha ${val}`;
+                return `<option value="${val}">${rotulo}</option>`;
+              })
+              .join("")
+          : `<option value="">Nenhuma linha encontrada em linesDatabase</option>`;
+
+      box.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <span style="font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#38bdf8;font-weight:700;">
+            Rota Guiada BH
+          </span>
+          <button id="rgbh-btn-fechar" type="button" style="background:none;border:none;color:#94a3b8;cursor:pointer;font-size:15px;line-height:1;">×</button>
+        </div>
+        <select id="rgbh-select-linha" style="width:100%;padding:7px 9px;border-radius:7px;border:1px solid #334155;background:#0f172a;color:#f8fafc;font-size:12.5px;margin-bottom:8px;">
+          ${optionsHtml}
+        </select>
+        <div style="display:flex;gap:6px;">
+          <button id="rgbh-btn-tracar" type="button" style="flex:1;padding:7px 9px;border:none;border-radius:7px;background:#0284c7;color:#fff;font-weight:600;font-size:12.5px;cursor:pointer;">
+            Traçar rota
+          </button>
+          <button id="rgbh-btn-limpar" type="button" style="padding:7px 9px;border:1px solid #475569;border-radius:7px;background:transparent;color:#cbd5e1;font-size:12.5px;cursor:pointer;">
+            Limpar
+          </button>
+        </div>
+        <div id="rgbh-status" style="margin-top:6px;font-size:11.5px;color:#94a3b8;min-height:15px;"></div>
+      `;
+
+      document.body.appendChild(box);
+      this.menuEl = box;
+
+      const selectEl = box.querySelector("#rgbh-select-linha");
+      const btnTracar = box.querySelector("#rgbh-btn-tracar");
+      const btnLimpar = box.querySelector("#rgbh-btn-limpar");
+      const btnFechar = box.querySelector("#rgbh-btn-fechar");
+      const statusEl = box.querySelector("#rgbh-status");
+
+      btnTracar.addEventListener("click", async () => {
+        const chave = selectEl.value;
+        const linha = this._linhasMap.get(chave);
+        if (!linha) {
+          statusEl.style.color = "#f87171";
+          statusEl.textContent = "Selecione uma linha válida.";
+          return;
+        }
+        statusEl.style.color = "#38bdf8";
+        statusEl.textContent = "Traçando rota na API...";
+        try {
+          await this.tracarLinha(linha);
+          statusEl.style.color = "#4ade80";
+          statusEl.textContent = "Rota traçada. Siga as orientações.";
+        } catch (err) {
+          statusEl.style.color = "#f87171";
+          statusEl.textContent = err.message || "Erro ao traçar rota.";
+        }
+      });
+
+      btnLimpar.addEventListener("click", () => {
+        this.limparRota();
+        statusEl.style.color = "#94a3b8";
+        statusEl.textContent = "Rota limpa.";
+      });
+
+      btnFechar.addEventListener("click", () => {
+        box.style.display = "none";
+      });
+
+      return box;
+    }
+
+    mostrarMenu() {
+      const el = this.montarMenuSelecao();
+      el.style.display = "block";
+    }
+
+    async tracarLinha(linha) {
+      const pontos = extrairPontosLinha(linha);
+      if (pontos.length < 2) {
+        throw new Error("A linha selecionada precisa ter pelo menos 2 pontos válidos.");
+      }
+
+      const coordsParam = pontos.map((p) => `${p.lon},${p.lat}`).join(";");
+      const url = `${OSRM_BASE_URL}/${coordsParam}?overview=full&geometries=geojson&steps=true`;
+
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        throw new Error(`Falha ao consultar API de rotas (HTTP ${resp.status}).`);
+      }
+
+      const data = await resp.json();
+      const route = data?.routes?.[0];
+      if (!route) {
+        throw new Error("Nenhuma rota retornada pela API para os pontos informados.");
+      }
+
+      const passos = (route.legs || []).flatMap((leg) => leg.steps || []);
+      this.rotaAtiva = {
+        linhaId: linha.id ?? linha.codigo ?? "linha-bh",
+        nome: linha.nome || linha.titulo || `Linha ${linha.id ?? ""}`,
+        distanciaTotalM: route.distance,
+        duracaoEstimadaS: route.duration,
+        geometria: route.geometry?.coordinates?.map(([lon, lat]) => ({ lat, lon })) || [],
+        passos: passos.map((s) => ({
+          instrucao: formatarOrientacao(s),
+          distanciaM: s.distance,
+          via: s.name || "",
+          local: s.maneuver?.location
+            ? { lon: s.maneuver.location[0], lat: s.maneuver.location[1] }
+            : null
+        }))
+      };
+
+      this.indicePasso = 0;
+      this._garantirHUD();
+      this._atualizarHUD(null);
+
+      if (typeof this.onRotaPronta === "function") {
+        this.onRotaPronta(this.rotaAtiva);
+      }
+
+      return this.rotaAtiva;
+    }
+
+    atualizarPosicaoVeiculo(lat, lon) {
+      if (!this.rotaAtiva || !this.rotaAtiva.passos.length) return;
+
+      const passoAtual = this.rotaAtiva.passos[this.indicePasso];
+      if (!passoAtual) return;
+
+      let distAteManobra = null;
+      if (passoAtual.local) {
+        distAteManobra = distanciaMetros(lat, lon, passoAtual.local.lat, passoAtual.local.lon);
+
+        if (distAteManobra <= 25 && this.indicePasso < this.rotaAtiva.passos.length - 1) {
+          this.indicePasso += 1;
+          return this.atualizarPosicaoVeiculo(lat, lon);
+        }
+      }
+
+      this._atualizarHUD(distAteManobra);
+    }
+
+    limparRota() {
+      this.rotaAtiva = null;
+      this.indicePasso = 0;
+      if (this.hudEl) {
+        this.hudEl.remove();
+        this.hudEl = null;
+      }
+    }
+
+    _garantirHUD() {
+      if (this.hudEl) return;
+      const el = document.createElement("div");
+      el.id = "hud-rota-guiada-bh";
+      el.style.cssText = [
+        "position:fixed",
+        "top:138px",
+        "left:12px",
+        "z-index:999998",
+        "background:rgba(15,23,42,0.94)",
+        "color:#f8fafc",
+        "padding:12px 14px",
+        "border-radius:10px",
+        "font-family:system-ui,sans-serif",
+        "width:265px",
+        "max-width:calc(100vw - 24px)",
+        "box-shadow:0 8px 24px rgba(0,0,0,0.45)",
+        "border:1px solid rgba(56,189,248,0.45)"
+      ].join(";");
+      document.body.appendChild(el);
+      this.hudEl = el;
+    }
+
+    _atualizarHUD(distAteManobra) {
+      if (!this.hudEl || !this.rotaAtiva) return;
+      const passo = this.rotaAtiva.passos[this.indicePasso];
+      const proximo = this.rotaAtiva.passos[this.indicePasso + 1];
+      const distTexto =
+        typeof distAteManobra === "number"
+          ? distAteManobra >= 1000
+            ? `${(distAteManobra / 1000).toFixed(1)} km`
+            : `${Math.round(distAteManobra)} m`
+          : `${Math.round(passo?.distanciaM || 0)} m`;
+
+      this.hudEl.innerHTML = `
+        <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:.06em;color:#38bdf8;margin-bottom:3px;">
+          Guiagem Manual • ${this.rotaAtiva.nome}
+        </div>
+        <div style="font-size:14.5px;font-weight:700;line-height:1.3;margin-bottom:4px;">
+          ${passo ? passo.instrucao : "Rota concluída"}
+        </div>
+        <div style="font-size:12px;color:#cbd5e1;margin-bottom:${proximo ? "6px" : "0"};">
+          Distância até o ponto: <strong>${distTexto}</strong>
+        </div>
+        ${
+          proximo
+            ? `<div style="font-size:11.5px;color:#94a3b8;border-top:1px solid rgba(255,255,255,0.1);padding-top:5px;">
+                 A seguir: ${proximo.instrucao}
+               </div>`
+            : ""
+        }
+      `;
+    }
+  }
+
+  const instancia = new RotaGuiadaBH();
+  window.RotaGuiadaBH = instancia;
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => instancia.montarMenuSelecao());
+  } else {
+    instancia.montarMenuSelecao();
+  }
+})();
