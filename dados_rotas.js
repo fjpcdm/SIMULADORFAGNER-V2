@@ -1,41 +1,8 @@
 window.linesDatabase = window.linesDatabase || {};
-
-window.linesDatabase["306R"] = {
-  nome: "306R - Terminal Ibirité x BH Shopping (Ida e Volta)",
-  tipo: "metropolitano",
-  trajeto: [
-    // --- IDA: Terminal Ibirité até ao BH Shopping ---
-    [-44.065980, -20.017430], // Terminal Ibirité
-    [-44.065400, -20.017860], // Av. Pinheiros / Serra Dourada
-    [-44.060100, -20.023470], // Rodovia Renato Brandão Azeredo
-    [-44.051420, -20.017240], // Rua Júlio de Mesquita
-    [-44.048220, -20.010950], // Av. Expedito de Faria Tavares
-    [-44.045340, -19.994130], // Av. Solferina Ricci Pace
-    [-44.032320, -19.983500], // Av. Waldyr Soeiro Emrich (Barreiro)
-    [-44.021630, -19.977330], // Hospital Metropolitano / Milionários
-    [-43.995050, -19.965210], // Anel Rodoviário
-    [-43.975740, -20.093890], // Passarela Olhos D'Água
-    [-43.970330, -20.112960], // Trevo do Pilar
-    [-43.935240, -20.164340], // BR-356 / Leroy Merlin / BH Outlet
-    [-43.892320, -20.182500], // BH Shopping (Plataforma A / Assaí Atacadista)
-
-    // --- VOLTA: BH Shopping de regresso ao Terminal Ibirité ---
-    [-43.864270, -20.199500], // Retorno BR-356 / Sentido Oposto
-    [-43.839830, -20.211160], // Passarela de Acesso BH Outlet
-    [-43.907490, -20.184000], // Anel Rodoviário (Sentido Oposto / DCML)
-    [-43.933490, -20.167440], // Av. Waldyr Soeiro Emrich (Sentido Barreiro)
-    [-43.949210, -20.161950], // Estação Ponto Milionários
-    [-43.955400, -20.159910], // Av. Solferina Ricci Pace (Regresso)
-    [-43.975380, -20.098750], // Av. Expedito de Faria Tavares
-    [-43.991820, -20.077600], // Rua Júlio de Mesquita / Supermercado Dia
-    [-44.015370, -20.035000], // Av. Noraldino Lima / Trevo de Ibirité
-    [-44.049440, -20.015590], // Av. Pinheiros (Centro de Ibirité)
-    [-44.065980, -20.017430]  // Terminal Ibirité (Encerramento de Viagem)
-  ]
-};
 window.linesDatabase["3480"] = {
   nome: "3480 - Terminal Ibirité x Recanto Verde",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.066610, -20.017445], [-44.066542, -20.017538], [-44.065915, -20.018456],
     [-44.065830, -20.018507], [-44.065734, -20.018534], [-44.065650, -20.018515],
@@ -153,6 +120,7 @@ window.linesDatabase["3480"] = {
 window.linesDatabase["3500"] = {
   nome: "3500 - Terminal Ibirité x BH",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.066492, -20.017613], [-44.065915, -20.018456], [-44.065830, -20.018507],
     [-44.065734, -20.018534], [-44.065650, -20.018515], [-44.065548, -20.018449],
@@ -261,6 +229,7 @@ window.linesDatabase["3500"] = {
 window.linesDatabase["1019"] = {
   nome: "1019 - Tarifa Zero - Terminal Ibirité x Monsenhor Horta",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.066576, -20.017492], [-44.066542, -20.017538], [-44.065915, -20.018456],
     [-44.065830, -20.018507], [-44.065734, -20.018534], [-44.065650, -20.018515],
@@ -371,6 +340,7 @@ window.linesDatabase["1019"] = {
 window.linesDatabase["ESTACAO_BARREIRO_HOSPITAIS"] = {
   nome: "33 - Estação Barreiro x Hospitais",
   tipo: "metropolitano",
+  municipio: "Belo Horizonte",
   trajeto: [
     [-44.020975, -19.973662], [-44.022197, -19.973957], [-44.022228, -19.973867],
     [-44.022343, -19.973909], [-44.022407, -19.973943], [-44.022429, -19.973991],
@@ -681,6 +651,7 @@ window.linesDatabase["ESTACAO_BARREIRO_HOSPITAIS"] = {
 window.linesDatabase["3520"] = {
   nome: "3520 - Terminal Ibirité x Novo Horizonte",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.065983, -20.017420], [-44.065607, -20.017981], [-44.065403, -20.017865],
     [-44.065451, -20.017696], [-44.065728, -20.017059], [-44.065822, -20.016865],
@@ -782,6 +753,7 @@ window.linesDatabase["3520"] = {
 window.linesDatabase["301C_IDA"] = {
   nome: "301C(IDA) - Terminal Ibirité x BH",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.066262, -20.017625], [-44.065948, -20.018093], [-44.065894, -20.018113],
     [-44.065836, -20.018111], [-44.065403, -20.017865], [-44.065451, -20.017696],
@@ -891,6 +863,7 @@ window.linesDatabase["301C_IDA"] = {
 window.linesDatabase["301C_VOLTA"] = {
   nome: "301C(Volta) - BH x Terminal Ibirité",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-43.943700, -19.917150], [-43.943864, -19.917823], [-43.944195, -19.919050],
     [-43.944535, -19.920269], [-43.944860, -19.921501], [-43.945989, -19.921245],
@@ -1016,6 +989,7 @@ window.linesDatabase["301C_VOLTA"] = {
 window.linesDatabase["313M_IDA"] = {
   nome: "313M(ida) - Terminal Sarzedo x Est. Eldorado",
   tipo: "metropolitano",
+  municipio: "Sarzedo",
   trajeto: [
     [-44.136495, -20.034373], [-44.136460, -20.033992], [-44.136495, -20.033981],
     [-44.136529, -20.034035], [-44.136548, -20.034097], [-44.136579, -20.034471],
@@ -1202,6 +1176,7 @@ window.linesDatabase["313M_IDA"] = {
 window.linesDatabase["313M_VOLTA"] = {
   nome: "313M(volta) - Est. Eldorado x Terminal Sarzedo",
   tipo: "metropolitano",
+  municipio: "Sarzedo",
   trajeto: [
     [-44.028147, -19.938922], [-44.028085, -19.938971], [-44.027964, -19.939184],
     [-44.027876, -19.939375], [-44.027659, -19.939342], [-44.027496, -19.939285],
@@ -1391,6 +1366,7 @@ window.linesDatabase["313M_VOLTA"] = {
 window.linesDatabase["303M_IDA"] = {
   nome: "303M - Terminal Ibirité x Estação Eldorado",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.066262, -20.017625], [-44.065948, -20.018093], [-44.065894, -20.018113],
     [-44.065836, -20.018111], [-44.065403, -20.017865], [-44.065451, -20.017696],
@@ -1516,6 +1492,7 @@ window.linesDatabase["303M_IDA"] = {
 window.linesDatabase["303M_VOLTA"] = {
   nome: "303M - Estação Eldorado x Terminal Ibirité",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.028458, -19.938677], [-44.028085, -19.938971], [-44.027964, -19.939184],
     [-44.027876, -19.939375], [-44.027659, -19.939342], [-44.027496, -19.939285],
@@ -1645,6 +1622,7 @@ window.linesDatabase["303M_VOLTA"] = {
 window.linesDatabase["304M_IDA"] = {
   nome: "304M (Ida) - Terminal Ibirité x Estação Eldorado (Via 381)",
   tipo: "metropolitano",
+  municipio: "Ibirité",
   trajeto: [
     [-44.066262, -20.017625], [-44.065948, -20.018093], [-44.065894, -20.018113],
     [-44.065836, -20.018111], [-44.065403, -20.017865], [-44.065451, -20.017696],
@@ -1827,6 +1805,7 @@ window.linesDatabase["304M_IDA"] = {
 window.linesDatabase["UNIDA_CONS_LAFAIETE_RIO_ESPERA"] = {
   nome: "Unida - Conselheiro Lafaiete x Rio Espera",
   tipo: "rodoviario",
+  municipio: "Conselheiro Lafaiete",
   trajeto: [
     [-43.791358, -20.657941], [-43.791468, -20.657761], [-43.791528, -20.657607],
     [-43.791620, -20.657499], [-43.791659, -20.657464], [-43.791718, -20.657456],
