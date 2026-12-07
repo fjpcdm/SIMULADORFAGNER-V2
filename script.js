@@ -1,6 +1,6 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & EVENTOS
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
 // ============================================================
 
 const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
@@ -74,7 +74,7 @@ const cssStyles = `
     align-items: center;
     gap: 2px;
     background: rgba(15, 23, 42, 0.94);
-    border: 1.5px solid #f59e0b;
+    border: 1.5px solid #ef4444;
     color: #ffffff;
     padding: 6px 14px;
     border-radius: 14px;
@@ -87,7 +87,7 @@ const cssStyles = `
   .road-event-title {
     font-size: 0.78rem;
     font-weight: 800;
-    color: #fbbf24;
+    color: #fca5a5;
     white-space: nowrap;
   }
 
@@ -1292,40 +1292,27 @@ nightTintOverlay.id = 'nightTintOverlay';
 document.body.appendChild(nightTintOverlay);
 
 // ============================================================
-// CLIMA LEVE (<canvas>) E EVENTOS NA VIA
+// CLIMA LEVE (<canvas>) E ENGARRAFAMENTO (MÁX 2X POR TRAJETO, TRECHOS MOVIMENTADOS)
 // ============================================================
 
 const WEATHER_MODES = ['limpo', 'chuva', 'neblina'];
+const MAX_CONGESTION_PER_ROUTE = 2;
+
 let currentWeatherMode = 'limpo';
 let eventsEnabled = true;
 
 const roadEventsState = {
   activeEvent: null,
-  nextEventMeters: 450,
-  lastEventMeters: 0,
-  types: [
-    {
-      id: 'obra',
-      titulo: '🚧 Obra na pista',
-      detalhe: 'Estreitamento temporário na via',
-      limiteKmh: 30,
-      duracaoMs: 12000
-    },
-    {
-      id: 'transito',
-      titulo: '🚗 Trânsito lento à frente',
-      detalhe: 'Fluxo moderado — reduza com suavidade',
-      limiteKmh: 25,
-      duracaoMs: 14000
-    },
-    {
-      id: 'atencao',
-      titulo: '⚠️ Trecho de redução de velocidade',
-      detalhe: 'Atenção redobrada na via',
-      limiteKmh: 35,
-      duracaoMs: 10000
-    }
-  ]
+  occurrencesInRoute: 0,
+  targetMetersList: [],
+  triggeredSlots: [],
+  config: {
+    id: 'engarrafamento',
+    titulo: '🚦 Engarrafamento na via',
+    detalhe: 'Trecho movimentado com retenção — reduza com suavidade',
+    limiteKmh: 24,
+    duracaoMs: 13000
+  }
 };
 
 const climaCanvas = document.createElement('canvas');
@@ -1420,7 +1407,7 @@ function syncEventsButtonUI() {
   const btnEv = document.getElementById('btnToggleEventsHud');
   if (btnEv) {
     btnEv.classList.toggle('active-on', eventsEnabled);
-    btnEv.textContent = eventsEnabled ? '🚧 Eventos: ON' : '🚧 Eventos: OFF';
+    btnEv.textContent = eventsEnabled ? '🚦 Engarraf.: ON' : '🚦 Engarraf.: OFF';
   }
   const selEvLine = document.getElementById('selectEventsLine');
   const selEvFree = document.getElementById('selectEventsFree');
@@ -1438,36 +1425,95 @@ function setEventsEnabled(enabled, silent = false) {
   syncEventsButtonUI();
   saveUserPreferences({ eventsEnabled });
   if (!silent) {
-    showAlert(eventsEnabled ? '🚧 Eventos na via ativados' : '🚧 Eventos na via desativados');
+    showAlert(eventsEnabled ? '🚦 Engarrafamento em trechos movimentados ativado' : '🚦 Engarrafamento desativado');
   }
 }
 
-function triggerRoadEvent(specificId = null, nowMs = performance.now()) {
+function computeBusyTrafficMetersForRoute(pathCoords) {
+  if (!Array.isArray(pathCoords) || pathCoords.length < 3) {
+    return [450];
+  }
+
+  const samples = [];
+  let accMeters = 0;
+
+  for (let i = 0; i < pathCoords.length - 1; i++) {
+    const segLen = getMetersBetween(pathCoords[i], pathCoords[i + 1]);
+    const midMeters = accMeters + segLen * 0.5;
+
+    let neighborPointsCount = 0;
+    const midPt = [
+      (pathCoords[i][0] + pathCoords[i + 1][0]) * 0.5,
+      (pathCoords[i][1] + pathCoords[i + 1][1]) * 0.5
+    ];
+
+    for (let j = 0; j < pathCoords.length; j++) {
+      if (getMetersBetween(midPt, pathCoords[j]) <= 160) {
+        neighborPointsCount++;
+      }
+    }
+
+    const straightBonus = segLen >= 25 && segLen <= 220 ? 1.35 : 1.0;
+    const busyScore = (neighborPointsCount * 1.4 + Math.min(segLen, 140) * 0.04) * straightBonus;
+
+    samples.push({
+      meters: midMeters,
+      score: busyScore
+    });
+
+    accMeters += segLen;
+  }
+
+  if (accMeters < 350) {
+    return [Math.max(120, accMeters * 0.45)];
+  }
+
+  const minSpacingMeters = Math.max(450, accMeters * 0.25);
+  const ranked = [...samples].sort((a, b) => b.score - a.score);
+  const chosenMeters = [];
+
+  for (const cand of ranked) {
+    if (cand.meters < 180 || cand.meters > accMeters - 180) continue;
+    const tooClose = chosenMeters.some(existing => Math.abs(existing - cand.meters) < minSpacingMeters);
+    if (!tooClose) {
+      chosenMeters.push(cand.meters);
+      if (chosenMeters.length >= MAX_CONGESTION_PER_ROUTE) break;
+    }
+  }
+
+  if (chosenMeters.length === 0) {
+    chosenMeters.push(accMeters * 0.35);
+    if (accMeters >= 900) {
+      chosenMeters.push(accMeters * 0.72);
+    }
+  }
+
+  return chosenMeters.sort((a, b) => a - b);
+}
+
+function resetRoadEventsForSession(pathCoords = []) {
+  roadEventsState.activeEvent = null;
+  roadEventsState.occurrencesInRoute = 0;
+  roadEventsState.targetMetersList = computeBusyTrafficMetersForRoute(pathCoords);
+  roadEventsState.triggeredSlots = roadEventsState.targetMetersList.map(() => false);
+  roadEventBanner.style.display = 'none';
+}
+
+function triggerCongestionEvent(nowMs = performance.now(), bypassRouteCap = false) {
   if (!eventsEnabled) return null;
-  let picked = null;
-  if (specificId) {
-    picked = roadEventsState.types.find(t => t.id === specificId) || null;
+  if (!bypassRouteCap && roadEventsState.occurrencesInRoute >= MAX_CONGESTION_PER_ROUTE) {
+    return null;
   }
-  if (!picked) {
-    const idx = Math.floor(Math.random() * roadEventsState.types.length);
-    picked = roadEventsState.types[idx];
-  }
+  roadEventsState.occurrencesInRoute++;
   roadEventsState.activeEvent = {
-    ...picked,
+    ...roadEventsState.config,
     startMs: nowMs,
-    endMs: nowMs + picked.duracaoMs
+    endMs: nowMs + roadEventsState.config.duracaoMs
   };
   return roadEventsState.activeEvent;
 }
 
-function resetRoadEventsForSession() {
-  roadEventsState.activeEvent = null;
-  roadEventsState.lastEventMeters = 0;
-  roadEventsState.nextEventMeters = 450 + Math.floor(Math.random() * 250);
-  roadEventBanner.style.display = 'none';
-}
-
-function updateRoadEvents(nowMs, deltaTime) {
+function updateRoadEvents(nowMs) {
   if (!eventsEnabled || !map || isLineFinished) {
     roadEventsState.activeEvent = null;
     roadEventBanner.style.display = 'none';
@@ -1480,9 +1526,20 @@ function updateRoadEvents(nowMs, deltaTime) {
 
   const totalMetersMoved = distanceCoveredKm * 1000;
   const movingStep = Math.abs(currentSpeedKmh) > 1.5 && (currentGameMode === 'free' || isTripActive);
-  if (movingStep && !roadEventsState.activeEvent && totalMetersMoved >= roadEventsState.nextEventMeters) {
-    triggerRoadEvent(null, nowMs);
-    roadEventsState.nextEventMeters = totalMetersMoved + 550 + Math.floor(Math.random() * 450);
+
+  if (
+    movingStep &&
+    !roadEventsState.activeEvent &&
+    roadEventsState.occurrencesInRoute < MAX_CONGESTION_PER_ROUTE &&
+    Array.isArray(roadEventsState.targetMetersList)
+  ) {
+    for (let i = 0; i < roadEventsState.targetMetersList.length; i++) {
+      if (!roadEventsState.triggeredSlots[i] && totalMetersMoved >= roadEventsState.targetMetersList[i]) {
+        roadEventsState.triggeredSlots[i] = true;
+        triggerCongestionEvent(nowMs, false);
+        break;
+      }
+    }
   }
 
   const ev = roadEventsState.activeEvent;
@@ -1491,7 +1548,9 @@ function updateRoadEvents(nowMs, deltaTime) {
     roadEventBanner.style.display = 'flex';
     const titleEl = document.getElementById('roadEventTitle');
     const subEl = document.getElementById('roadEventSub');
-    if (titleEl) titleEl.textContent = `${ev.titulo} • Máx ${ev.limiteKmh} km/h (${secLeft}s)`;
+    if (titleEl) {
+      titleEl.textContent = `${ev.titulo} (${roadEventsState.occurrencesInRoute}/${MAX_CONGESTION_PER_ROUTE}) • Máx ${ev.limiteKmh} km/h (${secLeft}s)`;
+    }
     if (subEl) subEl.textContent = ev.detalhe;
     return ev.limiteKmh;
   } else {
@@ -1701,8 +1760,8 @@ const weatherOptionsHtml = `
 `;
 
 const eventsOptionsHtml = `
-  <option value="on">🚧 Ativados</option>
-  <option value="off">⛔ Desativados</option>
+  <option value="on">🚦 Ativado (máx. 2x)</option>
+  <option value="off">⛔ Desativado</option>
 `;
 
 setupModal.innerHTML = `
@@ -1747,7 +1806,7 @@ setupModal.innerHTML = `
       <select id="selectWeatherLine">${weatherOptionsHtml}</select>
     </div>
     <div class="form-group">
-      <label>Eventos na Via:</label>
+      <label>Engarrafamento em Trechos Movimentados:</label>
       <select id="selectEventsLine">${eventsOptionsHtml}</select>
     </div>
     <button class="btn-start-sim" id="btnStartLineMode">Iniciar Viagem</button>
@@ -1772,7 +1831,7 @@ setupModal.innerHTML = `
       <select id="selectWeatherFree">${weatherOptionsHtml}</select>
     </div>
     <div class="form-group">
-      <label>Eventos na Via:</label>
+      <label>Engarrafamento em Trechos Movimentados:</label>
       <select id="selectEventsFree">${eventsOptionsHtml}</select>
     </div>
     <div class="form-group">
@@ -2002,8 +2061,8 @@ hudContainer.innerHTML = `
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
   <div class="hud-extra-row">
-    <button class="btn-hud-sub active-on" id="btnToggleEventsHud">🚧 Eventos: ON</button>
-    <button class="btn-hud-sub" id="btnTestEventHud">⚡ Testar Evento</button>
+    <button class="btn-hud-sub active-on" id="btnToggleEventsHud">🚦 Engarraf.: ON</button>
+    <button class="btn-hud-sub" id="btnTestEventHud">🚦 Simular Trânsito</button>
   </div>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
@@ -2146,9 +2205,9 @@ document.getElementById('btnTestEventHud').addEventListener('pointerdown', (e) =
   if (!eventsEnabled) {
     setEventsEnabled(true, true);
   }
-  const ev = triggerRoadEvent(null, performance.now());
+  const ev = triggerCongestionEvent(performance.now(), true);
   if (ev) {
-    showAlert(`Evento acionado: ${ev.titulo}`);
+    showAlert(`🚦 Engarrafamento simulado • Máx ${ev.limiteKmh} km/h`);
   }
 });
 
@@ -2869,7 +2928,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   });
   applyWeatherMode(chosenWeather, true);
   setEventsEnabled(chosenEventsOn, true);
-  resetRoadEventsForSession();
 
   const db = getLinesDatabase();
   const lineData = db[selectedKey] || Object.values(db)[0];
@@ -2888,6 +2946,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   boostSpeedKmh = isRodoviarioModel ? 160 : 120;
 
   activePath = extractCoordinates(lineData.trajeto);
+  resetRoadEventsForSession(activePath);
   clearSameDirTraffic();
   clearRoadArrows();
   configureTrafficThresholdsForRoute(activePath, isRodoviarioModel, playerBusPrefix);
@@ -2956,11 +3015,11 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   });
   applyWeatherMode(chosenWeather, true);
   setEventsEnabled(chosenEventsOn, true);
-  resetRoadEventsForSession();
 
   clearSameDirTraffic();
   clearRoadArrows();
   activePath = [];
+  resetRoadEventsForSession([]);
   routeCheckpointState.totalKm = 0;
   routeCheckpointState.milestones = [];
   document.getElementById('lineBadgeDisplay').textContent = `Modo Livre • ${modelMeta.name}`;
@@ -3053,7 +3112,7 @@ function exitGame() {
   stopTripTimer();
   clearSameDirTraffic();
   clearRoadArrows();
-  resetRoadEventsForSession();
+  resetRoadEventsForSession([]);
   setCabinView(false);
   applyDayNightTheme(false, true);
   currentGameMode = 'line';
@@ -3871,7 +3930,7 @@ function gameLoop(now) {
   const deltaTime = Math.min((now - lastFrameTime) / 1000, 0.1);
   lastFrameTime = now;
 
-  const eventSpeedCap = updateRoadEvents(now, deltaTime);
+  const eventSpeedCap = updateRoadEvents(now);
   const prev = [busLng, busLat];
   let desiredSpeed = 0;
 
