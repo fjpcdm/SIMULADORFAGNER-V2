@@ -1783,6 +1783,10 @@ setupModal.innerHTML = `
       </select>
     </div>
     <div class="form-group">
+      <label>Município:</label>
+      <select id="selectMunicipioLine"></select>
+    </div>
+    <div class="form-group">
       <label>Selecione a Linha:</label>
       <select id="selectLine"></select>
     </div>
@@ -1856,9 +1860,80 @@ cockpitOverlay.innerHTML = `
 `;
 document.body.appendChild(cockpitOverlay);
 
-function refreshLinesDropdown() {
+function getLineMunicipioLabel(lineData) {
+  if (!lineData) return 'Não informado';
+  if (Array.isArray(lineData.municipios) && lineData.municipios.length > 0) {
+    return lineData.municipios.map(m => String(m || '').trim()).filter(Boolean).join(' / ') || 'Não informado';
+  }
+  const raw = lineData.municipio || lineData.cidade || '';
+  const trimmed = String(raw).trim();
+  return trimmed || 'Não informado';
+}
+
+function getLineMunicipioList(lineData) {
+  if (!lineData) return ['Não informado'];
+  if (Array.isArray(lineData.municipios) && lineData.municipios.length > 0) {
+    const list = lineData.municipios.map(m => String(m || '').trim()).filter(Boolean);
+    return list.length > 0 ? list : ['Não informado'];
+  }
+  const raw = lineData.municipio || lineData.cidade || '';
+  const trimmed = String(raw).trim();
+  return trimmed ? [trimmed] : ['Não informado'];
+}
+
+function refreshMunicipiosDropdown(keysInCategory, db, preferredMunicipio = '') {
+  const munSelect = document.getElementById('selectMunicipioLine');
+  if (!munSelect) return '';
+
+  const uniqueMunicipios = [];
+  const seen = new Set();
+
+  for (const key of keysInCategory) {
+    const munList = getLineMunicipioList(db[key]);
+    for (const m of munList) {
+      const norm = m.toLowerCase();
+      if (!seen.has(norm)) {
+        seen.add(norm);
+        uniqueMunicipios.push(m);
+      }
+    }
+  }
+
+  uniqueMunicipios.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+
+  munSelect.innerHTML = '';
+
+  if (uniqueMunicipios.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'Nenhum município encontrado';
+    munSelect.appendChild(opt);
+    return '';
+  }
+
+  uniqueMunicipios.forEach(mun => {
+    const opt = document.createElement('option');
+    opt.value = mun;
+    opt.textContent = mun;
+    munSelect.appendChild(opt);
+  });
+
+  const prefs = loadUserPreferences();
+  const targetMun = preferredMunicipio || prefs.lastMunicipio || '';
+  if (targetMun && uniqueMunicipios.some(m => m.toLowerCase() === targetMun.toLowerCase())) {
+    const matched = uniqueMunicipios.find(m => m.toLowerCase() === targetMun.toLowerCase());
+    munSelect.value = matched;
+  } else {
+    munSelect.selectedIndex = 0;
+  }
+
+  return munSelect.value;
+}
+
+function refreshLinesDropdown(preferredMunicipio = '') {
   const select = document.getElementById('selectLine');
   const catSelect = document.getElementById('selectCategoryType');
+  const munSelect = document.getElementById('selectMunicipioLine');
   if (!select || !catSelect) return;
 
   const selectedCategory = catSelect.value;
@@ -1866,9 +1941,7 @@ function refreshLinesDropdown() {
   const keys = Object.keys(db);
   const prefs = loadUserPreferences();
 
-  select.innerHTML = '';
-
-  const filteredKeys = keys.filter(key => {
+  const categoryKeys = keys.filter(key => {
     const tipo = (db[key].tipo || 'urbano').toLowerCase();
     if (selectedCategory === 'rodoviario') {
       return tipo === 'rodoviario';
@@ -1877,7 +1950,11 @@ function refreshLinesDropdown() {
     }
   });
 
-  if (filteredKeys.length === 0) {
+  const selectedMunicipio = refreshMunicipiosDropdown(categoryKeys, db, preferredMunicipio) || (munSelect ? munSelect.value : '');
+
+  select.innerHTML = '';
+
+  if (categoryKeys.length === 0) {
     const opt = document.createElement('option');
     opt.value = '';
     opt.textContent = 'Nenhuma linha encontrada nesta categoria';
@@ -1885,15 +1962,32 @@ function refreshLinesDropdown() {
     return;
   }
 
+  const filteredKeys = selectedMunicipio
+    ? categoryKeys.filter(key =>
+        getLineMunicipioList(db[key]).some(m => m.toLowerCase() === selectedMunicipio.toLowerCase())
+      )
+    : categoryKeys;
+
+  if (filteredKeys.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = `Nenhuma linha cadastrada para ${selectedMunicipio}`;
+    select.appendChild(opt);
+    return;
+  }
+
   filteredKeys.forEach(key => {
     const opt = document.createElement('option');
     opt.value = key;
-    opt.textContent = db[key].nome;
+    const munLabel = getLineMunicipioLabel(db[key]);
+    opt.textContent = `${db[key].nome} [${munLabel}]`;
     select.appendChild(opt);
   });
 
   if (prefs.lastLineKey && Array.from(select.options).some(o => o.value === prefs.lastLineKey)) {
     select.value = prefs.lastLineKey;
+  } else if (select.options.length > 0) {
+    select.selectedIndex = 0;
   }
 }
 
@@ -1945,7 +2039,7 @@ function applySavedPreferencesToUI() {
 
   applyWeatherMode(currentWeatherMode, true);
   setEventsEnabled(eventsEnabled, true);
-  refreshLinesDropdown();
+  refreshLinesDropdown(prefs.lastMunicipio || '');
 }
 
 document.getElementById('selectCategoryType').addEventListener('change', (e) => {
@@ -1953,8 +2047,16 @@ document.getElementById('selectCategoryType').addEventListener('change', (e) => 
   refreshLinesDropdown();
 });
 
+document.getElementById('selectMunicipioLine').addEventListener('change', (e) => {
+  saveUserPreferences({ lastMunicipio: e.target.value });
+  refreshLinesDropdown(e.target.value);
+});
+
 document.getElementById('selectLine').addEventListener('change', (e) => {
-  saveUserPreferences({ lastLineKey: e.target.value });
+  const db = getLinesDatabase();
+  const chosenLine = db[e.target.value];
+  const munVal = chosenLine ? getLineMunicipioList(chosenLine)[0] : document.getElementById('selectMunicipioLine')?.value || '';
+  saveUserPreferences({ lastLineKey: e.target.value, lastMunicipio: munVal });
 });
 
 document.getElementById('inputBusPrefixLine').addEventListener('input', (e) => {
@@ -2913,6 +3015,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   currentGameMode = 'line';
   syncModeBodyClass();
   const selectedKey = document.getElementById('selectLine').value;
+  const selectedMun = document.getElementById('selectMunicipioLine')?.value || '';
   activePresetKey = document.getElementById('selectColorLine').value || 'vermelho';
   const chosenTimeMode = document.getElementById('selectTimeModeLine')?.value || 'day';
   const chosenWeather = document.getElementById('selectWeatherLine')?.value || 'limpo';
@@ -2920,6 +3023,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   playerBusPrefix = sanitizeBusPrefix(document.getElementById('inputBusPrefixLine')?.value, '38185');
   saveUserPreferences({
     lastLineKey: selectedKey,
+    lastMunicipio: selectedMun,
     colorLine: activePresetKey,
     timeMode: chosenTimeMode,
     weatherMode: chosenWeather,
@@ -2959,7 +3063,8 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
     return;
   }
 
-  document.getElementById('lineBadgeDisplay').textContent = `${lineData.nome} • Carro ${playerBusPrefix}`;
+  const munDisplay = getLineMunicipioLabel(lineData);
+  document.getElementById('lineBadgeDisplay').textContent = `${lineData.nome} (${munDisplay}) • Carro ${playerBusPrefix}`;
   currentSegIndex = 0;
   segProgressMeters = 0;
   currentSegLength = getMetersBetween(activePath[0], activePath[1]);
