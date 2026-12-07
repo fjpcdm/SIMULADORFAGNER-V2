@@ -1,6 +1,6 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM)
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & EVENTOS
 // ============================================================
 
 const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
@@ -52,6 +52,64 @@ const cssStyles = `
 
   .night-tint-overlay.active {
     opacity: 1;
+  }
+
+  #simuladorClimaCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .road-event-banner {
+    position: fixed !important;
+    top: 212px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 9999994 !important;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1.5px solid #f59e0b;
+    color: #ffffff;
+    padding: 6px 14px;
+    border-radius: 14px;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+    max-width: 92vw;
+    text-align: center;
+  }
+
+  .road-event-title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #fbbf24;
+    white-space: nowrap;
+  }
+
+  .road-event-sub {
+    font-size: 0.68rem;
+    color: #e2e8f0;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 640px) {
+    .road-event-banner {
+      top: 86px !important;
+      padding: 5px 11px;
+    }
+
+    .road-event-title {
+      font-size: 0.72rem;
+    }
+
+    .road-event-sub {
+      font-size: 0.63rem;
+    }
   }
 
   .cockpit-pov-overlay {
@@ -314,6 +372,18 @@ const cssStyles = `
     color: #e0e7ff;
   }
 
+  .btn-weather-cycle {
+    background: #0f172a;
+    border: 1px solid #38bdf8;
+    color: #7dd3fc;
+    padding: 4px 8px;
+    border-radius: 10px;
+    font-size: 0.68rem;
+    font-weight: bold;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
   .gps-turn-banner {
     position: fixed !important;
     top: 126px !important;
@@ -528,6 +598,30 @@ const cssStyles = `
     color: #0f172a;
   }
 
+  .hud-extra-row {
+    display: flex;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .btn-hud-sub {
+    flex: 1;
+    padding: 7px 6px;
+    background: #334155;
+    border: 1px solid #64748b;
+    border-radius: 6px;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 0.72rem;
+    cursor: pointer;
+    text-align: center;
+  }
+
+  .btn-hud-sub.active-on {
+    background: #059669;
+    border-color: #34d399;
+  }
+
   .btn-exit-game {
     width: 100%;
     padding: 8px;
@@ -725,7 +819,8 @@ const cssStyles = `
 
     .btn-toggle-hud,
     .btn-camera-view,
-    .btn-time-cycle {
+    .btn-time-cycle,
+    .btn-weather-cycle {
       padding: 4px 6px;
       font-size: 0.62rem;
     }
@@ -1196,6 +1291,215 @@ nightTintOverlay.className = 'night-tint-overlay';
 nightTintOverlay.id = 'nightTintOverlay';
 document.body.appendChild(nightTintOverlay);
 
+// ============================================================
+// CLIMA LEVE (<canvas>) E EVENTOS NA VIA
+// ============================================================
+
+const WEATHER_MODES = ['limpo', 'chuva', 'neblina'];
+let currentWeatherMode = 'limpo';
+let eventsEnabled = true;
+
+const roadEventsState = {
+  activeEvent: null,
+  nextEventMeters: 450,
+  lastEventMeters: 0,
+  types: [
+    {
+      id: 'obra',
+      titulo: '🚧 Obra na pista',
+      detalhe: 'Estreitamento temporário na via',
+      limiteKmh: 30,
+      duracaoMs: 12000
+    },
+    {
+      id: 'transito',
+      titulo: '🚗 Trânsito lento à frente',
+      detalhe: 'Fluxo moderado — reduza com suavidade',
+      limiteKmh: 25,
+      duracaoMs: 14000
+    },
+    {
+      id: 'atencao',
+      titulo: '⚠️ Trecho de redução de velocidade',
+      detalhe: 'Atenção redobrada na via',
+      limiteKmh: 35,
+      duracaoMs: 10000
+    }
+  ]
+};
+
+const climaCanvas = document.createElement('canvas');
+climaCanvas.id = 'simuladorClimaCanvas';
+document.body.appendChild(climaCanvas);
+const climaCtx = climaCanvas.getContext('2d');
+let rainDrops = [];
+
+function rebuildRainDrops() {
+  const count = 90;
+  rainDrops = Array.from({ length: count }, () => ({
+    x: Math.random() * (climaCanvas.width + 120),
+    y: Math.random() * climaCanvas.height,
+    len: 10 + Math.random() * 13,
+    velY: 9.5 + Math.random() * 6,
+    driftX: 2.5
+  }));
+}
+
+function resizeClimaCanvas() {
+  climaCanvas.width = window.innerWidth;
+  climaCanvas.height = window.innerHeight;
+  rebuildRainDrops();
+}
+resizeClimaCanvas();
+window.addEventListener('resize', resizeClimaCanvas);
+
+function renderWeatherFrame() {
+  const w = climaCanvas.width;
+  const h = climaCanvas.height;
+  climaCtx.clearRect(0, 0, w, h);
+
+  if (currentWeatherMode === 'neblina') {
+    climaCtx.fillStyle = 'rgba(226, 232, 240, 0.16)';
+    climaCtx.fillRect(0, 0, w, h);
+  } else if (currentWeatherMode === 'chuva') {
+    climaCtx.fillStyle = 'rgba(15, 23, 42, 0.08)';
+    climaCtx.fillRect(0, 0, w, h);
+
+    climaCtx.strokeStyle = 'rgba(219, 234, 254, 0.45)';
+    climaCtx.lineWidth = 1.2;
+    climaCtx.beginPath();
+    for (const d of rainDrops) {
+      climaCtx.moveTo(d.x, d.y);
+      climaCtx.lineTo(d.x - d.driftX, d.y + d.len);
+      d.x -= d.driftX;
+      d.y += d.velY;
+      if (d.y > h || d.x < -20) {
+        d.x = Math.random() * (w + 140);
+        d.y = -d.len;
+      }
+    }
+    climaCtx.stroke();
+  }
+
+  requestAnimationFrame(renderWeatherFrame);
+}
+requestAnimationFrame(renderWeatherFrame);
+
+const roadEventBanner = document.createElement('div');
+roadEventBanner.className = 'road-event-banner';
+roadEventBanner.id = 'roadEventBanner';
+roadEventBanner.innerHTML = `
+  <span class="road-event-title" id="roadEventTitle">---</span>
+  <span class="road-event-sub" id="roadEventSub">---</span>
+`;
+document.body.appendChild(roadEventBanner);
+
+function getWeatherButtonLabel(mode) {
+  if (mode === 'chuva') return '🌧️ Chuva';
+  if (mode === 'neblina') return '🌫️ Névoa';
+  return '🌤️ Limpo';
+}
+
+function applyWeatherMode(mode, silent = false) {
+  currentWeatherMode = WEATHER_MODES.includes(mode) ? mode : 'limpo';
+  const btnWeather = document.getElementById('btnToggleWeatherMode');
+  if (btnWeather) {
+    btnWeather.textContent = getWeatherButtonLabel(currentWeatherMode);
+  }
+  const selLine = document.getElementById('selectWeatherLine');
+  const selFree = document.getElementById('selectWeatherFree');
+  if (selLine) selLine.value = currentWeatherMode;
+  if (selFree) selFree.value = currentWeatherMode;
+  saveUserPreferences({ weatherMode: currentWeatherMode });
+  if (!silent) {
+    showAlert(`Clima alterado para: ${getWeatherButtonLabel(currentWeatherMode)}`);
+  }
+}
+
+function syncEventsButtonUI() {
+  const btnEv = document.getElementById('btnToggleEventsHud');
+  if (btnEv) {
+    btnEv.classList.toggle('active-on', eventsEnabled);
+    btnEv.textContent = eventsEnabled ? '🚧 Eventos: ON' : '🚧 Eventos: OFF';
+  }
+  const selEvLine = document.getElementById('selectEventsLine');
+  const selEvFree = document.getElementById('selectEventsFree');
+  const valStr = eventsEnabled ? 'on' : 'off';
+  if (selEvLine) selEvLine.value = valStr;
+  if (selEvFree) selEvFree.value = valStr;
+}
+
+function setEventsEnabled(enabled, silent = false) {
+  eventsEnabled = Boolean(enabled);
+  if (!eventsEnabled) {
+    roadEventsState.activeEvent = null;
+    roadEventBanner.style.display = 'none';
+  }
+  syncEventsButtonUI();
+  saveUserPreferences({ eventsEnabled });
+  if (!silent) {
+    showAlert(eventsEnabled ? '🚧 Eventos na via ativados' : '🚧 Eventos na via desativados');
+  }
+}
+
+function triggerRoadEvent(specificId = null, nowMs = performance.now()) {
+  if (!eventsEnabled) return null;
+  let picked = null;
+  if (specificId) {
+    picked = roadEventsState.types.find(t => t.id === specificId) || null;
+  }
+  if (!picked) {
+    const idx = Math.floor(Math.random() * roadEventsState.types.length);
+    picked = roadEventsState.types[idx];
+  }
+  roadEventsState.activeEvent = {
+    ...picked,
+    startMs: nowMs,
+    endMs: nowMs + picked.duracaoMs
+  };
+  return roadEventsState.activeEvent;
+}
+
+function resetRoadEventsForSession() {
+  roadEventsState.activeEvent = null;
+  roadEventsState.lastEventMeters = 0;
+  roadEventsState.nextEventMeters = 450 + Math.floor(Math.random() * 250);
+  roadEventBanner.style.display = 'none';
+}
+
+function updateRoadEvents(nowMs, deltaTime) {
+  if (!eventsEnabled || !map || isLineFinished) {
+    roadEventsState.activeEvent = null;
+    roadEventBanner.style.display = 'none';
+    return null;
+  }
+
+  if (roadEventsState.activeEvent && nowMs >= roadEventsState.activeEvent.endMs) {
+    roadEventsState.activeEvent = null;
+  }
+
+  const totalMetersMoved = distanceCoveredKm * 1000;
+  const movingStep = Math.abs(currentSpeedKmh) > 1.5 && (currentGameMode === 'free' || isTripActive);
+  if (movingStep && !roadEventsState.activeEvent && totalMetersMoved >= roadEventsState.nextEventMeters) {
+    triggerRoadEvent(null, nowMs);
+    roadEventsState.nextEventMeters = totalMetersMoved + 550 + Math.floor(Math.random() * 450);
+  }
+
+  const ev = roadEventsState.activeEvent;
+  if (ev) {
+    const secLeft = Math.max(0, Math.ceil((ev.endMs - nowMs) / 1000));
+    roadEventBanner.style.display = 'flex';
+    const titleEl = document.getElementById('roadEventTitle');
+    const subEl = document.getElementById('roadEventSub');
+    if (titleEl) titleEl.textContent = `${ev.titulo} • Máx ${ev.limiteKmh} km/h (${secLeft}s)`;
+    if (subEl) subEl.textContent = ev.detalhe;
+    return ev.limiteKmh;
+  } else {
+    roadEventBanner.style.display = 'none';
+    return null;
+  }
+}
+
 const gpsTurnBanner = document.createElement('div');
 gpsTurnBanner.className = 'gps-turn-banner';
 gpsTurnBanner.id = 'gpsTurnBanner';
@@ -1390,6 +1694,17 @@ for (const key in COLOR_PRESETS) {
   colorOptionsHtml += `<option value="${key}">${COLOR_PRESETS[key].name}</option>`;
 }
 
+const weatherOptionsHtml = `
+  <option value="limpo">🌤️ Limpo</option>
+  <option value="chuva">🌧️ Chuva Leve</option>
+  <option value="neblina">🌫️ Névoa Leve</option>
+`;
+
+const eventsOptionsHtml = `
+  <option value="on">🚧 Ativados</option>
+  <option value="off">⛔ Desativados</option>
+`;
+
 setupModal.innerHTML = `
   <div class="setup-card" id="cardMainMenu">
     <h2>🚍 Simulador de Ônibus & Trem</h2>
@@ -1421,11 +1736,19 @@ setupModal.innerHTML = `
       <select id="selectColorLine">${colorOptionsHtml}</select>
     </div>
     <div class="form-group">
-      <label>Período / Clima Visual:</label>
+      <label>Período Visual:</label>
       <select id="selectTimeModeLine">
         <option value="day">☀️ Dia (Claro)</option>
         <option value="night">🌙 Noite (Apenas Farol)</option>
       </select>
+    </div>
+    <div class="form-group">
+      <label>Clima Leve:</label>
+      <select id="selectWeatherLine">${weatherOptionsHtml}</select>
+    </div>
+    <div class="form-group">
+      <label>Eventos na Via:</label>
+      <select id="selectEventsLine">${eventsOptionsHtml}</select>
     </div>
     <button class="btn-start-sim" id="btnStartLineMode">Iniciar Viagem</button>
     <button class="btn-back-menu" id="btnBackLine">Voltar</button>
@@ -1438,11 +1761,19 @@ setupModal.innerHTML = `
       <select id="selectColorFree">${colorOptionsHtml}</select>
     </div>
     <div class="form-group">
-      <label>Período / Clima Visual:</label>
+      <label>Período Visual:</label>
       <select id="selectTimeModeFree">
         <option value="day">☀️ Dia (Claro)</option>
         <option value="night">🌙 Noite (Apenas Farol)</option>
       </select>
+    </div>
+    <div class="form-group">
+      <label>Clima Leve:</label>
+      <select id="selectWeatherFree">${weatherOptionsHtml}</select>
+    </div>
+    <div class="form-group">
+      <label>Eventos na Via:</label>
+      <select id="selectEventsFree">${eventsOptionsHtml}</select>
     </div>
     <div class="form-group">
       <label>Pesquisar Local / Rua:</label>
@@ -1543,10 +1874,18 @@ function applySavedPreferencesToUI() {
     if (timeLineSelect) timeLineSelect.value = prefs.timeMode;
     if (timeFreeSelect) timeFreeSelect.value = prefs.timeMode;
   }
+  if (prefs.weatherMode && WEATHER_MODES.includes(prefs.weatherMode)) {
+    currentWeatherMode = prefs.weatherMode;
+  }
+  if (typeof prefs.eventsEnabled === 'boolean') {
+    eventsEnabled = prefs.eventsEnabled;
+  }
   if (prefs.freeLocation && freeLocInput) {
     freeLocInput.value = prefs.freeLocation;
   }
 
+  applyWeatherMode(currentWeatherMode, true);
+  setEventsEnabled(eventsEnabled, true);
   refreshLinesDropdown();
 }
 
@@ -1588,6 +1927,22 @@ document.getElementById('selectTimeModeFree').addEventListener('change', (e) => 
   saveUserPreferences({ timeMode: e.target.value });
 });
 
+document.getElementById('selectWeatherLine').addEventListener('change', (e) => {
+  applyWeatherMode(e.target.value, true);
+});
+
+document.getElementById('selectWeatherFree').addEventListener('change', (e) => {
+  applyWeatherMode(e.target.value, true);
+});
+
+document.getElementById('selectEventsLine').addEventListener('change', (e) => {
+  setEventsEnabled(e.target.value === 'on', true);
+});
+
+document.getElementById('selectEventsFree').addEventListener('change', (e) => {
+  setEventsEnabled(e.target.value === 'on', true);
+});
+
 document.getElementById('inputFreeLocation').addEventListener('change', (e) => {
   saveUserPreferences({ freeLocation: e.target.value.trim() });
 });
@@ -1610,6 +1965,7 @@ mobileTopBar.innerHTML = `
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
   <button class="btn-time-cycle" id="btnToggleTimeMode">☀️ Dia</button>
+  <button class="btn-weather-cycle" id="btnToggleWeatherMode">🌤️ Limpo</button>
   <button class="btn-camera-view" id="btnToggleCameraView">👁️ Cabine</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
@@ -1644,6 +2000,12 @@ hudContainer.innerHTML = `
   </div>
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
+
+  <div class="hud-extra-row">
+    <button class="btn-hud-sub active-on" id="btnToggleEventsHud">🚧 Eventos: ON</button>
+    <button class="btn-hud-sub" id="btnTestEventHud">⚡ Testar Evento</button>
+  </div>
+
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
 `;
 
@@ -1765,6 +2127,29 @@ function applyDayNightTheme(nightEnabled, silent = false) {
 document.getElementById('btnToggleTimeMode').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   applyDayNightTheme(!isNightMode, false);
+});
+
+document.getElementById('btnToggleWeatherMode').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  const idx = WEATHER_MODES.indexOf(currentWeatherMode);
+  const nextMode = WEATHER_MODES[(idx + 1) % WEATHER_MODES.length];
+  applyWeatherMode(nextMode, false);
+});
+
+document.getElementById('btnToggleEventsHud').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setEventsEnabled(!eventsEnabled, false);
+});
+
+document.getElementById('btnTestEventHud').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  if (!eventsEnabled) {
+    setEventsEnabled(true, true);
+  }
+  const ev = triggerRoadEvent(null, performance.now());
+  if (ev) {
+    showAlert(`Evento acionado: ${ev.titulo}`);
+  }
 });
 
 const routeCheckpointState = {
@@ -2471,13 +2856,20 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   const selectedKey = document.getElementById('selectLine').value;
   activePresetKey = document.getElementById('selectColorLine').value || 'vermelho';
   const chosenTimeMode = document.getElementById('selectTimeModeLine')?.value || 'day';
+  const chosenWeather = document.getElementById('selectWeatherLine')?.value || 'limpo';
+  const chosenEventsOn = (document.getElementById('selectEventsLine')?.value || 'on') === 'on';
   playerBusPrefix = sanitizeBusPrefix(document.getElementById('inputBusPrefixLine')?.value, '38185');
   saveUserPreferences({
     lastLineKey: selectedKey,
     colorLine: activePresetKey,
     timeMode: chosenTimeMode,
+    weatherMode: chosenWeather,
+    eventsEnabled: chosenEventsOn,
     busPrefix: playerBusPrefix
   });
+  applyWeatherMode(chosenWeather, true);
+  setEventsEnabled(chosenEventsOn, true);
+  resetRoadEventsForSession();
 
   const db = getLinesDatabase();
   const lineData = db[selectedKey] || Object.values(db)[0];
@@ -2552,12 +2944,19 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   activeLetreiroText = modelMeta.name.slice(0, 22);
   activePresetKey = document.getElementById('selectColorFree').value || 'vermelho';
   const chosenTimeMode = document.getElementById('selectTimeModeFree')?.value || 'day';
+  const chosenWeather = document.getElementById('selectWeatherFree')?.value || 'limpo';
+  const chosenEventsOn = (document.getElementById('selectEventsFree')?.value || 'on') === 'on';
   const locationQuery = document.getElementById('inputFreeLocation').value.trim();
   saveUserPreferences({
     colorFree: activePresetKey,
     timeMode: chosenTimeMode,
+    weatherMode: chosenWeather,
+    eventsEnabled: chosenEventsOn,
     freeLocation: locationQuery
   });
+  applyWeatherMode(chosenWeather, true);
+  setEventsEnabled(chosenEventsOn, true);
+  resetRoadEventsForSession();
 
   clearSameDirTraffic();
   clearRoadArrows();
@@ -2634,6 +3033,7 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
   const startRender = initialRenderCoords || baseCoords;
   initMap(startRender);
   applyDayNightTheme(startAtNight, true);
+  applyWeatherMode(currentWeatherMode, true);
   setTimeout(() => {
     if (map) map.resize();
   }, 250);
@@ -2653,6 +3053,7 @@ function exitGame() {
   stopTripTimer();
   clearSameDirTraffic();
   clearRoadArrows();
+  resetRoadEventsForSession();
   setCabinView(false);
   applyDayNightTheme(false, true);
   currentGameMode = 'line';
@@ -2716,6 +3117,8 @@ function mostrarRelatorioFinal() {
   isAutopilotMoving = false;
   holdBoostActive = false;
   currentSpeedKmh = 0;
+  roadEventsState.activeEvent = null;
+  roadEventBanner.style.display = 'none';
 
   const tempoStr = document.getElementById('tripTimerDisplay').textContent;
   const kmStr = document.getElementById('kmCoveredDisplay').textContent;
@@ -3468,6 +3871,7 @@ function gameLoop(now) {
   const deltaTime = Math.min((now - lastFrameTime) / 1000, 0.1);
   lastFrameTime = now;
 
+  const eventSpeedCap = updateRoadEvents(now, deltaTime);
   const prev = [busLng, busLat];
   let desiredSpeed = 0;
 
@@ -3508,6 +3912,10 @@ function gameLoop(now) {
         desiredSpeed = boostedTarget;
       } else {
         desiredSpeed = CRUISE_TARGET_KMH;
+      }
+
+      if (typeof eventSpeedCap === 'number' && desiredSpeed > 0) {
+        desiredSpeed = Math.min(desiredSpeed, eventSpeedCap);
       }
 
       const playerRouteMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
@@ -3590,14 +3998,17 @@ function gameLoop(now) {
     renderLat = lanePos[1];
     busWorldHeading = (smoothHeading + busVisualYawOffset + 360) % 360;
   } else {
+    const freeCap = typeof eventSpeedCap === 'number' ? Math.min(FREE_MAX_SPEED_KMH, eventSpeedCap) : FREE_MAX_SPEED_KMH;
+    const freeCruise = typeof eventSpeedCap === 'number' ? Math.min(CRUISE_TARGET_KMH, eventSpeedCap) : CRUISE_TARGET_KMH;
+
     if (keysPressed.Up) {
       freeCruiseEngaged = true;
       if (currentSpeedKmh < 0) {
-        currentSpeedKmh = Math.min(currentSpeedKmh + 85 * deltaTime, CRUISE_TARGET_KMH);
-      } else if (currentSpeedKmh < CRUISE_TARGET_KMH) {
-        currentSpeedKmh = Math.min(CRUISE_TARGET_KMH, currentSpeedKmh + 65 * deltaTime);
+        currentSpeedKmh = Math.min(currentSpeedKmh + 85 * deltaTime, freeCruise);
+      } else if (currentSpeedKmh < freeCruise) {
+        currentSpeedKmh = Math.min(freeCruise, currentSpeedKmh + 65 * deltaTime);
       } else {
-        currentSpeedKmh = Math.min(FREE_MAX_SPEED_KMH, currentSpeedKmh + 34 * deltaTime);
+        currentSpeedKmh = Math.min(freeCap, currentSpeedKmh + 34 * deltaTime);
       }
     } else if (keysPressed.Down) {
       freeCruiseEngaged = false;
@@ -3607,10 +4018,10 @@ function gameLoop(now) {
         currentSpeedKmh = Math.max(currentSpeedKmh - 32 * deltaTime, MAX_REVERSE_SPEED_KMH);
       }
     } else if (freeCruiseEngaged) {
-      if (currentSpeedKmh < CRUISE_TARGET_KMH) {
-        currentSpeedKmh = Math.min(CRUISE_TARGET_KMH, currentSpeedKmh + 48 * deltaTime);
-      } else if (currentSpeedKmh > CRUISE_TARGET_KMH) {
-        currentSpeedKmh = Math.max(currentSpeedKmh - 34 * deltaTime, CRUISE_TARGET_KMH);
+      if (currentSpeedKmh < freeCruise) {
+        currentSpeedKmh = Math.min(freeCruise, currentSpeedKmh + 48 * deltaTime);
+      } else if (currentSpeedKmh > freeCruise) {
+        currentSpeedKmh = Math.max(currentSpeedKmh - 34 * deltaTime, freeCruise);
       }
     } else {
       if (currentSpeedKmh > 0) {
@@ -3618,6 +4029,10 @@ function gameLoop(now) {
       } else if (currentSpeedKmh < 0) {
         currentSpeedKmh = Math.min(currentSpeedKmh + 26 * deltaTime, 0);
       }
+    }
+
+    if (currentSpeedKmh > freeCap) {
+      currentSpeedKmh = Math.max(freeCap, currentSpeedKmh - 42 * deltaTime);
     }
 
     const absSpeed = Math.abs(currentSpeedKmh);
