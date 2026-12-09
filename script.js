@@ -699,23 +699,6 @@ const cssStyles = `
     display: block;
   }
 
-  .route-stop-marker {
-    background: rgba(15, 23, 42, 0.94);
-    border: 2px solid #fbbf24;
-    color: #fef08a;
-    border-radius: 50%;
-    width: 24px;
-    height: 24px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
-    line-height: 1;
-    pointer-events: none !important;
-    z-index: 9999991 !important;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
-  }
-
   .side-minimap-box {
     position: fixed !important;
     right: 12px !important;
@@ -1712,135 +1695,6 @@ function extractCoordinates(rawTrajeto) {
   return [];
 }
 
-// ============================================================
-// PONTOS CADASTRADOS NO TRAJETO (PARADAS)
-// ============================================================
-
-let registeredRouteStops = [];
-let routeStopMarkers = [];
-const stopDwellState = {
-  activeStopId: null,
-  dwellRemainingMs: 0,
-  completedStopIds: new Set()
-};
-
-function clearRouteStops() {
-  for (const m of routeStopMarkers) {
-    if (m) {
-      try { m.remove(); } catch (e) {}
-    }
-  }
-  routeStopMarkers = [];
-  registeredRouteStops = [];
-  stopDwellState.activeStopId = null;
-  stopDwellState.dwellRemainingMs = 0;
-  stopDwellState.completedStopIds.clear();
-}
-
-function parseRawStopItem(item, index) {
-  if (!item) return null;
-  let coord = null;
-  let name = `Ponto ${index + 1}`;
-  let dwellSec = 6;
-
-  if (Array.isArray(item) && item.length >= 2) {
-    const a = Number(item[0]);
-    const b = Number(item[1]);
-    if (Number.isFinite(a) && Number.isFinite(b)) {
-      coord = [a, b];
-    }
-  } else if (typeof item === 'object') {
-    if (Array.isArray(item.coords) && item.coords.length >= 2) {
-      coord = [Number(item.coords[0]), Number(item.coords[1])];
-    } else if (Array.isArray(item.coordenadas) && item.coordenadas.length >= 2) {
-      coord = [Number(item.coordenadas[0]), Number(item.coordenadas[1])];
-    } else if (typeof item.lng === 'number' && typeof item.lat === 'number') {
-      coord = [item.lng, item.lat];
-    } else if (typeof item.lon === 'number' && typeof item.lat === 'number') {
-      coord = [item.lon, item.lat];
-    } else if (item.geometry && Array.isArray(item.geometry.coordinates) && item.geometry.coordinates.length >= 2) {
-      coord = [Number(item.geometry.coordinates[0]), Number(item.geometry.coordinates[1])];
-    }
-
-    if (item.nome || item.name || item.titulo || item.descricao) {
-      name = String(item.nome || item.name || item.titulo || item.descricao).trim();
-    }
-    const rawSec = Number(item.tempoParada ?? item.tempo_parada ?? item.dwellSec ?? item.paradaSegundos);
-    if (Number.isFinite(rawSec) && rawSec >= 1 && rawSec <= 60) {
-      dwellSec = rawSec;
-    }
-  }
-
-  if (!coord || !isValidCoordPair(coord)) return null;
-  return {
-    id: `stop_${index}_${coord[0].toFixed(6)}_${coord[1].toFixed(6)}`,
-    coord,
-    name,
-    dwellMs: dwellSec * 1000
-  };
-}
-
-function setupRegisteredStopsForLine(lineData, pathCoords) {
-  clearRouteStops();
-  if (!lineData || !Array.isArray(pathCoords) || pathCoords.length < 2) return;
-
-  const rawList =
-    (Array.isArray(lineData.pontos) && lineData.pontos) ||
-    (Array.isArray(lineData.paradas) && lineData.paradas) ||
-    (Array.isArray(lineData.pontosDeParada) && lineData.pontosDeParada) ||
-    (Array.isArray(lineData.stops) && lineData.stops) ||
-    [];
-
-  const parsed = [];
-  rawList.forEach((raw, idx) => {
-    const stopObj = parseRawStopItem(raw, idx);
-    if (!stopObj) return;
-    const proj = findClosestPointOnRoute(stopObj.coord[0], stopObj.coord[1]);
-    if (proj.distanceMeters <= 120) {
-      parsed.push({
-        ...stopObj,
-        routeProgressMeters: proj.routeProgressMeters,
-        routeCoord: proj.coord
-      });
-    }
-  });
-
-  parsed.sort((a, b) => a.routeProgressMeters - b.routeProgressMeters);
-  registeredRouteStops = parsed;
-}
-
-function renderRegisteredStopMarkers() {
-  if (!map || currentGameMode !== 'line' || registeredRouteStops.length === 0) return;
-
-  for (const m of routeStopMarkers) {
-    try { m.remove(); } catch (e) {}
-  }
-  routeStopMarkers = [];
-
-  for (const stop of registeredRouteStops) {
-    const el = document.createElement('div');
-    el.className = 'route-stop-marker';
-    el.textContent = '🚏';
-    const marker = new maplibregl.Marker({
-      element: el,
-      anchor: 'center'
-    })
-      .setLngLat(stop.coord)
-      .addTo(map);
-    routeStopMarkers.push(marker);
-  }
-}
-
-function getNextStopAlongRoute(playerRouteMeters) {
-  for (const stop of registeredRouteStops) {
-    if (stopDwellState.completedStopIds.has(stop.id)) continue;
-    if (stop.routeProgressMeters >= playerRouteMeters - 3.5) {
-      return stop;
-    }
-  }
-  return null;
-}
-
 function saveUserPreferences(patch = {}) {
   try {
     const current = loadUserPreferences();
@@ -2779,6 +2633,220 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
 }
 
 // ============================================================
+// PARADAS NOS PONTOS CADASTRADOS (lineData.pontos)
+// ============================================================
+// Cada ponto é projetado no trajeto (pela mão da direita, mesma pista em que o
+// ônibus roda), o ônibus freia suavemente, para exatamente nele, aguarda
+// `tempoParada` segundos (padrão 6) e segue viagem sozinho.
+
+const STOP_MAX_SNAP_METERS = 45;            // distância máxima ponto -> trajeto
+const STOP_CENTERLINE_TOLERANCE_METERS = 2.5; // ponto "em cima" da linha vale p/ qualquer lado
+const STOP_DEFAULT_DWELL_SECONDS = 6;
+const STOP_MAX_DWELL_SECONDS = 600;
+const STOP_DECEL_MPS2 = 2.2;                // frenagem confortável de aproximação
+const STOP_ARRIVAL_TOLERANCE_METERS = 0.35;
+const STOP_MIN_CREEP_KMH = 3;               // velocidade mínima na aproximação final
+const STOP_SECOND_PASS_MARGIN_METERS = 12;  // 2ª passagem pelo mesmo ponto só se estiver tão perto quanto a 1ª
+const STOP_MERGE_DISTANCE_METERS = 12;      // pontos colados viram uma parada só
+const STOP_IGNORE_NEAR_START_METERS = 5;    // o ponto inicial não gera parada
+const STOP_IGNORE_NEAR_END_METERS = 1;
+
+let activeStops = [];
+let activeStopMarkers = [];
+let nextStopIdx = 0;
+let stopDwell = null;
+
+function resetActiveStops() {
+  activeStops = [];
+  activeStopMarkers = [];
+  nextStopIdx = 0;
+  stopDwell = null;
+}
+
+function collectStopCandidates(coord, path, cum) {
+  const mLat = 111320;
+  const mLng = 111320 * Math.max(0.1, Math.cos(coord[1] * Math.PI / 180));
+  const per = [];
+
+  for (let i = 0; i < path.length - 1; i++) {
+    const ax = (path[i][0] - coord[0]) * mLng;
+    const ay = (path[i][1] - coord[1]) * mLat;
+    const bx = (path[i + 1][0] - coord[0]) * mLng;
+    const by = (path[i + 1][1] - coord[1]) * mLat;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy;
+
+    let t = 0;
+    let cross = 0;
+    if (len2 > 1e-9) {
+      t = Math.max(0, Math.min(1, (-ax * dx - ay * dy) / len2));
+      cross = (dx * (-ay) - dy * (-ax)) / Math.sqrt(len2); // > 0 esquerda, < 0 direita
+    }
+    const px = ax + t * dx;
+    const py = ay + t * dy;
+    per.push({
+      d: Math.sqrt(px * px + py * py),
+      cross,
+      prog: cum[i] + t * (cum[i + 1] - cum[i])
+    });
+  }
+
+  const minima = [];
+  for (let i = 0; i < per.length; i++) {
+    const c = per[i];
+    if (c.d > STOP_MAX_SNAP_METERS) continue;
+    const prevD = i > 0 ? per[i - 1].d : Infinity;
+    const nextD = i < per.length - 1 ? per[i + 1].d : Infinity;
+    if (c.d <= prevD && c.d <= nextD) minima.push(c);
+  }
+
+  minima.sort((a, b) => a.prog - b.prog);
+  const merged = [];
+  for (const c of minima) {
+    const last = merged[merged.length - 1];
+    if (last && c.prog - last.prog < 30) {
+      if (c.d < last.d) merged[merged.length - 1] = c;
+    } else {
+      merged.push(c);
+    }
+  }
+  return merged;
+}
+
+function buildActiveStops(rawPontos, path) {
+  if (!Array.isArray(rawPontos) || rawPontos.length === 0 || !Array.isArray(path) || path.length < 2) return [];
+
+  const cum = [0];
+  for (let i = 1; i < path.length; i++) {
+    cum.push(cum[i - 1] + getMetersBetween(path[i - 1], path[i]));
+  }
+  const totalMeters = cum[cum.length - 1];
+  const stops = [];
+
+  rawPontos.forEach((p, idx) => {
+    const coord = p && (p.coords || p.coord);
+    const rawId = p && (p.id ?? p.identificador);
+    const label = rawId !== undefined && rawId !== null && String(rawId).trim() !== '' ? String(rawId).trim() : String(idx + 1);
+
+    if (!isValidCoordPair(coord)) {
+      console.warn(`[paradas] Ponto ${label} ignorado: coords inválidas (use [lng, lat]).`);
+      return;
+    }
+
+    const candidates = collectStopCandidates(coord, path, cum);
+    if (candidates.length === 0) {
+      console.warn(`[paradas] Ponto ${label} ignorado: está a mais de ${STOP_MAX_SNAP_METERS} m do trajeto.`);
+      return;
+    }
+
+    let chosen = candidates.filter(c => c.cross < 0 || c.d <= STOP_CENTERLINE_TOLERANCE_METERS);
+    if (chosen.length > 1) {
+      // Uma segunda passagem só vale se for comparavelmente próxima da melhor (ex.: terminais em laço).
+      const bestD = Math.min(...chosen.map(c => c.d));
+      chosen = chosen.filter(c => c.d <= bestD + STOP_SECOND_PASS_MARGIN_METERS);
+    }
+    if (chosen.length === 0) {
+      const nearest = candidates.reduce((a, b) => (b.d < a.d ? b : a));
+      console.warn(`[paradas] Ponto ${label} está do lado esquerdo do trajeto (${nearest.d.toFixed(1)} m). Usando o ponto mais próximo da rota.`);
+      chosen = [nearest];
+    }
+
+    const dwellRaw = Number(p.tempoParada);
+    const dwellSeconds = Number.isFinite(dwellRaw) && dwellRaw >= 0
+      ? Math.min(dwellRaw, STOP_MAX_DWELL_SECONDS)
+      : STOP_DEFAULT_DWELL_SECONDS;
+    const nome = p.nome ? String(p.nome) : `Ponto ${label}`;
+
+    for (const c of chosen) {
+      stops.push({ routeMeters: c.prog, id: label, nome, dwellSeconds, coords: [Number(coord[0]), Number(coord[1])], offsetMeters: c.d });
+    }
+  });
+
+  stops.sort((a, b) => a.routeMeters - b.routeMeters);
+
+  const result = [];
+  for (const s of stops) {
+    if (s.routeMeters < STOP_IGNORE_NEAR_START_METERS || s.routeMeters > totalMeters - STOP_IGNORE_NEAR_END_METERS) continue;
+    const last = result[result.length - 1];
+    if (last && s.routeMeters - last.routeMeters < STOP_MERGE_DISTANCE_METERS) {
+      last.dwellSeconds = Math.max(last.dwellSeconds, s.dwellSeconds);
+      continue;
+    }
+    result.push(s);
+  }
+  return result;
+}
+
+function setupRouteStops(lineData, path) {
+  resetActiveStops();
+  activeStops = buildActiveStops(lineData && lineData.pontos, path);
+  const seen = new Set();
+  activeStopMarkers = [];
+  for (const s of activeStops) {
+    const key = `${s.id}|${s.coords[0]}|${s.coords[1]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    activeStopMarkers.push(s.coords);
+  }
+  if (activeStops.length > 0) {
+    // Com paradas reais, os avisos genéricos de 25/50/75% não fazem sentido.
+    routeCheckpointState.milestones = [];
+  }
+}
+
+function getNextStop(progressMeters) {
+  while (nextStopIdx < activeStops.length && activeStops[nextStopIdx].routeMeters < progressMeters - 1.0) {
+    nextStopIdx++;
+  }
+  return activeStops[nextStopIdx] || null;
+}
+
+// Velocidade máxima (km/h exibidos) para conseguir parar exatamente no ponto.
+function getStopApproachSpeedCapKmh(remainingMeters) {
+  const groundMps = Math.sqrt(2 * STOP_DECEL_MPS2 * Math.max(0, remainingMeters));
+  const displayKmh = (groundMps / Math.max(0.5, speedMultiplier)) * 3.6;
+  return Math.max(STOP_MIN_CREEP_KMH, displayKmh);
+}
+
+function beginStopDwell(stop) {
+  nextStopIdx++;
+  currentSpeedKmh = 0;
+  lineLateralVelocity = 0;
+  if (stop.dwellSeconds <= 0) return;
+  stopDwell = { stop, remaining: stop.dwellSeconds };
+  showAlert(`🚏 ${stop.nome} • embarque e desembarque`);
+}
+
+function tickStopDwell(deltaTime) {
+  if (!stopDwell || !isTripActive || isLineFinished) return;
+  stopDwell.remaining -= deltaTime * Math.max(1, speedMultiplier);
+  if (stopDwell.remaining <= 0) {
+    stopDwell = null;
+    updateTripStatus();
+    return;
+  }
+  const badge = document.getElementById('tripStatusBadge');
+  if (badge) {
+    const text = `🚏 ${stopDwell.stop.nome} • ${Math.ceil(stopDwell.remaining)}s`;
+    if (badge.textContent !== text) badge.textContent = text;
+  }
+}
+
+function addStopMarkersToMap() {
+  if (!map || activeStopMarkers.length === 0 || map.getSource('route-stops')) return;
+  map.addSource('route-stops', {
+    type: 'geojson',
+    data: {
+      type: 'FeatureCollection',
+      features: activeStopMarkers.map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }))
+    }
+  });
+  map.addLayer({ id: 'route-stops-halo', type: 'circle', source: 'route-stops', paint: { 'circle-radius': 7, 'circle-color': '#ffffff', 'circle-opacity': 0.95 } });
+  map.addLayer({ id: 'route-stops-dot', type: 'circle', source: 'route-stops', paint: { 'circle-radius': 4.5, 'circle-color': '#f59e0b' } });
+}
+
+// ============================================================
 // GPS DE CURVAS (ESQUERDA / DIREITA), SETAS DO TRAJETO E RAIO
 // ============================================================
 
@@ -3196,12 +3264,12 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   boostSpeedKmh = isRodoviarioModel ? 160 : 120;
 
   activePath = extractCoordinates(lineData.trajeto);
-  setupRegisteredStopsForLine(lineData, activePath);
   resetRoadEventsForSession(activePath);
   clearSameDirTraffic();
   clearRoadArrows();
   configureTrafficThresholdsForRoute(activePath, isRodoviarioModel, playerBusPrefix);
   setupRouteCheckpoints(activePath);
+  setupRouteStops(lineData, activePath);
   speedMultiplier = 1.0;
   updatePaceButtonUI();
 
@@ -3270,8 +3338,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 
   clearSameDirTraffic();
   clearRoadArrows();
-  clearRouteStops();
   activePath = [];
+  resetActiveStops();
   resetRoadEventsForSession([]);
   routeCheckpointState.totalKm = 0;
   routeCheckpointState.milestones = [];
@@ -3363,9 +3431,9 @@ function hideRearIndicator() {
 
 function exitGame() {
   stopTripTimer();
+  resetActiveStops();
   clearSameDirTraffic();
   clearRoadArrows();
-  clearRouteStops();
   resetRoadEventsForSession([]);
   setCabinView(false);
   applyDayNightTheme(false, true);
@@ -3597,8 +3665,8 @@ function initMap(startCoords) {
   map.on('load', () => {
     map.resize();
     setTimeout(() => { if (map) map.resize(); }, 250);
-    renderRegisteredStopMarkers();
     busMarker.setLngLat(startCoords);
+    if (currentGameMode === 'line') addStopMarkersToMap();
     const closest = findClosestPointOnRoute(busLng, busLat);
     updateGuidanceArrowsAndRadius(closest, performance.now());
     lastFrameTime = performance.now();
@@ -4212,6 +4280,8 @@ function gameLoop(now) {
       playerYieldTimer = Math.max(0, playerYieldTimer - deltaTime);
     }
 
+    tickStopDwell(deltaTime);
+
     if (isTripActive && isAutopilotMoving && !isLineFinished) {
       if (keysPressed.Down) {
         desiredSpeed = 0;
@@ -4243,35 +4313,12 @@ function gameLoop(now) {
         }
       }
 
-      // Parada nos pontos cadastrados do trajeto
-      if (stopDwellState.activeStopId) {
-        stopDwellState.dwellRemainingMs -= deltaTime * 1000 * speedMultiplier;
+      if (stopDwell) {
         desiredSpeed = 0;
-        currentSpeedKmh = Math.max(0, currentSpeedKmh - 85 * deltaTime);
-
-        if (stopDwellState.dwellRemainingMs <= 0) {
-          const finishedStop = registeredRouteStops.find(s => s.id === stopDwellState.activeStopId);
-          stopDwellState.completedStopIds.add(stopDwellState.activeStopId);
-          stopDwellState.activeStopId = null;
-          stopDwellState.dwellRemainingMs = 0;
-          if (finishedStop) {
-            showAlert(`🚏 Partindo de ${finishedStop.name}`);
-          }
-        }
       } else {
-        const nextStop = getNextStopAlongRoute(playerRouteMeters);
-        if (nextStop) {
-          const distToStop = Math.max(0, nextStop.routeProgressMeters - playerRouteMeters);
-          if (distToStop <= 2.5 && currentSpeedKmh <= 8) {
-            stopDwellState.activeStopId = nextStop.id;
-            stopDwellState.dwellRemainingMs = nextStop.dwellMs;
-            desiredSpeed = 0;
-            currentSpeedKmh = 0;
-            showAlert(`🚏 Parando em ${nextStop.name} (${Math.round(nextStop.dwellMs / 1000)}s)`);
-          } else if (distToStop <= 50) {
-            const brakingCap = Math.max(6, (distToStop / 50) * 34);
-            desiredSpeed = Math.min(desiredSpeed, brakingCap);
-          }
+        const upcomingStop = getNextStop(playerRouteMeters);
+        if (upcomingStop) {
+          desiredSpeed = Math.min(desiredSpeed, getStopApproachSpeedCapKmh(upcomingStop.routeMeters - playerRouteMeters));
         }
       }
     }
@@ -4294,7 +4341,15 @@ function gameLoop(now) {
         finished: false
       };
 
-      advanceAlongActivePath(playerPathState, speedMps * deltaTime);
+      let stepMeters = speedMps * deltaTime;
+      const progressBeforeStep = getRouteProgressMeters(currentSegIndex, segProgressMeters);
+      const approachStop = stopDwell ? null : getNextStop(progressBeforeStep);
+      if (approachStop) {
+        const remainingToStop = approachStop.routeMeters - progressBeforeStep;
+        if (remainingToStop < stepMeters) stepMeters = Math.max(0, remainingToStop);
+      }
+
+      advanceAlongActivePath(playerPathState, stepMeters);
 
       busLng = playerPathState.lng;
       busLat = playerPathState.lat;
@@ -4306,6 +4361,9 @@ function gameLoop(now) {
       if (playerPathState.finished) {
         isLineFinished = true;
         mostrarRelatorioFinal();
+      } else if (approachStop) {
+        const leftToStop = approachStop.routeMeters - getRouteProgressMeters(currentSegIndex, segProgressMeters);
+        if (leftToStop <= STOP_ARRIVAL_TOLERANCE_METERS) beginStopDwell(approachStop);
       }
 
       const speedFactor = Math.min(1, Math.max(0.45, currentSpeedKmh / 26));
