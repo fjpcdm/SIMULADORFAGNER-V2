@@ -699,6 +699,23 @@ const cssStyles = `
     display: block;
   }
 
+  .route-stop-marker {
+    background: rgba(15, 23, 42, 0.94);
+    border: 2px solid #fbbf24;
+    color: #fef08a;
+    border-radius: 50%;
+    width: 24px;
+    height: 24px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    line-height: 1;
+    pointer-events: none !important;
+    z-index: 9999991 !important;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  }
+
   .side-minimap-box {
     position: fixed !important;
     right: 12px !important;
@@ -1693,6 +1710,135 @@ function extractCoordinates(rawTrajeto) {
     }
   }
   return [];
+}
+
+// ============================================================
+// PONTOS CADASTRADOS NO TRAJETO (PARADAS)
+// ============================================================
+
+let registeredRouteStops = [];
+let routeStopMarkers = [];
+const stopDwellState = {
+  activeStopId: null,
+  dwellRemainingMs: 0,
+  completedStopIds: new Set()
+};
+
+function clearRouteStops() {
+  for (const m of routeStopMarkers) {
+    if (m) {
+      try { m.remove(); } catch (e) {}
+    }
+  }
+  routeStopMarkers = [];
+  registeredRouteStops = [];
+  stopDwellState.activeStopId = null;
+  stopDwellState.dwellRemainingMs = 0;
+  stopDwellState.completedStopIds.clear();
+}
+
+function parseRawStopItem(item, index) {
+  if (!item) return null;
+  let coord = null;
+  let name = `Ponto ${index + 1}`;
+  let dwellSec = 6;
+
+  if (Array.isArray(item) && item.length >= 2) {
+    const a = Number(item[0]);
+    const b = Number(item[1]);
+    if (Number.isFinite(a) && Number.isFinite(b)) {
+      coord = [a, b];
+    }
+  } else if (typeof item === 'object') {
+    if (Array.isArray(item.coords) && item.coords.length >= 2) {
+      coord = [Number(item.coords[0]), Number(item.coords[1])];
+    } else if (Array.isArray(item.coordenadas) && item.coordenadas.length >= 2) {
+      coord = [Number(item.coordenadas[0]), Number(item.coordenadas[1])];
+    } else if (typeof item.lng === 'number' && typeof item.lat === 'number') {
+      coord = [item.lng, item.lat];
+    } else if (typeof item.lon === 'number' && typeof item.lat === 'number') {
+      coord = [item.lon, item.lat];
+    } else if (item.geometry && Array.isArray(item.geometry.coordinates) && item.geometry.coordinates.length >= 2) {
+      coord = [Number(item.geometry.coordinates[0]), Number(item.geometry.coordinates[1])];
+    }
+
+    if (item.nome || item.name || item.titulo || item.descricao) {
+      name = String(item.nome || item.name || item.titulo || item.descricao).trim();
+    }
+    const rawSec = Number(item.tempoParada ?? item.tempo_parada ?? item.dwellSec ?? item.paradaSegundos);
+    if (Number.isFinite(rawSec) && rawSec >= 1 && rawSec <= 60) {
+      dwellSec = rawSec;
+    }
+  }
+
+  if (!coord || !isValidCoordPair(coord)) return null;
+  return {
+    id: `stop_${index}_${coord[0].toFixed(6)}_${coord[1].toFixed(6)}`,
+    coord,
+    name,
+    dwellMs: dwellSec * 1000
+  };
+}
+
+function setupRegisteredStopsForLine(lineData, pathCoords) {
+  clearRouteStops();
+  if (!lineData || !Array.isArray(pathCoords) || pathCoords.length < 2) return;
+
+  const rawList =
+    (Array.isArray(lineData.pontos) && lineData.pontos) ||
+    (Array.isArray(lineData.paradas) && lineData.paradas) ||
+    (Array.isArray(lineData.pontosDeParada) && lineData.pontosDeParada) ||
+    (Array.isArray(lineData.stops) && lineData.stops) ||
+    [];
+
+  const parsed = [];
+  rawList.forEach((raw, idx) => {
+    const stopObj = parseRawStopItem(raw, idx);
+    if (!stopObj) return;
+    const proj = findClosestPointOnRoute(stopObj.coord[0], stopObj.coord[1]);
+    if (proj.distanceMeters <= 120) {
+      parsed.push({
+        ...stopObj,
+        routeProgressMeters: proj.routeProgressMeters,
+        routeCoord: proj.coord
+      });
+    }
+  });
+
+  parsed.sort((a, b) => a.routeProgressMeters - b.routeProgressMeters);
+  registeredRouteStops = parsed;
+}
+
+function renderRegisteredStopMarkers() {
+  if (!map || currentGameMode !== 'line' || registeredRouteStops.length === 0) return;
+
+  for (const m of routeStopMarkers) {
+    try { m.remove(); } catch (e) {}
+  }
+  routeStopMarkers = [];
+
+  for (const stop of registeredRouteStops) {
+    const el = document.createElement('div');
+    el.className = 'route-stop-marker';
+    el.textContent = '🚏';
+    const marker = new maplibregl.Marker({
+      element: el,
+      anchor: 'center'
+    })
+      .setLngLat(stop.coord)
+      .addTo(map);
+    routeStopMarkers.push(marker);
+  }
+}
+
+function getNextStopAlongRoute(playerRouteMeters) {
+  for (const stop of registeredRouteStops) {
+    if (stopDwellState.completedStopIds.has(stop.id)) continue;
+    if (stop.routeProgressMeters >= playerRouteMeters - 3.5) {
+      return stop;
+    }
+  }
+  return null;
 }
 
 function saveUserPreferences(patch = {}) {
@@ -3050,6 +3196,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   boostSpeedKmh = isRodoviarioModel ? 160 : 120;
 
   activePath = extractCoordinates(lineData.trajeto);
+  setupRegisteredStopsForLine(lineData, activePath);
   resetRoadEventsForSession(activePath);
   clearSameDirTraffic();
   clearRoadArrows();
@@ -3123,6 +3270,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 
   clearSameDirTraffic();
   clearRoadArrows();
+  clearRouteStops();
   activePath = [];
   resetRoadEventsForSession([]);
   routeCheckpointState.totalKm = 0;
@@ -3217,6 +3365,7 @@ function exitGame() {
   stopTripTimer();
   clearSameDirTraffic();
   clearRoadArrows();
+  clearRouteStops();
   resetRoadEventsForSession([]);
   setCabinView(false);
   applyDayNightTheme(false, true);
@@ -3448,6 +3597,7 @@ function initMap(startCoords) {
   map.on('load', () => {
     map.resize();
     setTimeout(() => { if (map) map.resize(); }, 250);
+    renderRegisteredStopMarkers();
     busMarker.setLngLat(startCoords);
     const closest = findClosestPointOnRoute(busLng, busLat);
     updateGuidanceArrowsAndRadius(closest, performance.now());
@@ -4090,6 +4240,38 @@ function gameLoop(now) {
         const sameLaneGap = Math.abs((v.lateralShift || 0) - lineLateralCorrectionMeters) < 1.6;
         if (gapAhead > 0 && gapAhead < 24 && sameLaneGap && v.speedKmh < currentSpeedKmh) {
           desiredSpeed = Math.min(desiredSpeed, Math.max(28, v.speedKmh - 6));
+        }
+      }
+
+      // Parada nos pontos cadastrados do trajeto
+      if (stopDwellState.activeStopId) {
+        stopDwellState.dwellRemainingMs -= deltaTime * 1000 * speedMultiplier;
+        desiredSpeed = 0;
+        currentSpeedKmh = Math.max(0, currentSpeedKmh - 85 * deltaTime);
+
+        if (stopDwellState.dwellRemainingMs <= 0) {
+          const finishedStop = registeredRouteStops.find(s => s.id === stopDwellState.activeStopId);
+          stopDwellState.completedStopIds.add(stopDwellState.activeStopId);
+          stopDwellState.activeStopId = null;
+          stopDwellState.dwellRemainingMs = 0;
+          if (finishedStop) {
+            showAlert(`🚏 Partindo de ${finishedStop.name}`);
+          }
+        }
+      } else {
+        const nextStop = getNextStopAlongRoute(playerRouteMeters);
+        if (nextStop) {
+          const distToStop = Math.max(0, nextStop.routeProgressMeters - playerRouteMeters);
+          if (distToStop <= 2.5 && currentSpeedKmh <= 8) {
+            stopDwellState.activeStopId = nextStop.id;
+            stopDwellState.dwellRemainingMs = nextStop.dwellMs;
+            desiredSpeed = 0;
+            currentSpeedKmh = 0;
+            showAlert(`🚏 Parando em ${nextStop.name} (${Math.round(nextStop.dwellMs / 1000)}s)`);
+          } else if (distToStop <= 50) {
+            const brakingCap = Math.max(6, (distToStop / 50) * 34);
+            desiredSpeed = Math.min(desiredSpeed, brakingCap);
+          }
         }
       }
     }
