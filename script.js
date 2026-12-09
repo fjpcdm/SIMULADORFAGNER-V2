@@ -63,6 +63,43 @@ const cssStyles = `
     pointer-events: none;
   }
 
+  .next-stop-banner {
+    position: fixed !important;
+    top: 168px !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    z-index: 9999993 !important;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    background: rgba(15, 23, 42, 0.94);
+    border: 1.5px solid #38bdf8;
+    color: #ffffff;
+    padding: 5px 12px;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+    max-width: 92vw;
+    font-size: 0.75rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .next-stop-banner span.stop-dist {
+    color: #fbbf24;
+    font-family: monospace;
+  }
+
+  @media (max-width: 640px) {
+    .next-stop-banner {
+      top: 118px !important;
+      font-size: 0.68rem;
+      padding: 4px 10px;
+    }
+  }
+
   .road-event-banner {
     position: fixed !important;
     top: 212px !important;
@@ -870,8 +907,78 @@ const cssStyles = `
   }
 
   @media (max-height: 540px) and (orientation: landscape) {
+    .mobile-top-bar {
+      top: 6px;
+      padding: 4px 10px;
+      gap: 6px;
+      font-size: 0.66rem;
+    }
+
+    .gps-turn-banner {
+      top: 42px !important;
+      padding: 4px 10px;
+    }
+
+    .road-event-banner {
+      top: 84px !important;
+      padding: 4px 10px;
+    }
+
     .side-minimap-box {
-      display: none !important;
+      display: flex !important;
+      right: 8px !important;
+      top: 46px !important;
+      bottom: auto !important;
+      transform: none !important;
+      width: 112px;
+      padding: 5px;
+      gap: 3px;
+    }
+
+    .side-minimap-header {
+      font-size: 0.56rem;
+    }
+
+    .side-minimap-canvas {
+      width: 88px;
+      height: 88px;
+    }
+
+    .side-minimap-footer {
+      font-size: 0.56rem;
+    }
+
+    .hud {
+      top: 44px !important;
+      left: 8px !important;
+      width: 210px;
+      max-height: calc(100vh - 60px);
+      padding: 8px !important;
+    }
+
+    .bottom-cockpit-bar {
+      bottom: calc(6px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    .cross-dpad {
+      --pad-size: 102px;
+      --arm-w: 34px;
+      --arm-r: 9px;
+    }
+
+    .free-wheel-stage {
+      width: 138px;
+      height: 138px;
+    }
+
+    .free-pedal-btn {
+      width: 64px;
+      height: 52px;
+      font-size: 0.7rem;
+    }
+
+    .rear-indicator-bar {
+      bottom: calc(116px + env(safe-area-inset-bottom, 0px)) !important;
     }
   }
 
@@ -1311,7 +1418,7 @@ const roadEventsState = {
     titulo: '🚦 Engarrafamento na via',
     detalhe: 'Trecho movimentado com retenção — reduza com suavidade',
     limiteKmh: 24,
-    duracaoMs: 13000
+    duracaoMs: 3000
   }
 };
 
@@ -1557,6 +1664,66 @@ function updateRoadEvents(nowMs) {
     roadEventBanner.style.display = 'none';
     return null;
   }
+}
+
+const nextStopBanner = document.createElement('div');
+nextStopBanner.className = 'next-stop-banner';
+nextStopBanner.id = 'nextStopBanner';
+nextStopBanner.innerHTML = `<span>🚏 Próxima parada: <strong id="nextStopPlaceName">---</strong></span> <span class="stop-dist" id="nextStopDistText"></span>`;
+document.body.appendChild(nextStopBanner);
+
+const stopPlaceNameCache = new Map();
+let lastFetchedStopKey = '';
+
+async function resolveStopPlaceName(stop) {
+  if (!stop || !Array.isArray(stop.coords)) return stop?.nome || 'Ponto de parada';
+  const key = `${stop.coords[1].toFixed(5)},${stop.coords[0].toFixed(5)}`;
+  if (stopPlaceNameCache.has(key)) return stopPlaceNameCache.get(key);
+  if (lastFetchedStopKey === key) return stop.nome || 'Buscando local...';
+  lastFetchedStopKey = key;
+
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${stop.coords[1]}&lon=${stop.coords[0]}&zoom=17&addressdetails=1`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    const addr = data.address || {};
+    const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || data.name || stop.nome;
+    const label = road ? String(road) : (stop.nome || 'Ponto de parada');
+    stopPlaceNameCache.set(key, label);
+    return label;
+  } catch (e) {
+    const fallback = stop.nome || 'Ponto de parada';
+    stopPlaceNameCache.set(key, fallback);
+    return fallback;
+  }
+}
+
+function updateNextStopBanner(progressMeters) {
+  if (currentGameMode !== 'line' || !isTripActive || isLineFinished || !ENABLE_ROUTE_STOPS || activeStops.length === 0) {
+    nextStopBanner.style.display = 'none';
+    return;
+  }
+  const upcoming = getNextStop(progressMeters);
+  if (!upcoming) {
+    nextStopBanner.style.display = 'none';
+    return;
+  }
+  const distMeters = Math.max(0, Math.round(upcoming.routeMeters - progressMeters));
+  const key = `${upcoming.coords[1].toFixed(5)},${upcoming.coords[0].toFixed(5)}`;
+  const cachedName = stopPlaceNameCache.get(key);
+  const nameEl = document.getElementById('nextStopPlaceName');
+  const distEl = document.getElementById('nextStopDistText');
+
+  if (!cachedName && lastFetchedStopKey !== key) {
+    resolveStopPlaceName(upcoming).then((resolved) => {
+      if (nameEl) nameEl.textContent = resolved;
+    });
+  }
+
+  if (nameEl) nameEl.textContent = cachedName || upcoming.nome || 'Ponto de parada';
+  if (distEl) distEl.textContent = distMeters >= 1000 ? `(${(distMeters / 1000).toFixed(2)} km)` : `(${distMeters} m)`;
+  nextStopBanner.style.display = 'flex';
 }
 
 const gpsTurnBanner = document.createElement('div');
@@ -2788,9 +2955,9 @@ function buildActiveStops(rawPontos, path) {
 
   if (mergedStops.length <= 1) return mergedStops;
 
-  const pickCount = Math.max(1, Math.min(mergedStops.length, Math.round(mergedStops.length * STOP_RANDOM_SELECTION_RATIO)));
-  const shuffled = [...mergedStops].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, pickCount).sort((a, b) => a.routeMeters - b.routeMeters);
+  const startOffset = Math.random() < 0.5 ? 0 : 1;
+  const alternatingStops = mergedStops.filter((_, idx) => idx % 2 === startOffset);
+  return alternatingStops.length > 0 ? alternatingStops : [mergedStops[0]];
 }
 
 function setupRouteStops(lineData, path) {
@@ -3288,6 +3455,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   resetRoadEventsForSession(activePath);
   clearSameDirTraffic();
   clearRoadArrows();
+  if (nextStopBanner) nextStopBanner.style.display = 'none';
   configureTrafficThresholdsForRoute(activePath, isRodoviarioModel, playerBusPrefix);
   setupRouteCheckpoints(activePath);
   setupRouteStops(lineData, activePath);
@@ -3411,7 +3579,36 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   showAlert(chosenTimeMode === 'night' ? '🌙 Modo Livre • Cruzeiro 80 km/h' : '🗺️ Modo Livre • Cruzeiro 80 km/h');
 });
 
+function tryLockLandscapeMobile() {
+  const isTouchOrSmall = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
+  if (!isTouchOrSmall) return;
+  try {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    }
+  } catch (e) {}
+  try {
+    if (screen.orientation && typeof screen.orientation.lock === 'function') {
+      screen.orientation.lock('landscape').catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function tryUnlockOrientation() {
+  try {
+    if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+      screen.orientation.unlock();
+    }
+  } catch (e) {}
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch (e) {}
+}
+
 function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) {
+  tryLockLandscapeMobile();
   setupModal.style.display = 'none';
 
   mobileTopBar.style.display = 'flex';
@@ -3451,6 +3648,7 @@ function hideRearIndicator() {
 }
 
 function exitGame() {
+  tryUnlockOrientation();
   stopTripTimer();
   resetActiveStops();
   clearSameDirTraffic();
@@ -3748,15 +3946,15 @@ function computeRouteTotalKm(pathCoords) {
 
 function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
   if (isRoadLine) {
-    return 20 * 60 * 1000; // Rodoviárias: 20 min
+    return 12 * 60 * 1000; // Rodoviárias: 12 min
   }
   if (totalKm <= 12) {
     return 8 * 60 * 1000;  // Até 12 km: 8 min
   }
   if (totalKm <= 30) {
-    return 6 * 60 * 1000;  // > 12 km até 30 km: 6 min
+    return 5 * 60 * 1000;  // > 12 km até 30 km: 5 min
   }
-  return 20 * 60 * 1000;   // Acima de 30 km: 20 min
+  return 12 * 60 * 1000;   // Acima de 30 km: 12 min
 }
 
 function configureTrafficThresholdsForRoute(pathCoords, isRoad = false, mainPrefix = '38185') {
@@ -3910,8 +4108,8 @@ function maybeSpawnSameDirTraffic(deltaTime) {
     sameDirTraffic.elapsedActiveMs += deltaTime * 1000 * speedMultiplier;
   }
 
-  const minsLabel = Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 60000);
-  const kmLabel = `${minsLabel} min`;
+  const totalSecs = Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000);
+  const kmLabel = totalSecs < 120 ? `${totalSecs}s` : `${Math.round(totalSecs / 60)} min`;
   if (sameDirTraffic.elapsedActiveMs >= sameDirTraffic.nextTimeDispatchMs) {
     sameDirTraffic.heldSpawnPending = true;
     sameDirTraffic.nextTimeDispatchMs += sameDirTraffic.shortRouteDispatchDelayMs;
@@ -4511,6 +4709,12 @@ function gameLoop(now) {
   }
 
   checkRouteProgressAlerts();
+
+  if (currentGameMode === 'line') {
+    updateNextStopBanner(getRouteProgressMeters(currentSegIndex, segProgressMeters));
+  } else {
+    nextStopBanner.style.display = 'none';
+  }
 
   const closestRouteInfo = currentGameMode === 'line'
     ? findClosestPointOnRoute(renderLng, renderLat)
