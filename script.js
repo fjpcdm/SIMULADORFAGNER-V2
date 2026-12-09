@@ -1,6 +1,6 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO + PARADAS
 // ============================================================
 
 const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
@@ -2639,17 +2639,17 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
 // ônibus roda), o ônibus freia suavemente, para exatamente nele, aguarda
 // `tempoParada` segundos (padrão 6) e segue viagem sozinho.
 
-const ENABLE_ROUTE_STOPS = true;            // false = desliga todas as paradas (comportamento antigo)
-const STOP_MAX_SNAP_METERS = 45;            // distância máxima ponto -> trajeto
+const ENABLE_ROUTE_STOPS = true;              // false = desliga todas as paradas
+const STOP_MAX_SNAP_METERS = 45;              // distância máxima ponto -> trajeto
 const STOP_CENTERLINE_TOLERANCE_METERS = 2.5; // ponto "em cima" da linha vale p/ qualquer lado
 const STOP_DEFAULT_DWELL_SECONDS = 6;
 const STOP_MAX_DWELL_SECONDS = 600;
-const STOP_DECEL_MPS2 = 2.2;                // frenagem confortável de aproximação
+const STOP_DECEL_MPS2 = 2.2;                  // frenagem confortável de aproximação
 const STOP_ARRIVAL_TOLERANCE_METERS = 0.35;
-const STOP_MIN_CREEP_KMH = 3;               // velocidade mínima na aproximação final
-const STOP_SECOND_PASS_MARGIN_METERS = 12;  // 2ª passagem pelo mesmo ponto só se estiver tão perto quanto a 1ª
-const STOP_MERGE_DISTANCE_METERS = 12;      // pontos colados viram uma parada só
-const STOP_IGNORE_NEAR_START_METERS = 5;    // o ponto inicial não gera parada
+const STOP_MIN_CREEP_KMH = 3;                 // velocidade mínima na aproximação final
+const STOP_SECOND_PASS_MARGIN_METERS = 12;    // 2ª passagem pelo mesmo ponto só se estiver tão perto quanto a 1ª
+const STOP_MERGE_DISTANCE_METERS = 12;        // pontos colados viram uma parada só
+const STOP_IGNORE_NEAR_START_METERS = 5;      // o ponto inicial não gera parada
 const STOP_IGNORE_NEAR_END_METERS = 1;
 
 let activeStops = [];
@@ -2659,6 +2659,11 @@ let stopDwell = null;
 
 function resetActiveStops() {
   activeStops = [];
+  for (const m of activeStopMarkers) {
+    if (m && typeof m.remove === 'function') {
+      try { m.remove(); } catch (e) {}
+    }
+  }
   activeStopMarkers = [];
   nextStopIdx = 0;
   stopDwell = null;
@@ -2783,14 +2788,6 @@ function setupRouteStops(lineData, path) {
   resetActiveStops();
   if (!ENABLE_ROUTE_STOPS) return;
   activeStops = buildActiveStops(lineData && lineData.pontos, path);
-  const seen = new Set();
-  activeStopMarkers = [];
-  for (const s of activeStops) {
-    const key = `${s.id}|${s.coords[0]}|${s.coords[1]}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    activeStopMarkers.push(s.coords);
-  }
   if (activeStops.length > 0) {
     // Com paradas reais, os avisos genéricos de 25/50/75% não fazem sentido.
     routeCheckpointState.milestones = [];
@@ -2839,12 +2836,17 @@ function addStopMarkersToMap() {
   // Marcadores HTML (mesmo mecanismo do marcador do ônibus). Se algo falhar aqui,
   // o mapa e a simulação continuam normalmente, só sem as bolinhas.
   try {
-    if (!map || activeStopMarkers.length === 0) return;
-    for (const coords of activeStopMarkers) {
+    if (!map || activeStops.length === 0) return;
+    const seen = new Set();
+    for (const s of activeStops) {
+      const key = `${s.id}|${s.coords[0]}|${s.coords[1]}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
       const el = document.createElement('div');
       el.style.cssText = 'width:12px;height:12px;border-radius:50%;background:#f59e0b;border:2px solid #ffffff;box-sizing:border-box;box-shadow:0 0 3px rgba(0,0,0,0.6);';
       el.style.setProperty('z-index', '1', 'important'); // abaixo do ônibus
-      new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords).addTo(map);
+      const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(s.coords).addTo(map);
+      activeStopMarkers.push(marker);
     }
   } catch (err) {
     console.warn('[paradas] Não foi possível desenhar os pontos no mapa:', err);
