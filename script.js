@@ -2639,6 +2639,7 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
 // ônibus roda), o ônibus freia suavemente, para exatamente nele, aguarda
 // `tempoParada` segundos (padrão 6) e segue viagem sozinho.
 
+const ENABLE_ROUTE_STOPS = true;            // false = desliga todas as paradas (comportamento antigo)
 const STOP_MAX_SNAP_METERS = 45;            // distância máxima ponto -> trajeto
 const STOP_CENTERLINE_TOLERANCE_METERS = 2.5; // ponto "em cima" da linha vale p/ qualquer lado
 const STOP_DEFAULT_DWELL_SECONDS = 6;
@@ -2780,6 +2781,7 @@ function buildActiveStops(rawPontos, path) {
 
 function setupRouteStops(lineData, path) {
   resetActiveStops();
+  if (!ENABLE_ROUTE_STOPS) return;
   activeStops = buildActiveStops(lineData && lineData.pontos, path);
   const seen = new Set();
   activeStopMarkers = [];
@@ -2834,16 +2836,19 @@ function tickStopDwell(deltaTime) {
 }
 
 function addStopMarkersToMap() {
-  if (!map || activeStopMarkers.length === 0 || map.getSource('route-stops')) return;
-  map.addSource('route-stops', {
-    type: 'geojson',
-    data: {
-      type: 'FeatureCollection',
-      features: activeStopMarkers.map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: c } }))
+  // Marcadores HTML (mesmo mecanismo do marcador do ônibus). Se algo falhar aqui,
+  // o mapa e a simulação continuam normalmente, só sem as bolinhas.
+  try {
+    if (!map || activeStopMarkers.length === 0) return;
+    for (const coords of activeStopMarkers) {
+      const el = document.createElement('div');
+      el.style.cssText = 'width:12px;height:12px;border-radius:50%;background:#f59e0b;border:2px solid #ffffff;box-sizing:border-box;box-shadow:0 0 3px rgba(0,0,0,0.6);';
+      el.style.setProperty('z-index', '1', 'important'); // abaixo do ônibus
+      new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(coords).addTo(map);
     }
-  });
-  map.addLayer({ id: 'route-stops-halo', type: 'circle', source: 'route-stops', paint: { 'circle-radius': 7, 'circle-color': '#ffffff', 'circle-opacity': 0.95 } });
-  map.addLayer({ id: 'route-stops-dot', type: 'circle', source: 'route-stops', paint: { 'circle-radius': 4.5, 'circle-color': '#f59e0b' } });
+  } catch (err) {
+    console.warn('[paradas] Não foi possível desenhar os pontos no mapa:', err);
+  }
 }
 
 // ============================================================
