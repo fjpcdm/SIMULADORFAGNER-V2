@@ -1,4 +1,4 @@
-window.linesDatabase = window.linesDatabase || {};
+window.linesDatabase = window.linesDatabase || {}; 
 window.linesDatabase["UNIDA_CONS_LAFAIETE_RIO_ESPERA"] = {
   nome: "Unida - Conselheiro Lafaiete x Rio Espera",
   tipo: "rodoviario",
