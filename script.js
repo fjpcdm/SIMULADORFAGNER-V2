@@ -1,6 +1,6 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (8KM/4KM/10KM) + CLIMA & ENGARRAFAMENTO
 // ============================================================
 
 const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
@@ -2563,6 +2563,7 @@ let currentCameraBearing = 0;
 const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
 let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
+let curbPullMeters = 0; // quanto o ônibus já encostou no meio-fio (0 = na pista, 3.5 = na guia)
 let busVisualYawOffset = 0;
 const MAX_LINE_LATERAL_ADJUST_METERS = 5.5;
 
@@ -2792,6 +2793,13 @@ const STOP_MAX_SNAP_METERS = 60;
 const STOP_CENTERLINE_TOLERANCE_METERS = 3.0;
 const STOP_MAX_DWELL_SECONDS = 3;
 const STOP_MIN_DWELL_SECONDS = 2;
+const RETORNO_DWELL_SECONDS = 120; // 2 minutos parado no ponto de retorno antes de iniciar a volta
+const STOP_CORNER_SHIFT_METERS = 15; // ponto de esquina/praça: parar logo depois do cruzamento, não no meio dele
+const STOP_TURN_SHIFT_METERS = 10; // metros depois da curva para parar fora do cruzamento
+const STOP_TURN_ANGLE_DEGREES = 30; // curva fechada à frente = cruzamento
+const STOP_TURN_LOOKAHEAD_METERS = 12;
+const CURB_PULL_IN_METERS = 3.5; // encostar no meio-fio ao parar
+const CURB_PULL_APPROACH_METERS = 30; // começa a encostar a 30 m do ponto
 const STOP_DECEL_MPS2 = 2.4;
 const STOP_ARRIVAL_TOLERANCE_METERS = 0.5; // parada exatamente sobre o ponto (tolerância de 0,5 m)
 const STOP_MIN_CREEP_KMH = 2; // aproximação final mais lenta, para pousar em cima do ponto
@@ -2810,6 +2818,7 @@ function resetActiveStops() {
   activeStopMarkers = [];
   nextStopIdx = 0;
   stopDwell = null;
+  curbPullMeters = 0;
 }
 
 function getRawStopCoord(item) {
@@ -2872,6 +2881,48 @@ function collectStopCandidates(coord, path, cum) {
   return merged;
 }
 
+function turnAngleAtVertex(path, j) {
+  if (j <= 0 || j >= path.length - 1) return 0;
+  const a = path[j - 1], b = path[j], c = path[j + 1];
+  const cosLat = Math.cos(a[1] * Math.PI / 180);
+  const v1 = [(b[0] - a[0]) * cosLat, b[1] - a[1]];
+  const v2 = [(c[0] - b[0]) * cosLat, c[1] - b[1]];
+  const n1 = Math.hypot(v1[0], v1[1]), n2 = Math.hypot(v2[0], v2[1]);
+  if (n1 === 0 || n2 === 0) return 0;
+  const cos = Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)));
+  return Math.acos(cos) * 180 / Math.PI;
+}
+
+function coordAtProg(path, cum, prog) {
+  if (prog <= 0) return [path[0][0], path[0][1]];
+  const last = cum.length - 1;
+  if (prog >= cum[last]) return [path[last][0], path[last][1]];
+  let i = 0;
+  while (i < last - 1 && cum[i + 1] < prog) i++;
+  const segLen = Math.max(1e-9, cum[i + 1] - cum[i]);
+  const t = Math.max(0, Math.min(1, (prog - cum[i]) / segLen));
+  return [path[i][0] + t * (path[i + 1][0] - path[i][0]), path[i][1] + t * (path[i + 1][1] - path[i][1])];
+}
+
+// Se o ponto cair no meio de um cruzamento, o ônibus para logo depois dele, na mesma rua:
+// ponto de esquina/praça sai 15 m à frente; curva fechada logo à frente sai 10 m depois da curva.
+function shiftStopPastCrossing(prog, path, cum, nome) {
+  const totalMeters = cum[cum.length - 1];
+  let shifted = prog;
+  if (/esquina|praça|praca|trevo|\bcom\b/i.test(nome || '')) {
+    shifted = Math.max(shifted, prog + STOP_CORNER_SHIFT_METERS);
+  }
+  let j = 0;
+  while (j < cum.length - 1 && cum[j] < prog) j++;
+  for (let k = Math.max(1, j); k < path.length - 1 && cum[k] - prog <= STOP_TURN_LOOKAHEAD_METERS; k++) {
+    if (turnAngleAtVertex(path, k) >= STOP_TURN_ANGLE_DEGREES) {
+      shifted = Math.max(shifted, cum[k] + STOP_TURN_SHIFT_METERS);
+      break;
+    }
+  }
+  return Math.min(shifted, totalMeters - 2);
+}
+
 function buildActiveStops(rawPontos, path) {
   if (!Array.isArray(rawPontos) || rawPontos.length === 0 || !Array.isArray(path) || path.length < 2) return [];
 
@@ -2896,8 +2947,12 @@ function buildActiveStops(rawPontos, path) {
 
     let chosen = candidates.filter(c => c.cross < 0 || c.d <= STOP_CENTERLINE_TOLERANCE_METERS);
     if (chosen.length > 1) {
-      const bestD = Math.min(...chosen.map(c => c.d));
-      chosen = chosen.filter(c => c.d <= bestD + STOP_SECOND_PASS_MARGIN_METERS);
+      // Um ponto só pode gerar UMA parada: ficar com a projeção mais próxima da rua.
+      // Quando a rota passa duas vezes perto do mesmo endereço (ida/volta, trevo),
+      // a outra passagem tem a sua própria parada na lista — gerar duas paradas
+      // para o mesmo ponto faz o ônibus parar na passagem errada, longe do ponto.
+      chosen.sort((a, b) => (a.d - b.d) || (a.prog - b.prog));
+      chosen = [chosen[0]];
     }
     if (chosen.length === 0) {
       const nearest = candidates.reduce((a, b) => (b.d < a.d ? b : a));
@@ -2912,12 +2967,17 @@ function buildActiveStops(rawPontos, path) {
     const nome = p && p.nome ? String(p.nome) : `Ponto ${label}`;
 
     for (const c of chosen) {
+      const finalProg = shiftStopPastCrossing(c.prog, path, cum, nome);
+      const finalCoords = finalProg !== c.prog
+        ? coordAtProg(path, cum, finalProg)
+        : [Number(coord[0]), Number(coord[1])];
       stops.push({
-        routeMeters: c.prog,
+        routeMeters: finalProg,
         id: label,
         nome,
         dwellSeconds,
-        coords: [Number(coord[0]), Number(coord[1])],
+        retorno: !!(p && p.retorno),
+        coords: finalCoords,
         offsetMeters: c.d
       });
     }
@@ -2938,8 +2998,9 @@ function buildActiveStops(rawPontos, path) {
 
   if (mergedStops.length <= 1) return mergedStops;
 
-  // Parada alternada FIXA: para no 1º ponto, pula o 2º, para no 3º... (1 sim, 1 não, a partir do 1º ponto)
-  const alternatingStops = mergedStops.filter((_, idx) => idx % 2 === 0);
+  // Parada alternada FIXA: para no 1º ponto, pula o 2º, para no 3º... (1 sim, 1 não, a partir do 1º ponto).
+  // Exceção: o ponto de retorno SEMPRE é servido, para a parada de 2 minutos acontecer.
+  const alternatingStops = mergedStops.filter((s, idx) => idx % 2 === 0 || s.retorno);
   return alternatingStops.length > 0 ? alternatingStops : [mergedStops[0]];
 }
 
@@ -2982,9 +3043,12 @@ function beginStopDwell(stop) {
   currentSpeedKmh = 0;
   lineLateralVelocity = 0;
   lineLateralCorrectionMeters = 0;
-  const dwellSec = Math.min(STOP_MAX_DWELL_SECONDS, Math.max(0.5, Number(stop.dwellSeconds) || 3));
+  const isRetorno = !!stop.retorno;
+  const dwellSec = isRetorno
+    ? RETORNO_DWELL_SECONDS
+    : Math.min(STOP_MAX_DWELL_SECONDS, Math.max(0.5, Number(stop.dwellSeconds) || 3));
   stopDwell = { stop, remaining: dwellSec };
-  showAlert(`🚏 ${stop.nome} • parada (${dwellSec.toFixed(0)}s)`);
+  showAlert(isRetorno ? `🔄 ${stop.nome} • retorno (2 min)` : `🚏 ${stop.nome} • parada (${dwellSec.toFixed(0)}s)`);
 }
 
 function tickStopDwell(deltaTime) {
@@ -2998,7 +3062,9 @@ function tickStopDwell(deltaTime) {
   }
   const badge = document.getElementById('tripStatusBadge');
   if (badge) {
-    const text = `🚏 ${stopDwell.stop.nome} • ${Math.ceil(stopDwell.remaining)}s`;
+    const rem = Math.ceil(stopDwell.remaining);
+    const remText = rem >= 60 ? `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}` : `${rem}s`;
+    const text = `🚏 ${stopDwell.stop.nome} • ${remText}`;
     if (badge.textContent !== text) badge.textContent = text;
   }
 }
@@ -3475,6 +3541,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   distanceCoveredKm = 0;
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
+  curbPullMeters = 0;
   busVisualYawOffset = 0;
   wheelAngleDeg = 0;
 
@@ -3548,6 +3615,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   wheelAngleDeg = 0;
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
+  curbPullMeters = 0;
   busVisualYawOffset = 0;
   currentCameraBearing = 0;
   updateTripStatus();
@@ -3681,6 +3749,7 @@ function exitGame() {
   updatePaceButtonUI();
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
+  curbPullMeters = 0;
   busVisualYawOffset = 0;
 
   document.getElementById('tripTimerDisplay').textContent = '00:00';
@@ -3892,8 +3961,9 @@ function initMap(startCoords) {
 }
 
 // ============================================================
-// CARROS AUXILIARES: 3 KM (MUNICIPAL/METROPOLITANO) E 12 KM (RODOVIÁRIA)
-// SAÍDA DO PONTO INICIAL, AJUSTE EM ROTAS CURTAS E ULTRAPASSAGENS
+// CARROS AUXILIARES: 1 CARRO A CADA 8 KM (LINHAS DE 0 A 14 KM),
+// 1 A CADA 4 KM (LINHAS DE 15 A 39 KM) E 1 A CADA 10 KM (ACIMA DE 40 KM)
+// SAÍDA DO PONTO INICIAL, POR DISTÂNCIA PERCORRIDA, E ULTRAPASSAGENS
 // ============================================================
 
 const SUPPORT_CAR_COLORS = [
@@ -3903,8 +3973,7 @@ const SUPPORT_CAR_COLORS = [
   { bodyColor: '#e2e8f0', stripeColor: '#334155' }
 ];
 
-const MUNICIPAL_METROPOLITAN_INTERVAL_KM = 3.0;
-const HIGHWAY_INTERVAL_KM = 12.0;
+const DEFAULT_AUXILIARY_INTERVAL_KM = 4.0;
 const OVERTAKE_LANE_SHIFT_METERS = 3.2;
 
 const sameDirTraffic = {
@@ -3912,8 +3981,8 @@ const sameDirTraffic = {
   usedPrefixes: new Set(),
   totalRouteKm: 0,
   isRoadLine: false,
-  spawnIntervalKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
-  nextSpawnKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
+  spawnIntervalKm: DEFAULT_AUXILIARY_INTERVAL_KM,
+  nextSpawnKm: DEFAULT_AUXILIARY_INTERVAL_KM,
   shortRouteDispatchDelayMs: 24000,
   elapsedActiveMs: 0,
   nextTimeDispatchMs: 24000,
@@ -3941,6 +4010,14 @@ function computeRouteTotalKm(pathCoords) {
   return totalMeters / 1000;
 }
 
+// Intervalo entre carros auxiliares, pelo comprimento da linha:
+// 0 a 14 km: 1 carro a cada 8 km; 15 a 39 km: 1 a cada 4 km; acima de 40 km: 1 a cada 10 km.
+function getAuxiliaryIntervalKm(totalKm) {
+  if (totalKm <= 14) return 8;
+  if (totalKm <= 39) return 4;
+  return 10;
+}
+
 function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
   if (isRoadLine) {
     return 12 * 60 * 1000; // Rodoviárias: 12 min
@@ -3956,7 +4033,7 @@ function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
 
 function configureTrafficThresholdsForRoute(pathCoords, isRoad = false, mainPrefix = '38185') {
   const totalKm = computeRouteTotalKm(pathCoords);
-  const intervalKm = isRoad ? HIGHWAY_INTERVAL_KM : MUNICIPAL_METROPOLITAN_INTERVAL_KM;
+  const intervalKm = getAuxiliaryIntervalKm(totalKm);
   const delayMs = getAuxiliaryIntervalMs(totalKm, Boolean(isRoad));
 
   sameDirTraffic.totalRouteKm = totalKm;
@@ -3984,8 +4061,8 @@ function clearSameDirTraffic() {
   sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(playerBusPrefix, '38185')]);
   sameDirTraffic.elapsedActiveMs = 0;
   sameDirTraffic.spawnedCount = 0;
-  sameDirTraffic.spawnIntervalKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
-  sameDirTraffic.nextSpawnKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
+  sameDirTraffic.spawnIntervalKm = DEFAULT_AUXILIARY_INTERVAL_KM;
+  sameDirTraffic.nextSpawnKm = DEFAULT_AUXILIARY_INTERVAL_KM;
   sameDirTraffic.heldSpawnPending = false;
   sameDirTraffic.postGoalWaveSpawned = false;
   sameDirTraffic.lastToastMessage = '';
@@ -4105,11 +4182,10 @@ function maybeSpawnSameDirTraffic(deltaTime) {
     sameDirTraffic.elapsedActiveMs += deltaTime * 1000 * speedMultiplier;
   }
 
-  const totalSecs = Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000);
-  const kmLabel = totalSecs < 120 ? `${totalSecs}s` : `${Math.round(totalSecs / 60)} min`;
-  if (sameDirTraffic.elapsedActiveMs >= sameDirTraffic.nextTimeDispatchMs) {
+  // Liberação por distância: 1 carro auxiliar a cada intervalo (1, 4 ou 10 km, pelo tamanho da linha).
+  if (distanceCoveredKm >= sameDirTraffic.nextSpawnKm) {
     sameDirTraffic.heldSpawnPending = true;
-    sameDirTraffic.nextTimeDispatchMs += sameDirTraffic.shortRouteDispatchDelayMs;
+    sameDirTraffic.nextSpawnKm += sameDirTraffic.spawnIntervalKm;
   }
 
   if (sameDirTraffic.heldSpawnPending) {
@@ -4123,11 +4199,7 @@ function maybeSpawnSameDirTraffic(deltaTime) {
       sameDirTraffic.vehicles.push(newVeh);
       sameDirTraffic.heldSpawnPending = false;
 
-      const isShortRouteActive = totalKm > 0 && totalKm < sameDirTraffic.spawnIntervalKm;
-      const detalhe = isShortRouteActive
-        ? ` • linha curta (${Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000)}s)`
-        : ` (${kmLabel})`;
-      const msg = `🚌 Carro ${newVeh.prefix} saiu do ponto inicial${detalhe}`;
+      const msg = `🚌 Carro ${newVeh.prefix} saiu do ponto inicial (a cada ${sameDirTraffic.spawnIntervalKm} km)`;
       if (sameDirTraffic.lastToastMessage !== msg) {
         sameDirTraffic.lastToastMessage = msg;
         showAlert(msg);
@@ -4273,10 +4345,10 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
   if (activeList.length === 0) {
     const faltaKm = Math.max(0, sameDirTraffic.nextSpawnKm - distanceCoveredKm);
-    const faltaSeg = Math.max(0, Math.round((sameDirTraffic.nextTimeDispatchMs - sameDirTraffic.elapsedActiveMs) / 1000));
+    // Linha mais curta que o intervalo: nenhum carro auxiliar chega a sair nela.
     const isShortRoute = sameDirTraffic.totalRouteKm > 0 && sameDirTraffic.totalRouteKm < sameDirTraffic.spawnIntervalKm;
-    badgeEl.textContent = isShortRoute ? `Em ${faltaSeg}s` : `Em ${faltaKm.toFixed(1)}km`;
-    infoEl.textContent = isShortRoute ? `Saída em ${faltaSeg}s (rota curta)` : `Próximo em ${faltaKm.toFixed(1)} km`;
+    badgeEl.textContent = isShortRoute ? 'Sem auxiliar' : `Em ${faltaKm.toFixed(1)}km`;
+    infoEl.textContent = isShortRoute ? 'Linha curta demais para o intervalo' : `Próximo em ${faltaKm.toFixed(1)} km`;
     return;
   }
 
@@ -4631,7 +4703,19 @@ function gameLoop(now) {
 
     smoothHeading = lerpHeading(smoothHeading, targetHeading, 15.0 * deltaTime);
 
-    const totalRightOffset = BASE_RIGHT_LANE_OFFSET_METERS + lineLateralCorrectionMeters;
+    // Encostar no meio-fio: ao chegar no ponto o ônibus cola na guia e, ao sair, volta para a pista.
+    const progressNow = getRouteProgressMeters(currentSegIndex, segProgressMeters);
+    let curbTarget = 0;
+    if (stopDwell) {
+      curbTarget = CURB_PULL_IN_METERS;
+    } else {
+      const upcomingCurb = getNextStop(progressNow);
+      if (upcomingCurb && upcomingCurb.routeMeters - progressNow <= CURB_PULL_APPROACH_METERS) curbTarget = CURB_PULL_IN_METERS;
+    }
+    const curbRate = curbTarget > curbPullMeters ? 2.2 : 1.6;
+    curbPullMeters += Math.max(-curbRate * deltaTime, Math.min(curbRate * deltaTime, curbTarget - curbPullMeters));
+
+    const totalRightOffset = BASE_RIGHT_LANE_OFFSET_METERS + lineLateralCorrectionMeters + curbPullMeters;
     const lanePos = applyRightLaneOffset(busLng, busLat, smoothHeading, totalRightOffset);
     renderLng = lanePos[0];
     renderLat = lanePos[1];
