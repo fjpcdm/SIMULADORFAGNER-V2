@@ -2947,8 +2947,12 @@ function buildActiveStops(rawPontos, path) {
 
     let chosen = candidates.filter(c => c.cross < 0 || c.d <= STOP_CENTERLINE_TOLERANCE_METERS);
     if (chosen.length > 1) {
-      const bestD = Math.min(...chosen.map(c => c.d));
-      chosen = chosen.filter(c => c.d <= bestD + STOP_SECOND_PASS_MARGIN_METERS);
+      // Um ponto só pode gerar UMA parada: ficar com a projeção mais próxima da rua.
+      // Quando a rota passa duas vezes perto do mesmo endereço (ida/volta, trevo),
+      // a outra passagem tem a sua própria parada na lista — gerar duas paradas
+      // para o mesmo ponto faz o ônibus parar na passagem errada, longe do ponto.
+      chosen.sort((a, b) => (a.d - b.d) || (a.prog - b.prog));
+      chosen = [chosen[0]];
     }
     if (chosen.length === 0) {
       const nearest = candidates.reduce((a, b) => (b.d < a.d ? b : a));
@@ -2994,8 +2998,9 @@ function buildActiveStops(rawPontos, path) {
 
   if (mergedStops.length <= 1) return mergedStops;
 
-  // Parada alternada FIXA: para no 1º ponto, pula o 2º, para no 3º... (1 sim, 1 não, a partir do 1º ponto)
-  const alternatingStops = mergedStops.filter((_, idx) => idx % 2 === 0);
+  // Parada alternada FIXA: para no 1º ponto, pula o 2º, para no 3º... (1 sim, 1 não, a partir do 1º ponto).
+  // Exceção: o ponto de retorno SEMPRE é servido, para a parada de 2 minutos acontecer.
+  const alternatingStops = mergedStops.filter((s, idx) => idx % 2 === 0 || s.retorno);
   return alternatingStops.length > 0 ? alternatingStops : [mergedStops[0]];
 }
 
