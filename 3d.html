@@ -204,12 +204,12 @@
 
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 2500);
 
-    let renderer;
+  let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default" });
     } catch (err) {
       mostrarAvisoWebGL(err && err.message ? err.message : "Falha ao criar WebGLRenderer.");
-      throw err;
+      return;
     }
 
     renderer.setSize(window.innerWidth, window.innerHeight);
