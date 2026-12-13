@@ -1,6 +1,6 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (8KM/4KM/10KM) + CLIMA & ENGARRAFAMENTO
 // ============================================================
 
 const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
@@ -3905,19 +3905,17 @@ function initMap(startCoords) {
     style: {
       version: 8,
       sources: {
-        'google-hybrid-source': {
+        'esri-world-imagery-source': {
           type: 'raster',
           tiles: [
-            'https://mt0.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
-            'https://mt1.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
-            'https://mt2.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
-            'https://mt3.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}'
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
           ],
           tileSize: 256,
-          maxzoom: 22
+          maxzoom: 19,
+          attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
         }
       },
-      layers: [{ id: 'google-hybrid-layer', type: 'raster', source: 'google-hybrid-source', minzoom: 0, maxzoom: 22 }]
+      layers: [{ id: 'esri-world-imagery-layer', type: 'raster', source: 'esri-world-imagery-source', minzoom: 0, maxzoom: 22 }]
     },
     center: startCoords,
     zoom: currentZoomLevel,
@@ -3961,8 +3959,9 @@ function initMap(startCoords) {
 }
 
 // ============================================================
-// CARROS AUXILIARES: 3 KM (MUNICIPAL/METROPOLITANO) E 12 KM (RODOVIÁRIA)
-// SAÍDA DO PONTO INICIAL, AJUSTE EM ROTAS CURTAS E ULTRAPASSAGENS
+// CARROS AUXILIARES: 1 CARRO A CADA 8 KM (LINHAS DE 0 A 14 KM),
+// 1 A CADA 4 KM (LINHAS DE 15 A 39 KM) E 1 A CADA 10 KM (ACIMA DE 40 KM)
+// SAÍDA DO PONTO INICIAL, POR DISTÂNCIA PERCORRIDA, E ULTRAPASSAGENS
 // ============================================================
 
 const SUPPORT_CAR_COLORS = [
@@ -3972,8 +3971,7 @@ const SUPPORT_CAR_COLORS = [
   { bodyColor: '#e2e8f0', stripeColor: '#334155' }
 ];
 
-const MUNICIPAL_METROPOLITAN_INTERVAL_KM = 3.0;
-const HIGHWAY_INTERVAL_KM = 12.0;
+const DEFAULT_AUXILIARY_INTERVAL_KM = 4.0;
 const OVERTAKE_LANE_SHIFT_METERS = 3.2;
 
 const sameDirTraffic = {
@@ -3981,8 +3979,8 @@ const sameDirTraffic = {
   usedPrefixes: new Set(),
   totalRouteKm: 0,
   isRoadLine: false,
-  spawnIntervalKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
-  nextSpawnKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
+  spawnIntervalKm: DEFAULT_AUXILIARY_INTERVAL_KM,
+  nextSpawnKm: DEFAULT_AUXILIARY_INTERVAL_KM,
   shortRouteDispatchDelayMs: 24000,
   elapsedActiveMs: 0,
   nextTimeDispatchMs: 24000,
@@ -4010,6 +4008,14 @@ function computeRouteTotalKm(pathCoords) {
   return totalMeters / 1000;
 }
 
+// Intervalo entre carros auxiliares, pelo comprimento da linha:
+// 0 a 14 km: 1 carro a cada 8 km; 15 a 39 km: 1 a cada 4 km; acima de 40 km: 1 a cada 10 km.
+function getAuxiliaryIntervalKm(totalKm) {
+  if (totalKm <= 14) return 8;
+  if (totalKm <= 39) return 4;
+  return 10;
+}
+
 function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
   if (isRoadLine) {
     return 12 * 60 * 1000; // Rodoviárias: 12 min
@@ -4025,7 +4031,7 @@ function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
 
 function configureTrafficThresholdsForRoute(pathCoords, isRoad = false, mainPrefix = '38185') {
   const totalKm = computeRouteTotalKm(pathCoords);
-  const intervalKm = isRoad ? HIGHWAY_INTERVAL_KM : MUNICIPAL_METROPOLITAN_INTERVAL_KM;
+  const intervalKm = getAuxiliaryIntervalKm(totalKm);
   const delayMs = getAuxiliaryIntervalMs(totalKm, Boolean(isRoad));
 
   sameDirTraffic.totalRouteKm = totalKm;
@@ -4053,8 +4059,8 @@ function clearSameDirTraffic() {
   sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(playerBusPrefix, '38185')]);
   sameDirTraffic.elapsedActiveMs = 0;
   sameDirTraffic.spawnedCount = 0;
-  sameDirTraffic.spawnIntervalKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
-  sameDirTraffic.nextSpawnKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
+  sameDirTraffic.spawnIntervalKm = DEFAULT_AUXILIARY_INTERVAL_KM;
+  sameDirTraffic.nextSpawnKm = DEFAULT_AUXILIARY_INTERVAL_KM;
   sameDirTraffic.heldSpawnPending = false;
   sameDirTraffic.postGoalWaveSpawned = false;
   sameDirTraffic.lastToastMessage = '';
@@ -4174,11 +4180,10 @@ function maybeSpawnSameDirTraffic(deltaTime) {
     sameDirTraffic.elapsedActiveMs += deltaTime * 1000 * speedMultiplier;
   }
 
-  const totalSecs = Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000);
-  const kmLabel = totalSecs < 120 ? `${totalSecs}s` : `${Math.round(totalSecs / 60)} min`;
-  if (sameDirTraffic.elapsedActiveMs >= sameDirTraffic.nextTimeDispatchMs) {
+  // Liberação por distância: 1 carro auxiliar a cada intervalo (1, 4 ou 10 km, pelo tamanho da linha).
+  if (distanceCoveredKm >= sameDirTraffic.nextSpawnKm) {
     sameDirTraffic.heldSpawnPending = true;
-    sameDirTraffic.nextTimeDispatchMs += sameDirTraffic.shortRouteDispatchDelayMs;
+    sameDirTraffic.nextSpawnKm += sameDirTraffic.spawnIntervalKm;
   }
 
   if (sameDirTraffic.heldSpawnPending) {
@@ -4192,11 +4197,7 @@ function maybeSpawnSameDirTraffic(deltaTime) {
       sameDirTraffic.vehicles.push(newVeh);
       sameDirTraffic.heldSpawnPending = false;
 
-      const isShortRouteActive = totalKm > 0 && totalKm < sameDirTraffic.spawnIntervalKm;
-      const detalhe = isShortRouteActive
-        ? ` • linha curta (${Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000)}s)`
-        : ` (${kmLabel})`;
-      const msg = `🚌 Carro ${newVeh.prefix} saiu do ponto inicial${detalhe}`;
+      const msg = `🚌 Carro ${newVeh.prefix} saiu do ponto inicial (a cada ${sameDirTraffic.spawnIntervalKm} km)`;
       if (sameDirTraffic.lastToastMessage !== msg) {
         sameDirTraffic.lastToastMessage = msg;
         showAlert(msg);
@@ -4342,10 +4343,10 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
   if (activeList.length === 0) {
     const faltaKm = Math.max(0, sameDirTraffic.nextSpawnKm - distanceCoveredKm);
-    const faltaSeg = Math.max(0, Math.round((sameDirTraffic.nextTimeDispatchMs - sameDirTraffic.elapsedActiveMs) / 1000));
+    // Linha mais curta que o intervalo: nenhum carro auxiliar chega a sair nela.
     const isShortRoute = sameDirTraffic.totalRouteKm > 0 && sameDirTraffic.totalRouteKm < sameDirTraffic.spawnIntervalKm;
-    badgeEl.textContent = isShortRoute ? `Em ${faltaSeg}s` : `Em ${faltaKm.toFixed(1)}km`;
-    infoEl.textContent = isShortRoute ? `Saída em ${faltaSeg}s (rota curta)` : `Próximo em ${faltaKm.toFixed(1)} km`;
+    badgeEl.textContent = isShortRoute ? 'Sem auxiliar' : `Em ${faltaKm.toFixed(1)}km`;
+    infoEl.textContent = isShortRoute ? 'Linha curta demais para o intervalo' : `Próximo em ${faltaKm.toFixed(1)} km`;
     return;
   }
 
