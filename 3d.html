@@ -1,472 +1,267 @@
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Simulador 3D - Linha 303M</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, Helvetica, sans-serif; }
-    body { overflow: hidden; background: #10151c; color: #f4f7fb; }
-    #canvas-container { position: fixed; inset: 0; }
-
-    #webgl-fallback {
-      display: none;
-      position: fixed;
-      inset: 0;
-      z-index: 50;
-      background: #0f172a;
-      color: #f8fafc;
-      padding: 24px;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-    #webgl-fallback.visivel { display: flex; }
-    .fallback-box {
-      max-width: 520px;
-      background: #1e293b;
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 12px;
-      padding: 22px;
-      line-height: 1.55;
-      font-size: 14px;
-    }
-    .fallback-box h2 { font-size: 18px; color: #38bdf8; margin-bottom: 10px; }
-    .fallback-box p { color: #cbd5e1; margin-bottom: 10px; font-size: 13px; }
-    .fallback-box code {
-      display: block;
-      background: #0f172a;
-      padding: 10px;
-      border-radius: 8px;
-      font-size: 12px;
-      color: #fde68a;
-      text-align: left;
-      overflow-x: auto;
-      margin-bottom: 12px;
-    }
-    .fallback-box a {
-      display: inline-block;
-      margin-top: 4px;
-      padding: 9px 16px;
-      border-radius: 8px;
-      background: #0284c7;
-      color: #fff;
-      text-decoration: none;
-      font-weight: bold;
-      font-size: 13px;
-    }
-
-    #hud {
-      position: fixed; top: 14px; left: 14px; z-index: 10;
-      width: 310px; max-width: calc(100vw - 28px);
-      background: rgba(16, 22, 32, 0.86); backdrop-filter: blur(6px);
-      border: 1px solid rgba(255,255,255,0.14); border-radius: 10px;
-      padding: 12px; font-size: 13px;
-    }
-    #hud h1 { font-size: 15px; margin-bottom: 4px; color: #7dd3fc; }
-    .sub { font-size: 11px; color: #cbd5e1; margin-bottom: 10px; }
-    .row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
-    .row label { flex: 1; font-size: 12px; color: #e2e8f0; }
-    .row input[type="text"], .row select {
-      flex: 1.3; padding: 5px 7px; border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.2); background: #1e293b; color: #fff; font-size: 12px;
-    }
-    .row input[type="color"] { width: 44px; height: 28px; border: none; background: transparent; cursor: pointer; }
-    .btns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
-    button {
-      padding: 6px 10px; border: none; border-radius: 6px;
-      background: #0284c7; color: #fff; font-weight: bold; font-size: 12px; cursor: pointer;
-    }
-    button:hover { background: #0369a1; }
-    button.sec { background: #334155; }
-    button.sec:hover { background: #475569; }
-
-    #telemetry {
-      position: fixed; bottom: 14px; left: 14px; z-index: 10;
-      background: rgba(16, 22, 32, 0.86); border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 10px; padding: 10px 14px; font-size: 12px; line-height: 1.5;
-    }
-    #telemetry strong { color: #38bdf8; font-size: 15px; }
-
-    #touch-controls {
-      position: fixed; bottom: 14px; right: 14px; z-index: 10;
-      display: grid; grid-template-columns: repeat(3, 52px); gap: 6px;
-    }
-    .pad-btn {
-      height: 46px; border-radius: 8px; background: rgba(30, 41, 59, 0.9);
-      border: 1px solid rgba(255,255,255,0.2); color: #fff; font-size: 14px;
-      display: flex; align-items: center; justify-content: center; user-select: none;
-    }
-    .pad-btn:active { background: #0284c7; }
-  </style>
-</head>
-<body>
-  <div id="canvas-container"></div>
-
-  <div id="webgl-fallback" role="alert">
-    <div class="fallback-box">
-      <h2>WebGL indisponível neste navegador/dispositivo</h2>
-      <p>Não foi possível iniciar o contexto gráfico 3D (WebGL). Isso costuma ocorrer quando o driver gráfico ou a configuração do navegador bloqueia o WebGL.</p>
-      <code id="fallback-detalhe">FEATURE_FAILURE_EGL_NO_CONFIG / WebGL context unavailable</code>
-      <p>No Firefox, você pode verificar em <strong>about:support</strong> ou testar outro navegador (como Chrome/Chromium).</p>
-      <a href="./index.html">Voltar para o simulador</a>
-    </div>
-  </div>
-
-  <div id="hud">
-    <h1>303M — Simulador 3D</h1>
-    <div class="sub">W/A/S/D ou Setas: dirigir • R: reposicionar • C: câmera</div>
-
-    <div class="row">
-      <label for="modoSelect">Modo:</label>
-      <select id="modoSelect">
-        <option value="linha">Modo Linha (303M)</option>
-        <option value="livre">Modo Livre</option>
-      </select>
-    </div>
-
-    <div class="row">
-      <label for="corBus">Cor do ônibus:</label>
-      <input type="color" id="corBus" value="#f59e0b" />
-    </div>
-
-    <div class="row">
-      <label for="empresaInput">Empresa:</label>
-      <input type="text" id="empresaInput" value="TRANSPORTE 303M" maxlength="22" />
-    </div>
-
-    <div class="row">
-      <label for="frotaInput">Prefixo/Frota:</label>
-      <input type="text" id="frotaInput" value="30301" maxlength="10" />
-    </div>
-
-    <div class="row">
-      <label for="letreiroInput">Letreiro:</label>
-      <input type="text" id="letreiroInput" value="303M METRÔ ELDORADO" maxlength="24" />
-    </div>
-
-    <div class="btns">
-      <button id="btnReset">Reposicionar (R)</button>
-      <button class="sec" id="btnCam">Câmera (C)</button>
-    </div>
-  </div>
-
-  <div id="telemetry">
-    <div>Velocidade: <strong id="velHud">0 km/h</strong></div>
-    <div>Ponto de rota: <span id="pontoHud">1 / 486</span></div>
-    <div>Câmera: <span id="camHud">3ª Pessoa</span></div>
-  </div>
-
-  <div id="touch-controls">
-    <div></div>
-    <div class="pad-btn" data-key="ArrowUp">▲</div>
-    <div></div>
-    <div class="pad-btn" data-key="ArrowLeft">◄</div>
-    <div class="pad-btn" data-key="ArrowDown">▼</div>
-    <div class="pad-btn" data-key="ArrowRight">►</div>
-  </div>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+function iniciarCena3D() {
+      let renderer;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default" });
+      } catch (err) {
+        mostrarAvisoWebGL(err && err.message ? err.message : "Falha ao criar WebGLRenderer.");
+        return;
       }
-    }
-  </script>
 
-  <script type="module">
-    import * as THREE from "three";
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
 
-    function mostrarAvisoWebGL(mensagem) {
-      const box = document.getElementById("webgl-fallback");
-      const detalhe = document.getElementById("fallback-detalhe");
-      if (detalhe && mensagem) detalhe.textContent = mensagem;
-      if (box) box.classList.add("visivel");
-    }
+      renderer.domElement.addEventListener("webglcontextlost", (e) => {
+        e.preventDefault();
+        mostrarAvisoWebGL("Contexto WebGL perdido pelo navegador/driver gráfico.");
+      }, false);
 
-    // Amostra representativa extraída do trajeto 303M (lon, lat)
-    const TRAJETO_303M = [
-      [-44.06632, -20.01756], [-44.06626, -20.02001], [-44.05906, -20.02398],
-      [-44.05133, -20.01723], [-44.04815, -20.00932], [-44.0502, -20.00196],
-      [-44.04995, -19.99803], [-44.04855, -19.99551], [-44.03641, -19.98526],
-      [-44.02387, -19.97778], [-44.01431, -19.96857], [-44.01869, -19.95219],
-      [-44.02699, -19.93885], [-44.02729, -19.93925], [-44.02027, -19.94955],
-      [-44.01481, -19.96664], [-44.0165, -19.97243], [-44.03211, -19.98145],
-      [-44.03923, -19.98678], [-44.05078, -19.99707], [-44.0496, -19.99858],
-      [-44.05021, -20.00354], [-44.04838, -20.0104], [-44.05429, -20.01789],
-      [-44.05967, -20.0228]
-    ];
+      // Iluminação
+      scene.add(new THREE.AmbientLight(0xffffff, 0.65));
+      const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+      dirLight.position.set(120, 220, 100);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
 
-    const container = document.getElementById("canvas-container");
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x87b7e8);
-    scene.fog = new THREE.Fog(0x87b7e8, 220, 1200);
-
-    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 2500);
-
-  let renderer;
-    try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default" });
-    } catch (err) {
-      mostrarAvisoWebGL(err && err.message ? err.message : "Falha ao criar WebGLRenderer.");
-      return;
-    }
-
-    renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true;
-    container.appendChild(renderer.domElement);
-
-    renderer.domElement.addEventListener("webglcontextlost", (e) => {
-      e.preventDefault();
-      mostrarAvisoWebGL("Contexto WebGL perdido pelo navegador/driver gráfico.");
-    }, false);
-
-    // Iluminação
-    scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
-    dirLight.position.set(120, 220, 100);
-    dirLight.castShadow = true;
-    scene.add(dirLight);
-
-    // Chão amplo
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(5000, 5000),
-      new THREE.MeshStandardMaterial({ color: 0x3b5249, roughness: 0.95 })
-    );
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    scene.add(ground);
-
-    // Converte [lon, lat] para (x, z) em metros a partir da origem
-    const [lon0, lat0] = TRAJETO_303M[0];
-    const metersPerLat = 111320;
-    const metersPerLon = 111320 * Math.cos((lat0 * Math.PI) / 180);
-
-    const pontos3D = TRAJETO_303M.map(([lon, lat]) => new THREE.Vector3(
-      (lon - lon0) * metersPerLon,
-      0.05,
-      -(lat - lat0) * metersPerLat
-    ));
-
-    // Desenha pista e marcadores dos pontos
-    const pistaGeo = new THREE.BufferGeometry().setFromPoints(pontos3D);
-    const pistaLine = new THREE.Line(
-      pistaGeo,
-      new THREE.LineBasicMaterial({ color: 0xfacc15 })
-    );
-    scene.add(pistaLine);
-
-    const faixaGroup = new THREE.Group();
-    for (let i = 0; i < pontos3D.length - 1; i++) {
-      const a = pontos3D[i];
-      const b = pontos3D[i + 1];
-      const dist = a.distanceTo(b);
-      if (dist < 0.5) continue;
-      const seg = new THREE.Mesh(
-        new THREE.BoxGeometry(7.2, 0.06, dist),
-        new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 })
+      // Chão amplo
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(5000, 5000),
+        new THREE.MeshStandardMaterial({ color: 0x3b5249, roughness: 0.95 })
       );
-      seg.position.copy(a).add(b).multiplyScalar(0.5);
-      seg.position.y = 0.03;
-      seg.lookAt(b.x, 0.03, b.z);
-      seg.receiveShadow = true;
-      faixaGroup.add(seg);
-    }
-    scene.add(faixaGroup);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
 
-    // Marcadores nos pontos de referência/parada da rota
-    const marcoGeo = new THREE.CylinderGeometry(0.6, 0.6, 4.5, 12);
-    const marcoMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8 });
-    pontos3D.forEach((pt, idx) => {
-      const m = new THREE.Mesh(marcoGeo, marcoMat);
-      m.position.set(pt.x, 2.25, pt.z);
-      if (idx === 0) m.material = new THREE.MeshStandardMaterial({ color: 0x22c55e });
-      scene.add(m);
-    });
+      // Converte [lon, lat] para (x, z) em metros a partir da origem
+      const [lon0, lat0] = TRAJETO_303M[0];
+      const metersPerLat = 111320;
+      const metersPerLon = 111320 * Math.cos((lat0 * Math.PI) / 180);
 
-    // Letreiro dinâmico em CanvasTexture
-    const letreiroCanvas = document.createElement("canvas");
-    letreiroCanvas.width = 512;
-    letreiroCanvas.height = 96;
-    const lCtx = letreiroCanvas.getContext("2d");
-    const letreiroTex = new THREE.CanvasTexture(letreiroCanvas);
+      const pontos3D = TRAJETO_303M.map(([lon, lat]) => new THREE.Vector3(
+        (lon - lon0) * metersPerLon,
+        0.05,
+        -(lat - lat0) * metersPerLat
+      ));
 
-    function atualizarLetreiro() {
-      const texto = document.getElementById("letreiroInput").value || "303M";
-      const frota = document.getElementById("frotaInput").value || "";
-      lCtx.fillStyle = "#090d16";
-      lCtx.fillRect(0, 0, letreiroCanvas.width, letreiroCanvas.height);
-      lCtx.fillStyle = "#facc15";
-      lCtx.font = "bold 36px Arial";
-      lCtx.textBaseline = "middle";
-      lCtx.fillText(`${frota ? frota + " • " : ""}${texto}`, 20, 48);
-      letreiroTex.needsUpdate = true;
-    }
-    atualizarLetreiro();
+      // Desenha pista e marcadores dos pontos
+      const pistaGeo = new THREE.BufferGeometry().setFromPoints(pontos3D);
+      const pistaLine = new THREE.Line(
+        pistaGeo,
+        new THREE.LineBasicMaterial({ color: 0xfacc15 })
+      );
+      scene.add(pistaLine);
 
-    // Modelo 3D simples de ônibus
-    const busGroup = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.15 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.6 });
-    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
-
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 10.5), bodyMat);
-    chassis.position.y = 1.95;
-    chassis.castShadow = true;
-    busGroup.add(chassis);
-
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.05, 0.15), glassMat);
-    windshield.position.set(0, 2.3, 5.26);
-    busGroup.add(windshield);
-
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.1, 0.42),
-      new THREE.MeshBasicMaterial({ map: letreiroTex })
-    );
-    sign.position.set(0, 3.02, 5.28);
-    busGroup.add(sign);
-
-    const rodas = [];
-    const rodaPos = [
-      [-1.32, 0.65, 3.4], [1.32, 0.65, 3.4],
-      [-1.32, 0.65, -3.1], [1.32, 0.65, -3.1]
-    ];
-    const rodaGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.42, 16);
-    rodaGeo.rotateZ(Math.PI / 2);
-
-    rodaPos.forEach(([rx, ry, rz]) => {
-      const wheel = new THREE.Mesh(rodaGeo, tireMat);
-      wheel.position.set(rx, ry, rz);
-      wheel.castShadow = true;
-      busGroup.add(wheel);
-      rodas.push(wheel);
-    });
-
-    scene.add(busGroup);
-
-    // Estado da simulação
-    let speed = 0; // m/s
-    let heading = 0; // radianos
-    let camMode = 0; // 0: 3ª pessoa, 1: frente, 2: panorâmica
-    const camNames = ["3ª Pessoa", "Frente", "Panorâmica"];
-    const keys = {};
-
-    function reposicionarNoInicio() {
-      busGroup.position.set(pontos3D[0].x, 0, pontos3D[0].z);
-      if (pontos3D.length > 1) {
-        const dx = pontos3D[1].x - pontos3D[0].x;
-        const dz = pontos3D[1].z - pontos3D[0].z;
-        heading = Math.atan2(dx, dz);
-      } else {
-        heading = 0;
+      const faixaGroup = new THREE.Group();
+      for (let i = 0; i < pontos3D.length - 1; i++) {
+        const a = pontos3D[i];
+        const b = pontos3D[i + 1];
+        const dist = a.distanceTo(b);
+        if (dist < 0.5) continue;
+        const seg = new THREE.Mesh(
+          new THREE.BoxGeometry(7.2, 0.06, dist),
+          new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.9 })
+        );
+        seg.position.copy(a).add(b).multiplyScalar(0.5);
+        seg.position.y = 0.03;
+        seg.lookAt(b.x, 0.03, b.z);
+        seg.receiveShadow = true;
+        faixaGroup.add(seg);
       }
-      speed = 0;
-      busGroup.rotation.y = heading;
-    }
-    reposicionarNoInicio();
+      scene.add(faixaGroup);
 
-    // Controles HUD
-    document.getElementById("corBus").addEventListener("input", (e) => {
-      bodyMat.color.set(e.target.value);
-    });
-    document.getElementById("letreiroInput").addEventListener("input", atualizarLetreiro);
-    document.getElementById("frotaInput").addEventListener("input", atualizarLetreiro);
-    document.getElementById("btnReset").addEventListener("click", reposicionarNoInicio);
-    document.getElementById("btnCam").addEventListener("click", () => {
-      camMode = (camMode + 1) % camNames.length;
-      document.getElementById("camHud").textContent = camNames[camMode];
-    });
+      // Marcadores nos pontos de referência/parada da rota
+      const marcoGeo = new THREE.CylinderGeometry(0.6, 0.6, 4.5, 12);
+      const marcoMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8 });
+      pontos3D.forEach((pt, idx) => {
+        const m = new THREE.Mesh(marcoGeo, marcoMat);
+        m.position.set(pt.x, 2.25, pt.z);
+        if (idx === 0) m.material = new THREE.MeshStandardMaterial({ color: 0x22c55e });
+        scene.add(m);
+      });
 
-    window.addEventListener("keydown", (e) => {
-      keys[e.code] = true;
-      if (e.code === "KeyR") reposicionarNoInicio();
-      if (e.code === "KeyC") {
+      // Letreiro dinâmico em CanvasTexture
+      const letreiroCanvas = document.createElement("canvas");
+      letreiroCanvas.width = 512;
+      letreiroCanvas.height = 96;
+      const lCtx = letreiroCanvas.getContext("2d");
+      const letreiroTex = new THREE.CanvasTexture(letreiroCanvas);
+
+      function atualizarLetreiro() {
+        const texto = document.getElementById("letreiroInput").value || "303M";
+        const frota = document.getElementById("frotaInput").value || "";
+        lCtx.fillStyle = "#090d16";
+        lCtx.fillRect(0, 0, letreiroCanvas.width, letreiroCanvas.height);
+        lCtx.fillStyle = "#facc15";
+        lCtx.font = "bold 36px Arial";
+        lCtx.textBaseline = "middle";
+        lCtx.fillText(`${frota ? frota + " • " : ""}${texto}`, 20, 48);
+        letreiroTex.needsUpdate = true;
+      }
+      atualizarLetreiro();
+
+      // Modelo 3D simples de ônibus
+      const busGroup = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45, metalness: 0.15 });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.15, metalness: 0.6 });
+      const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.5, 10.5), bodyMat);
+      chassis.position.y = 1.95;
+      chassis.castShadow = true;
+      busGroup.add(chassis);
+
+      const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.05, 0.15), glassMat);
+      windshield.position.set(0, 2.3, 5.26);
+      busGroup.add(windshield);
+
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.1, 0.42),
+        new THREE.MeshBasicMaterial({ map: letreiroTex })
+      );
+      sign.position.set(0, 3.02, 5.28);
+      busGroup.add(sign);
+
+      const rodas = [];
+      const rodaPos = [
+        [-1.32, 0.65, 3.4], [1.32, 0.65, 3.4],
+        [-1.32, 0.65, -3.1], [1.32, 0.65, -3.1]
+      ];
+      const rodaGeo = new THREE.CylinderGeometry(0.65, 0.65, 0.42, 16);
+      rodaGeo.rotateZ(Math.PI / 2);
+
+      rodaPos.forEach(([rx, ry, rz]) => {
+        const wheel = new THREE.Mesh(rodaGeo, tireMat);
+        wheel.position.set(rx, ry, rz);
+        wheel.castShadow = true;
+        busGroup.add(wheel);
+        rodas.push(wheel);
+      });
+
+      scene.add(busGroup);
+
+      // Estado da simulação
+      let speed = 0; // m/s
+      let heading = 0; // radianos
+      let camMode = 0; // 0: 3ª pessoa, 1: frente, 2: panorâmica
+      const camNames = ["3ª Pessoa", "Frente", "Panorâmica"];
+      const keys = {};
+
+      function reposicionarNoInicio() {
+        busGroup.position.set(pontos3D[0].x, 0, pontos3D[0].z);
+        if (pontos3D.length > 1) {
+          const dx = pontos3D[1].x - pontos3D[0].x;
+          const dz = pontos3D[1].z - pontos3D[0].z;
+          heading = Math.atan2(dx, dz);
+        } else {
+          heading = 0;
+        }
+        speed = 0;
+        busGroup.rotation.y = heading;
+      }
+      reposicionarNoInicio();
+
+      // Controles HUD
+      document.getElementById("corBus").addEventListener("input", (e) => {
+        bodyMat.color.set(e.target.value);
+      });
+      document.getElementById("letreiroInput").addEventListener("input", atualizarLetreiro);
+      document.getElementById("frotaInput").addEventListener("input", atualizarLetreiro);
+      document.getElementById("btnReset").addEventListener("click", reposicionarNoInicio);
+      document.getElementById("btnCam").addEventListener("click", () => {
         camMode = (camMode + 1) % camNames.length;
         document.getElementById("camHud").textContent = camNames[camMode];
+      });
+
+      window.addEventListener("keydown", (e) => {
+        keys[e.code] = true;
+        if (e.code === "KeyR") reposicionarNoInicio();
+        if (e.code === "KeyC") {
+          camMode = (camMode + 1) % camNames.length;
+          document.getElementById("camHud").textContent = camNames[camMode];
+        }
+      });
+      window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+      document.querySelectorAll(".pad-btn").forEach((btn) => {
+        const code = btn.dataset.key;
+        const press = (ev) => { ev.preventDefault(); keys[code] = true; };
+        const release = (ev) => { ev.preventDefault(); keys[code] = false; };
+        btn.addEventListener("pointerdown", press);
+        btn.addEventListener("pointerup", release);
+        btn.addEventListener("pointerleave", release);
+        btn.addEventListener("pointercancel", release);
+      });
+
+      window.addEventListener("resize", () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      const clock = new THREE.Clock();
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+
+        const accel = (keys["KeyW"] || keys["ArrowUp"]) ? 1 : 0;
+        const brake = (keys["KeyS"] || keys["ArrowDown"]) ? 1 : 0;
+        const left = (keys["KeyA"] || keys["ArrowLeft"]) ? 1 : 0;
+        const right = (keys["KeyD"] || keys["ArrowRight"]) ? 1 : 0;
+
+        const maxSpeed = 24; // ~86 km/h
+        if (accel) speed = Math.min(maxSpeed, speed + 11 * dt);
+        else if (brake) speed = Math.max(-8, speed - 14 * dt);
+        else speed *= Math.pow(0.25, dt);
+
+        const steer = left - right;
+        if (Math.abs(speed) > 0.15) {
+          const dirSign = speed >= 0 ? 1 : -1;
+          heading += steer * 1.15 * dt * dirSign;
+        }
+
+        busGroup.rotation.y = heading;
+        busGroup.position.x += Math.sin(heading) * speed * dt;
+        busGroup.position.z += Math.cos(heading) * speed * dt;
+
+        rodas.forEach((w) => { w.rotation.x += (speed * dt) / 0.65; });
+
+        if (camMode === 0) {
+          const backX = busGroup.position.x - Math.sin(heading) * 14;
+          const backZ = busGroup.position.z - Math.cos(heading) * 14;
+          camera.position.lerp(new THREE.Vector3(backX, busGroup.position.y + 6.5, backZ), 0.12);
+          camera.lookAt(busGroup.position.x, busGroup.position.y + 2.2, busGroup.position.z);
+        } else if (camMode === 1) {
+          camera.position.set(
+            busGroup.position.x + Math.sin(heading) * 5.6,
+            busGroup.position.y + 3.1,
+            busGroup.position.z + Math.cos(heading) * 5.6
+          );
+          camera.lookAt(
+            busGroup.position.x + Math.sin(heading) * 25,
+            busGroup.position.y + 2.0,
+            busGroup.position.z + Math.cos(heading) * 25
+          );
+        } else {
+          camera.position.set(busGroup.position.x + 26, busGroup.position.y + 24, busGroup.position.z + 26);
+          camera.lookAt(busGroup.position.x, busGroup.position.y + 1.5, busGroup.position.z);
+        }
+
+        let nearestIdx = 0;
+        let minDist = Infinity;
+        for (let i = 0; i < pontos3D.length; i++) {
+          const d = busGroup.position.distanceToSquared(pontos3D[i]);
+          if (d < minDist) { minDist = d; nearestIdx = i; }
+        }
+
+        document.getElementById("velHud").textContent = `${Math.abs(Math.round(speed * 3.6))} km/h`;
+        document.getElementById("pontoHud").textContent = `${nearestIdx + 1} / ${pontos3D.length}`;
+
+        renderer.render(scene, camera);
       }
-    });
-    window.addEventListener("keyup", (e) => { keys[e.code] = false; });
 
-    document.querySelectorAll(".pad-btn").forEach((btn) => {
-      const code = btn.dataset.key;
-      const press = (ev) => { ev.preventDefault(); keys[code] = true; };
-      const release = (ev) => { ev.preventDefault(); keys[code] = false; };
-      btn.addEventListener("pointerdown", press);
-      btn.addEventListener("pointerup", release);
-      btn.addEventListener("pointerleave", release);
-      btn.addEventListener("pointercancel", release);
-    });
-
-    window.addEventListener("resize", () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
-    });
-
-    const clock = new THREE.Clock();
-
-    function animate() {
-      requestAnimationFrame(animate);
-      const dt = Math.min(clock.getDelta(), 0.05);
-
-      const accel = (keys["KeyW"] || keys["ArrowUp"]) ? 1 : 0;
-      const brake = (keys["KeyS"] || keys["ArrowDown"]) ? 1 : 0;
-      const left = (keys["KeyA"] || keys["ArrowLeft"]) ? 1 : 0;
-      const right = (keys["KeyD"] || keys["ArrowRight"]) ? 1 : 0;
-
-      const maxSpeed = 24; // ~86 km/h
-      if (accel) speed = Math.min(maxSpeed, speed + 11 * dt);
-      else if (brake) speed = Math.max(-8, speed - 14 * dt);
-      else speed *= Math.pow(0.25, dt);
-
-      const steer = left - right;
-      if (Math.abs(speed) > 0.15) {
-        const dirSign = speed >= 0 ? 1 : -1;
-        heading += steer * 1.15 * dt * dirSign;
-      }
-
-      busGroup.rotation.y = heading;
-      busGroup.position.x += Math.sin(heading) * speed * dt;
-      busGroup.position.z += Math.cos(heading) * speed * dt;
-
-      rodas.forEach((w) => { w.rotation.x += (speed * dt) / 0.65; });
-
-      if (camMode === 0) {
-        const backX = busGroup.position.x - Math.sin(heading) * 14;
-        const backZ = busGroup.position.z - Math.cos(heading) * 14;
-        camera.position.lerp(new THREE.Vector3(backX, busGroup.position.y + 6.5, backZ), 0.12);
-        camera.lookAt(busGroup.position.x, busGroup.position.y + 2.2, busGroup.position.z);
-      } else if (camMode === 1) {
-        camera.position.set(
-          busGroup.position.x + Math.sin(heading) * 5.6,
-          busGroup.position.y + 3.1,
-          busGroup.position.z + Math.cos(heading) * 5.6
-        );
-        camera.lookAt(
-          busGroup.position.x + Math.sin(heading) * 25,
-          busGroup.position.y + 2.0,
-          busGroup.position.z + Math.cos(heading) * 25
-        );
-      } else {
-        camera.position.set(busGroup.position.x + 26, busGroup.position.y + 24, busGroup.position.z + 26);
-        camera.lookAt(busGroup.position.x, busGroup.position.y + 1.5, busGroup.position.z);
-      }
-
-      let nearestIdx = 0;
-      let minDist = Infinity;
-      for (let i = 0; i < pontos3D.length; i++) {
-        const d = busGroup.position.distanceToSquared(pontos3D[i]);
-        if (d < minDist) { minDist = d; nearestIdx = i; }
-      }
-
-      document.getElementById("velHud").textContent = `${Math.abs(Math.round(speed * 3.6))} km/h`;
-      document.getElementById("pontoHud").textContent = `${nearestIdx + 1} / ${pontos3D.length}`;
-
-      renderer.render(scene, camera);
+      animate();
     }
 
-    animate();
-  </script>
-</body>
-</html>
+    iniciarCena3D();
