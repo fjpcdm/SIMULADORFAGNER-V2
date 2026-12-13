@@ -9,6 +9,53 @@
     body { overflow: hidden; background: #10151c; color: #f4f7fb; }
     #canvas-container { position: fixed; inset: 0; }
 
+    #webgl-fallback {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 24px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    #webgl-fallback.visivel { display: flex; }
+    .fallback-box {
+      max-width: 520px;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 22px;
+      line-height: 1.55;
+      font-size: 14px;
+    }
+    .fallback-box h2 { font-size: 18px; color: #38bdf8; margin-bottom: 10px; }
+    .fallback-box p { color: #cbd5e1; margin-bottom: 10px; font-size: 13px; }
+    .fallback-box code {
+      display: block;
+      background: #0f172a;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #fde68a;
+      text-align: left;
+      overflow-x: auto;
+      margin-bottom: 12px;
+    }
+    .fallback-box a {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 9px 16px;
+      border-radius: 8px;
+      background: #0284c7;
+      color: #fff;
+      text-decoration: none;
+      font-weight: bold;
+      font-size: 13px;
+    }
+
     #hud {
       position: fixed; top: 14px; left: 14px; z-index: 10;
       width: 310px; max-width: calc(100vw - 28px);
@@ -55,6 +102,16 @@
 </head>
 <body>
   <div id="canvas-container"></div>
+
+  <div id="webgl-fallback" role="alert">
+    <div class="fallback-box">
+      <h2>WebGL indisponível neste navegador/dispositivo</h2>
+      <p>Não foi possível iniciar o contexto gráfico 3D (WebGL). Isso costuma ocorrer quando o driver gráfico ou a configuração do navegador bloqueia o WebGL.</p>
+      <code id="fallback-detalhe">FEATURE_FAILURE_EGL_NO_CONFIG / WebGL context unavailable</code>
+      <p>No Firefox, você pode verificar em <strong>about:support</strong> ou testar outro navegador (como Chrome/Chromium).</p>
+      <a href="./index.html">Voltar para o simulador</a>
+    </div>
+  </div>
 
   <div id="hud">
     <h1>303M — Simulador 3D</h1>
@@ -120,7 +177,14 @@
   <script type="module">
     import * as THREE from "three";
 
-    // Amostra representativa extraída do trajeto 303M (lon, lat) — substitua pelo array completo se desejar
+    function mostrarAvisoWebGL(mensagem) {
+      const box = document.getElementById("webgl-fallback");
+      const detalhe = document.getElementById("fallback-detalhe");
+      if (detalhe && mensagem) detalhe.textContent = mensagem;
+      if (box) box.classList.add("visivel");
+    }
+
+    // Amostra representativa extraída do trajeto 303M (lon, lat)
     const TRAJETO_303M = [
       [-44.06632, -20.01756], [-44.06626, -20.02001], [-44.05906, -20.02398],
       [-44.05133, -20.01723], [-44.04815, -20.00932], [-44.0502, -20.00196],
@@ -139,11 +203,24 @@
     scene.fog = new THREE.Fog(0x87b7e8, 220, 1200);
 
     const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.2, 2500);
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "default" });
+    } catch (err) {
+      mostrarAvisoWebGL(err && err.message ? err.message : "Falha ao criar WebGLRenderer.");
+      throw err;
+    }
+
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     container.appendChild(renderer.domElement);
+
+    renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      mostrarAvisoWebGL("Contexto WebGL perdido pelo navegador/driver gráfico.");
+    }, false);
 
     // Iluminação
     scene.add(new THREE.AmbientLight(0xffffff, 0.65));
@@ -341,7 +418,7 @@
       const maxSpeed = 24; // ~86 km/h
       if (accel) speed = Math.min(maxSpeed, speed + 11 * dt);
       else if (brake) speed = Math.max(-8, speed - 14 * dt);
-      else speed *= Math.pow(0.25, dt); // arrasto natural
+      else speed *= Math.pow(0.25, dt);
 
       const steer = left - right;
       if (Math.abs(speed) > 0.15) {
@@ -353,10 +430,8 @@
       busGroup.position.x += Math.sin(heading) * speed * dt;
       busGroup.position.z += Math.cos(heading) * speed * dt;
 
-      // Rotação das rodas
       rodas.forEach((w) => { w.rotation.x += (speed * dt) / 0.65; });
 
-      // Atualiza câmeras
       if (camMode === 0) {
         const backX = busGroup.position.x - Math.sin(heading) * 14;
         const backZ = busGroup.position.z - Math.cos(heading) * 14;
@@ -378,7 +453,6 @@
         camera.lookAt(busGroup.position.x, busGroup.position.y + 1.5, busGroup.position.z);
       }
 
-      // Ponto mais próximo da rota para telemetria
       let nearestIdx = 0;
       let minDist = Infinity;
       for (let i = 0; i < pontos3D.length; i++) {
