@@ -17,7 +17,7 @@ const cssStyles = `
 
   html, body {
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     overflow: hidden !important;
     background-color: #0f172a;
     touch-action: none;
@@ -58,7 +58,7 @@ const cssStyles = `
     position: fixed;
     inset: 0;
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     z-index: 3;
     pointer-events: none;
   }
@@ -94,7 +94,7 @@ const cssStyles = `
 
   @media (max-width: 640px) {
     .next-stop-banner {
-      top: 118px !important;
+      top: 112px !important;
       font-size: 0.68rem;
       padding: 4px 10px;
     }
@@ -136,7 +136,7 @@ const cssStyles = `
 
   @media (max-width: 640px) {
     .road-event-banner {
-      top: 86px !important;
+      top: 84px !important;
       padding: 5px 11px;
     }
 
@@ -222,7 +222,7 @@ const cssStyles = `
     top: 0;
     left: 0;
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     background: rgba(15, 23, 42, 0.95);
     z-index: 999999;
     display: flex;
@@ -238,7 +238,7 @@ const cssStyles = `
     padding: 20px;
     width: 100%;
     max-width: 440px;
-    max-height: 92vh;
+    max-height: 92dvh;
     overflow-y: auto;
     color: #ffffff;
     box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
@@ -492,7 +492,7 @@ const cssStyles = `
     border: 1px solid rgba(255, 255, 255, 0.25) !important;
     width: 260px;
     max-width: calc(100vw - 24px);
-    max-height: calc(100vh - 230px);
+    max-height: calc(100dvh - 230px);
     overflow-y: auto;
     display: none;
     box-shadow: 0 10px 25px rgba(0,0,0,0.5);
@@ -742,7 +742,9 @@ const cssStyles = `
     top: 50% !important;
     transform: translateY(-50%) !important;
     z-index: 999999 !important;
-    width: 170px;
+    width: 176px;
+    max-width: calc(100vw - 24px);
+    max-height: calc(100dvh - 120px);
     background: rgba(15, 23, 42, 0.95);
     border: 1.5px solid rgba(56, 189, 248, 0.65);
     border-radius: 14px;
@@ -753,6 +755,7 @@ const cssStyles = `
     flex-direction: column;
     align-items: center;
     gap: 6px;
+    overflow: hidden;
   }
 
   .side-minimap-box.out-of-radius {
@@ -763,11 +766,11 @@ const cssStyles = `
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 3px;
-    font-size: 0.68rem;
+    gap: 2px;
+    font-size: 0.66rem;
     font-weight: 700;
     color: #e2e8f0;
-    line-height: 1.25;
+    line-height: 1.2;
   }
 
   .radar-row-line {
@@ -776,42 +779,52 @@ const cssStyles = `
     align-items: center;
     gap: 4px;
     white-space: nowrap;
+    overflow: hidden;
   }
 
   .radar-label-atual {
     color: #38bdf8;
-    font-size: 0.65rem;
+    font-size: 0.63rem;
+    flex-shrink: 0;
   }
 
   .radar-val-atual {
     color: #7dd3fc;
     font-family: monospace;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .radar-label-proximo {
     color: #fbbf24;
-    font-size: 0.66rem;
+    font-size: 0.63rem;
+    flex-shrink: 0;
   }
 
   .radar-val-proximo {
     color: #fde047;
     font-family: monospace;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .side-minimap-canvas {
-    width: 142px;
-    height: 142px;
+    width: 144px;
+    height: 144px;
+    max-width: 100%;
+    aspect-ratio: 1 / 1;
     border-radius: 10px;
     background: rgba(2, 6, 23, 0.94);
     border: 1px solid rgba(148, 163, 184, 0.25);
     display: block;
+    flex-shrink: 1;
   }
 
   .side-minimap-footer {
     width: 100%;
-    font-size: 0.67rem;
+    font-size: 0.65rem;
     color: #e2e8f0;
     text-align: center;
     font-family: monospace;
@@ -823,25 +836,33 @@ const cssStyles = `
   @media (max-width: 1024px) {
     .side-minimap-box {
       right: 10px !important;
-      top: auto !important;
-      bottom: calc(176px + env(safe-area-inset-bottom, 0px)) !important;
+      top: 54px !important;
+      bottom: auto !important;
       transform: none !important;
-      width: 138px;
+      width: 146px;
+      max-height: calc(100dvh - 210px);
       padding: 6px;
       gap: 4px;
     }
 
     .side-minimap-header {
-      font-size: 0.6rem;
+      font-size: 0.58rem;
+    }
+
+    .radar-label-atual,
+    .radar-val-atual,
+    .radar-label-proximo,
+    .radar-val-proximo {
+      font-size: 0.58rem;
     }
 
     .side-minimap-canvas {
-      width: 112px;
-      height: 112px;
+      width: 118px;
+      height: 118px;
     }
 
     .side-minimap-footer {
-      font-size: 0.6rem;
+      font-size: 0.58rem;
     }
   }
 
@@ -863,7 +884,7 @@ const cssStyles = `
     }
 
     .gps-turn-banner {
-      top: 52px !important;
+      top: 48px !important;
       padding: 5px 11px;
       gap: 7px;
     }
@@ -881,28 +902,43 @@ const cssStyles = `
     }
 
     .hud {
-      top: 54px !important;
+      top: 52px !important;
       left: 8px !important;
-      width: 224px;
+      width: 220px;
       max-width: calc(100vw - 16px);
-      max-height: calc(100vh - 240px);
+      max-height: calc(100dvh - 245px);
       padding: 10px !important;
     }
 
     .side-minimap-box {
       right: 8px !important;
-      bottom: calc(228px + env(safe-area-inset-bottom, 0px)) !important;
-      width: 122px;
+      top: auto !important;
+      bottom: calc(156px + env(safe-area-inset-bottom, 0px)) !important;
+      transform: none !important;
+      width: 132px;
+      max-height: calc(100dvh - 220px);
       padding: 6px;
+      gap: 3px;
     }
 
     .side-minimap-header {
-      font-size: 0.6rem;
+      font-size: 0.56rem;
+    }
+
+    .radar-label-atual,
+    .radar-val-atual,
+    .radar-label-proximo,
+    .radar-val-proximo {
+      font-size: 0.56rem;
     }
 
     .side-minimap-canvas {
-      width: 102px;
-      height: 102px;
+      width: 104px;
+      height: 104px;
+    }
+
+    .side-minimap-footer {
+      font-size: 0.56rem;
     }
   }
 
@@ -915,44 +951,52 @@ const cssStyles = `
     }
 
     .gps-turn-banner {
-      top: 42px !important;
+      top: 40px !important;
       padding: 4px 10px;
     }
 
     .road-event-banner {
-      top: 84px !important;
+      top: 78px !important;
       padding: 4px 10px;
     }
 
     .side-minimap-box {
       display: flex !important;
       right: 8px !important;
-      top: 46px !important;
+      top: 44px !important;
       bottom: auto !important;
       transform: none !important;
-      width: 112px;
+      width: 124px;
+      max-height: calc(100dvh - 54px);
       padding: 5px;
       gap: 3px;
     }
 
     .side-minimap-header {
-      font-size: 0.56rem;
+      font-size: 0.54rem;
+    }
+
+    .radar-label-atual,
+    .radar-val-atual,
+    .radar-label-proximo,
+    .radar-val-proximo {
+      font-size: 0.54rem;
     }
 
     .side-minimap-canvas {
-      width: 88px;
-      height: 88px;
+      width: 92px;
+      height: 92px;
     }
 
     .side-minimap-footer {
-      font-size: 0.56rem;
+      font-size: 0.54rem;
     }
 
     .hud {
       top: 44px !important;
       left: 8px !important;
       width: 210px;
-      max-height: calc(100vh - 60px);
+      max-height: calc(100dvh - 58px);
       padding: 8px !important;
     }
 
@@ -1256,7 +1300,7 @@ const cssStyles = `
     top: 0;
     left: 0;
     width: 100vw;
-    height: 100vh;
+    height: 100dvh;
     background: rgba(15, 23, 42, 0.92);
     z-index: 99999999;
     display: flex;
@@ -1439,13 +1483,32 @@ function rebuildRainDrops() {
   }));
 }
 
+function syncMinimapCanvasSize() {
+  const canvas = document.getElementById('sideMinimapCanvas');
+  if (!canvas) return;
+  const rect = canvas.getBoundingClientRect();
+  const targetSize = Math.max(84, Math.min(160, Math.round(rect.width || 144)));
+  if (canvas.width !== targetSize || canvas.height !== targetSize) {
+    canvas.width = targetSize;
+    canvas.height = targetSize;
+  }
+}
+
 function resizeClimaCanvas() {
   climaCanvas.width = window.innerWidth;
   climaCanvas.height = window.innerHeight;
   rebuildRainDrops();
+  syncMinimapCanvasSize();
+  if (map) {
+    map.resize();
+  }
 }
 resizeClimaCanvas();
 window.addEventListener('resize', resizeClimaCanvas);
+window.addEventListener('orientationchange', () => {
+  setTimeout(resizeClimaCanvas, 120);
+  setTimeout(resizeClimaCanvas, 350);
+});
 
 function renderWeatherFrame() {
   const w = climaCanvas.width;
@@ -1582,8 +1645,6 @@ function computeBusyTrafficMetersForRoute(pathCoords) {
     return [Math.max(120, accMeters * 0.45)];
   }
 
-  // 2 engarrafamentos em metros ALEATÓRIOS da rota (1º entre 12% e 38%, 2º entre 58% e 88%),
-  // com distância garantida entre eles. Sem botão: dispara sozinho ao passar pelo ponto.
   const chosenMeters = [];
   chosenMeters.push(accMeters * (0.12 + Math.random() * 0.26));
   if (accMeters >= 900) {
@@ -2151,10 +2212,6 @@ function inferCategoryFromLine(lineData) {
   return 'urbano';
 }
 
-// Cor/carro automática pela linha (modo trajeto, sem escolha de cor no menu):
-// - tipo "metropolitano" -> Metropolitano (Laranja/Azul) — preset 'metro_laranja_azul', já existente no código
-// - município "Belo Horizonte" (qualquer tipo) -> BHTrans — preset 'bhtrans_azul', já existente no código
-// - demais (rodoviário e municipal fora de BH) -> mantém o seletor de cor do menu
 function resolveLinePresetForLine(lineData) {
   if (!lineData) return { presetKey: 'vermelho', showColor: true };
   const tipo = String(lineData.tipo || '').toLowerCase().trim();
@@ -2165,7 +2222,6 @@ function resolveLinePresetForLine(lineData) {
   return { presetKey: null, showColor: true };
 }
 
-// Mostra o seletor de cor só quando a linha escolhida permite escolher cor; esconde p/ metropolitano e BH.
 function updateLineColorVisibility() {
   const group = document.getElementById('colorLineGroup');
   const lineSel = document.getElementById('selectLine');
@@ -2325,8 +2381,6 @@ hudContainer.innerHTML = `
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
-  <!-- Botões "Engarraf." e "Simular Trânsito" removidos: o engarrafamento agora é automático, 2x por rota. -->
-
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
 `;
 
@@ -2350,7 +2404,7 @@ sideMinimapBox.innerHTML = `
       <span class="radar-val-proximo" id="minimapNextBadge">Aguardando</span>
     </div>
   </div>
-  <canvas class="side-minimap-canvas" id="sideMinimapCanvas" width="142" height="142"></canvas>
+  <canvas class="side-minimap-canvas" id="sideMinimapCanvas" width="144" height="144"></canvas>
   <div class="side-minimap-footer" id="minimapNextInfo">Aguardando saída</div>
 `;
 document.body.appendChild(sideMinimapBox);
@@ -2457,9 +2511,6 @@ document.getElementById('btnToggleWeatherMode')?.addEventListener('pointerdown',
   applyWeatherMode(nextMode, false);
 });
 
-// (removido) Botões "Engarraf." e "Simular Trânsito" do HUD: o engarrafamento agora é
-// automático, 2x por rota em pontos aleatórios, sem acionamento manual.
-
 const routeCheckpointState = {
   totalKm: 0,
   milestones: [],
@@ -2532,14 +2583,14 @@ let isAutopilotMoving = false;
 let holdBoostActive = false;
 let freeCruiseEngaged = false;
 
-const CRUISE_TARGET_KMH = 80; // cruzeiro do MODO LIVRE (não mexer)
-const LINE_CRUISE_TARGET_KMH = 100; // cruzeiro do MODO LINHA
-const LINE_MAX_SPEED_KMH = 200; // teto do MODO LINHA com o acelerador
+const CRUISE_TARGET_KMH = 80;
+const LINE_CRUISE_TARGET_KMH = 100;
+const LINE_MAX_SPEED_KMH = 200;
 const FREE_MAX_SPEED_KMH = 200;
 let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
-let lineCruiseEngaged = false; // cruise control do modo linha: 1 toque no acelerador mantém a velocidade sozinho
-let lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH; // velocidade estabelecida no modo linha (100–200 km/h)
+let lineCruiseEngaged = false;
+let lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
 const MAX_REVERSE_SPEED_KMH = -25;
 
 let playerYieldTimer = 0;
@@ -2563,7 +2614,7 @@ let currentCameraBearing = 0;
 const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
 let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
-let curbPullMeters = 0; // quanto o ônibus já encostou no meio-fio (0 = na pista, 3.5 = na guia)
+let curbPullMeters = 0;
 let busVisualYawOffset = 0;
 const MAX_LINE_LATERAL_ADJUST_METERS = 5.5;
 
@@ -2593,8 +2644,9 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
   showAlert(`⚡ Ritmo da viagem ajustado para ${speedMultiplier.toFixed(1)}x`);
 });
 
-const ZOOM_FAR_LEVEL = 18.85;
-const ZOOM_NEAR_LEVEL = 19.65;
+// Zoom mais próximo da rua sem sair da grade detalhada do mapa
+const ZOOM_FAR_LEVEL = 19.35;
+const ZOOM_NEAR_LEVEL = 20.25;
 let currentZoomLevel = ZOOM_FAR_LEVEL;
 
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
@@ -2784,26 +2836,21 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
   }
 }
 
-// ============================================================
-// PARADAS FIÉIS NOS PONTOS CADASTRADOS (MÁX. 3S / ALTERNADAS: 1 SIM, 1 NÃO, A PARTIR DO 1º PONTO)
-// ============================================================
-
 const ENABLE_ROUTE_STOPS = true;
 const STOP_MAX_SNAP_METERS = 60;
 const STOP_CENTERLINE_TOLERANCE_METERS = 3.0;
 const STOP_MAX_DWELL_SECONDS = 3;
 const STOP_MIN_DWELL_SECONDS = 2;
-const RETORNO_DWELL_SECONDS = 120; // 2 minutos parado no ponto de retorno antes de iniciar a volta
-const STOP_CORNER_SHIFT_METERS = 15; // ponto de esquina/praça: parar logo depois do cruzamento, não no meio dele
-const STOP_TURN_SHIFT_METERS = 10; // metros depois da curva para parar fora do cruzamento
-const STOP_TURN_ANGLE_DEGREES = 30; // curva fechada à frente = cruzamento
+const RETORNO_DWELL_SECONDS = 120;
+const STOP_CORNER_SHIFT_METERS = 15;
+const STOP_TURN_SHIFT_METERS = 10;
+const STOP_TURN_ANGLE_DEGREES = 30;
 const STOP_TURN_LOOKAHEAD_METERS = 12;
-const CURB_PULL_IN_METERS = 3.5; // encostar no meio-fio ao parar
-const CURB_PULL_APPROACH_METERS = 30; // começa a encostar a 30 m do ponto
+const CURB_PULL_IN_METERS = 3.5;
+const CURB_PULL_APPROACH_METERS = 30;
 const STOP_DECEL_MPS2 = 2.4;
-const STOP_ARRIVAL_TOLERANCE_METERS = 0.5; // parada exatamente sobre o ponto (tolerância de 0,5 m)
-const STOP_MIN_CREEP_KMH = 2; // aproximação final mais lenta, para pousar em cima do ponto
-const STOP_SECOND_PASS_MARGIN_METERS = 15;
+const STOP_ARRIVAL_TOLERANCE_METERS = 0.5;
+const STOP_MIN_CREEP_KMH = 2;
 const STOP_MERGE_DISTANCE_METERS = 12;
 const STOP_IGNORE_NEAR_START_METERS = 6;
 const STOP_IGNORE_NEAR_END_METERS = 2;
@@ -2904,8 +2951,6 @@ function coordAtProg(path, cum, prog) {
   return [path[i][0] + t * (path[i + 1][0] - path[i][0]), path[i][1] + t * (path[i + 1][1] - path[i][1])];
 }
 
-// Se o ponto cair no meio de um cruzamento, o ônibus para logo depois dele, na mesma rua:
-// ponto de esquina/praça sai 15 m à frente; curva fechada logo à frente sai 10 m depois da curva.
 function shiftStopPastCrossing(prog, path, cum, nome) {
   const totalMeters = cum[cum.length - 1];
   let shifted = prog;
@@ -2947,10 +2992,6 @@ function buildActiveStops(rawPontos, path) {
 
     let chosen = candidates.filter(c => c.cross < 0 || c.d <= STOP_CENTERLINE_TOLERANCE_METERS);
     if (chosen.length > 1) {
-      // Um ponto só pode gerar UMA parada: ficar com a projeção mais próxima da rua.
-      // Quando a rota passa duas vezes perto do mesmo endereço (ida/volta, trevo),
-      // a outra passagem tem a sua própria parada na lista — gerar duas paradas
-      // para o mesmo ponto faz o ônibus parar na passagem errada, longe do ponto.
       chosen.sort((a, b) => (a.d - b.d) || (a.prog - b.prog));
       chosen = [chosen[0]];
     }
@@ -2998,8 +3039,6 @@ function buildActiveStops(rawPontos, path) {
 
   if (mergedStops.length <= 1) return mergedStops;
 
-  // Parada alternada FIXA: para no 1º ponto, pula o 2º, para no 3º... (1 sim, 1 não, a partir do 1º ponto).
-  // Exceção: o ponto de retorno SEMPRE é servido, para a parada de 2 minutos acontecer.
   const alternatingStops = mergedStops.filter((s, idx) => idx % 2 === 0 || s.retorno);
   return alternatingStops.length > 0 ? alternatingStops : [mergedStops[0]];
 }
@@ -3475,16 +3514,14 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
     showAlert('Nenhuma linha cadastrada disponível no dados_rotas.js.');
     return;
   }
-  // Cor/carro automática pelo tipo da linha (o seletor de cor só existe p/ rodoviário/municipal).
   const resolvedPreset = resolveLinePresetForLine(lineData);
   activePresetKey = resolvedPreset.showColor
     ? (document.getElementById('selectColorLine')?.value || 'vermelho')
     : resolvedPreset.presetKey;
-  // Clima e período visual SORTEADOS a cada início de viagem (sem menu).
   const sorteio = sortearClimaEPeriodo();
   const chosenTimeMode = sorteio.timeMode;
   const chosenWeather = sorteio.weather;
-  const chosenEventsOn = true; // engarrafamento sempre ativo no modo linha (2x, aleatório, sem botão)
+  const chosenEventsOn = true;
   playerBusPrefix = sanitizeBusPrefix(document.getElementById('inputBusPrefixLine')?.value, '38185');
   saveUserPreferences({
     lastLineKey: selectedKey,
@@ -3505,7 +3542,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 
   cruiseSpeedKmh = LINE_CRUISE_TARGET_KMH;
   const isRodoviarioModel = modelMeta.category === 'rodoviario' || (lineData.tipo || '').toLowerCase() === 'rodoviario';
-  boostSpeedKmh = LINE_MAX_SPEED_KMH; // modo linha: teto de 200 km/h para todos os tipos de linha
+  boostSpeedKmh = LINE_MAX_SPEED_KMH;
 
   activePath = extractCoordinates(lineData.trajeto);
   resetRoadEventsForSession(activePath);
@@ -3641,7 +3678,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 });
 
 function tryLockLandscapeMobile() {
-  const isTouchOrSmall = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
+  const isTouchOrSmall = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 1024;
   if (!isTouchOrSmall) return;
   try {
     if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
@@ -3683,6 +3720,7 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
   } else {
     btnTripToggle.style.display = 'block';
     sideMinimapBox.style.display = 'flex';
+    syncMinimapCanvasSize();
     drawSideMinimap(null, []);
   }
 
@@ -3694,6 +3732,7 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
   applyDayNightTheme(startAtNight, true);
   applyWeatherMode(currentWeatherMode, true);
   setTimeout(() => {
+    resizeClimaCanvas();
     if (map) map.resize();
   }, 250);
 }
@@ -3949,6 +3988,7 @@ function initMap(startCoords) {
 
   map.on('load', () => {
     map.resize();
+    syncMinimapCanvasSize();
     setTimeout(() => { if (map) map.resize(); }, 250);
     busMarker.setLngLat(startCoords);
     if (currentGameMode === 'line') addStopMarkersToMap();
@@ -4010,8 +4050,6 @@ function computeRouteTotalKm(pathCoords) {
   return totalMeters / 1000;
 }
 
-// Intervalo entre carros auxiliares, pelo comprimento da linha:
-// 0 a 14 km: 1 carro a cada 8 km; 15 a 39 km: 1 a cada 4 km; acima de 40 km: 1 a cada 10 km.
 function getAuxiliaryIntervalKm(totalKm) {
   if (totalKm <= 14) return 8;
   if (totalKm <= 39) return 4;
@@ -4020,15 +4058,15 @@ function getAuxiliaryIntervalKm(totalKm) {
 
 function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
   if (isRoadLine) {
-    return 12 * 60 * 1000; // Rodoviárias: 12 min
+    return 12 * 60 * 1000;
   }
   if (totalKm <= 12) {
-    return 8 * 60 * 1000;  // Até 12 km: 8 min
+    return 8 * 60 * 1000;
   }
   if (totalKm <= 30) {
-    return 5 * 60 * 1000;  // > 12 km até 30 km: 5 min
+    return 5 * 60 * 1000;
   }
-  return 12 * 60 * 1000;   // Acima de 30 km: 12 min
+  return 12 * 60 * 1000;
 }
 
 function configureTrafficThresholdsForRoute(pathCoords, isRoad = false, mainPrefix = '38185') {
@@ -4182,7 +4220,6 @@ function maybeSpawnSameDirTraffic(deltaTime) {
     sameDirTraffic.elapsedActiveMs += deltaTime * 1000 * speedMultiplier;
   }
 
-  // Liberação por distância: 1 carro auxiliar a cada intervalo (1, 4 ou 10 km, pelo tamanho da linha).
   if (distanceCoveredKm >= sameDirTraffic.nextSpawnKm) {
     sameDirTraffic.heldSpawnPending = true;
     sameDirTraffic.nextSpawnKm += sameDirTraffic.spawnIntervalKm;
@@ -4242,6 +4279,7 @@ function updateRearDirectionalIndicator(trailingCandidates) {
 }
 
 function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = null) {
+  syncMinimapCanvasSize();
   const canvas = document.getElementById('sideMinimapCanvas');
   const currentBusEl = document.getElementById('radarCurrentBusVal');
   const badgeEl = document.getElementById('minimapNextBadge');
@@ -4345,10 +4383,9 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
   if (activeList.length === 0) {
     const faltaKm = Math.max(0, sameDirTraffic.nextSpawnKm - distanceCoveredKm);
-    // Linha mais curta que o intervalo: nenhum carro auxiliar chega a sair nela.
     const isShortRoute = sameDirTraffic.totalRouteKm > 0 && sameDirTraffic.totalRouteKm < sameDirTraffic.spawnIntervalKm;
     badgeEl.textContent = isShortRoute ? 'Sem auxiliar' : `Em ${faltaKm.toFixed(1)}km`;
-    infoEl.textContent = isShortRoute ? 'Linha curta demais para o intervalo' : `Próximo em ${faltaKm.toFixed(1)} km`;
+    infoEl.textContent = isShortRoute ? 'Linha curta p/ intervalo' : `Próximo em ${faltaKm.toFixed(1)} km`;
     return;
   }
 
@@ -4535,8 +4572,6 @@ function handleAccelerate() {
   mapBanner.style.display = 'none';
   isAutopilotMoving = true;
   if (currentGameMode === 'line') {
-    // Cruise control do modo linha: 1 toque no acelerador e o ônibus anda sozinho na velocidade estabelecida.
-    // Se estava parado, recomeça nos 100 km/h; se já estava andando, mantém a velocidade estabelecida.
     if (currentSpeedKmh < 5) lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
     lineCruiseEngaged = true;
   }
@@ -4583,7 +4618,6 @@ function gameLoop(now) {
     if (isTripActive && isAutopilotMoving && !isLineFinished) {
       if (keysPressed.Down) {
         desiredSpeed = 0;
-        // Frear cancela o cruise control do modo linha.
         lineCruiseEngaged = false;
         lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
         currentSpeedKmh = Math.max(currentSpeedKmh - 65 * deltaTime, 0);
@@ -4594,11 +4628,9 @@ function gameLoop(now) {
         desiredSpeed = Math.max(38, LINE_CRUISE_TARGET_KMH - 28);
       } else if (holdBoostActive) {
         const boostedTarget = Math.min(boostSpeedKmh, Math.max(LINE_CRUISE_TARGET_KMH, currentSpeedKmh + 28 * deltaTime));
-        // Segurando o acelerador, a velocidade estabelecida sobe até 200 km/h e fica gravada no cruise.
         lineTargetSpeedKmh = Math.max(lineTargetSpeedKmh, boostedTarget);
         desiredSpeed = lineTargetSpeedKmh;
       } else if (lineCruiseEngaged) {
-        // Soltou o acelerador: continua sozinho na velocidade estabelecida (100–200 km/h).
         desiredSpeed = lineTargetSpeedKmh;
       } else {
         desiredSpeed = LINE_CRUISE_TARGET_KMH;
@@ -4703,7 +4735,6 @@ function gameLoop(now) {
 
     smoothHeading = lerpHeading(smoothHeading, targetHeading, 15.0 * deltaTime);
 
-    // Encostar no meio-fio: ao chegar no ponto o ônibus cola na guia e, ao sair, volta para a pista.
     const progressNow = getRouteProgressMeters(currentSegIndex, segProgressMeters);
     let curbTarget = 0;
     if (stopDwell) {
@@ -4843,7 +4874,7 @@ function gameLoop(now) {
     center: currentCoords,
     bearing: currentCameraBearing,
     pitch: isCabinViewActive ? 45 : 25,
-    zoom: isCabinViewActive ? Math.max(currentZoomLevel, 19.35) : currentZoomLevel
+    zoom: isCabinViewActive ? Math.max(currentZoomLevel, 20.1) : currentZoomLevel
   });
 
   if (!isLineFinished) {
