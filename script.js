@@ -3905,17 +3905,17 @@ function initMap(startCoords) {
     style: {
       version: 8,
       sources: {
-        'esri-world-imagery-source': {
+        'mapbox-satellite-source': {
           type: 'raster',
           tiles: [
-            'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+            'https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=pk.eyJ1IjoiZmpwMjAxNiIsImEiOiJjbXZxdmNhbHEwMXdrMzVweHh1YXZkdXQyIn0.zH9bkUj2oKaA0DjpRQxjNw'
           ],
-          tileSize: 256,
-          maxzoom: 19,
-          attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
+          tileSize: 512,
+          maxzoom: 22,
+          attribution: '© Mapbox © Maxar © OpenStreetMap contributors'
         }
       },
-      layers: [{ id: 'esri-world-imagery-layer', type: 'raster', source: 'esri-world-imagery-source', minzoom: 0, maxzoom: 22 }]
+      layers: [{ id: 'mapbox-satellite-layer', type: 'raster', source: 'mapbox-satellite-source', minzoom: 0, maxzoom: 22 }]
     },
     center: startCoords,
     zoom: currentZoomLevel,
