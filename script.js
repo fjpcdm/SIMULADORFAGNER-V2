@@ -3910,7 +3910,9 @@ function initMap(startCoords) {
           tiles: [
             'https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=pk.eyJ1IjoiZmpwMjAxNiIsImEiOiJjbXZxdmNhbHEwMXdrMzVweHh1YXZkdXQyIn0.zH9bkUj2oKaA0DjpRQxjNw'
           ],
-          tileSize: 512,
+          // O endpoint @2x entrega imagem 512px, mas o MapLibre
+          // deve manter tileSize 256 para interpretar a resolução HiDPI corretamente.
+          tileSize: 256,
           maxzoom: 22,
           attribution: '© Mapbox © Maxar © OpenStreetMap contributors'
         }
@@ -3922,6 +3924,10 @@ function initMap(startCoords) {
     pitch: isCabinViewActive ? 45 : 25,
     bearing: initialBearing,
     renderWorldCopies: false
+  });
+
+  map.on('error', (event) => {
+    console.error('[Mapa MapLibre/Mapbox] Falha ao carregar mapa ou tiles:', event.error || event);
   });
 
   const preset = COLOR_PRESETS[activePresetKey] || COLOR_PRESETS['vermelho'];
