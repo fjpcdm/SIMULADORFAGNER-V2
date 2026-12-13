@@ -3908,10 +3908,11 @@ function initMap(startCoords) {
         'esri-world-imagery-source': {
           type: 'raster',
           tiles: [
-            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+            'https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
           ],
           tileSize: 256,
-          maxzoom: 22
+          maxzoom: 19,
+          attribution: 'Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community'
         }
       },
       layers: [{ id: 'esri-world-imagery-layer', type: 'raster', source: 'esri-world-imagery-source', minzoom: 0, maxzoom: 22 }]
