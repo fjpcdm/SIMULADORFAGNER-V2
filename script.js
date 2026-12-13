@@ -3929,12 +3929,81 @@ function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText 
 
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
 }
-
 function initMap(startCoords) {
   if (map) {
     map.remove();
     map = null;
   }
+
+  const initialBearing = currentGameMode === 'line' ? targetHeading : vehicleHeading;
+
+  map = new maplibregl.Map({
+    container: 'map',
+    antialias: false,
+    style: {
+      version: 8,
+      sources: {
+        'esri-satellite-source': {
+          type: 'raster',
+          tiles: [
+            'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+          ],
+          tileSize: 256,
+          maxzoom: 22
+        }
+      },
+      layers: [
+        {
+          id: 'esri-satellite-layer',
+          type: 'raster',
+          source: 'esri-satellite-source',
+          minzoom: 0,
+          maxzoom: 22
+        }
+      ]
+    },
+    center: startCoords,
+    zoom: currentZoomLevel,
+    pitch: isCabinViewActive ? 45 : 25,
+    bearing: initialBearing,
+    renderWorldCopies: false
+  });
+
+  const preset = COLOR_PRESETS[activePresetKey] || COLOR_PRESETS['vermelho'];
+  const prefixForMarker = currentGameMode === 'line' ? playerBusPrefix : '';
+  const busWrapEl = createBusMarkerElement(
+    preset.bodyColor,
+    preset.stripeColor,
+    currentVehicleType,
+    activeLetreiroText,
+    prefixForMarker,
+    '1'
+  );
+
+  busMarker = new maplibregl.Marker({
+    element: busWrapEl,
+    anchor: 'center',
+    rotationAlignment: 'map',
+    pitchAlignment: 'map'
+  })
+    .setLngLat(startCoords)
+    .setRotation(initialBearing)
+    .addTo(map);
+
+  map.on('load', () => {
+    map.resize();
+    syncMinimapCanvasSize();
+    setTimeout(() => { if (map) map.resize(); }, 250);
+    busMarker.setLngLat(startCoords);
+    if (currentGameMode === 'line') addStopMarkersToMap();
+    const closest = findClosestPointOnRoute(busLng, busLat);
+    updateGuidanceArrowsAndRadius(closest, performance.now());
+    lastFrameTime = performance.now();
+    if (animationFrameId) cancelAnimationFrame(animationFrameId);
+    animationFrameId = requestAnimationFrame(gameLoop);
+  });
+}
+
 
   const initialBearing = currentGameMode === 'line' ? targetHeading : vehicleHeading;
 
