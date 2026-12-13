@@ -53,6 +53,32 @@
       z-index: 10;
     }
 
+    /* Botão de acesso à versão 3D */
+    #btn-versao-3d {
+      position: absolute;
+      right: 15px;
+      bottom: 200px;
+      z-index: 12;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background-color: #0284c7;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      touch-action: manipulation;
+    }
+
+    #btn-versao-3d:active {
+      background-color: #0369a1;
+      transform: scale(0.98);
+    }
+
     /* Seletor de arquivo de rota (apenas trajeto, sem paradas) */
     #rota-file-input {
       display: none;
@@ -62,6 +88,9 @@
 <body>
 
   <div id="map"></div>
+
+  <!-- Atalho para o simulador 3D -->
+  <a id="btn-versao-3d" href="./simulador-3d.html">Modo 3D</a>
 
   <!-- Entrada oculta para carregar arquivo de trajeto (.gpx, .geojson, .json) -->
   <input type="file" id="rota-file-input" accept=".gpx,.geojson,.json" />
