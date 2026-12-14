@@ -243,20 +243,22 @@ const cssStyles = `
     transform: translate(-50%, -50%) scale(0.92);
   }
 
-  html.force-landscape {
-    background: #000;
-    overflow: hidden;
-  }
+  @media (orientation: portrait) and (hover: none) {
+    html.game-running {
+      background: #000;
+      overflow: hidden;
+    }
 
-  html.force-landscape body {
-    position: fixed !important;
-    top: 0 !important;
-    left: 0 !important;
-    width: 100vh !important;
-    height: 100vw !important;
-    transform-origin: 0 0 !important;
-    transform: translateX(100vw) rotate(90deg) !important;
-    overflow: hidden !important;
+    html.game-running body {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      width: 100vh !important;
+      height: 100vw !important;
+      transform-origin: 0 0 !important;
+      transform: translateX(100vw) rotate(90deg) !important;
+      overflow: hidden !important;
+    }
   }
 
   .bus-letreiro-sign {
@@ -3336,7 +3338,7 @@ function ensureLetreiroMarker() {
 // Sintetizados por padrão. Para usar sons reais, coloque o caminho de um MP3
 // (ex.: 'assets/motor_onibus.mp3') nas constantes abaixo.
 // ============================================================
-const ENGINE_AUDIO_URL = 'assets/motor_onibus.mp3';
+const ENGINE_AUDIO_URL = '';
 const HORN_AUDIO_URL = '';
 
 let audioCtx = null;
@@ -3344,7 +3346,6 @@ let audioMasterGain = null;
 let engineSynth = null;
 let engineBufferGain = null;
 let engineBufferSource = null;
-let engineBufferData = null;
 let hornBuffer = null;
 
 function loadOptionalAudioBuffer(url) {
@@ -3355,23 +3356,41 @@ function loadOptionalAudioBuffer(url) {
     .catch(() => null);
 }
 
+function createBrownNoiseBuffer(ctx) {
+  const len = ctx.sampleRate * 3;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    last = (last + 0.02 * w) / 1.02;
+    d[i] = last * 3.5;
+  }
+  return buf;
+}
+
 function startSynthEngine() {
   const osc1 = audioCtx.createOscillator();
-  osc1.type = 'sawtooth';
+  osc1.type = 'sine';
   const osc2 = audioCtx.createOscillator();
-  osc2.type = 'square';
+  osc2.type = 'sine';
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.value = 260;
-  lp.Q.value = 2;
+  lp.frequency.value = 150;
+  lp.Q.value = 0.5;
   const gain = audioCtx.createGain();
   gain.gain.value = 0;
+  const rumble = audioCtx.createBufferSource();
+  rumble.buffer = createBrownNoiseBuffer(audioCtx);
+  rumble.loop = true;
   osc1.connect(lp);
   osc2.connect(lp);
+  rumble.connect(lp);
   lp.connect(gain);
   gain.connect(audioMasterGain);
   osc1.start();
   osc2.start();
+  rumble.start();
   engineSynth = { osc1, osc2, lp, gain };
 }
 
@@ -3396,12 +3415,7 @@ async function initAudio() {
     audioMasterGain.gain.value = 0.9;
     audioMasterGain.connect(audioCtx.destination);
     startSynthEngine();
-    loadOptionalAudioBuffer(ENGINE_AUDIO_URL).then((buf) => {
-      if (buf) {
-        engineBufferData = buf;
-        startRealEngineLoop(buf);
-      }
-    });
+    loadOptionalAudioBuffer(ENGINE_AUDIO_URL).then((buf) => { if (buf) startRealEngineLoop(buf); });
     loadOptionalAudioBuffer(HORN_AUDIO_URL).then((buf) => { hornBuffer = buf; });
   }
   if (audioCtx.state === 'suspended') {
@@ -3410,25 +3424,28 @@ async function initAudio() {
 }
 
 function updateVehicleEngineAudio(v, speedKmh) {
-  if (!audioCtx || !engineBufferData || !audioMasterGain) return;
+  if (!audioCtx || !audioMasterGain) return;
   if (!v.engineAudio) {
-    const src = audioCtx.createBufferSource();
-    src.buffer = engineBufferData;
-    src.loop = true;
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    const lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 150;
+    lp.Q.value = 0.5;
     const g = audioCtx.createGain();
     g.gain.value = 0;
-    src.connect(g);
+    osc.connect(lp);
+    lp.connect(g);
     g.connect(audioMasterGain);
-    src.start();
-    v.engineAudio = { src, gain: g };
+    osc.start();
+    v.engineAudio = { src: osc, gain: g };
   }
   const now = audioCtx.currentTime;
   const dist = getMetersBetween([v.lng, v.lat], [busLng, busLat]);
   const near = Math.max(0, 1 - dist / 260);
   const sNorm = Math.min(1, Math.abs(speedKmh) / 200);
-  const target = near * (0.10 + sNorm * 0.14);
-  v.engineAudio.gain.gain.setTargetAtTime(target, now, 0.2);
-  v.engineAudio.src.playbackRate.setTargetAtTime(0.75 + sNorm * 0.9, now, 0.2);
+  v.engineAudio.gain.gain.setTargetAtTime(near * (0.04 + sNorm * 0.03), now, 0.2);
+  v.engineAudio.src.frequency.setTargetAtTime(30 + sNorm * 45, now, 0.2);
 }
 
 function stopVehicleEngineAudio(v) {
@@ -3442,19 +3459,55 @@ function stopAllTrafficEngineAudio() {
   sameDirTraffic.vehicles.forEach(stopVehicleEngineAudio);
 }
 
+let brakeGain = null;
+let brakeFilter = null;
+
+function startBrakeSound() {
+  const len = audioCtx.sampleRate * 2;
+  const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  brakeFilter = audioCtx.createBiquadFilter();
+  brakeFilter.type = 'bandpass';
+  brakeFilter.frequency.value = 2400;
+  brakeFilter.Q.value = 3;
+  brakeGain = audioCtx.createGain();
+  brakeGain.gain.value = 0;
+  src.connect(brakeFilter);
+  brakeFilter.connect(brakeGain);
+  brakeGain.connect(audioMasterGain);
+  src.start();
+}
+
+function updateBrakeSound(braking, speedKmh) {
+  if (!audioCtx || !audioMasterGain) return;
+  if (!brakeGain) startBrakeSound();
+  const now = audioCtx.currentTime;
+  const on = braking && speedKmh > 6;
+  const sNorm = Math.min(1, Math.abs(speedKmh) / 120);
+  brakeGain.gain.setTargetAtTime(on ? 0.035 + sNorm * 0.03 : 0, now, on ? 0.05 : 0.12);
+  brakeFilter.frequency.setTargetAtTime(2000 + sNorm * 1200, now, 0.1);
+}
+
 function updateEngineSound(speedKmh, throttle, active) {
-  if (!active) stopAllTrafficEngineAudio();
+  if (!active) {
+    stopAllTrafficEngineAudio();
+    if (brakeGain && audioCtx) brakeGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+  }
   if (!audioCtx || !engineSynth) return;
   const now = audioCtx.currentTime;
   const s = Math.min(1, Math.abs(speedKmh) / 200);
-  const level = active ? 0.05 + s * 0.16 + (throttle ? 0.06 : 0) : 0;
+  const level = active ? 0.05 + s * 0.06 + (throttle ? 0.02 : 0) : 0;
   const useReal = Boolean(engineBufferGain);
 
   engineSynth.gain.gain.setTargetAtTime(useReal ? 0 : level, now, 0.08);
-  const f = 42 + s * 150 + (throttle ? 20 : 0);
+  const f = 30 + s * 45 + (throttle ? 8 : 0);
   engineSynth.osc1.frequency.setTargetAtTime(f, now, 0.05);
   engineSynth.osc2.frequency.setTargetAtTime(f * 0.5, now, 0.05);
-  engineSynth.lp.frequency.setTargetAtTime(220 + s * 900, now, 0.05);
+  engineSynth.lp.frequency.setTargetAtTime(120 + s * 80, now, 0.1);
 
   if (useReal) {
     engineBufferGain.gain.setTargetAtTime(level * 1.6, now, 0.08);
@@ -3479,8 +3532,8 @@ function playHornSound() {
   }
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(0.2, now + 0.03);
-  g.gain.setValueAtTime(0.2, now + 0.7);
+  g.gain.exponentialRampToValueAtTime(0.07, now + 0.03);
+  g.gain.setValueAtTime(0.07, now + 0.7);
   g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
@@ -3809,13 +3862,15 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 });
 
 function updateForceLandscape() {
-  const inGame = setupModal && setupModal.style.display === 'none';
-  const isPortrait = window.innerHeight > window.innerWidth;
-  const isTouch = window.matchMedia('(pointer: coarse)').matches;
-  document.documentElement.classList.toggle('force-landscape', Boolean(inGame && isPortrait && isTouch));
-  if (map) {
-    try { map.resize(); } catch (e) {}
-  }
+  const inGame = Boolean(setupModal && setupModal.style.display === 'none');
+  document.documentElement.classList.toggle('game-running', inGame);
+  const doResize = () => {
+    if (map) {
+      try { map.resize(); } catch (e) {}
+    }
+  };
+  doResize();
+  setTimeout(doResize, 300);
 }
 
 window.addEventListener('resize', updateForceLandscape);
@@ -3824,16 +3879,20 @@ window.addEventListener('orientationchange', updateForceLandscape);
 function tryLockLandscapeMobile() {
   const isTouchOrSmall = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
   if (!isTouchOrSmall) return;
+  const lockFn = () => {
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch (e) {}
+  };
   try {
     if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
+      Promise.resolve(document.documentElement.requestFullscreen()).then(lockFn).catch(lockFn);
+      return;
     }
   } catch (e) {}
-  try {
-    if (screen.orientation && typeof screen.orientation.lock === 'function') {
-      screen.orientation.lock('landscape').catch(() => {});
-    }
-  } catch (e) {}
+  lockFn();
 }
 
 function tryUnlockOrientation() {
@@ -5001,6 +5060,7 @@ function gameLoop(now) {
   updateSameDirTraffic(deltaTime, now, upcomingTurn);
 
   updateEngineSound(currentSpeedKmh, holdBoostActive, (isTripActive || currentGameMode === 'free') && !isLineFinished);
+  updateBrakeSound(Boolean(keysPressed.Down), currentSpeedKmh);
 
   const currentCoords = [renderLng, renderLat];
   if (busMarker) {
