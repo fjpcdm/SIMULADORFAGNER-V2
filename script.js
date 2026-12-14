@@ -1,6 +1,6 @@
 // ============================================================
 // ARQUIVO: script.js
-// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (8KM/4KM/10KM) + CLIMA & ENGARRAFAMENTO
+// MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
 // ============================================================
 
 const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
@@ -1510,13 +1510,6 @@ function applyWeatherMode(mode, silent = false) {
   }
 }
 
-// Sorteio automático de clima e período visual a cada início de viagem (modo trajeto, sem menu).
-function sortearClimaEPeriodo() {
-  const weather = WEATHER_MODES[Math.floor(Math.random() * WEATHER_MODES.length)];
-  const timeMode = Math.random() < 0.5 ? 'day' : 'night';
-  return { weather, timeMode };
-}
-
 function syncEventsButtonUI() {
   const btnEv = document.getElementById('btnToggleEventsHud');
   if (btnEv) {
@@ -1582,13 +1575,26 @@ function computeBusyTrafficMetersForRoute(pathCoords) {
     return [Math.max(120, accMeters * 0.45)];
   }
 
-  // 2 engarrafamentos em metros ALEATÓRIOS da rota (1º entre 12% e 38%, 2º entre 58% e 88%),
-  // com distância garantida entre eles. Sem botão: dispara sozinho ao passar pelo ponto.
+  const minSpacingMeters = Math.max(450, accMeters * 0.25);
+  const ranked = [...samples].sort((a, b) => b.score - a.score);
   const chosenMeters = [];
-  chosenMeters.push(accMeters * (0.12 + Math.random() * 0.26));
-  if (accMeters >= 900) {
-    chosenMeters.push(accMeters * (0.58 + Math.random() * 0.30));
+
+  for (const cand of ranked) {
+    if (cand.meters < 180 || cand.meters > accMeters - 180) continue;
+    const tooClose = chosenMeters.some(existing => Math.abs(existing - cand.meters) < minSpacingMeters);
+    if (!tooClose) {
+      chosenMeters.push(cand.meters);
+      if (chosenMeters.length >= MAX_CONGESTION_PER_ROUTE) break;
+    }
   }
+
+  if (chosenMeters.length === 0) {
+    chosenMeters.push(accMeters * 0.35);
+    if (accMeters >= 900) {
+      chosenMeters.push(accMeters * 0.72);
+    }
+  }
+
   return chosenMeters.sort((a, b) => a - b);
 }
 
@@ -1955,12 +1961,24 @@ setupModal.innerHTML = `
       <label>Prefixo do Seu Ônibus (ex: 38185):</label>
       <input type="text" id="inputBusPrefixLine" inputmode="numeric" maxlength="6" value="38185" placeholder="Ex: 38185" />
     </div>
-    <div class="form-group" id="colorLineGroup">
-      <label>Cor do Veículo (só p/ rodoviário/municipal):</label>
+    <div class="form-group">
+      <label>Cor do Veículo:</label>
       <select id="selectColorLine">${colorOptionsHtml}</select>
     </div>
     <div class="form-group">
-      <label style="color:#94a3b8;">Cor, clima e período são automáticos: o carro segue o tipo da linha e o clima/período são sorteados ao iniciar a viagem. O engarrafamento acontece 2x durante a rota.</label>
+      <label>Período Visual:</label>
+      <select id="selectTimeModeLine">
+        <option value="day">☀️ Dia (Claro)</option>
+        <option value="night">🌙 Noite (Apenas Farol)</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Clima Leve:</label>
+      <select id="selectWeatherLine">${weatherOptionsHtml}</select>
+    </div>
+    <div class="form-group">
+      <label>Engarrafamento em Trechos Movimentados:</label>
+      <select id="selectEventsLine">${eventsOptionsHtml}</select>
     </div>
     <button class="btn-start-sim" id="btnStartLineMode">Iniciar Viagem</button>
     <button class="btn-back-menu" id="btnBackLine">Voltar</button>
@@ -2138,7 +2156,6 @@ function refreshLinesDropdown(preferredMunicipio = '') {
   } else if (select.options.length > 0) {
     select.selectedIndex = 0;
   }
-  updateLineColorVisibility();
 }
 
 function inferCategoryFromLine(lineData) {
@@ -2149,31 +2166,6 @@ function inferCategoryFromLine(lineData) {
   if (tipo === 'metropolitano' || nome.includes('metropolitano') || nome.includes('terminal')) return 'metropolitano';
   if (nome.includes('move') || nome.includes('brt')) return 'move';
   return 'urbano';
-}
-
-// Cor/carro automática pela linha (modo trajeto, sem escolha de cor no menu):
-// - tipo "metropolitano" -> Metropolitano (Laranja/Azul) — preset 'metro_laranja_azul', já existente no código
-// - município "Belo Horizonte" (qualquer tipo) -> BHTrans — preset 'bhtrans_azul', já existente no código
-// - demais (rodoviário e municipal fora de BH) -> mantém o seletor de cor do menu
-function resolveLinePresetForLine(lineData) {
-  if (!lineData) return { presetKey: 'vermelho', showColor: true };
-  const tipo = String(lineData.tipo || '').toLowerCase().trim();
-  const municipios = getLineMunicipioList(lineData).map(m => String(m).toLowerCase());
-  const isBH = municipios.some(m => m.includes('belo horizonte'));
-  if (tipo === 'metropolitano') return { presetKey: 'metro_laranja_azul', showColor: false };
-  if (isBH) return { presetKey: 'bhtrans_azul', showColor: false };
-  return { presetKey: null, showColor: true };
-}
-
-// Mostra o seletor de cor só quando a linha escolhida permite escolher cor; esconde p/ metropolitano e BH.
-function updateLineColorVisibility() {
-  const group = document.getElementById('colorLineGroup');
-  const lineSel = document.getElementById('selectLine');
-  if (!group || !lineSel) return null;
-  const db = getLinesDatabase();
-  const resolved = resolveLinePresetForLine(db[lineSel.value]);
-  group.style.display = resolved.showColor ? 'block' : 'none';
-  return resolved;
 }
 
 function applySavedPreferencesToUI() {
@@ -2215,7 +2207,6 @@ function applySavedPreferencesToUI() {
   applyWeatherMode(currentWeatherMode, true);
   setEventsEnabled(eventsEnabled, true);
   refreshLinesDropdown(prefs.lastMunicipio || '');
-  updateLineColorVisibility();
 }
 
 document.getElementById('selectCategoryType').addEventListener('change', (e) => {
@@ -2233,7 +2224,6 @@ document.getElementById('selectLine').addEventListener('change', (e) => {
   const chosenLine = db[e.target.value];
   const munVal = chosenLine ? getLineMunicipioList(chosenLine)[0] : document.getElementById('selectMunicipioLine')?.value || '';
   saveUserPreferences({ lastLineKey: e.target.value, lastMunicipio: munVal });
-  updateLineColorVisibility();
 });
 
 document.getElementById('inputBusPrefixLine').addEventListener('input', (e) => {
@@ -2257,12 +2247,24 @@ document.getElementById('selectColorFree').addEventListener('change', (e) => {
   }
 });
 
+document.getElementById('selectTimeModeLine').addEventListener('change', (e) => {
+  saveUserPreferences({ timeMode: e.target.value });
+});
+
 document.getElementById('selectTimeModeFree').addEventListener('change', (e) => {
   saveUserPreferences({ timeMode: e.target.value });
 });
 
+document.getElementById('selectWeatherLine').addEventListener('change', (e) => {
+  applyWeatherMode(e.target.value, true);
+});
+
 document.getElementById('selectWeatherFree').addEventListener('change', (e) => {
   applyWeatherMode(e.target.value, true);
+});
+
+document.getElementById('selectEventsLine').addEventListener('change', (e) => {
+  setEventsEnabled(e.target.value === 'on', true);
 });
 
 document.getElementById('selectEventsFree').addEventListener('change', (e) => {
@@ -2290,6 +2292,8 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
+  <button class="btn-time-cycle" id="btnToggleTimeMode">☀️ Dia</button>
+  <button class="btn-weather-cycle" id="btnToggleWeatherMode">🌤️ Limpo</button>
   <button class="btn-camera-view" id="btnToggleCameraView">👁️ Cabine</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
@@ -2325,7 +2329,10 @@ hudContainer.innerHTML = `
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
-  <!-- Botões "Engarraf." e "Simular Trânsito" removidos: o engarrafamento agora é automático, 2x por rota. -->
+  <div class="hud-extra-row">
+    <button class="btn-hud-sub active-on" id="btnToggleEventsHud">🚦 Engarraf.: ON</button>
+    <button class="btn-hud-sub" id="btnTestEventHud">🚦 Simular Trânsito</button>
+  </div>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
 `;
@@ -2445,20 +2452,33 @@ function applyDayNightTheme(nightEnabled, silent = false) {
   }
 }
 
-document.getElementById('btnToggleTimeMode')?.addEventListener('pointerdown', (e) => {
+document.getElementById('btnToggleTimeMode').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   applyDayNightTheme(!isNightMode, false);
 });
 
-document.getElementById('btnToggleWeatherMode')?.addEventListener('pointerdown', (e) => {
+document.getElementById('btnToggleWeatherMode').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   const idx = WEATHER_MODES.indexOf(currentWeatherMode);
   const nextMode = WEATHER_MODES[(idx + 1) % WEATHER_MODES.length];
   applyWeatherMode(nextMode, false);
 });
 
-// (removido) Botões "Engarraf." e "Simular Trânsito" do HUD: o engarrafamento agora é
-// automático, 2x por rota em pontos aleatórios, sem acionamento manual.
+document.getElementById('btnToggleEventsHud').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setEventsEnabled(!eventsEnabled, false);
+});
+
+document.getElementById('btnTestEventHud').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  if (!eventsEnabled) {
+    setEventsEnabled(true, true);
+  }
+  const ev = triggerCongestionEvent(performance.now(), true);
+  if (ev) {
+    showAlert(`🚦 Engarrafamento simulado • Máx ${ev.limiteKmh} km/h`);
+  }
+});
 
 const routeCheckpointState = {
   totalKm: 0,
@@ -2532,14 +2552,10 @@ let isAutopilotMoving = false;
 let holdBoostActive = false;
 let freeCruiseEngaged = false;
 
-const CRUISE_TARGET_KMH = 80; // cruzeiro do MODO LIVRE (não mexer)
-const LINE_CRUISE_TARGET_KMH = 100; // cruzeiro do MODO LINHA
-const LINE_MAX_SPEED_KMH = 200; // teto do MODO LINHA com o acelerador
+const CRUISE_TARGET_KMH = 80;
 const FREE_MAX_SPEED_KMH = 200;
 let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
-let lineCruiseEngaged = false; // cruise control do modo linha: 1 toque no acelerador mantém a velocidade sozinho
-let lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH; // velocidade estabelecida no modo linha (100–200 km/h)
 const MAX_REVERSE_SPEED_KMH = -25;
 
 let playerYieldTimer = 0;
@@ -2563,7 +2579,6 @@ let currentCameraBearing = 0;
 const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
 let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
-let curbPullMeters = 0; // quanto o ônibus já encostou no meio-fio (0 = na pista, 3.5 = na guia)
 let busVisualYawOffset = 0;
 const MAX_LINE_LATERAL_ADJUST_METERS = 5.5;
 
@@ -2785,28 +2800,22 @@ function advanceAlongActivePath(stateObj, distanceMeters) {
 }
 
 // ============================================================
-// PARADAS FIÉIS NOS PONTOS CADASTRADOS (MÁX. 3S / ALTERNADAS: 1 SIM, 1 NÃO, A PARTIR DO 1º PONTO)
+// PARADAS FIÉIS NOS PONTOS CADASTRADOS (MÁX. 4S / ALEATÓRIAS)
 // ============================================================
 
 const ENABLE_ROUTE_STOPS = true;
 const STOP_MAX_SNAP_METERS = 60;
 const STOP_CENTERLINE_TOLERANCE_METERS = 3.0;
-const STOP_MAX_DWELL_SECONDS = 3;
-const STOP_MIN_DWELL_SECONDS = 2;
-const RETORNO_DWELL_SECONDS = 120; // 2 minutos parado no ponto de retorno antes de iniciar a volta
-const STOP_CORNER_SHIFT_METERS = 15; // ponto de esquina/praça: parar logo depois do cruzamento, não no meio dele
-const STOP_TURN_SHIFT_METERS = 10; // metros depois da curva para parar fora do cruzamento
-const STOP_TURN_ANGLE_DEGREES = 30; // curva fechada à frente = cruzamento
-const STOP_TURN_LOOKAHEAD_METERS = 12;
-const CURB_PULL_IN_METERS = 3.5; // encostar no meio-fio ao parar
-const CURB_PULL_APPROACH_METERS = 30; // começa a encostar a 30 m do ponto
+const STOP_MAX_DWELL_SECONDS = 4;
+const STOP_MIN_DWELL_SECONDS = 1.5;
 const STOP_DECEL_MPS2 = 2.4;
-const STOP_ARRIVAL_TOLERANCE_METERS = 0.5; // parada exatamente sobre o ponto (tolerância de 0,5 m)
-const STOP_MIN_CREEP_KMH = 2; // aproximação final mais lenta, para pousar em cima do ponto
+const STOP_ARRIVAL_TOLERANCE_METERS = 1.5;
+const STOP_MIN_CREEP_KMH = 4;
 const STOP_SECOND_PASS_MARGIN_METERS = 15;
 const STOP_MERGE_DISTANCE_METERS = 12;
 const STOP_IGNORE_NEAR_START_METERS = 6;
 const STOP_IGNORE_NEAR_END_METERS = 2;
+const STOP_RANDOM_SELECTION_RATIO = 0.5;
 
 let activeStops = [];
 let activeStopMarkers = [];
@@ -2818,7 +2827,6 @@ function resetActiveStops() {
   activeStopMarkers = [];
   nextStopIdx = 0;
   stopDwell = null;
-  curbPullMeters = 0;
 }
 
 function getRawStopCoord(item) {
@@ -2881,48 +2889,6 @@ function collectStopCandidates(coord, path, cum) {
   return merged;
 }
 
-function turnAngleAtVertex(path, j) {
-  if (j <= 0 || j >= path.length - 1) return 0;
-  const a = path[j - 1], b = path[j], c = path[j + 1];
-  const cosLat = Math.cos(a[1] * Math.PI / 180);
-  const v1 = [(b[0] - a[0]) * cosLat, b[1] - a[1]];
-  const v2 = [(c[0] - b[0]) * cosLat, c[1] - b[1]];
-  const n1 = Math.hypot(v1[0], v1[1]), n2 = Math.hypot(v2[0], v2[1]);
-  if (n1 === 0 || n2 === 0) return 0;
-  const cos = Math.max(-1, Math.min(1, (v1[0] * v2[0] + v1[1] * v2[1]) / (n1 * n2)));
-  return Math.acos(cos) * 180 / Math.PI;
-}
-
-function coordAtProg(path, cum, prog) {
-  if (prog <= 0) return [path[0][0], path[0][1]];
-  const last = cum.length - 1;
-  if (prog >= cum[last]) return [path[last][0], path[last][1]];
-  let i = 0;
-  while (i < last - 1 && cum[i + 1] < prog) i++;
-  const segLen = Math.max(1e-9, cum[i + 1] - cum[i]);
-  const t = Math.max(0, Math.min(1, (prog - cum[i]) / segLen));
-  return [path[i][0] + t * (path[i + 1][0] - path[i][0]), path[i][1] + t * (path[i + 1][1] - path[i][1])];
-}
-
-// Se o ponto cair no meio de um cruzamento, o ônibus para logo depois dele, na mesma rua:
-// ponto de esquina/praça sai 15 m à frente; curva fechada logo à frente sai 10 m depois da curva.
-function shiftStopPastCrossing(prog, path, cum, nome) {
-  const totalMeters = cum[cum.length - 1];
-  let shifted = prog;
-  if (/esquina|praça|praca|trevo|\bcom\b/i.test(nome || '')) {
-    shifted = Math.max(shifted, prog + STOP_CORNER_SHIFT_METERS);
-  }
-  let j = 0;
-  while (j < cum.length - 1 && cum[j] < prog) j++;
-  for (let k = Math.max(1, j); k < path.length - 1 && cum[k] - prog <= STOP_TURN_LOOKAHEAD_METERS; k++) {
-    if (turnAngleAtVertex(path, k) >= STOP_TURN_ANGLE_DEGREES) {
-      shifted = Math.max(shifted, cum[k] + STOP_TURN_SHIFT_METERS);
-      break;
-    }
-  }
-  return Math.min(shifted, totalMeters - 2);
-}
-
 function buildActiveStops(rawPontos, path) {
   if (!Array.isArray(rawPontos) || rawPontos.length === 0 || !Array.isArray(path) || path.length < 2) return [];
 
@@ -2947,12 +2913,8 @@ function buildActiveStops(rawPontos, path) {
 
     let chosen = candidates.filter(c => c.cross < 0 || c.d <= STOP_CENTERLINE_TOLERANCE_METERS);
     if (chosen.length > 1) {
-      // Um ponto só pode gerar UMA parada: ficar com a projeção mais próxima da rua.
-      // Quando a rota passa duas vezes perto do mesmo endereço (ida/volta, trevo),
-      // a outra passagem tem a sua própria parada na lista — gerar duas paradas
-      // para o mesmo ponto faz o ônibus parar na passagem errada, longe do ponto.
-      chosen.sort((a, b) => (a.d - b.d) || (a.prog - b.prog));
-      chosen = [chosen[0]];
+      const bestD = Math.min(...chosen.map(c => c.d));
+      chosen = chosen.filter(c => c.d <= bestD + STOP_SECOND_PASS_MARGIN_METERS);
     }
     if (chosen.length === 0) {
       const nearest = candidates.reduce((a, b) => (b.d < a.d ? b : a));
@@ -2967,17 +2929,12 @@ function buildActiveStops(rawPontos, path) {
     const nome = p && p.nome ? String(p.nome) : `Ponto ${label}`;
 
     for (const c of chosen) {
-      const finalProg = shiftStopPastCrossing(c.prog, path, cum, nome);
-      const finalCoords = finalProg !== c.prog
-        ? coordAtProg(path, cum, finalProg)
-        : [Number(coord[0]), Number(coord[1])];
       stops.push({
-        routeMeters: finalProg,
+        routeMeters: c.prog,
         id: label,
         nome,
         dwellSeconds,
-        retorno: !!(p && p.retorno),
-        coords: finalCoords,
+        coords: [Number(coord[0]), Number(coord[1])],
         offsetMeters: c.d
       });
     }
@@ -2998,9 +2955,8 @@ function buildActiveStops(rawPontos, path) {
 
   if (mergedStops.length <= 1) return mergedStops;
 
-  // Parada alternada FIXA: para no 1º ponto, pula o 2º, para no 3º... (1 sim, 1 não, a partir do 1º ponto).
-  // Exceção: o ponto de retorno SEMPRE é servido, para a parada de 2 minutos acontecer.
-  const alternatingStops = mergedStops.filter((s, idx) => idx % 2 === 0 || s.retorno);
+  const startOffset = Math.random() < 0.5 ? 0 : 1;
+  const alternatingStops = mergedStops.filter((_, idx) => idx % 2 === startOffset);
   return alternatingStops.length > 0 ? alternatingStops : [mergedStops[0]];
 }
 
@@ -3026,7 +2982,7 @@ function setupRouteStops(lineData, path) {
 }
 
 function getNextStop(progressMeters) {
-  while (nextStopIdx < activeStops.length && activeStops[nextStopIdx].routeMeters < progressMeters - 0.5) {
+  while (nextStopIdx < activeStops.length && activeStops[nextStopIdx].routeMeters < progressMeters - 1.5) {
     nextStopIdx++;
   }
   return activeStops[nextStopIdx] || null;
@@ -3043,12 +2999,9 @@ function beginStopDwell(stop) {
   currentSpeedKmh = 0;
   lineLateralVelocity = 0;
   lineLateralCorrectionMeters = 0;
-  const isRetorno = !!stop.retorno;
-  const dwellSec = isRetorno
-    ? RETORNO_DWELL_SECONDS
-    : Math.min(STOP_MAX_DWELL_SECONDS, Math.max(0.5, Number(stop.dwellSeconds) || 3));
+  const dwellSec = Math.min(STOP_MAX_DWELL_SECONDS, Math.max(0.5, Number(stop.dwellSeconds) || 3));
   stopDwell = { stop, remaining: dwellSec };
-  showAlert(isRetorno ? `🔄 ${stop.nome} • retorno (2 min)` : `🚏 ${stop.nome} • parada (${dwellSec.toFixed(0)}s)`);
+  showAlert(`🚏 ${stop.nome} • parada (${dwellSec.toFixed(0)}s)`);
 }
 
 function tickStopDwell(deltaTime) {
@@ -3062,9 +3015,7 @@ function tickStopDwell(deltaTime) {
   }
   const badge = document.getElementById('tripStatusBadge');
   if (badge) {
-    const rem = Math.ceil(stopDwell.remaining);
-    const remText = rem >= 60 ? `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}` : `${rem}s`;
-    const text = `🚏 ${stopDwell.stop.nome} • ${remText}`;
+    const text = `🚏 ${stopDwell.stop.nome} • ${Math.ceil(stopDwell.remaining)}s`;
     if (badge.textContent !== text) badge.textContent = text;
   }
 }
@@ -3456,8 +3407,6 @@ btnTripToggle.addEventListener('click', () => {
     isTripActive = false;
     isAutopilotMoving = false;
     holdBoostActive = false;
-    lineCruiseEngaged = false;
-    lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
     currentSpeedKmh = 0;
     stopTripTimer();
     updateTripStatus();
@@ -3469,22 +3418,10 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   syncModeBodyClass();
   const selectedKey = document.getElementById('selectLine').value;
   const selectedMun = document.getElementById('selectMunicipioLine')?.value || '';
-  const db = getLinesDatabase();
-  const lineData = db[selectedKey] || Object.values(db)[0];
-  if (!lineData) {
-    showAlert('Nenhuma linha cadastrada disponível no dados_rotas.js.');
-    return;
-  }
-  // Cor/carro automática pelo tipo da linha (o seletor de cor só existe p/ rodoviário/municipal).
-  const resolvedPreset = resolveLinePresetForLine(lineData);
-  activePresetKey = resolvedPreset.showColor
-    ? (document.getElementById('selectColorLine')?.value || 'vermelho')
-    : resolvedPreset.presetKey;
-  // Clima e período visual SORTEADOS a cada início de viagem (sem menu).
-  const sorteio = sortearClimaEPeriodo();
-  const chosenTimeMode = sorteio.timeMode;
-  const chosenWeather = sorteio.weather;
-  const chosenEventsOn = true; // engarrafamento sempre ativo no modo linha (2x, aleatório, sem botão)
+  activePresetKey = document.getElementById('selectColorLine').value || 'vermelho';
+  const chosenTimeMode = document.getElementById('selectTimeModeLine')?.value || 'day';
+  const chosenWeather = document.getElementById('selectWeatherLine')?.value || 'limpo';
+  const chosenEventsOn = (document.getElementById('selectEventsLine')?.value || 'on') === 'on';
   playerBusPrefix = sanitizeBusPrefix(document.getElementById('inputBusPrefixLine')?.value, '38185');
   saveUserPreferences({
     lastLineKey: selectedKey,
@@ -3498,14 +3435,21 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   applyWeatherMode(chosenWeather, true);
   setEventsEnabled(chosenEventsOn, true);
 
+  const db = getLinesDatabase();
+  const lineData = db[selectedKey] || Object.values(db)[0];
+  if (!lineData) {
+    showAlert('Nenhuma linha cadastrada disponível no dados_rotas.js.');
+    return;
+  }
+
   const chosenCategory = inferCategoryFromLine(lineData);
   const modelMeta = getModelMeta(chosenCategory);
   currentVehicleType = chosenCategory;
   activeLetreiroText = (lineData.nome || modelMeta.name).slice(0, 22);
 
-  cruiseSpeedKmh = LINE_CRUISE_TARGET_KMH;
+  cruiseSpeedKmh = CRUISE_TARGET_KMH;
   const isRodoviarioModel = modelMeta.category === 'rodoviario' || (lineData.tipo || '').toLowerCase() === 'rodoviario';
-  boostSpeedKmh = LINE_MAX_SPEED_KMH; // modo linha: teto de 200 km/h para todos os tipos de linha
+  boostSpeedKmh = isRodoviarioModel ? 160 : 120;
 
   activePath = extractCoordinates(lineData.trajeto);
   resetRoadEventsForSession(activePath);
@@ -3534,14 +3478,11 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   isTripActive = false;
   isAutopilotMoving = false;
   holdBoostActive = false;
-  lineCruiseEngaged = false;
-  lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
   playerYieldTimer = 0;
   currentSpeedKmh = 0;
   distanceCoveredKm = 0;
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
-  curbPullMeters = 0;
   busVisualYawOffset = 0;
   wheelAngleDeg = 0;
 
@@ -3559,7 +3500,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 
   updateTripStatus();
   startSimulation(activePath[0], initialLanePos, chosenTimeMode === 'night');
-  showAlert(`🎲 Sorteio: ${getWeatherButtonLabel(chosenWeather)} • ${chosenTimeMode === 'night' ? '🌙 Noite' : '☀️ Dia'} • ${(COLOR_PRESETS[activePresetKey] || {}).name || 'Cor automática'}`);
 });
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
@@ -3615,7 +3555,6 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   wheelAngleDeg = 0;
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
-  curbPullMeters = 0;
   busVisualYawOffset = 0;
   currentCameraBearing = 0;
   updateTripStatus();
@@ -3735,8 +3674,6 @@ function exitGame() {
   freeCruiseEngaged = false;
   isAutopilotMoving = false;
   holdBoostActive = false;
-  lineCruiseEngaged = false;
-  lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
   isTripActive = false;
   isOutOfRouteRadius = false;
   playerYieldTimer = 0;
@@ -3749,7 +3686,6 @@ function exitGame() {
   updatePaceButtonUI();
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
-  curbPullMeters = 0;
   busVisualYawOffset = 0;
 
   document.getElementById('tripTimerDisplay').textContent = '00:00';
@@ -3780,8 +3716,6 @@ function mostrarRelatorioFinal() {
   isTripActive = false;
   isAutopilotMoving = false;
   holdBoostActive = false;
-  lineCruiseEngaged = false;
-  lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
   currentSpeedKmh = 0;
   roadEventsState.activeEvent = null;
   roadEventBanner.style.display = 'none';
@@ -3902,18 +3836,28 @@ function initMap(startCoords) {
   map = new maplibregl.Map({
     container: 'map',
     antialias: false,
-    // OpenFreeMap (vetorial, sem token, sem cadastro). Atribuição (OpenFreeMap / OpenStreetMap)
-    // vem do próprio estilo e é exibida pelo controle de atribuição padrão do MapLibre.
-    style: 'https://tiles.openfreemap.org/styles/liberty',
+    style: {
+      version: 8,
+      sources: {
+        'google-hybrid-source': {
+          type: 'raster',
+          tiles: [
+            'https://mt0.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
+            'https://mt1.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
+            'https://mt2.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
+            'https://mt3.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}'
+          ],
+          tileSize: 256,
+          maxzoom: 22
+        }
+      },
+      layers: [{ id: 'google-hybrid-layer', type: 'raster', source: 'google-hybrid-source', minzoom: 0, maxzoom: 22 }]
+    },
     center: startCoords,
     zoom: currentZoomLevel,
     pitch: isCabinViewActive ? 45 : 25,
     bearing: initialBearing,
     renderWorldCopies: false
-  });
-
-  map.on('error', (event) => {
-    console.error('[Mapa MapLibre/OpenFreeMap] Falha ao carregar mapa ou tiles:', event.error || event);
   });
 
   const preset = COLOR_PRESETS[activePresetKey] || COLOR_PRESETS['vermelho'];
@@ -3951,9 +3895,8 @@ function initMap(startCoords) {
 }
 
 // ============================================================
-// CARROS AUXILIARES: 1 CARRO A CADA 8 KM (LINHAS DE 0 A 14 KM),
-// 1 A CADA 4 KM (LINHAS DE 15 A 39 KM) E 1 A CADA 10 KM (ACIMA DE 40 KM)
-// SAÍDA DO PONTO INICIAL, POR DISTÂNCIA PERCORRIDA, E ULTRAPASSAGENS
+// CARROS AUXILIARES: 3 KM (MUNICIPAL/METROPOLITANO) E 12 KM (RODOVIÁRIA)
+// SAÍDA DO PONTO INICIAL, AJUSTE EM ROTAS CURTAS E ULTRAPASSAGENS
 // ============================================================
 
 const SUPPORT_CAR_COLORS = [
@@ -3963,7 +3906,8 @@ const SUPPORT_CAR_COLORS = [
   { bodyColor: '#e2e8f0', stripeColor: '#334155' }
 ];
 
-const DEFAULT_AUXILIARY_INTERVAL_KM = 4.0;
+const MUNICIPAL_METROPOLITAN_INTERVAL_KM = 3.0;
+const HIGHWAY_INTERVAL_KM = 12.0;
 const OVERTAKE_LANE_SHIFT_METERS = 3.2;
 
 const sameDirTraffic = {
@@ -3971,8 +3915,8 @@ const sameDirTraffic = {
   usedPrefixes: new Set(),
   totalRouteKm: 0,
   isRoadLine: false,
-  spawnIntervalKm: DEFAULT_AUXILIARY_INTERVAL_KM,
-  nextSpawnKm: DEFAULT_AUXILIARY_INTERVAL_KM,
+  spawnIntervalKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
+  nextSpawnKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
   shortRouteDispatchDelayMs: 24000,
   elapsedActiveMs: 0,
   nextTimeDispatchMs: 24000,
@@ -4000,14 +3944,6 @@ function computeRouteTotalKm(pathCoords) {
   return totalMeters / 1000;
 }
 
-// Intervalo entre carros auxiliares, pelo comprimento da linha:
-// 0 a 14 km: 1 carro a cada 8 km; 15 a 39 km: 1 a cada 4 km; acima de 40 km: 1 a cada 10 km.
-function getAuxiliaryIntervalKm(totalKm) {
-  if (totalKm <= 14) return 8;
-  if (totalKm <= 39) return 4;
-  return 10;
-}
-
 function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
   if (isRoadLine) {
     return 12 * 60 * 1000; // Rodoviárias: 12 min
@@ -4023,7 +3959,7 @@ function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
 
 function configureTrafficThresholdsForRoute(pathCoords, isRoad = false, mainPrefix = '38185') {
   const totalKm = computeRouteTotalKm(pathCoords);
-  const intervalKm = getAuxiliaryIntervalKm(totalKm);
+  const intervalKm = isRoad ? HIGHWAY_INTERVAL_KM : MUNICIPAL_METROPOLITAN_INTERVAL_KM;
   const delayMs = getAuxiliaryIntervalMs(totalKm, Boolean(isRoad));
 
   sameDirTraffic.totalRouteKm = totalKm;
@@ -4051,8 +3987,8 @@ function clearSameDirTraffic() {
   sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(playerBusPrefix, '38185')]);
   sameDirTraffic.elapsedActiveMs = 0;
   sameDirTraffic.spawnedCount = 0;
-  sameDirTraffic.spawnIntervalKm = DEFAULT_AUXILIARY_INTERVAL_KM;
-  sameDirTraffic.nextSpawnKm = DEFAULT_AUXILIARY_INTERVAL_KM;
+  sameDirTraffic.spawnIntervalKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
+  sameDirTraffic.nextSpawnKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
   sameDirTraffic.heldSpawnPending = false;
   sameDirTraffic.postGoalWaveSpawned = false;
   sameDirTraffic.lastToastMessage = '';
@@ -4172,10 +4108,11 @@ function maybeSpawnSameDirTraffic(deltaTime) {
     sameDirTraffic.elapsedActiveMs += deltaTime * 1000 * speedMultiplier;
   }
 
-  // Liberação por distância: 1 carro auxiliar a cada intervalo (1, 4 ou 10 km, pelo tamanho da linha).
-  if (distanceCoveredKm >= sameDirTraffic.nextSpawnKm) {
+  const totalSecs = Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000);
+  const kmLabel = totalSecs < 120 ? `${totalSecs}s` : `${Math.round(totalSecs / 60)} min`;
+  if (sameDirTraffic.elapsedActiveMs >= sameDirTraffic.nextTimeDispatchMs) {
     sameDirTraffic.heldSpawnPending = true;
-    sameDirTraffic.nextSpawnKm += sameDirTraffic.spawnIntervalKm;
+    sameDirTraffic.nextTimeDispatchMs += sameDirTraffic.shortRouteDispatchDelayMs;
   }
 
   if (sameDirTraffic.heldSpawnPending) {
@@ -4189,7 +4126,11 @@ function maybeSpawnSameDirTraffic(deltaTime) {
       sameDirTraffic.vehicles.push(newVeh);
       sameDirTraffic.heldSpawnPending = false;
 
-      const msg = `🚌 Carro ${newVeh.prefix} saiu do ponto inicial (a cada ${sameDirTraffic.spawnIntervalKm} km)`;
+      const isShortRouteActive = totalKm > 0 && totalKm < sameDirTraffic.spawnIntervalKm;
+      const detalhe = isShortRouteActive
+        ? ` • linha curta (${Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000)}s)`
+        : ` (${kmLabel})`;
+      const msg = `🚌 Carro ${newVeh.prefix} saiu do ponto inicial${detalhe}`;
       if (sameDirTraffic.lastToastMessage !== msg) {
         sameDirTraffic.lastToastMessage = msg;
         showAlert(msg);
@@ -4335,10 +4276,10 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
   if (activeList.length === 0) {
     const faltaKm = Math.max(0, sameDirTraffic.nextSpawnKm - distanceCoveredKm);
-    // Linha mais curta que o intervalo: nenhum carro auxiliar chega a sair nela.
+    const faltaSeg = Math.max(0, Math.round((sameDirTraffic.nextTimeDispatchMs - sameDirTraffic.elapsedActiveMs) / 1000));
     const isShortRoute = sameDirTraffic.totalRouteKm > 0 && sameDirTraffic.totalRouteKm < sameDirTraffic.spawnIntervalKm;
-    badgeEl.textContent = isShortRoute ? 'Sem auxiliar' : `Em ${faltaKm.toFixed(1)}km`;
-    infoEl.textContent = isShortRoute ? 'Linha curta demais para o intervalo' : `Próximo em ${faltaKm.toFixed(1)} km`;
+    badgeEl.textContent = isShortRoute ? `Em ${faltaSeg}s` : `Em ${faltaKm.toFixed(1)}km`;
+    infoEl.textContent = isShortRoute ? `Saída em ${faltaSeg}s (rota curta)` : `Próximo em ${faltaKm.toFixed(1)} km`;
     return;
   }
 
@@ -4524,12 +4465,6 @@ function handleAccelerate() {
   }
   mapBanner.style.display = 'none';
   isAutopilotMoving = true;
-  if (currentGameMode === 'line') {
-    // Cruise control do modo linha: 1 toque no acelerador e o ônibus anda sozinho na velocidade estabelecida.
-    // Se estava parado, recomeça nos 100 km/h; se já estava andando, mantém a velocidade estabelecida.
-    if (currentSpeedKmh < 5) lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
-    lineCruiseEngaged = true;
-  }
   updateTripStatus();
 }
 
@@ -4573,25 +4508,17 @@ function gameLoop(now) {
     if (isTripActive && isAutopilotMoving && !isLineFinished) {
       if (keysPressed.Down) {
         desiredSpeed = 0;
-        // Frear cancela o cruise control do modo linha.
-        lineCruiseEngaged = false;
-        lineTargetSpeedKmh = LINE_CRUISE_TARGET_KMH;
         currentSpeedKmh = Math.max(currentSpeedKmh - 65 * deltaTime, 0);
         if (currentSpeedKmh <= 2) {
           isAutopilotMoving = false;
         }
       } else if (playerYieldTimer > 0) {
-        desiredSpeed = Math.max(38, LINE_CRUISE_TARGET_KMH - 28);
+        desiredSpeed = Math.max(38, CRUISE_TARGET_KMH - 28);
       } else if (holdBoostActive) {
-        const boostedTarget = Math.min(boostSpeedKmh, Math.max(LINE_CRUISE_TARGET_KMH, currentSpeedKmh + 28 * deltaTime));
-        // Segurando o acelerador, a velocidade estabelecida sobe até 200 km/h e fica gravada no cruise.
-        lineTargetSpeedKmh = Math.max(lineTargetSpeedKmh, boostedTarget);
-        desiredSpeed = lineTargetSpeedKmh;
-      } else if (lineCruiseEngaged) {
-        // Soltou o acelerador: continua sozinho na velocidade estabelecida (100–200 km/h).
-        desiredSpeed = lineTargetSpeedKmh;
+        const boostedTarget = Math.min(boostSpeedKmh, Math.max(CRUISE_TARGET_KMH, currentSpeedKmh + 28 * deltaTime));
+        desiredSpeed = boostedTarget;
       } else {
-        desiredSpeed = LINE_CRUISE_TARGET_KMH;
+        desiredSpeed = CRUISE_TARGET_KMH;
       }
 
       if (typeof eventSpeedCap === 'number' && desiredSpeed > 0) {
@@ -4693,19 +4620,7 @@ function gameLoop(now) {
 
     smoothHeading = lerpHeading(smoothHeading, targetHeading, 15.0 * deltaTime);
 
-    // Encostar no meio-fio: ao chegar no ponto o ônibus cola na guia e, ao sair, volta para a pista.
-    const progressNow = getRouteProgressMeters(currentSegIndex, segProgressMeters);
-    let curbTarget = 0;
-    if (stopDwell) {
-      curbTarget = CURB_PULL_IN_METERS;
-    } else {
-      const upcomingCurb = getNextStop(progressNow);
-      if (upcomingCurb && upcomingCurb.routeMeters - progressNow <= CURB_PULL_APPROACH_METERS) curbTarget = CURB_PULL_IN_METERS;
-    }
-    const curbRate = curbTarget > curbPullMeters ? 2.2 : 1.6;
-    curbPullMeters += Math.max(-curbRate * deltaTime, Math.min(curbRate * deltaTime, curbTarget - curbPullMeters));
-
-    const totalRightOffset = BASE_RIGHT_LANE_OFFSET_METERS + lineLateralCorrectionMeters + curbPullMeters;
+    const totalRightOffset = BASE_RIGHT_LANE_OFFSET_METERS + lineLateralCorrectionMeters;
     const lanePos = applyRightLaneOffset(busLng, busLat, smoothHeading, totalRightOffset);
     renderLng = lanePos[0];
     renderLat = lanePos[1];
