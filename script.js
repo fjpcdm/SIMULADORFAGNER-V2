@@ -3902,9 +3902,23 @@ function initMap(startCoords) {
   map = new maplibregl.Map({
     container: 'map',
     antialias: false,
-    // OpenFreeMap (vetorial, sem token, sem cadastro). Atribuição (OpenFreeMap / OpenStreetMap)
-    // vem do próprio estilo e é exibida pelo controle de atribuição padrão do MapLibre.
-    style: 'https://tiles.openfreemap.org/styles/liberty',
+    style: {
+      version: 8,
+      sources: {
+        'mapbox-satellite-source': {
+          type: 'raster',
+          tiles: [
+            'https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}@2x.jpg90?access_token=pk.eyJ1IjoiZmpwMjAxNiIsImEiOiJjbXZxdmNhbHEwMXdrMzVweHh1YXZkdXQyIn0.zH9bkUj2oKaA0DjpRQxjNw'
+          ],
+          // O endpoint @2x entrega imagem 512px, mas o MapLibre
+          // deve manter tileSize 256 para interpretar a resolução HiDPI corretamente.
+          tileSize: 256,
+          maxzoom: 22,
+          attribution: '© Mapbox © Maxar © OpenStreetMap contributors'
+        }
+      },
+      layers: [{ id: 'mapbox-satellite-layer', type: 'raster', source: 'mapbox-satellite-source', minzoom: 0, maxzoom: 22 }]
+    },
     center: startCoords,
     zoom: currentZoomLevel,
     pitch: isCabinViewActive ? 45 : 25,
@@ -3913,7 +3927,7 @@ function initMap(startCoords) {
   });
 
   map.on('error', (event) => {
-    console.error('[Mapa MapLibre/OpenFreeMap] Falha ao carregar mapa ou tiles:', event.error || event);
+    console.error('[Mapa MapLibre/Mapbox] Falha ao carregar mapa ou tiles:', event.error || event);
   });
 
   const preset = COLOR_PRESETS[activePresetKey] || COLOR_PRESETS['vermelho'];
