@@ -217,6 +217,42 @@ const cssStyles = `
     display: none !important;
   }
 
+  .btn-horn {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1.5px solid rgba(251, 191, 36, 0.85);
+    background: rgba(15, 23, 42, 0.82);
+    color: #ffffff;
+    font-size: 15px;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    z-index: 3;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .btn-horn:active {
+    transform: translate(-50%, -50%) scale(0.92);
+  }
+
+  .free-pedals-col .btn-horn {
+    position: static;
+    transform: none;
+    align-self: center;
+  }
+
+  .free-pedals-col .btn-horn:active {
+    transform: scale(0.92);
+  }
+
   .setup-modal-overlay {
     position: fixed;
     top: 0;
@@ -2266,11 +2302,6 @@ hudContainer.innerHTML = `
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
-  <div class="hud-extra-row">
-    <button class="btn-hud-sub active-on" id="btnToggleEventsHud">🚦 Engarraf.: ON</button>
-    <button class="btn-hud-sub" id="btnTestEventHud">🚦 Simular Trânsito</button>
-  </div>
-
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
 `;
 
@@ -2334,6 +2365,7 @@ bottomCockpitBar.innerHTML = `
     <button class="dpad-arm-btn dpad-down" id="btnDpadDown" title="Frear / Ré">
       <svg viewBox="0 0 24 24"><path d="M12 19.5c-.6 0-1.2-.3-1.5-.9L3.7 7.4c-.7-1.1.1-2.6 1.5-2.6h13.6c1.4 0 2.2 1.5 1.5 2.6l-6.8 11.2c-.3.6-.9.9-1.5.9z"/></svg>
     </button>
+    <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
   </div>
 
   <div class="free-mode-controls" id="freeModeControls">
@@ -2343,6 +2375,7 @@ bottomCockpitBar.innerHTML = `
       <button class="free-steer-zone free-steer-right" id="btnWheelRight" title="Virar Direita"></button>
     </div>
     <div class="free-pedals-col">
+      <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
       <button class="free-pedal-btn free-pedal-accel" id="btnFreeAccel">▲ ACE</button>
       <button class="free-pedal-btn free-pedal-brake" id="btnFreeBrake">▼ FRE</button>
     </div>
@@ -2388,22 +2421,6 @@ function applyDayNightTheme(nightEnabled, silent = false) {
     showAlert(isNightMode ? '🌙 Modo Noite ativo • Apenas farol aceso' : '☀️ Modo Dia ativo');
   }
 }
-
-document.getElementById('btnToggleEventsHud').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  setEventsEnabled(!eventsEnabled, false);
-});
-
-document.getElementById('btnTestEventHud').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  if (!eventsEnabled) {
-    setEventsEnabled(true, true);
-  }
-  const ev = triggerCongestionEvent(performance.now(), true);
-  if (ev) {
-    showAlert(`🚦 Engarrafamento simulado • Máx ${ev.limiteKmh} km/h`);
-  }
-});
 
 const routeCheckpointState = {
   totalKm: 0,
@@ -2501,7 +2518,7 @@ const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
 let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
 let busVisualYawOffset = 0;
-const MAX_LINE_LATERAL_ADJUST_METERS = 5.5;
+const MAX_LINE_LATERAL_ADJUST_METERS = 0.6;
 
 let isLineFinished = false;
 let isTripActive = false;
@@ -2530,7 +2547,7 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
 });
 
 const ZOOM_FAR_LEVEL = 18.85;
-const ZOOM_NEAR_LEVEL = 19.65;
+const ZOOM_NEAR_LEVEL = 19.25;
 let currentZoomLevel = ZOOM_FAR_LEVEL;
 
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
@@ -3247,11 +3264,11 @@ function getTremLiverySvg() {
 
 // Escala real: a largura e o comprimento do ônibus acompanham o zoom e a latitude,
 // para o veículo ocupar uma faixa de rolamento como na via real.
-function updateRealBusScale(lat) {
+function updateRealBusScale(lat, sizeMultiplier = 1) {
   const imgs = document.querySelectorAll('img.bus-marker-img[data-real="1"]');
   if (!imgs.length) return;
   const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, currentZoomLevel);
-  const widthPx = Math.max(BUS_MIN_PX, BUS_WIDTH_M / metersPerPixel);
+  const widthPx = Math.max(BUS_MIN_PX, BUS_WIDTH_M / metersPerPixel) * sizeMultiplier;
   const heightPx = widthPx * (BUS_LENGTH_M / BUS_WIDTH_M);
   imgs.forEach((img) => {
     img.style.setProperty('width', widthPx.toFixed(2) + 'px', 'important');
@@ -3389,23 +3406,13 @@ function honk() {
   initAudio().then(() => playHornSound());
 }
 
-const hornButtonEl = document.createElement('button');
-hornButtonEl.id = 'btnHorn';
-hornButtonEl.type = 'button';
-hornButtonEl.setAttribute('aria-label', 'Buzina');
-hornButtonEl.textContent = '📯';
-hornButtonEl.style.cssText = [
-  'position:fixed', 'right:14px', 'bottom:120px', 'width:60px', 'height:60px',
-  'border-radius:50%', 'border:2px solid #fbbf24', 'background:rgba(15,23,42,0.9)',
-  'color:#fff', 'font-size:26px', 'z-index:999991', 'touch-action:manipulation',
-  'box-shadow:0 4px 12px rgba(0,0,0,0.6)', 'user-select:none'
-].join(';');
-hornButtonEl.addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  e.preventDefault();
-  honk();
+document.querySelectorAll('.btn-horn').forEach((btn) => {
+  btn.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    e.preventDefault();
+    honk();
+  });
 });
-document.body.appendChild(hornButtonEl);
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) honk();
@@ -4721,7 +4728,7 @@ function gameLoop(now) {
 
       const speedFactor = Math.min(1, Math.max(0.45, currentSpeedKmh / 26));
       const maxLateralSpeed = 5.4 * speedFactor;
-      const lineLateralLimit = MAX_LINE_LATERAL_ADJUST_METERS + 2.5;
+      const lineLateralLimit = MAX_LINE_LATERAL_ADJUST_METERS;
       let targetLateralVel = 0;
 
       if (keysPressed.Left) {
@@ -4876,7 +4883,7 @@ function gameLoop(now) {
     busMarker.setRotation(busWorldHeading);
   }
 
-  updateRealBusScale(renderLat);
+  updateRealBusScale(renderLat, currentZoomLevel === ZOOM_NEAR_LEVEL ? 1.8 : 1);
 
   // Visão "Perto" = visão do motorista: câmera mais inclinada e centro deslocado à frente do ônibus.
   const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
