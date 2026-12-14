@@ -1961,25 +1961,7 @@ setupModal.innerHTML = `
       <label>Prefixo do Seu Ônibus (ex: 38185):</label>
       <input type="text" id="inputBusPrefixLine" inputmode="numeric" maxlength="6" value="38185" placeholder="Ex: 38185" />
     </div>
-    <div class="form-group">
-      <label>Cor do Veículo:</label>
-      <select id="selectColorLine">${colorOptionsHtml}</select>
-    </div>
-    <div class="form-group">
-      <label>Período Visual:</label>
-      <select id="selectTimeModeLine">
-        <option value="day">☀️ Dia (Claro)</option>
-        <option value="night">🌙 Noite (Apenas Farol)</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Clima Leve:</label>
-      <select id="selectWeatherLine">${weatherOptionsHtml}</select>
-    </div>
-    <div class="form-group">
-      <label>Engarrafamento em Trechos Movimentados:</label>
-      <select id="selectEventsLine">${eventsOptionsHtml}</select>
-    </div>
+    <p style="font-size:0.85rem;color:#94a3b8;margin:4px 0 14px;line-height:1.4;">O engarrafamento acontece 2x durante a rota. O período é sempre dia e o clima é sempre limpo.</p>
     <button class="btn-start-sim" id="btnStartLineMode">Iniciar Viagem</button>
     <button class="btn-back-menu" id="btnBackLine">Voltar</button>
   </div>
@@ -1989,17 +1971,6 @@ setupModal.innerHTML = `
     <div class="form-group">
       <label>Cor do Veículo:</label>
       <select id="selectColorFree">${colorOptionsHtml}</select>
-    </div>
-    <div class="form-group">
-      <label>Período Visual:</label>
-      <select id="selectTimeModeFree">
-        <option value="day">☀️ Dia (Claro)</option>
-        <option value="night">🌙 Noite (Apenas Farol)</option>
-      </select>
-    </div>
-    <div class="form-group">
-      <label>Clima Leve:</label>
-      <select id="selectWeatherFree">${weatherOptionsHtml}</select>
     </div>
     <div class="form-group">
       <label>Engarrafamento em Trechos Movimentados:</label>
@@ -2194,9 +2165,6 @@ function applySavedPreferencesToUI() {
     if (timeLineSelect) timeLineSelect.value = prefs.timeMode;
     if (timeFreeSelect) timeFreeSelect.value = prefs.timeMode;
   }
-  if (prefs.weatherMode && WEATHER_MODES.includes(prefs.weatherMode)) {
-    currentWeatherMode = prefs.weatherMode;
-  }
   if (typeof prefs.eventsEnabled === 'boolean') {
     eventsEnabled = prefs.eventsEnabled;
   }
@@ -2231,40 +2199,12 @@ document.getElementById('inputBusPrefixLine').addEventListener('input', (e) => {
   saveUserPreferences({ busPrefix: clean });
 });
 
-document.getElementById('selectColorLine').addEventListener('change', (e) => {
-  saveUserPreferences({ colorLine: e.target.value });
-  if (currentGameMode === 'line') {
-    activePresetKey = e.target.value;
-    updateBusMarkerIcon(currentVehicleType, activePresetKey);
-  }
-});
-
 document.getElementById('selectColorFree').addEventListener('change', (e) => {
   saveUserPreferences({ colorFree: e.target.value });
   if (currentGameMode === 'free') {
     activePresetKey = e.target.value;
     updateBusMarkerIcon(currentVehicleType, activePresetKey);
   }
-});
-
-document.getElementById('selectTimeModeLine').addEventListener('change', (e) => {
-  saveUserPreferences({ timeMode: e.target.value });
-});
-
-document.getElementById('selectTimeModeFree').addEventListener('change', (e) => {
-  saveUserPreferences({ timeMode: e.target.value });
-});
-
-document.getElementById('selectWeatherLine').addEventListener('change', (e) => {
-  applyWeatherMode(e.target.value, true);
-});
-
-document.getElementById('selectWeatherFree').addEventListener('change', (e) => {
-  applyWeatherMode(e.target.value, true);
-});
-
-document.getElementById('selectEventsLine').addEventListener('change', (e) => {
-  setEventsEnabled(e.target.value === 'on', true);
 });
 
 document.getElementById('selectEventsFree').addEventListener('change', (e) => {
@@ -2292,9 +2232,6 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
-  <button class="btn-time-cycle" id="btnToggleTimeMode">☀️ Dia</button>
-  <button class="btn-weather-cycle" id="btnToggleWeatherMode">🌤️ Limpo</button>
-  <button class="btn-camera-view" id="btnToggleCameraView">👁️ Cabine</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
 document.body.appendChild(mobileTopBar);
@@ -2452,18 +2389,6 @@ function applyDayNightTheme(nightEnabled, silent = false) {
   }
 }
 
-document.getElementById('btnToggleTimeMode').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  applyDayNightTheme(!isNightMode, false);
-});
-
-document.getElementById('btnToggleWeatherMode').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  const idx = WEATHER_MODES.indexOf(currentWeatherMode);
-  const nextMode = WEATHER_MODES[(idx + 1) % WEATHER_MODES.length];
-  applyWeatherMode(nextMode, false);
-});
-
 document.getElementById('btnToggleEventsHud').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   setEventsEnabled(!eventsEnabled, false);
@@ -2538,11 +2463,6 @@ function setCabinView(enabled) {
   }
 }
 
-document.getElementById('btnToggleCameraView').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  setCabinView(!isCabinViewActive);
-});
-
 let activePath = [];
 let busLng = 0;
 let busLat = 0;
@@ -2553,6 +2473,7 @@ let holdBoostActive = false;
 let freeCruiseEngaged = false;
 
 const CRUISE_TARGET_KMH = 80;
+let lineCruiseKmh = 120; // cruzeiro do trajeto: urbano/metropolitano 120, rodoviário 150
 const FREE_MAX_SPEED_KMH = 200;
 let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
@@ -3290,6 +3211,206 @@ document.getElementById('btnToggleHud').addEventListener('pointerdown', (e) => {
   hudContainer.classList.toggle('mobile-visible');
 });
 
+
+// ============================================================
+// LIVREA TREM (LINHAS URBANAS / CONVENCIONAIS) E ESCALA REAL NA VIA
+// ============================================================
+const BUS_WIDTH_M = 2.55;      // largura real do ônibus urbano
+const BUS_LENGTH_M = 12.0;     // comprimento real do ônibus urbano
+const BUS_MIN_PX = 12;         // largura mínima na tela (para continuar visível em zoom baixo)
+
+function getTremLiverySvg() {
+  const svgContent = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 160" width="34" height="160">
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
+            fill="rgba(15,23,42,0.45)" transform="translate(1.2,1.4)" />
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
+            fill="#0b2f6b" stroke="#06183d" stroke-width="0.8" />
+      <rect x="6" y="14" width="22" height="132" rx="2" fill="#f8fafc" />
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,14 L 2,14 Z" fill="#0b2f6b" />
+      <rect x="5" y="10" width="24" height="3.5" rx="1" fill="#1e293b" />
+      <text x="17" y="7" font-size="3.6" font-weight="800" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif">TREM</text>
+      <polygon points="2,40 6,36 6,39.5 2,43.5" fill="#f97316" />
+      <polygon points="32,40 28,36 28,39.5 32,43.5" fill="#f97316" />
+      <polygon points="2,126 6,132 6,135 2,129" fill="#f97316" />
+      <polygon points="32,126 28,132 28,135 32,129" fill="#f97316" />
+      <rect x="28.5" y="22" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="28.5" y="70" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="28.5" y="110" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="2" y="146" width="30" height="1.6" fill="#f97316" />
+      <rect x="4" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
+      <rect x="25" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
+    </svg>
+  `;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
+}
+
+// Escala real: a largura e o comprimento do ônibus acompanham o zoom e a latitude,
+// para o veículo ocupar uma faixa de rolamento como na via real.
+function updateRealBusScale(lat) {
+  const imgs = document.querySelectorAll('img.bus-marker-img[data-real="1"]');
+  if (!imgs.length) return;
+  const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, currentZoomLevel);
+  const widthPx = Math.max(BUS_MIN_PX, BUS_WIDTH_M / metersPerPixel);
+  const heightPx = widthPx * (BUS_LENGTH_M / BUS_WIDTH_M);
+  imgs.forEach((img) => {
+    img.style.setProperty('width', widthPx.toFixed(2) + 'px', 'important');
+    img.style.setProperty('height', heightPx.toFixed(2) + 'px', 'important');
+  });
+}
+
+// ============================================================
+// ÁUDIO: MOTOR E BUZINA
+// Sintetizados por padrão. Para usar sons reais, coloque o caminho de um MP3
+// (ex.: 'assets/motor_onibus.mp3') nas constantes abaixo.
+// ============================================================
+const ENGINE_AUDIO_URL = '';
+const HORN_AUDIO_URL = '';
+
+let audioCtx = null;
+let audioMasterGain = null;
+let engineSynth = null;
+let engineBufferGain = null;
+let engineBufferSource = null;
+let hornBuffer = null;
+
+function loadOptionalAudioBuffer(url) {
+  if (!url || !audioCtx) return Promise.resolve(null);
+  return fetch(url)
+    .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+    .then((buf) => audioCtx.decodeAudioData(buf))
+    .catch(() => null);
+}
+
+function startSynthEngine() {
+  const osc1 = audioCtx.createOscillator();
+  osc1.type = 'sawtooth';
+  const osc2 = audioCtx.createOscillator();
+  osc2.type = 'square';
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 260;
+  lp.Q.value = 2;
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0;
+  osc1.connect(lp);
+  osc2.connect(lp);
+  lp.connect(gain);
+  gain.connect(audioMasterGain);
+  osc1.start();
+  osc2.start();
+  engineSynth = { osc1, osc2, lp, gain };
+}
+
+function startRealEngineLoop(buffer) {
+  engineBufferSource = audioCtx.createBufferSource();
+  engineBufferSource.buffer = buffer;
+  engineBufferSource.loop = true;
+  engineBufferGain = audioCtx.createGain();
+  engineBufferGain.gain.value = 0;
+  engineBufferSource.connect(engineBufferGain);
+  engineBufferGain.connect(audioMasterGain);
+  engineBufferSource.start();
+  if (engineSynth) engineSynth.gain.gain.value = 0;
+}
+
+async function initAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    audioCtx = new AC();
+    audioMasterGain = audioCtx.createGain();
+    audioMasterGain.gain.value = 0.9;
+    audioMasterGain.connect(audioCtx.destination);
+    startSynthEngine();
+    loadOptionalAudioBuffer(ENGINE_AUDIO_URL).then((buf) => { if (buf) startRealEngineLoop(buf); });
+    loadOptionalAudioBuffer(HORN_AUDIO_URL).then((buf) => { hornBuffer = buf; });
+  }
+  if (audioCtx.state === 'suspended') {
+    try { await audioCtx.resume(); } catch (e) { /* ignora: navegador bloqueou */ }
+  }
+}
+
+function updateEngineSound(speedKmh, throttle, active) {
+  if (!audioCtx || !engineSynth) return;
+  const now = audioCtx.currentTime;
+  const s = Math.min(1, Math.abs(speedKmh) / 200);
+  const level = active ? 0.05 + s * 0.16 + (throttle ? 0.06 : 0) : 0;
+  const useReal = Boolean(engineBufferGain);
+
+  engineSynth.gain.gain.setTargetAtTime(useReal ? 0 : level, now, 0.08);
+  const f = 42 + s * 150 + (throttle ? 20 : 0);
+  engineSynth.osc1.frequency.setTargetAtTime(f, now, 0.05);
+  engineSynth.osc2.frequency.setTargetAtTime(f * 0.5, now, 0.05);
+  engineSynth.lp.frequency.setTargetAtTime(220 + s * 900, now, 0.05);
+
+  if (useReal) {
+    engineBufferGain.gain.setTargetAtTime(level * 1.6, now, 0.08);
+    if (engineBufferSource) {
+      engineBufferSource.playbackRate.setTargetAtTime(0.75 + s * 0.9, now, 0.1);
+    }
+  }
+}
+
+function playHornSound() {
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  const now = audioCtx.currentTime;
+  if (hornBuffer) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = hornBuffer;
+    const g = audioCtx.createGain();
+    g.gain.value = 0.9;
+    src.connect(g);
+    g.connect(audioMasterGain);
+    src.start();
+    return;
+  }
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(0.5, now + 0.03);
+  g.gain.setValueAtTime(0.5, now + 0.7);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+  const lp = audioCtx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 2200;
+  g.connect(lp);
+  lp.connect(audioMasterGain);
+  [392, 494].forEach((freq) => {
+    const o = audioCtx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.value = freq;
+    o.connect(g);
+    o.start(now);
+    o.stop(now + 1.0);
+  });
+}
+
+function honk() {
+  initAudio().then(() => playHornSound());
+}
+
+const hornButtonEl = document.createElement('button');
+hornButtonEl.id = 'btnHorn';
+hornButtonEl.type = 'button';
+hornButtonEl.setAttribute('aria-label', 'Buzina');
+hornButtonEl.textContent = '📯';
+hornButtonEl.style.cssText = [
+  'position:fixed', 'right:14px', 'bottom:120px', 'width:60px', 'height:60px',
+  'border-radius:50%', 'border:2px solid #fbbf24', 'background:rgba(15,23,42,0.9)',
+  'color:#fff', 'font-size:26px', 'z-index:999991', 'touch-action:manipulation',
+  'box-shadow:0 4px 12px rgba(0,0,0,0.6)', 'user-select:none'
+].join(';');
+hornButtonEl.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  e.preventDefault();
+  honk();
+});
+document.body.appendChild(hornButtonEl);
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyH' && !e.repeat) honk();
+});
+
 function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroText, prefixCode = '', opacity = '1') {
   const wrap = document.createElement('div');
   wrap.className = 'bus-marker-wrap';
@@ -3301,6 +3422,7 @@ function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroTex
   const img = document.createElement('img');
   img.className = 'bus-marker-img';
   img.src = getBusSvg(bodyColor, stripeColor, categoryKey, letreiroText);
+  img.dataset.real = getModelMeta(categoryKey).id === 'urbano' ? '1' : '';
 
   wrap.appendChild(beam);
   wrap.appendChild(img);
@@ -3324,6 +3446,7 @@ function updateBusMarkerIcon(modelOverride = null, colorKeyOverride = null) {
   const imgEl = el.querySelector('.bus-marker-img');
   if (imgEl) {
     imgEl.src = getBusSvg(preset.bodyColor, preset.stripeColor, chosenModel, activeLetreiroText);
+    imgEl.dataset.real = getModelMeta(chosenModel).id === 'urbano' ? '1' : '';
   }
   const tagEl = el.querySelector('.bus-prefix-tag');
   if (currentGameMode === 'line') {
@@ -3414,14 +3537,16 @@ btnTripToggle.addEventListener('click', () => {
 });
 
 document.getElementById('btnStartLineMode').addEventListener('click', () => {
+  initAudio();
   currentGameMode = 'line';
   syncModeBodyClass();
   const selectedKey = document.getElementById('selectLine').value;
   const selectedMun = document.getElementById('selectMunicipioLine')?.value || '';
-  activePresetKey = document.getElementById('selectColorLine').value || 'vermelho';
-  const chosenTimeMode = document.getElementById('selectTimeModeLine')?.value || 'day';
-  const chosenWeather = document.getElementById('selectWeatherLine')?.value || 'limpo';
-  const chosenEventsOn = (document.getElementById('selectEventsLine')?.value || 'on') === 'on';
+  const savedLineColor = loadUserPreferences().colorLine;
+  activePresetKey = COLOR_PRESETS[savedLineColor] ? savedLineColor : 'vermelho';
+  const chosenTimeMode = 'day';
+  const chosenWeather = 'limpo';
+  const chosenEventsOn = true;
   playerBusPrefix = sanitizeBusPrefix(document.getElementById('inputBusPrefixLine')?.value, '38185');
   saveUserPreferences({
     lastLineKey: selectedKey,
@@ -3447,9 +3572,10 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   currentVehicleType = chosenCategory;
   activeLetreiroText = (lineData.nome || modelMeta.name).slice(0, 22);
 
-  cruiseSpeedKmh = CRUISE_TARGET_KMH;
   const isRodoviarioModel = modelMeta.category === 'rodoviario' || (lineData.tipo || '').toLowerCase() === 'rodoviario';
-  boostSpeedKmh = isRodoviarioModel ? 160 : 120;
+  lineCruiseKmh = isRodoviarioModel ? 150 : 120;
+  cruiseSpeedKmh = lineCruiseKmh;
+  boostSpeedKmh = 200;
 
   activePath = extractCoordinates(lineData.trajeto);
   resetRoadEventsForSession(activePath);
@@ -3503,6 +3629,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 });
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
+  initAudio();
   currentGameMode = 'free';
   syncModeBodyClass();
   const chosenFreeCategory = 'urbano';
@@ -3511,8 +3638,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   currentVehicleType = chosenFreeCategory;
   activeLetreiroText = modelMeta.name.slice(0, 22);
   activePresetKey = document.getElementById('selectColorFree').value || 'vermelho';
-  const chosenTimeMode = document.getElementById('selectTimeModeFree')?.value || 'day';
-  const chosenWeather = document.getElementById('selectWeatherFree')?.value || 'limpo';
+  const chosenTimeMode = 'day';
+  const chosenWeather = 'limpo';
   const chosenEventsOn = (document.getElementById('selectEventsFree')?.value || 'on') === 'on';
   const locationQuery = document.getElementById('inputFreeLocation').value.trim();
   saveUserPreferences({
@@ -3662,6 +3789,7 @@ function exitGame() {
     cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
   }
+  updateEngineSound(0, false, false);
   if (busMarker) {
     busMarker.remove();
     busMarker = null;
@@ -3712,6 +3840,7 @@ function exitGame() {
 document.getElementById('btnExitGame').addEventListener('click', exitGame);
 
 function mostrarRelatorioFinal() {
+  updateEngineSound(0, false, false);
   stopTripTimer();
   isTripActive = false;
   isAutopilotMoving = false;
@@ -3755,6 +3884,7 @@ function mostrarRelatorioFinal() {
 
 function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText = 'EXECUTIVO') {
   const meta = getModelMeta(categoryKey);
+  if (meta.id === 'urbano') return getTremLiverySvg();
   const isCustomTone = bodyColor && bodyColor.toLowerCase() !== '#ffffff';
   const roofFill = isCustomTone ? bodyColor : '#f4f6f8';
   const roofAccent = stripeColor || '#1e293b';
@@ -4513,12 +4643,12 @@ function gameLoop(now) {
           isAutopilotMoving = false;
         }
       } else if (playerYieldTimer > 0) {
-        desiredSpeed = Math.max(38, CRUISE_TARGET_KMH - 28);
+        desiredSpeed = Math.max(38, lineCruiseKmh - 28);
       } else if (holdBoostActive) {
-        const boostedTarget = Math.min(boostSpeedKmh, Math.max(CRUISE_TARGET_KMH, currentSpeedKmh + 28 * deltaTime));
+        const boostedTarget = Math.min(boostSpeedKmh, Math.max(lineCruiseKmh, currentSpeedKmh + 28 * deltaTime));
         desiredSpeed = boostedTarget;
       } else {
-        desiredSpeed = CRUISE_TARGET_KMH;
+        desiredSpeed = lineCruiseKmh;
       }
 
       if (typeof eventSpeedCap === 'number' && desiredSpeed > 0) {
@@ -4738,22 +4868,38 @@ function gameLoop(now) {
 
   updateSameDirTraffic(deltaTime, now, upcomingTurn);
 
+  updateEngineSound(currentSpeedKmh, holdBoostActive, (isTripActive || currentGameMode === 'free') && !isLineFinished);
+
   const currentCoords = [renderLng, renderLat];
   if (busMarker) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
   }
 
+  updateRealBusScale(renderLat);
+
+  // Visão "Perto" = visão do motorista: câmera mais inclinada e centro deslocado à frente do ônibus.
+  const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
+  const cameraCenter = isDriverView
+    ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, 14)
+    : currentCoords;
   map.jumpTo({
-    center: currentCoords,
+    center: cameraCenter,
     bearing: currentCameraBearing,
-    pitch: isCabinViewActive ? 45 : 25,
-    zoom: isCabinViewActive ? Math.max(currentZoomLevel, 19.35) : currentZoomLevel
+    pitch: isDriverView ? 62 : 25,
+    zoom: currentZoomLevel
   });
 
   if (!isLineFinished) {
     animationFrameId = requestAnimationFrame(gameLoop);
   }
+}
+
+function offsetLngLatAhead(lng, lat, bearingDeg, meters) {
+  const rad = (bearingDeg * Math.PI) / 180;
+  const dLat = (meters * Math.cos(rad)) / 111320;
+  const dLng = (meters * Math.sin(rad)) / (111320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
+  return [lng + dLng, lat + dLat];
 }
 
 document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
