@@ -243,23 +243,6 @@ const cssStyles = `
     transform: translate(-50%, -50%) scale(0.92);
   }
 
-  @media (orientation: portrait) and (hover: none) {
-    html.game-running {
-      background: #000;
-      overflow: hidden;
-    }
-
-    html.game-running body {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      width: 100vh !important;
-      height: 100vw !important;
-      transform-origin: 0 0 !important;
-      transform: translateX(100vw) rotate(90deg) !important;
-      overflow: hidden !important;
-    }
-  }
 
   .bus-letreiro-sign {
     background: #0b1220;
@@ -889,6 +872,19 @@ const cssStyles = `
     text-overflow: ellipsis;
   }
 
+  @media (max-width: 640px) {
+    .radar-row-line {
+      white-space: normal;
+      flex-wrap: wrap;
+    }
+
+    .radar-val-proximo,
+    .radar-val-atual {
+      word-break: break-all;
+      text-align: right;
+    }
+  }
+
   @media (max-width: 1024px) {
     .side-minimap-box {
       right: 10px !important;
@@ -961,7 +957,7 @@ const cssStyles = `
     .side-minimap-box {
       right: 8px !important;
       bottom: calc(228px + env(safe-area-inset-bottom, 0px)) !important;
-      width: 122px;
+      width: 156px;
       padding: 6px;
     }
 
@@ -3882,7 +3878,7 @@ function tryLockLandscapeMobile() {
   const lockFn = () => {
     try {
       if (screen.orientation && typeof screen.orientation.lock === 'function') {
-        screen.orientation.lock('landscape').catch(() => {});
+        screen.orientation.lock('portrait').catch(() => {});
       }
     } catch (e) {}
   };
