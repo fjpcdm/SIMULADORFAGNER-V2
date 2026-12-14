@@ -5070,7 +5070,7 @@ function gameLoop(now) {
 
   // Visão "Perto" = visão do motorista: câmera mais inclinada e centro deslocado à frente do ônibus.
   const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
-  const busSizeMultiplier = isDriverView ? 3.0 : 1;
+  const busSizeMultiplier = isDriverView ? 1.15 : 1;
   const busHeightPx = updateRealBusScale(renderLat, busSizeMultiplier);
   if (letreiroMarker) {
     letreiroMarker.setOffset([0, -(busHeightPx / 2 + 14)]);
