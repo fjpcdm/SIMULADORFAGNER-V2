@@ -243,6 +243,22 @@ const cssStyles = `
     transform: translate(-50%, -50%) scale(0.92);
   }
 
+  html.force-landscape {
+    background: #000;
+    overflow: hidden;
+  }
+
+  html.force-landscape body {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vh !important;
+    height: 100vw !important;
+    transform-origin: 0 0 !important;
+    transform: translateX(100vw) rotate(90deg) !important;
+    overflow: hidden !important;
+  }
+
   .bus-letreiro-sign {
     background: #0b1220;
     color: #fbbf24;
@@ -2313,7 +2329,6 @@ hudContainer.innerHTML = `
   <div class="zoom-controls">
     <button id="btnZoomNear" class="btn-zoom">🔍 Perto</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
-    <button id="btnFrontView" class="btn-zoom">📷 Frente</button>
   </div>
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
@@ -2410,7 +2425,7 @@ let activeLetreiroText = 'EXECUTIVO';
 let playerBusPrefix = '38185';
 
 let isCabinViewActive = false;
-let isFrontViewActive = false;
+const isFrontViewActive = false;
 let letreiroMarker = null;
 let isNightMode = false;
 let wheelAngleDeg = 0;
@@ -3464,8 +3479,8 @@ function playHornSound() {
   }
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(0.5, now + 0.03);
-  g.gain.setValueAtTime(0.5, now + 0.7);
+  g.gain.exponentialRampToValueAtTime(0.2, now + 0.03);
+  g.gain.setValueAtTime(0.2, now + 0.7);
   g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
@@ -3793,6 +3808,19 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   showAlert(chosenTimeMode === 'night' ? '🌙 Modo Livre • Cruzeiro 80 km/h' : '🗺️ Modo Livre • Cruzeiro 80 km/h');
 });
 
+function updateForceLandscape() {
+  const inGame = setupModal && setupModal.style.display === 'none';
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const isTouch = window.matchMedia('(pointer: coarse)').matches;
+  document.documentElement.classList.toggle('force-landscape', Boolean(inGame && isPortrait && isTouch));
+  if (map) {
+    try { map.resize(); } catch (e) {}
+  }
+}
+
+window.addEventListener('resize', updateForceLandscape);
+window.addEventListener('orientationchange', updateForceLandscape);
+
 function tryLockLandscapeMobile() {
   const isTouchOrSmall = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
   if (!isTouchOrSmall) return;
@@ -3824,6 +3852,7 @@ function tryUnlockOrientation() {
 function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) {
   tryLockLandscapeMobile();
   setupModal.style.display = 'none';
+  updateForceLandscape();
 
   mobileTopBar.style.display = 'flex';
   bottomCockpitBar.style.display = 'flex';
@@ -3926,6 +3955,7 @@ function exitGame() {
   document.getElementById('cardFreeMode').style.display = 'none';
   document.getElementById('cardMainMenu').style.display = 'block';
   setupModal.style.display = 'flex';
+  updateForceLandscape();
 }
 
 document.getElementById('btnExitGame').addEventListener('click', exitGame);
@@ -4101,8 +4131,6 @@ function initMap(startCoords) {
     .setLngLat(startCoords)
     .setRotation(initialBearing)
     .addTo(map);
-
-  ensureLetreiroMarker();
 
   map.on('load', () => {
     map.resize();
@@ -4403,8 +4431,12 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   const infoEl = document.getElementById('minimapNextInfo');
   if (!canvas || !badgeEl || !infoEl) return;
 
+  const routeTotalMeters = getRouteProgressMeters(activePath.length - 1, 0);
+  const playerPct = routeTotalMeters > 0
+    ? Math.max(0, Math.min(100, Math.round((getRouteProgressMeters(currentSegIndex, segProgressMeters) / routeTotalMeters) * 100)))
+    : 0;
   if (currentBusEl) {
-    currentBusEl.textContent = playerBusPrefix || '---';
+    currentBusEl.textContent = `${playerBusPrefix || '---'} · ${playerPct}%`;
   }
 
   const ctx = canvas.getContext('2d');
@@ -4537,7 +4569,10 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
     const distStr = nextVehicleItem.distMeters >= 1000
       ? `${(nextVehicleItem.distMeters / 1000).toFixed(2)} km`
       : `${Math.round(nextVehicleItem.distMeters)} m`;
-    badgeEl.textContent = nextVehicleItem.prefix;
+    const nextPct = routeTotalMeters > 0
+      ? Math.max(0, Math.min(100, Math.round((nextVehicleItem.routeMeters / routeTotalMeters) * 100)))
+      : 0;
+    badgeEl.textContent = `${nextVehicleItem.prefix} · ${nextPct}%`;
     infoEl.textContent = `${nextVehicleItem.statusLabel || 'Próximo'} • ${distStr}`;
   } else if (trailingCandidates && trailingCandidates.length > 0) {
     const nearest = trailingCandidates[0];
@@ -4583,6 +4618,7 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       nextVehicleSummary = {
         id: v.id,
         prefix: v.prefix,
+        routeMeters: vRouteMeters,
         distMeters: directDistMeters,
         speedKmh: v.speedKmh,
         statusLabel: statusLabel
@@ -4978,7 +5014,7 @@ function gameLoop(now) {
 
   // Visão "Perto" = visão do motorista: câmera mais inclinada e centro deslocado à frente do ônibus.
   const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
-  const busSizeMultiplier = (isDriverView || isFrontViewActive) ? 5.4 : 1;
+  const busSizeMultiplier = isDriverView ? 3.0 : 1;
   const busHeightPx = updateRealBusScale(renderLat, busSizeMultiplier);
   if (letreiroMarker) {
     letreiroMarker.setOffset([0, -(busHeightPx / 2 + 14)]);
@@ -5007,12 +5043,6 @@ function offsetLngLatAhead(lng, lat, bearingDeg, meters) {
   const dLng = (meters * Math.sin(rad)) / (111320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
   return [lng + dLng, lat + dLat];
 }
-
-document.getElementById('btnFrontView').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  isFrontViewActive = !isFrontViewActive;
-  document.getElementById('btnFrontView').classList.toggle('active', isFrontViewActive);
-});
 
 document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
