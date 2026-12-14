@@ -3321,7 +3321,7 @@ function ensureLetreiroMarker() {
 // Sintetizados por padrão. Para usar sons reais, coloque o caminho de um MP3
 // (ex.: 'assets/motor_onibus.mp3') nas constantes abaixo.
 // ============================================================
-const ENGINE_AUDIO_URL = '';
+const ENGINE_AUDIO_URL = 'assets/motor_onibus.mp3';
 const HORN_AUDIO_URL = '';
 
 let audioCtx = null;
@@ -3329,6 +3329,7 @@ let audioMasterGain = null;
 let engineSynth = null;
 let engineBufferGain = null;
 let engineBufferSource = null;
+let engineBufferData = null;
 let hornBuffer = null;
 
 function loadOptionalAudioBuffer(url) {
@@ -3380,7 +3381,12 @@ async function initAudio() {
     audioMasterGain.gain.value = 0.9;
     audioMasterGain.connect(audioCtx.destination);
     startSynthEngine();
-    loadOptionalAudioBuffer(ENGINE_AUDIO_URL).then((buf) => { if (buf) startRealEngineLoop(buf); });
+    loadOptionalAudioBuffer(ENGINE_AUDIO_URL).then((buf) => {
+      if (buf) {
+        engineBufferData = buf;
+        startRealEngineLoop(buf);
+      }
+    });
     loadOptionalAudioBuffer(HORN_AUDIO_URL).then((buf) => { hornBuffer = buf; });
   }
   if (audioCtx.state === 'suspended') {
@@ -3388,7 +3394,41 @@ async function initAudio() {
   }
 }
 
+function updateVehicleEngineAudio(v, speedKmh) {
+  if (!audioCtx || !engineBufferData || !audioMasterGain) return;
+  if (!v.engineAudio) {
+    const src = audioCtx.createBufferSource();
+    src.buffer = engineBufferData;
+    src.loop = true;
+    const g = audioCtx.createGain();
+    g.gain.value = 0;
+    src.connect(g);
+    g.connect(audioMasterGain);
+    src.start();
+    v.engineAudio = { src, gain: g };
+  }
+  const now = audioCtx.currentTime;
+  const dist = getMetersBetween([v.lng, v.lat], [busLng, busLat]);
+  const near = Math.max(0, 1 - dist / 260);
+  const sNorm = Math.min(1, Math.abs(speedKmh) / 200);
+  const target = near * (0.10 + sNorm * 0.14);
+  v.engineAudio.gain.gain.setTargetAtTime(target, now, 0.2);
+  v.engineAudio.src.playbackRate.setTargetAtTime(0.75 + sNorm * 0.9, now, 0.2);
+}
+
+function stopVehicleEngineAudio(v) {
+  if (!v || !v.engineAudio) return;
+  try { v.engineAudio.src.stop(); } catch (e) {}
+  v.engineAudio = null;
+}
+
+function stopAllTrafficEngineAudio() {
+  if (!sameDirTraffic || !Array.isArray(sameDirTraffic.vehicles)) return;
+  sameDirTraffic.vehicles.forEach(stopVehicleEngineAudio);
+}
+
 function updateEngineSound(speedKmh, throttle, active) {
+  if (!active) stopAllTrafficEngineAudio();
   if (!audioCtx || !engineSynth) return;
   const now = audioCtx.currentTime;
   const s = Math.min(1, Math.abs(speedKmh) / 200);
@@ -4166,6 +4206,7 @@ function clearSameDirTraffic() {
       try { v.marker.remove(); } catch (e) {}
     }
   }
+  stopAllTrafficEngineAudio();
   sameDirTraffic.vehicles = [];
   sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(playerBusPrefix, '38185')]);
   sameDirTraffic.elapsedActiveMs = 0;
@@ -4597,6 +4638,7 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
     if (v.finished) {
       try { v.marker.remove(); } catch (e) {}
       v.marker = null;
+      stopVehicleEngineAudio(v);
       continue;
     }
 
@@ -4614,6 +4656,7 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
     const lanePos = applyRightLaneOffset(v.lng, v.lat, v.smoothHeading, effectiveOffset);
     v.marker.setLngLat(lanePos);
     v.marker.setRotation(v.smoothHeading);
+    updateVehicleEngineAudio(v, v.speedKmh);
   }
 
   sameDirTraffic.vehicles = sameDirTraffic.vehicles.filter(v => !v.finished && v.marker);
