@@ -243,6 +243,21 @@ const cssStyles = `
     transform: translate(-50%, -50%) scale(0.92);
   }
 
+  .bus-letreiro-sign {
+    background: #0b1220;
+    color: #fbbf24;
+    font-family: monospace;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    padding: 3px 8px;
+    border: 1.5px solid #f59e0b;
+    border-radius: 4px;
+    white-space: nowrap;
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.7);
+    pointer-events: none;
+  }
+
   .free-pedals-col .btn-horn {
     position: static;
     transform: none;
@@ -2298,6 +2313,7 @@ hudContainer.innerHTML = `
   <div class="zoom-controls">
     <button id="btnZoomNear" class="btn-zoom">🔍 Perto</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
+    <button id="btnFrontView" class="btn-zoom">📷 Frente</button>
   </div>
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
@@ -2394,6 +2410,8 @@ let activeLetreiroText = 'EXECUTIVO';
 let playerBusPrefix = '38185';
 
 let isCabinViewActive = false;
+let isFrontViewActive = false;
+let letreiroMarker = null;
 let isNightMode = false;
 let wheelAngleDeg = 0;
 
@@ -3266,7 +3284,7 @@ function getTremLiverySvg() {
 // para o veículo ocupar uma faixa de rolamento como na via real.
 function updateRealBusScale(lat, sizeMultiplier = 1) {
   const imgs = document.querySelectorAll('img.bus-marker-img[data-real="1"]');
-  if (!imgs.length) return;
+  if (!imgs.length) return 0;
   const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, currentZoomLevel);
   const widthPx = Math.max(BUS_MIN_PX, BUS_WIDTH_M / metersPerPixel) * sizeMultiplier;
   const heightPx = widthPx * (BUS_LENGTH_M / BUS_WIDTH_M);
@@ -3274,6 +3292,28 @@ function updateRealBusScale(lat, sizeMultiplier = 1) {
     img.style.setProperty('width', widthPx.toFixed(2) + 'px', 'important');
     img.style.setProperty('height', heightPx.toFixed(2) + 'px', 'important');
   });
+  return heightPx;
+}
+
+// Letreiro em pé, acima do ônibus: visível somente na câmera de frente
+function ensureLetreiroMarker() {
+  if (letreiroMarker) {
+    letreiroMarker.remove();
+    letreiroMarker = null;
+  }
+  if (!map) return;
+  const el = document.createElement('div');
+  el.className = 'bus-letreiro-sign';
+  el.textContent = activeLetreiroText || 'ÔNIBUS';
+  el.style.display = 'none';
+  letreiroMarker = new maplibregl.Marker({
+    element: el,
+    anchor: 'bottom',
+    pitchAlignment: 'viewport',
+    rotationAlignment: 'viewport'
+  })
+    .setLngLat([busLng || 0, busLat || 0])
+    .addTo(map);
 }
 
 // ============================================================
@@ -3797,6 +3837,10 @@ function exitGame() {
     animationFrameId = null;
   }
   updateEngineSound(0, false, false);
+  if (letreiroMarker) {
+    letreiroMarker.remove();
+    letreiroMarker = null;
+  }
   if (busMarker) {
     busMarker.remove();
     busMarker = null;
@@ -4017,6 +4061,8 @@ function initMap(startCoords) {
     .setLngLat(startCoords)
     .setRotation(initialBearing)
     .addTo(map);
+
+  ensureLetreiroMarker();
 
   map.on('load', () => {
     map.resize();
@@ -4745,7 +4791,7 @@ function gameLoop(now) {
 
       if (!keysPressed.Left && !keysPressed.Right) {
         lineLateralVelocity *= Math.pow(0.004, deltaTime);
-        lineLateralCorrectionMeters += (0 - lineLateralCorrectionMeters) * Math.min(1, 2.1 * deltaTime);
+        lineLateralCorrectionMeters += (0 - lineLateralCorrectionMeters) * Math.min(1, 3.2 * deltaTime);
       }
 
       const targetYawOffset = (lineLateralVelocity / Math.max(0.5, maxLateralSpeed)) * 18;
@@ -4882,18 +4928,28 @@ function gameLoop(now) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
   }
-
-  updateRealBusScale(renderLat, currentZoomLevel === ZOOM_NEAR_LEVEL ? 1.8 : 1);
+  if (letreiroMarker) {
+    letreiroMarker.setLngLat(currentCoords);
+    letreiroMarker.getElement().style.display = isFrontViewActive ? 'block' : 'none';
+  }
 
   // Visão "Perto" = visão do motorista: câmera mais inclinada e centro deslocado à frente do ônibus.
   const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
-  const cameraCenter = isDriverView
+  const busSizeMultiplier = (isDriverView || isFrontViewActive) ? 5.4 : 1;
+  const busHeightPx = updateRealBusScale(renderLat, busSizeMultiplier);
+  if (letreiroMarker) {
+    letreiroMarker.setOffset([0, -(busHeightPx / 2 + 14)]);
+  }
+
+  // Visão de frente: câmera à frente do ônibus, olhando para ele (centro no próprio ônibus, rotação invertida).
+  const cameraCenter = (isDriverView && !isFrontViewActive)
     ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, 14)
     : currentCoords;
+  const cameraBearing = isFrontViewActive ? (currentCameraBearing + 180) % 360 : currentCameraBearing;
   map.jumpTo({
     center: cameraCenter,
-    bearing: currentCameraBearing,
-    pitch: isDriverView ? 62 : 25,
+    bearing: cameraBearing,
+    pitch: isFrontViewActive ? 60 : (isDriverView ? 62 : 25),
     zoom: currentZoomLevel
   });
 
@@ -4908,6 +4964,12 @@ function offsetLngLatAhead(lng, lat, bearingDeg, meters) {
   const dLng = (meters * Math.sin(rad)) / (111320 * Math.max(0.1, Math.cos((lat * Math.PI) / 180)));
   return [lng + dLng, lat + dLat];
 }
+
+document.getElementById('btnFrontView').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  isFrontViewActive = !isFrontViewActive;
+  document.getElementById('btnFrontView').classList.toggle('active', isFrontViewActive);
+});
 
 document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
