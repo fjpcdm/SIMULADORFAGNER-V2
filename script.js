@@ -2795,11 +2795,121 @@ let activeStopMarkers = [];
 let nextStopIdx = 0;
 let stopDwell = null;
 
+const URBAN_PASSENGER_CAPACITY = 71;
+const RODOVIARIO_PASSENGER_CAPACITY = 42;
+let passengerState = { capacity: URBAN_PASSENGER_CAPACITY, occupancy: 0, active: false, rodoviario: false };
+let passengerHudEl = null;
+let returnCountdownEl = null;
+
+function ensureRouteHudElements() {
+  if (!passengerHudEl) {
+    passengerHudEl = document.createElement('div');
+    passengerHudEl.id = 'passengerHud';
+    passengerHudEl.style.cssText = 'position:fixed;left:10px;top:70px;background:rgba(15,23,42,0.85);color:#e2e8f0;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:700;z-index:999980;display:none;pointer-events:none;';
+    document.body.appendChild(passengerHudEl);
+  }
+  if (!returnCountdownEl) {
+    returnCountdownEl = document.createElement('div');
+    returnCountdownEl.id = 'returnCountdown';
+    returnCountdownEl.style.cssText = 'position:fixed;left:50%;top:70px;transform:translateX(-50%);background:#b45309;color:#fff;padding:6px 12px;border-radius:10px;font-size:14px;font-weight:800;z-index:999980;display:none;pointer-events:none;white-space:nowrap;';
+    document.body.appendChild(returnCountdownEl);
+  }
+}
+
+function updatePassengerHud() {
+  ensureRouteHudElements();
+  const show = passengerState.active && currentGameMode === 'line';
+  passengerHudEl.style.display = show ? 'block' : 'none';
+  if (show) passengerHudEl.textContent = `👥 Lotação: ${passengerState.occupancy}/${passengerState.capacity}`;
+}
+
+function hidePassengerHud() {
+  if (passengerHudEl) passengerHudEl.style.display = 'none';
+}
+
+function showReturnCountdown(seconds) {
+  ensureRouteHudElements();
+  returnCountdownEl.style.display = 'block';
+  returnCountdownEl.textContent = `🚌 Saída do retorno em ${Math.ceil(seconds)}s`;
+}
+
+function hideReturnCountdown() {
+  if (returnCountdownEl) returnCountdownEl.style.display = 'none';
+}
+
+function initPassengers(isRodoviario) {
+  const cap = isRodoviario ? RODOVIARIO_PASSENGER_CAPACITY : URBAN_PASSENGER_CAPACITY;
+  passengerState = {
+    capacity: cap,
+    occupancy: isRodoviario ? 0 : Math.round(cap * 0.5),
+    active: currentGameMode === 'line' && activeStops.length > 0,
+    rodoviario: isRodoviario
+  };
+  updatePassengerHud();
+}
+
+function randomBetween(min, max) {
+  return min + Math.floor(Math.random() * (max - min + 1));
+}
+
+// Regras de lotação aplicadas ao ônibus do jogador a cada parada
+function applyStopPassengers(stop) {
+  const ps = passengerState;
+  if (!ps.active) return;
+  const n = activeStops.length;
+  const i = stop.stopIndex;
+  const cap = ps.capacity;
+  let occ = ps.occupancy;
+  const clampOcc = (v) => Math.max(0, Math.min(cap, Math.round(v)));
+
+  if (ps.rodoviario) {
+    if (i >= n - 2) {
+      occ -= Math.ceil(occ / (n - i));
+    } else {
+      occ += randomBetween(3, 9) - randomBetween(0, 5);
+    }
+    ps.occupancy = clampOcc(occ);
+    updatePassengerHud();
+    return;
+  }
+
+  const returnIdx = activeStops.findIndex(st => st.isReturn);
+  const fillFrom = (startIdx) => {
+    const remaining = 6 - (i - startIdx);
+    const alight = occ > 0 ? randomBetween(0, 2) : 0;
+    const afterAlight = occ - alight;
+    return afterAlight + Math.ceil((cap - afterAlight) / remaining);
+  };
+
+  if (returnIdx >= 0 && i === returnIdx) {
+    occ = Math.round(cap * 0.5);
+  } else if (returnIdx >= 0 && i < returnIdx && i >= returnIdx - 5) {
+    occ -= Math.ceil(occ / (returnIdx - i));
+  } else {
+    const segStart = returnIdx >= 0 && i > returnIdx ? returnIdx + 1 : 0;
+    const j = i - segStart;
+    if (j >= 0 && j < 6) {
+      occ = fillFrom(segStart);
+    } else if (i >= n - 5) {
+      occ -= Math.ceil(occ / (n - i));
+    } else {
+      occ += randomBetween(0, 4) - randomBetween(0, 3);
+      occ = Math.max(Math.round(cap * 0.3), Math.min(Math.round(cap * 0.9), occ));
+    }
+  }
+
+  ps.occupancy = clampOcc(occ);
+  updatePassengerHud();
+}
+
 function resetActiveStops() {
   activeStops = [];
   activeStopMarkers = [];
   nextStopIdx = 0;
   stopDwell = null;
+  passengerState.active = false;
+  hidePassengerHud();
+  hideReturnCountdown();
 }
 
 function getRawStopCoord(item) {
@@ -2905,6 +3015,7 @@ function buildActiveStops(rawPontos, path) {
         id: label,
         nome,
         dwellSeconds,
+        isReturn: isReturnPoint,
         coords: [Number(coord[0]), Number(coord[1])],
         offsetMeters: c.d
       });
@@ -2925,6 +3036,7 @@ function buildActiveStops(rawPontos, path) {
     mergedStops.push(s);
   }
 
+  mergedStops.forEach((st, idx) => { st.stopIndex = idx; });
   return mergedStops;
 }
 
@@ -2967,6 +3079,7 @@ function beginStopDwell(stop) {
   currentSpeedKmh = 0;
   lineLateralVelocity = 0;
   lineLateralCorrectionMeters = 0;
+  applyStopPassengers(stop);
   const dwellSec = Math.max(0.5, Number(stop.dwellSeconds) || STOP_FIXED_DWELL_SECONDS);
   stopDwell = { stop, remaining: dwellSec };
   console.info('[Parada] iniciada:', stop.nome, '| espera:', dwellSec + 's', '| km no trajeto:', (stop.routeMeters/1000).toFixed(2));
@@ -2974,11 +3087,15 @@ function beginStopDwell(stop) {
 }
 
 function tickStopDwell(deltaTime) {
-  if (!stopDwell || !isTripActive || isLineFinished) return;
+  if (!stopDwell || !isTripActive || isLineFinished) {
+    hideReturnCountdown();
+    return;
+  }
   currentSpeedKmh = 0;
   stopDwell.remaining -= deltaTime * Math.max(1, speedMultiplier);
   if (stopDwell.remaining <= 0) {
     stopDwell = null;
+    hideReturnCountdown();
     updateTripStatus();
     return;
   }
@@ -2986,6 +3103,11 @@ function tickStopDwell(deltaTime) {
   if (badge) {
     const text = `🚏 ${stopDwell.stop.nome} • ${Math.ceil(stopDwell.remaining)}s`;
     if (badge.textContent !== text) badge.textContent = text;
+  }
+  if (stopDwell.stop.isReturn) {
+    showReturnCountdown(stopDwell.remaining);
+  } else {
+    hideReturnCountdown();
   }
 }
 
@@ -3737,6 +3859,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   setupRouteCheckpoints(activePath);
   setupRouteStops(lineData, activePath);
   lineStartPending = currentGameMode === 'line' && activeStops.length > 0;
+  initPassengers(String(lineData.tipo || '').toLowerCase() === 'rodoviario');
   speedMultiplier = 1.0;
   updatePaceButtonUI();
 
@@ -4716,7 +4839,34 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       targetSpeedKmh = Math.min(maxTrafficSpeed, Math.max(v.baseSpeedKmh, activeRefSpeed + 16));
     }
 
-    if (v.speedKmh < targetSpeedKmh) {
+    let holdAtStop = false;
+    let nextStopDistM = Infinity;
+    if (activeStops.length > 0) {
+      if (v.stopIdx === undefined) v.stopIdx = 0;
+      if (v.stopDwellRemaining === undefined) v.stopDwellRemaining = 0;
+      if (v.stopDwellRemaining > 0) {
+        v.stopDwellRemaining = Math.max(0, v.stopDwellRemaining - deltaTime * Math.max(1, speedMultiplier));
+        holdAtStop = true;
+      } else {
+        while (v.stopIdx < activeStops.length && activeStops[v.stopIdx].routeMeters < vRouteMeters - 1.5) v.stopIdx++;
+        const nextS = activeStops[v.stopIdx];
+        if (nextS) {
+          nextStopDistM = nextS.routeMeters - vRouteMeters;
+          if (nextStopDistM <= 0.5) {
+            v.stopDwellRemaining = nextS.dwellSeconds;
+            v.stopIdx++;
+            holdAtStop = true;
+            nextStopDistM = Infinity;
+          } else {
+            targetSpeedKmh = Math.min(targetSpeedKmh, getStopApproachSpeedCapKmh(nextStopDistM));
+          }
+        }
+      }
+    }
+
+    if (holdAtStop) {
+      v.speedKmh = 0;
+    } else if (v.speedKmh < targetSpeedKmh) {
       v.speedKmh = Math.min(targetSpeedKmh, v.speedKmh + 42 * deltaTime);
     } else if (v.speedKmh > targetSpeedKmh) {
       v.speedKmh = Math.max(targetSpeedKmh, v.speedKmh - 36 * deltaTime);
@@ -4724,8 +4874,12 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
 
     v.lateralShift = (v.lateralShift || 0) + (desiredLateralShift - (v.lateralShift || 0)) * Math.min(1, 5.5 * deltaTime);
 
-    const speedMps = (v.speedKmh / 3.6) * speedMultiplier;
-    advanceAlongActivePath(v, speedMps * deltaTime);
+    if (!holdAtStop) {
+      const speedMps = (v.speedKmh / 3.6) * speedMultiplier;
+      let stepM = speedMps * deltaTime;
+      if (nextStopDistM < stepM) stepM = Math.max(0, nextStopDistM);
+      advanceAlongActivePath(v, stepM);
+    }
 
     if (v.finished) {
       try { v.marker.remove(); } catch (e) {}
