@@ -2805,7 +2805,7 @@ function ensureRouteHudElements() {
   if (!passengerHudEl) {
     passengerHudEl = document.createElement('div');
     passengerHudEl.id = 'passengerHud';
-    passengerHudEl.style.cssText = 'position:fixed;left:10px;top:70px;background:rgba(15,23,42,0.85);color:#e2e8f0;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:700;z-index:999980;display:none;pointer-events:none;';
+    passengerHudEl.style.cssText = 'position:fixed;right:8px;top:70px;background:rgba(15,23,42,0.85);color:#e2e8f0;padding:4px 9px;border-radius:8px;font-size:12px;font-weight:700;z-index:999980;display:none;pointer-events:none;';
     document.body.appendChild(passengerHudEl);
   }
   if (!returnCountdownEl) {
@@ -2820,7 +2820,21 @@ function updatePassengerHud() {
   ensureRouteHudElements();
   const show = passengerState.active && currentGameMode === 'line';
   passengerHudEl.style.display = show ? 'block' : 'none';
-  if (show) passengerHudEl.textContent = `👥 Lotação: ${passengerState.occupancy}/${passengerState.capacity}`;
+  if (show) {
+    const act = passengerState.lastBoard !== undefined
+      ? `  ↑${passengerState.lastBoard} ↓${passengerState.lastAlight}`
+      : '';
+    passengerHudEl.textContent = `👥 ${passengerState.occupancy}/${passengerState.capacity}${act}`;
+    positionPassengerHud();
+  }
+}
+
+function positionPassengerHud() {
+  if (!passengerHudEl || !sideMinimapBox || passengerHudEl.style.display === 'none') return;
+  const r = sideMinimapBox.getBoundingClientRect();
+  if (!r || r.height === 0) return;
+  passengerHudEl.style.right = '8px';
+  passengerHudEl.style.top = Math.max(0, r.top - passengerHudEl.offsetHeight - 6) + 'px';
 }
 
 function hidePassengerHud() {
@@ -2852,6 +2866,26 @@ function randomBetween(min, max) {
   return min + Math.floor(Math.random() * (max - min + 1));
 }
 
+// Embarque e desembarque aleatórios em cada ponto, chegando ao alvo da fase
+function stopActivity(occ, target, cap, maxExtra) {
+  let t = Math.max(0, Math.min(cap, Math.round(target)));
+  const need = t - occ;
+  let x = randomBetween(0, maxExtra);
+  x = Math.max(0, Math.min(x, occ - Math.max(0, -need)));
+  let board = Math.max(0, need) + x;
+  let alight = Math.max(0, -need) + x;
+  if (board + alight === 0) {
+    if (occ < cap) { board = 1; t = occ + 1; }
+    else { alight = 1; t = occ - 1; }
+  }
+  return { board, alight, occ: t };
+}
+
+function emptyTarget(occ, left) {
+  if (left <= 1) return 0;
+  return Math.max(0, occ - randomBetween(Math.ceil(occ / left * 0.6), Math.ceil(occ / left * 1.4)));
+}
+
 // Regras de lotação aplicadas ao ônibus do jogador a cada parada
 function applyStopPassengers(stop) {
   const ps = passengerState;
@@ -2859,46 +2893,42 @@ function applyStopPassengers(stop) {
   const n = activeStops.length;
   const i = stop.stopIndex;
   const cap = ps.capacity;
-  let occ = ps.occupancy;
-  const clampOcc = (v) => Math.max(0, Math.min(cap, Math.round(v)));
+  const occ = ps.occupancy;
+  let res;
 
   if (ps.rodoviario) {
     if (i >= n - 2) {
-      occ -= Math.ceil(occ / (n - i));
+      res = stopActivity(occ, emptyTarget(occ, n - i), cap, 2);
     } else {
-      occ += randomBetween(3, 9) - randomBetween(0, 5);
+      res = stopActivity(occ, occ + randomBetween(-3, 6), cap, 4);
     }
-    ps.occupancy = clampOcc(occ);
-    updatePassengerHud();
-    return;
-  }
-
-  const returnIdx = activeStops.findIndex(st => st.isReturn);
-  const fillFrom = (startIdx) => {
-    const remaining = 6 - (i - startIdx);
-    const alight = occ > 0 ? randomBetween(0, 2) : 0;
-    const afterAlight = occ - alight;
-    return afterAlight + Math.ceil((cap - afterAlight) / remaining);
-  };
-
-  if (returnIdx >= 0 && i === returnIdx) {
-    occ = Math.round(cap * 0.5);
-  } else if (returnIdx >= 0 && i < returnIdx && i >= returnIdx - 5) {
-    occ -= Math.ceil(occ / (returnIdx - i));
   } else {
-    const segStart = returnIdx >= 0 && i > returnIdx ? returnIdx + 1 : 0;
-    const j = i - segStart;
-    if (j >= 0 && j < 6) {
-      occ = fillFrom(segStart);
-    } else if (i >= n - 5) {
-      occ -= Math.ceil(occ / (n - i));
+    const returnIdx = activeStops.findIndex(st => st.isReturn);
+    if (returnIdx >= 0 && i === returnIdx) {
+      res = stopActivity(occ, Math.round(cap * 0.5), cap, 6);
+    } else if (returnIdx >= 0 && i < returnIdx && i >= returnIdx - 5) {
+      res = stopActivity(occ, emptyTarget(occ, returnIdx - i), cap, 3);
     } else {
-      occ += randomBetween(0, 4) - randomBetween(0, 3);
-      occ = Math.max(Math.round(cap * 0.3), Math.min(Math.round(cap * 0.9), occ));
+      const segStart = returnIdx >= 0 && i > returnIdx ? returnIdx + 1 : 0;
+      const j = i - segStart;
+      if (j >= 0 && j < 6) {
+        const remaining = cap - occ;
+        const target = j === 5
+          ? cap
+          : occ + randomBetween(Math.floor(remaining / (6 - j) * 0.5), Math.ceil(remaining / (6 - j) * 1.5));
+        res = stopActivity(occ, target, cap, 2);
+      } else if (i >= n - 5) {
+        res = stopActivity(occ, emptyTarget(occ, n - i), cap, 3);
+      } else {
+        const target = occ + randomBetween(-4, 4);
+        res = stopActivity(occ, Math.max(Math.round(cap * 0.3), Math.min(Math.round(cap * 0.9), target)), cap, 3);
+      }
     }
   }
 
-  ps.occupancy = clampOcc(occ);
+  ps.occupancy = res.occ;
+  ps.lastBoard = res.board;
+  ps.lastAlight = res.alight;
   updatePassengerHud();
 }
 
@@ -4908,6 +4938,7 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
   sameDirTraffic.vehicles = sameDirTraffic.vehicles.filter(v => !v.finished && v.marker);
   updateRearDirectionalIndicator(trailingCandidates);
   drawSideMinimap(nextVehicleSummary, trailingCandidates, upcomingTurn);
+  positionPassengerHud();
 }
 
 function updateTripStatus() {
