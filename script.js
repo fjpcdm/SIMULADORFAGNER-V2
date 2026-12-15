@@ -1,3 +1,4 @@
+console.info('[Simulador] script.js versão 14/12 - ônibus perto 1.15x, sem rotação, sem visão frente');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -2778,15 +2779,18 @@ const STOP_CENTERLINE_TOLERANCE_METERS = 3.0;
 const STOP_MAX_DWELL_SECONDS = 4;
 const STOP_MIN_DWELL_SECONDS = 1.5;
 const STOP_DECEL_MPS2 = 2.4;
-const STOP_ARRIVAL_TOLERANCE_METERS = 1.5;
+const STOP_ARRIVAL_TOLERANCE_METERS = 0.5;
+const STOP_FIXED_DWELL_SECONDS = 2;
+const STOP_FINAL_DWELL_SECONDS = 120;
 const STOP_MIN_CREEP_KMH = 4;
 const STOP_SECOND_PASS_MARGIN_METERS = 15;
-const STOP_MERGE_DISTANCE_METERS = 12;
+const STOP_MERGE_DISTANCE_METERS = 0;
 const STOP_IGNORE_NEAR_START_METERS = 6;
 const STOP_IGNORE_NEAR_END_METERS = 2;
 const STOP_RANDOM_SELECTION_RATIO = 0.5;
 
 let activeStops = [];
+let lineStartPending = false;
 let activeStopMarkers = [];
 let nextStopIdx = 0;
 let stopDwell = null;
@@ -2890,11 +2894,9 @@ function buildActiveStops(rawPontos, path) {
       chosen = [nearest];
     }
 
-    const dwellRaw = Number(p && p.tempoParada);
-    const baseDwell = Number.isFinite(dwellRaw) && dwellRaw > 0
-      ? Math.min(dwellRaw, STOP_MAX_DWELL_SECONDS)
-      : STOP_MIN_DWELL_SECONDS + Math.random() * (STOP_MAX_DWELL_SECONDS - STOP_MIN_DWELL_SECONDS);
-    const dwellSeconds = Number(Math.min(STOP_MAX_DWELL_SECONDS, Math.max(0.5, baseDwell)).toFixed(1));
+    const pointLabelText = `${p && p.nome ? String(p.nome) : ''} ${p && p.id !== undefined ? String(p.id) : ''}`;
+    const isReturnPoint = pointLabelText.toLowerCase().replace(/\s+/g, ' ').includes('ponto de retorno');
+    const dwellSeconds = isReturnPoint ? STOP_FINAL_DWELL_SECONDS : STOP_FIXED_DWELL_SECONDS;
     const nome = p && p.nome ? String(p.nome) : `Ponto ${label}`;
 
     for (const c of chosen) {
@@ -2913,7 +2915,8 @@ function buildActiveStops(rawPontos, path) {
 
   const mergedStops = [];
   for (const s of stops) {
-    if (s.routeMeters < STOP_IGNORE_NEAR_START_METERS || s.routeMeters > totalMeters - STOP_IGNORE_NEAR_END_METERS) continue;
+    if (s.routeMeters < STOP_IGNORE_NEAR_START_METERS) continue;
+    s.routeMeters = Math.min(s.routeMeters, totalMeters - 0.5);
     const last = mergedStops[mergedStops.length - 1];
     if (last && s.routeMeters - last.routeMeters < STOP_MERGE_DISTANCE_METERS) {
       last.dwellSeconds = Math.min(STOP_MAX_DWELL_SECONDS, Math.max(last.dwellSeconds, s.dwellSeconds));
@@ -2922,11 +2925,7 @@ function buildActiveStops(rawPontos, path) {
     mergedStops.push(s);
   }
 
-  if (mergedStops.length <= 1) return mergedStops;
-
-  const startOffset = Math.random() < 0.5 ? 0 : 1;
-  const alternatingStops = mergedStops.filter((_, idx) => idx % 2 === startOffset);
-  return alternatingStops.length > 0 ? alternatingStops : [mergedStops[0]];
+  return mergedStops;
 }
 
 function setupRouteStops(lineData, path) {
@@ -2968,8 +2967,9 @@ function beginStopDwell(stop) {
   currentSpeedKmh = 0;
   lineLateralVelocity = 0;
   lineLateralCorrectionMeters = 0;
-  const dwellSec = Math.min(STOP_MAX_DWELL_SECONDS, Math.max(0.5, Number(stop.dwellSeconds) || 3));
+  const dwellSec = Math.max(0.5, Number(stop.dwellSeconds) || STOP_FIXED_DWELL_SECONDS);
   stopDwell = { stop, remaining: dwellSec };
+  console.info('[Parada] iniciada:', stop.nome, '| espera:', dwellSec + 's', '| km no trajeto:', (stop.routeMeters/1000).toFixed(2));
   showAlert(`🚏 ${stop.nome} • parada (${dwellSec.toFixed(0)}s)`);
 }
 
@@ -3736,6 +3736,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   configureTrafficThresholdsForRoute(activePath, isRodoviarioModel, playerBusPrefix);
   setupRouteCheckpoints(activePath);
   setupRouteStops(lineData, activePath);
+  lineStartPending = currentGameMode === 'line' && activeStops.length > 0;
   speedMultiplier = 1.0;
   updatePaceButtonUI();
 
@@ -4823,7 +4824,11 @@ function gameLoop(now) {
     tickStopDwell(deltaTime);
 
     if (isTripActive && isAutopilotMoving && !isLineFinished) {
-      if (keysPressed.Down) {
+      if (lineStartPending && holdBoostActive) lineStartPending = false;
+      if (lineStartPending) {
+        desiredSpeed = 0;
+        currentSpeedKmh = 0;
+      } else if (keysPressed.Down) {
         desiredSpeed = 0;
         currentSpeedKmh = Math.max(currentSpeedKmh - 65 * deltaTime, 0);
         if (currentSpeedKmh <= 2) {
