@@ -1,3 +1,78 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Simulador de Ônibus 3D — Visão do Motorista (303M)</title>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#87b5d6;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+  #cena3d{position:absolute;inset:0}
+  #cena3d canvas{display:block}
+  .hud{position:absolute;z-index:10;background:rgba(3,7,18,.68);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 14px;backdrop-filter:blur(6px)}
+  #hudTopo{top:12px;left:12px}
+  #hudTopo b{font-size:16px}
+  #hudTopo div{font-size:13px;opacity:.92;margin-top:2px}
+  #velHud{font-size:26px;font-weight:800}
+  #hudPainel{top:12px;right:12px;display:flex;flex-direction:column;gap:8px;font-size:13px}
+  #hudPainel label{display:flex;align-items:center;gap:8px;justify-content:space-between}
+  #hudPainel input[type=text]{width:110px;border:0;border-radius:8px;padding:6px 8px;font-weight:700}
+  #hudPainel button{border:0;border-radius:10px;padding:9px 12px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer}
+  #hudPainel button:active{background:#0369a1}
+  #ajuda{left:50%;bottom:12px;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+  .pad{position:absolute;bottom:64px;z-index:10;display:flex;gap:10px}
+  #padDirecao{left:14px}
+  #padPedais{right:14px}
+  .pad-btn{width:66px;height:66px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(17,24,39,.72);color:#fff;font-size:26px;font-weight:800;touch-action:none}
+  .pad-btn:active{background:#0284c7}
+  #aviso{position:absolute;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:rgba(3,7,18,.85);padding:24px;text-align:center}
+  @media(max-width:700px){#ajuda{display:none}#hudPainel{top:auto;bottom:150px;right:12px;padding:8px}#hudPainel label{display:none}}
+</style>
+</head>
+<body>
+<div id="cena3d"></div>
+
+<div class="hud" id="hudTopo">
+  <b>🚌 303M — Terminal Ibirité / Estação Metrô Eldorado</b>
+  <div>Câmera: <span id="camHud">Motorista</span> &nbsp;•&nbsp; Ponto da rota: <span id="pontoHud">–</span></div>
+  <div id="velHud">0 km/h</div>
+</div>
+
+<div class="hud" id="hudPainel">
+  <label>Letreiro <input type="text" id="letreiroInput" value="303M"></label>
+  <label>Frota <input type="text" id="frotaInput" value=""></label>
+  <label>Cor do ônibus <input type="color" id="corBus" value="#f59e0b"></label>
+  <button id="btnCam" type="button">📷 Trocar câmera (C)</button>
+  <button id="btnReset" type="button">↩ Voltar ao início (R)</button>
+</div>
+
+<div class="pad" id="padDirecao">
+  <button class="pad-btn" data-key="ArrowLeft" type="button">◀</button>
+  <button class="pad-btn" data-key="ArrowRight" type="button">▶</button>
+</div>
+<div class="pad" id="padPedais">
+  <button class="pad-btn" data-key="ArrowDown" type="button">▼</button>
+  <button class="pad-btn" data-key="ArrowUp" type="button">▲</button>
+</div>
+
+<div class="hud" id="ajuda">W acelerar • S frear/ré • A/D virar • Q/E olhar para os lados • C câmera • R reiniciar</div>
+<div id="aviso"><div><h2>Não consegui abrir o 3D neste aparelho</h2><p id="avisoTexto"></p></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="dados_rotas.js?v=2"></script>
+<script>
+  const container = document.getElementById("cena3d");
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x87b5d6);
+  scene.fog = new THREE.Fog(0x87b5d6, 180, 900);
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 3000);
+  const TRAJETO_303M = (window.linesDatabase && window.linesDatabase["303M"] && window.linesDatabase["303M"].trajeto) || [];
+  function mostrarAvisoWebGL(msg) {
+    document.getElementById("avisoTexto").textContent = msg || "";
+    document.getElementById("aviso").style.display = "flex";
+  }
+  if (!TRAJETO_303M.length) mostrarAvisoWebGL("Não encontrei o trajeto da linha 303M em dados_rotas.js.");
+
 function iniciarCena3D() {
       let renderer;
       try {
@@ -139,12 +214,125 @@ function iniciarCena3D() {
       });
 
       scene.add(busGroup);
+      // ===== Cabine do motorista (visão interna) =====
+      const cabGroup = new THREE.Group();
+      const cabMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 });
+      const cabDark = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+
+      // Painel
+      const painel = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.55, 0.7), cabMat);
+      painel.position.set(0, 1.45, 4.75);
+      cabGroup.add(painel);
+      const painelTopo = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.08, 0.9), cabDark);
+      painelTopo.position.set(0, 1.76, 4.7);
+      cabGroup.add(painelTopo);
+
+      // Volante (gira com a direção)
+      const volanteGroup = new THREE.Group();
+      volanteGroup.position.set(-0.75, 1.72, 4.28);
+      volanteGroup.rotation.x = -0.42;
+      const aro = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 10, 32), cabDark);
+      volanteGroup.add(aro);
+      const raioH = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.055, 0.04), cabDark);
+      volanteGroup.add(raioH);
+      const raioV = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.04), cabDark);
+      raioV.position.y = -0.17;
+      volanteGroup.add(raioV);
+      const cubo = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.07, 16), cabMat);
+      cubo.rotation.x = Math.PI / 2;
+      volanteGroup.add(cubo);
+      cabGroup.add(volanteGroup);
+      const coluna = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.55, 10), cabDark);
+      coluna.position.set(-0.75, 1.55, 4.5);
+      coluna.rotation.x = 1.1;
+      cabGroup.add(coluna);
+
+      // Colunas do para-brisa, teto e espelho interno
+      [-1.24, 1.24].forEach((x) => {
+        const pilar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 1.7, 0.11), cabMat);
+        pilar.position.set(x, 2.45, 5.05);
+        pilar.rotation.x = 0.18;
+        cabGroup.add(pilar);
+      });
+      const tetoCabine = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.09, 1.5), cabMat);
+      tetoCabine.position.set(0, 3.28, 4.45);
+      cabGroup.add(tetoCabine);
+      const espelho = new THREE.Mesh(
+        new THREE.BoxGeometry(0.62, 0.2, 0.04),
+        new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.15, metalness: 0.7 })
+      );
+      espelho.position.set(0.15, 2.95, 4.95);
+      cabGroup.add(espelho);
+
+      // Alavanca de câmbio e catraca (detalhes da cabine)
+      const alavanca = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 8), cabDark);
+      alavanca.position.set(-0.18, 1.25, 4.15);
+      alavanca.rotation.x = -0.25;
+      cabGroup.add(alavanca);
+      const manopla = new THREE.Mesh(new THREE.SphereGeometry(0.055, 12, 10), cabDark);
+      manopla.position.set(-0.18, 1.53, 4.08);
+      cabGroup.add(manopla);
+
+      cabGroup.visible = false;
+      busGroup.add(cabGroup);
+
+      // Cenário provisório ao longo da rota (árvores, postes e blocos)
+      // para dar percepção de velocidade na cabine. A cidade real do
+      // OpenStreetMap entra na próxima etapa.
+      const troncoMat = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 });
+      const copaMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3a, roughness: 1 });
+      const posteMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.7 });
+      const blocoMats = [0xb8a88f, 0x9fb3c8, 0xc4b5a0, 0xa8b8a0].map(
+        (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 })
+      );
+      for (let i = 4; i < pontos3D.length - 4; i += 6) {
+        const a = pontos3D[i];
+        const b = pontos3D[i + 1];
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const len = Math.hypot(dx, dz) || 1;
+        const px = -dz / len, pz = dx / len; // perpendicular à rua
+        const lado = (i / 6) % 2 === 0 ? 1 : -1;
+        const dist = 11 + ((i * 7) % 13);
+        const x = a.x + px * dist * lado;
+        const z = a.z + pz * dist * lado;
+        if (i % 18 === 4) {
+          const h = 7 + ((i * 11) % 16);
+          const bloco = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), blocoMats[i % blocoMats.length]);
+          bloco.position.set(x, h / 2, z);
+          bloco.rotation.y = Math.atan2(dx, dz);
+          bloco.castShadow = true;
+          scene.add(bloco);
+        } else if (i % 12 === 4) {
+          const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6.5, 8), posteMat);
+          poste.position.set(a.x + px * 6.5 * lado, 3.25, a.z + pz * 6.5 * lado);
+          scene.add(poste);
+        } else {
+          const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.8, 8), troncoMat);
+          tronco.position.set(x, 0.9, z);
+          scene.add(tronco);
+          const copa = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 8), copaMat);
+          copa.position.set(x, 3.2, z);
+          copa.castShadow = true;
+          scene.add(copa);
+        }
+      }
+
 
       // Estado da simulação
       let speed = 0; // m/s
       let heading = 0; // radianos
-      let camMode = 0; // 0: 3ª pessoa, 1: frente, 2: panorâmica
-      const camNames = ["3ª Pessoa", "Frente", "Panorâmica"];
+      let camMode = 0; // 0: motorista, 1: 3ª pessoa, 2: frente, 3: panorâmica
+      const camNames = ["Motorista", "3ª Pessoa", "Frente", "Panorâmica"];
+      let steerAngle = 0; // direção suavizada, -1 a 1
+      let lookAngle = 0;  // olhar para os lados com Q/E
+      function aplicarModoCamera() {
+        const motorista = camMode === 0;
+        cabGroup.visible = motorista;
+        chassis.visible = windshield.visible = sign.visible = !motorista;
+        document.getElementById("camHud").textContent = camNames[camMode];
+        camera.fov = motorista ? 68 : 60;
+        camera.updateProjectionMatrix();
+      }
       const keys = {};
 
       function reposicionarNoInicio() {
@@ -160,6 +348,7 @@ function iniciarCena3D() {
         busGroup.rotation.y = heading;
       }
       reposicionarNoInicio();
+      aplicarModoCamera();
 
       // Controles HUD
       document.getElementById("corBus").addEventListener("input", (e) => {
@@ -170,7 +359,7 @@ function iniciarCena3D() {
       document.getElementById("btnReset").addEventListener("click", reposicionarNoInicio);
       document.getElementById("btnCam").addEventListener("click", () => {
         camMode = (camMode + 1) % camNames.length;
-        document.getElementById("camHud").textContent = camNames[camMode];
+        aplicarModoCamera();
       });
 
       window.addEventListener("keydown", (e) => {
@@ -178,7 +367,7 @@ function iniciarCena3D() {
         if (e.code === "KeyR") reposicionarNoInicio();
         if (e.code === "KeyC") {
           camMode = (camMode + 1) % camNames.length;
-          document.getElementById("camHud").textContent = camNames[camMode];
+          aplicarModoCamera();
         }
       });
       window.addEventListener("keyup", (e) => { keys[e.code] = false; });
@@ -215,11 +404,17 @@ function iniciarCena3D() {
         else if (brake) speed = Math.max(-8, speed - 14 * dt);
         else speed *= Math.pow(0.25, dt);
 
-        const steer = left - right;
+        const steerTarget = left - right;
+        steerAngle += (steerTarget - steerAngle) * Math.min(1, dt * 5);
         if (Math.abs(speed) > 0.15) {
           const dirSign = speed >= 0 ? 1 : -1;
-          heading += steer * 1.15 * dt * dirSign;
+          const turnRate = 1.05 / (1 + Math.abs(speed) * 0.045);
+          heading += steerAngle * turnRate * dt * dirSign;
         }
+        volanteGroup.rotation.z = -steerAngle * 2.1;
+
+        const lookTarget = ((keys["KeyQ"] ? 1 : 0) - (keys["KeyE"] ? 1 : 0)) * 0.65;
+        lookAngle += (lookTarget - lookAngle) * Math.min(1, dt * 6);
 
         busGroup.rotation.y = heading;
         busGroup.position.x += Math.sin(heading) * speed * dt;
@@ -228,11 +423,26 @@ function iniciarCena3D() {
         rodas.forEach((w) => { w.rotation.x += (speed * dt) / 0.65; });
 
         if (camMode === 0) {
+          // Visão do motorista: olhos no banco esquerdo, olhando pela rua.
+          // Q/E olham para os lados (espelhos e cruzamentos).
+          const lx = -0.75, ly = 2.32, lz = 3.45;
+          camera.position.set(
+            busGroup.position.x + lx * Math.cos(heading) + lz * Math.sin(heading),
+            busGroup.position.y + ly,
+            busGroup.position.z - lx * Math.sin(heading) + lz * Math.cos(heading)
+          );
+          const lookHeading = heading + lookAngle;
+          camera.lookAt(
+            camera.position.x + Math.sin(lookHeading) * 30,
+            busGroup.position.y + 1.75,
+            camera.position.z + Math.cos(lookHeading) * 30
+          );
+        } else if (camMode === 1) {
           const backX = busGroup.position.x - Math.sin(heading) * 14;
           const backZ = busGroup.position.z - Math.cos(heading) * 14;
           camera.position.lerp(new THREE.Vector3(backX, busGroup.position.y + 6.5, backZ), 0.12);
           camera.lookAt(busGroup.position.x, busGroup.position.y + 2.2, busGroup.position.z);
-        } else if (camMode === 1) {
+        } else if (camMode === 2) {
           camera.position.set(
             busGroup.position.x + Math.sin(heading) * 5.6,
             busGroup.position.y + 3.1,
@@ -265,3 +475,7 @@ function iniciarCena3D() {
     }
 
     iniciarCena3D();
+
+</script>
+</body>
+</html>
