@@ -20,6 +20,7 @@
   #hudPainel button{border:0;border-radius:10px;padding:9px 12px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer}
   #hudPainel button:active{background:#0369a1}
   #ajuda{left:50%;bottom:12px;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+  #cidadeStatus{top:12px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;display:none;white-space:nowrap}
   .pad{position:absolute;bottom:64px;z-index:10;display:flex;gap:10px}
   #padDirecao{left:14px}
   #padPedais{right:14px}
@@ -56,6 +57,7 @@
 </div>
 
 <div class="hud" id="ajuda">W acelerar • S frear/ré • A/D virar • Q/E olhar para os lados • C câmera • R reiniciar</div>
+<div class="hud" id="cidadeStatus">🏙️ Carregando a cidade real…</div>
 <div id="aviso"><div><h2>Não consegui abrir o 3D neste aparelho</h2><p id="avisoTexto"></p></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -64,7 +66,7 @@
   const container = document.getElementById("cena3d");
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x87b5d6);
-  scene.fog = new THREE.Fog(0x87b5d6, 180, 900);
+  scene.fog = new THREE.Fog(0x87b5d6, 220, 1250);
   const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 3000);
   const TRAJETO_303M = (window.linesDatabase && window.linesDatabase["303M"] && window.linesDatabase["303M"].trajeto) || [];
   function mostrarAvisoWebGL(msg) {
@@ -102,7 +104,7 @@ function iniciarCena3D() {
       // Chão amplo
       const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(5000, 5000),
-        new THREE.MeshStandardMaterial({ color: 0x3b5249, roughness: 0.95 })
+        new THREE.MeshStandardMaterial({ color: 0x77806e, roughness: 0.95 })
       );
       ground.rotation.x = -Math.PI / 2;
       ground.receiveShadow = true;
@@ -277,8 +279,10 @@ function iniciarCena3D() {
       busGroup.add(cabGroup);
 
       // Cenário provisório ao longo da rota (árvores, postes e blocos)
-      // para dar percepção de velocidade na cabine. A cidade real do
-      // OpenStreetMap entra na próxima etapa.
+      // para dar percepção de velocidade na cabine enquanto a cidade real
+      // (cidade_303m.json, dados do OpenStreetMap) não carrega. Quando ela
+      // carrega, este grupo inteiro sai de cena.
+      const cenarioProvisorio = new THREE.Group();
       const troncoMat = new THREE.MeshStandardMaterial({ color: 0x5b4632, roughness: 1 });
       const copaMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3a, roughness: 1 });
       const posteMat = new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.7 });
@@ -301,22 +305,183 @@ function iniciarCena3D() {
           bloco.position.set(x, h / 2, z);
           bloco.rotation.y = Math.atan2(dx, dz);
           bloco.castShadow = true;
-          scene.add(bloco);
+          cenarioProvisorio.add(bloco);
         } else if (i % 12 === 4) {
           const poste = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 6.5, 8), posteMat);
           poste.position.set(a.x + px * 6.5 * lado, 3.25, a.z + pz * 6.5 * lado);
-          scene.add(poste);
+          cenarioProvisorio.add(poste);
         } else {
           const tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.8, 8), troncoMat);
           tronco.position.set(x, 0.9, z);
-          scene.add(tronco);
+          cenarioProvisorio.add(tronco);
           const copa = new THREE.Mesh(new THREE.SphereGeometry(1.7, 10, 8), copaMat);
           copa.position.set(x, 3.2, z);
           copa.castShadow = true;
-          scene.add(copa);
+          cenarioProvisorio.add(copa);
         }
       }
+      scene.add(cenarioProvisorio);
 
+      // ===== Cidade real ao redor da rota (OpenStreetMap) =====
+      // cidade_303m.json: ruas e prédios mapeados no OpenStreetMap +
+      // casas geradas ao longo das ruas reais onde o mapa não tem prédio
+      // desenhado. Coordenadas em metros, mesmo sistema da rota.
+      // Tudo mesclado em poucas geometrias (1 desenho p/ prédios+casas,
+      // 1 p/ calçadas, 1 p/ asfalto) e sem sombras, para rodar leve no celular.
+      const PALETA_CIDADE = [
+        0xd9c7a7, 0xc9b8a3, 0xb7c3cc, 0xd6b8a6,
+        0xc4cdb4, 0xe3dcc8, 0xbfae9d, 0xaebfc9
+      ].map((c) => new THREE.Color(c));
+
+      function geometriaPredios(itens) {
+        const pos = [], nor = [], cor = [];
+        let desenhados = 0;
+        itens.forEach((item) => {
+          const altura = item[0];
+          const corBase = PALETA_CIDADE[Math.abs(item[1] | 0) % PALETA_CIDADE.length];
+          const corTelhado = corBase.clone().multiplyScalar(0.68);
+          const pts = [];
+          for (let i = 2; i + 1 < item.length; i += 2) {
+            if (isFinite(item[i]) && isFinite(item[i + 1])) pts.push([item[i], item[i + 1]]);
+          }
+          if (pts.length < 3 || !isFinite(altura) || altura <= 0) return;
+          // Normaliza o sentido do polígono para as normais apontarem p/ fora
+          let area2 = 0;
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i], b = pts[(i + 1) % pts.length];
+            area2 += a[0] * b[1] - b[0] * a[1];
+          }
+          if (area2 < 0) pts.reverse();
+          // Paredes
+          for (let i = 0; i < pts.length; i++) {
+            const a = pts[i], b = pts[(i + 1) % pts.length];
+            const dx = b[0] - a[0], dz = b[1] - a[1];
+            const len = Math.hypot(dx, dz);
+            if (len < 0.01) continue;
+            const nx = dz / len, nz = -dx / len;
+            const quad = [
+              [a[0], 0, a[1]], [b[0], altura, b[1]], [b[0], 0, b[1]],
+              [a[0], 0, a[1]], [a[0], altura, a[1]], [b[0], altura, b[1]]
+            ];
+            quad.forEach((v) => {
+              pos.push(v[0], v[1], v[2]);
+              nor.push(nx, 0, nz);
+              cor.push(corBase.r, corBase.g, corBase.b);
+            });
+          }
+          // Telhado em leque a partir do primeiro ponto
+          for (let i = 1; i + 1 < pts.length; i++) {
+            [pts[0], pts[i], pts[i + 1]].forEach((p) => {
+              pos.push(p[0], altura, p[1]);
+              nor.push(0, 1, 0);
+              cor.push(corTelhado.r, corTelhado.g, corTelhado.b);
+            });
+          }
+          desenhados++;
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+        geo.setAttribute("color", new THREE.Float32BufferAttribute(cor, 3));
+        return { geo, desenhados, triangulos: pos.length / 9 };
+      }
+
+      function geometriaRuas(ruas, larguraExtra, y) {
+        const pos = [], nor = [];
+        ruas.forEach((rua) => {
+          const meia = (rua[0] + larguraExtra) / 2;
+          const pts = [];
+          for (let i = 1; i + 1 < rua.length; i += 2) {
+            if (isFinite(rua[i]) && isFinite(rua[i + 1])) pts.push([rua[i], rua[i + 1]]);
+          }
+          for (let i = 0; i + 1 < pts.length; i++) {
+            const a = pts[i], b = pts[i + 1];
+            const dx = b[0] - a[0], dz = b[1] - a[1];
+            const len = Math.hypot(dx, dz);
+            if (len < 0.01) continue;
+            const px = (-dz / len) * meia, pz = (dx / len) * meia;
+            const quad = [
+              [a[0] + px, y, a[1] + pz], [b[0] + px, y, b[1] + pz], [b[0] - px, y, b[1] - pz],
+              [a[0] + px, y, a[1] + pz], [b[0] - px, y, b[1] - pz], [a[0] - px, y, a[1] - pz]
+            ];
+            quad.forEach((v) => { pos.push(v[0], v[1], v[2]); nor.push(0, 1, 0); });
+          }
+        });
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+        return { geo, triangulos: pos.length / 9 };
+      }
+
+      function montarCidade(dados) {
+        const predios = Array.isArray(dados.predios) ? dados.predios : [];
+        const casas = Array.isArray(dados.casas) ? dados.casas : [];
+        const ruas = Array.isArray(dados.ruas) ? dados.ruas : [];
+        if (!predios.length && !casas.length && !ruas.length) throw new Error("cidade vazia");
+
+        // Calçada clara por baixo, asfalto por cima, pista da rota acima de tudo
+        const calcadas = geometriaRuas(ruas, 3, 0.012);
+        const meshCalcadas = new THREE.Mesh(
+          calcadas.geo,
+          new THREE.MeshLambertMaterial({ color: 0x9aa0a3, side: THREE.DoubleSide })
+        );
+        meshCalcadas.frustumCulled = false;
+        scene.add(meshCalcadas);
+
+        const asfalto = geometriaRuas(ruas, 0, 0.024);
+        const meshAsfalto = new THREE.Mesh(
+          asfalto.geo,
+          new THREE.MeshLambertMaterial({ color: 0x33383e, side: THREE.DoubleSide })
+        );
+        meshAsfalto.frustumCulled = false;
+        scene.add(meshAsfalto);
+
+        const edificios = geometriaPredios(predios.concat(casas));
+        const meshEdificios = new THREE.Mesh(
+          edificios.geo,
+          new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
+        );
+        meshEdificios.frustumCulled = false;
+        scene.add(meshEdificios);
+
+        // Cidade no ar: o cenário provisório (blocos/árvores/postes
+        // inventados) sai de cena para não ficar dentro dos prédios reais.
+        scene.remove(cenarioProvisorio);
+        cenarioProvisorio.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+        });
+
+        return {
+          predios: predios.length,
+          casas: casas.length,
+          ruas: ruas.length,
+          triangulos: edificios.triangulos + calcadas.triangulos + asfalto.triangulos
+        };
+      }
+
+      (function carregarCidade() {
+        const status = document.getElementById("cidadeStatus");
+        status.textContent = "🏙️ Carregando a cidade real…";
+        status.style.display = "block";
+        fetch("cidade_303m.json")
+          .then((r) => {
+            if (!r.ok) throw new Error("HTTP " + r.status);
+            return r.json();
+          })
+          .then((dados) => {
+            const info = montarCidade(dados);
+            console.info("Cidade real carregada:", info);
+            status.textContent = "🏙️ Cidade real carregada — boas-vindas a Ibirité/Eldorado!";
+            setTimeout(() => { status.style.display = "none"; }, 3500);
+          })
+          .catch((err) => {
+            // Sem cidade, o jogo continua com o cenário provisório.
+            console.warn("Não consegui carregar cidade_303m.json:", err);
+            status.textContent = "Cidade real não carregou — cenário provisório mantido.";
+            setTimeout(() => { status.style.display = "none"; }, 5000);
+          });
+      })();
 
       // Estado da simulação
       let speed = 0; // m/s
