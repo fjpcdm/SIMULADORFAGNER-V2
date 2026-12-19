@@ -36,6 +36,7 @@
 <div class="hud" id="hudTopo">
   <b>🚌 303M — Terminal Ibirité / Estação Metrô Eldorado</b>
   <div>Câmera: <span id="camHud">Motorista</span> &nbsp;•&nbsp; Ponto da rota: <span id="pontoHud">–</span></div>
+  <div id="guiaHud" style="font-size:15px;font-weight:800;color:#7dd3fc">⬆ Siga a faixa azul da rota</div>
   <div id="velHud">0 km/h</div>
 </div>
 
@@ -148,15 +149,52 @@ function iniciarCena3D() {
       }
       scene.add(faixaGroup);
 
-      // Marcadores nos pontos de referência/parada da rota
-      const marcoGeo = new THREE.CylinderGeometry(0.6, 0.6, 4.5, 12);
-      const marcoMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8 });
-      pontos3D.forEach((pt, idx) => {
-        const m = new THREE.Mesh(marcoGeo, marcoMat);
-        m.position.set(pt.x, 2.25, pt.z);
-        if (idx === 0) m.material = new THREE.MeshStandardMaterial({ color: 0x22c55e });
-        scene.add(m);
-      });
+      // Guia da rota: faixa azul pintada no chão sobre o trajeto da 303M
+      // + setas amarelas indicando o sentido. (Antes havia postes azuis
+      // no meio da rua marcando os pontos — removidos a pedido do Fagner.)
+      (function guiaDaRota() {
+        const posFaixa = [], posSetas = [];
+        let acumulado = 0;
+        for (let i = 0; i + 1 < pontos3D.length; i++) {
+          const a = pontos3D[i], b = pontos3D[i + 1];
+          const dx = b.x - a.x, dz = b.z - a.z;
+          const len = Math.hypot(dx, dz);
+          if (len < 0.5) continue;
+          const ux = dx / len, uz = dz / len;
+          const px = -uz * 1.7, pz = ux * 1.7;
+          const y = 0.09;
+          posFaixa.push(
+            a.x + px, y, a.z + pz, b.x + px, y, b.z + pz, b.x - px, y, b.z - pz,
+            a.x + px, y, a.z + pz, b.x - px, y, b.z - pz, a.x - px, y, a.z - pz
+          );
+          acumulado += len;
+          if (acumulado >= 40) {
+            acumulado = 0;
+            const cx = (a.x + b.x) / 2, cz = (a.z + b.z) / 2;
+            const ys = 0.13;
+            posSetas.push(
+              cx + ux * 3.2, ys, cz + uz * 3.2,
+              cx - ux * 2 - uz * 1.9, ys, cz - uz * 2 + ux * 1.9,
+              cx - ux * 2 + uz * 1.9, ys, cz - uz * 2 - ux * 1.9
+            );
+          }
+        }
+        const geoFaixa = new THREE.BufferGeometry();
+        geoFaixa.setAttribute("position", new THREE.Float32BufferAttribute(posFaixa, 3));
+        const faixa = new THREE.Mesh(geoFaixa, new THREE.MeshBasicMaterial({
+          color: 0x0284c7, transparent: true, opacity: 0.55,
+          side: THREE.DoubleSide, depthWrite: false
+        }));
+        faixa.frustumCulled = false;
+        scene.add(faixa);
+        const geoSetas = new THREE.BufferGeometry();
+        geoSetas.setAttribute("position", new THREE.Float32BufferAttribute(posSetas, 3));
+        const setas = new THREE.Mesh(geoSetas, new THREE.MeshBasicMaterial({
+          color: 0xfacc15, side: THREE.DoubleSide, depthWrite: false
+        }));
+        setas.frustumCulled = false;
+        scene.add(setas);
+      })();
 
       // Letreiro dinâmico em CanvasTexture
       const letreiroCanvas = document.createElement("canvas");
@@ -633,6 +671,26 @@ function iniciarCena3D() {
 
         document.getElementById("velHud").textContent = `${Math.abs(Math.round(speed * 3.6))} km/h`;
         document.getElementById("pontoHud").textContent = `${nearestIdx + 1} / ${pontos3D.length}`;
+        // Seta-guia: aponta para onde a rota segue a partir daqui
+        const alvo = pontos3D[Math.min(nearestIdx + 4, pontos3D.length - 1)];
+        const desejado = Math.atan2(alvo.x - busGroup.position.x, alvo.z - busGroup.position.z);
+        let diff = desejado - heading;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const guiaEl = document.getElementById("guiaHud");
+        if (Math.sqrt(minDist) > 30) {
+          guiaEl.textContent = "⚠️ Fora da rota — volte para a faixa azul";
+          guiaEl.style.color = "#fca5a5";
+        } else if (diff > 0.4) {
+          guiaEl.textContent = "⬅ Vire à esquerda seguindo a faixa azul";
+          guiaEl.style.color = "#7dd3fc";
+        } else if (diff < -0.4) {
+          guiaEl.textContent = "➡ Vire à direita seguindo a faixa azul";
+          guiaEl.style.color = "#7dd3fc";
+        } else {
+          guiaEl.textContent = "⬆ Siga em frente pela faixa azul";
+          guiaEl.style.color = "#7dd3fc";
+        }
 
         renderer.render(scene, camera);
       }
