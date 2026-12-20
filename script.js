@@ -2535,10 +2535,21 @@ function driverDynamicZoomTarget(diffDeg) {
 
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
 
+// Direção mais firme no Modo Livre: o teto da taxa de giro cai com a
+// velocidade (devagar manobra, rápido fica estável e não sai do traçado).
+// Interpolação contínua, sem degrau: 52°/s até 20 km/h → 26°/s a 80+ km/h.
+function freeSteerRateCapDegPerSec(speedKmh) {
+  const absSpeed = Math.abs(speedKmh);
+  if (absSpeed <= 20) return 52;
+  if (absSpeed >= 80) return 26;
+  return 52 - 26 * ((absSpeed - 20) / 60);
+}
+
 function triggerFreeTapSteer(dir) {
   if (currentGameMode !== 'free') return;
-  freeTapImpulseRate = Math.max(-68, Math.min(68, freeTapImpulseRate + dir * 36));
-  freeSteerRate = freeTapImpulseRate * 0.92;
+  // Toque curto = só um ajustezinho de direção, sem tranco.
+  freeTapImpulseRate = Math.max(-28, Math.min(28, freeTapImpulseRate + dir * 16));
+  freeSteerRate = freeTapImpulseRate * 0.85;
 }
 
 function calculateBearing(startCoord, endCoord) {
@@ -5187,10 +5198,16 @@ function gameLoop(now) {
     freeTapImpulseRate *= Math.pow(0.0005, deltaTime);
     if (Math.abs(freeTapImpulseRate) < 1.2) freeTapImpulseRate = 0;
 
-    const rawTargetRate = steerHold * 86 + freeTapImpulseRate;
-    const steerResponsiveness = steerHold !== 0 ? 34.0 : 28.0;
-    freeSteerRate += (rawTargetRate - freeSteerRate) * Math.min(1, steerResponsiveness * deltaTime);
-    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 1.2) {
+    // Teto de giro conforme a velocidade: segurando a seta, o ônibus vira
+    // firme e previsível, sem fechar a curva a ponto de sair do traçado.
+    const steerCap = freeSteerRateCapDegPerSec(currentSpeedKmh);
+    const rawTargetRate = Math.max(-steerCap, Math.min(steerCap, steerHold * steerCap + freeTapImpulseRate));
+    // Segurando: entrada suave. Soltando: retorno decidido ao centro,
+    // sem ficar balangando depois da curva.
+    const steerResponsiveness = steerHold !== 0 ? 26.0 : 48.0;
+    freeSteerRate += (rawTargetRate - freeSteerRate) * (1 - Math.exp(-steerResponsiveness * deltaTime));
+    freeSteerRate = Math.max(-steerCap, Math.min(steerCap, freeSteerRate));
+    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 2.5) {
       freeSteerRate = 0;
     }
 
