@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 15 - manobra lateral sem escorregar, mapa limpo/satélite');
+console.info('[Simulador] script.js versão 16 - visão do motorista, sem botão de mapa limpo, manobra lateral sem escorregar');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -2298,7 +2298,6 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
-  <button class="btn-toggle-hud" id="btnToggleMapa">🗺️ Mapa</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
 document.body.appendChild(mobileTopBar);
@@ -2327,7 +2326,7 @@ hudContainer.innerHTML = `
   <button class="btn-trip-toggle start" id="btnTripToggle">▶️ Dar Entrada na Viagem</button>
 
   <div class="zoom-controls">
-    <button id="btnZoomNear" class="btn-zoom">🔍 Perto</button>
+    <button id="btnZoomNear" class="btn-zoom">🚌 Motorista</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
   </div>
 
@@ -2583,7 +2582,8 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
 });
 
 const ZOOM_FAR_LEVEL = 18.85;
-const ZOOM_NEAR_LEVEL = 19.25;
+const ZOOM_NEAR_LEVEL = 20.4;   // visão do motorista (rua bem de perto)
+const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
 let currentZoomLevel = ZOOM_FAR_LEVEL;
 
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
@@ -3411,11 +3411,6 @@ function stopTripTimer() {
 document.getElementById('btnToggleHud').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   hudContainer.classList.toggle('mobile-visible');
-});
-
-document.getElementById('btnToggleMapa').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  alternarMapa();
 });
 
 
@@ -4293,11 +4288,8 @@ function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText 
 }
 
 // ============================================================
-// MAPA: SATÉLITE (PADRÃO) OU MAPA DE RUAS LIMPO (SEM CARROS)
+// MAPA: SATÉLITE
 // ============================================================
-
-const MAP_STYLE_LIMPO = 'https://tiles.openfreemap.org/styles/liberty'; // alternativas: 'bright' ou 'positron'
-let mapModo = 'satelite';
 
 function getSatelliteStyle() {
   return {
@@ -4319,14 +4311,6 @@ function getSatelliteStyle() {
   };
 }
 
-function alternarMapa() {
-  if (!map) return;
-  mapModo = mapModo === 'satelite' ? 'limpo' : 'satelite';
-  map.setStyle(mapModo === 'satelite' ? getSatelliteStyle() : MAP_STYLE_LIMPO);
-  // Ônibus, setas e paradas são marcadores HTML, então continuam visíveis
-  showAlert(mapModo === 'satelite' ? '🛰️ Mapa de satélite' : '🗺️ Mapa de ruas limpo (sem carros)');
-}
-
 function initMap(startCoords) {
   if (map) {
     map.remove();
@@ -4338,7 +4322,7 @@ function initMap(startCoords) {
   map = new maplibregl.Map({
     container: 'map',
     antialias: false,
-    style: mapModo === 'satelite' ? getSatelliteStyle() : MAP_STYLE_LIMPO,
+    style: getSatelliteStyle(),
     center: startCoords,
     zoom: currentZoomLevel,
     pitch: isCabinViewActive ? 45 : 25,
@@ -5295,25 +5279,35 @@ function gameLoop(now) {
     letreiroMarker.getElement().style.display = isFrontViewActive ? 'block' : 'none';
   }
 
-  // Visão "Perto" = visão do motorista: câmera mais inclinada e centro deslocado à frente do ônibus.
+  // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
   const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
-  const busSizeMultiplier = isDriverView ? 1.15 : 1;
-  const busHeightPx = updateRealBusScale(renderLat, busSizeMultiplier);
-  if (letreiroMarker) {
-    letreiroMarker.setOffset([0, -(busHeightPx / 2 + 14)]);
-  }
 
-  // Visão de frente: câmera à frente do ônibus, olhando para ele (centro no próprio ônibus, rotação invertida).
-  const cameraCenter = (isDriverView && !isFrontViewActive)
-    ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, 14)
-    : currentCoords;
-  const cameraBearing = isFrontViewActive ? (currentCameraBearing + 180) % 360 : currentCameraBearing;
-  map.jumpTo({
-    center: cameraCenter,
-    bearing: cameraBearing,
-    pitch: isFrontViewActive ? 60 : (isDriverView ? 62 : 25),
-    zoom: currentZoomLevel
-  });
+  // Esconde o ônibus e o letreiro na visão do motorista, porque a câmera está dentro dele
+  const busEl = busMarker ? busMarker.getElement() : null;
+  if (busEl) busEl.style.display = isDriverView ? 'none' : '';
+  if (letreiroMarker) letreiroMarker.getElement().style.display = 'none';
+
+  // Painel e para-brisa da cabine só aparecem na visão do motorista
+  cockpitOverlay.classList.toggle('active', isDriverView);
+
+  if (isDriverView) {
+    // O centro da câmera fica alguns metros à frente, então a câmera olha para a rua
+    const eyeCenter = offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, 8);
+    map.jumpTo({
+      center: eyeCenter,
+      bearing: currentCameraBearing,
+      pitch: DRIVER_EYE_PITCH,
+      zoom: ZOOM_NEAR_LEVEL
+    });
+  } else {
+    updateRealBusScale(renderLat, 1);
+    map.jumpTo({
+      center: currentCoords,
+      bearing: currentCameraBearing,
+      pitch: 25,
+      zoom: currentZoomLevel
+    });
+  }
 
   if (!isLineFinished) {
     animationFrameId = requestAnimationFrame(gameLoop);
