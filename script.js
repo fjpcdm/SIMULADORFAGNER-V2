@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 14/12 - ônibus perto 1.15x, sem rotação, sem visão frente');
+console.info('[Simulador] script.js versão 15 - manobra lateral sem escorregar, mapa limpo/satélite');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -2298,6 +2298,7 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
+  <button class="btn-toggle-hud" id="btnToggleMapa">🗺️ Mapa</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
 document.body.appendChild(mobileTopBar);
@@ -2546,11 +2547,14 @@ let targetHeading = 0;
 let smoothHeading = 0;
 let currentCameraBearing = 0;
 
+// Faixa de rolamento e manobra lateral no modo trajeto
 const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
 let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
 let busVisualYawOffset = 0;
-const MAX_LINE_LATERAL_ADJUST_METERS = 0.6;
+const MAX_LINE_LATERAL_ADJUST_METERS = 1.4; // quanto pode se deslocar para cada lado
+const LINE_LATERAL_SPEED_MPS = 1.6;         // velocidade lateral ao segurar A/D
+const LINE_LATERAL_RESPONSE = 6.0;          // quanto maior, mais firme a resposta
 
 let isLineFinished = false;
 let isTripActive = false;
@@ -3107,8 +3111,6 @@ function getStopApproachSpeedCapKmh(remainingMeters) {
 function beginStopDwell(stop) {
   nextStopIdx++;
   currentSpeedKmh = 0;
-  lineLateralVelocity = 0;
-  lineLateralCorrectionMeters = 0;
   applyStopPassengers(stop);
   const dwellSec = Math.max(0.5, Number(stop.dwellSeconds) || STOP_FIXED_DWELL_SECONDS);
   stopDwell = { stop, remaining: dwellSec };
@@ -3409,6 +3411,11 @@ function stopTripTimer() {
 document.getElementById('btnToggleHud').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   hudContainer.classList.toggle('mobile-visible');
+});
+
+document.getElementById('btnToggleMapa').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  alternarMapa();
 });
 
 
@@ -4285,6 +4292,41 @@ function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText 
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
 }
 
+// ============================================================
+// MAPA: SATÉLITE (PADRÃO) OU MAPA DE RUAS LIMPO (SEM CARROS)
+// ============================================================
+
+const MAP_STYLE_LIMPO = 'https://tiles.openfreemap.org/styles/liberty'; // alternativas: 'bright' ou 'positron'
+let mapModo = 'satelite';
+
+function getSatelliteStyle() {
+  return {
+    version: 8,
+    sources: {
+      'google-hybrid-source': {
+        type: 'raster',
+        tiles: [
+          'https://mt0.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
+          'https://mt1.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
+          'https://mt2.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
+          'https://mt3.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}'
+        ],
+        tileSize: 256,
+        maxzoom: 22
+      }
+    },
+    layers: [{ id: 'google-hybrid-layer', type: 'raster', source: 'google-hybrid-source', minzoom: 0, maxzoom: 22 }]
+  };
+}
+
+function alternarMapa() {
+  if (!map) return;
+  mapModo = mapModo === 'satelite' ? 'limpo' : 'satelite';
+  map.setStyle(mapModo === 'satelite' ? getSatelliteStyle() : MAP_STYLE_LIMPO);
+  // Ônibus, setas e paradas são marcadores HTML, então continuam visíveis
+  showAlert(mapModo === 'satelite' ? '🛰️ Mapa de satélite' : '🗺️ Mapa de ruas limpo (sem carros)');
+}
+
 function initMap(startCoords) {
   if (map) {
     map.remove();
@@ -4296,23 +4338,7 @@ function initMap(startCoords) {
   map = new maplibregl.Map({
     container: 'map',
     antialias: false,
-    style: {
-      version: 8,
-      sources: {
-        'google-hybrid-source': {
-          type: 'raster',
-          tiles: [
-            'https://mt0.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
-            'https://mt1.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
-            'https://mt2.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}',
-            'https://mt3.google.com/vt/lyrs=y,h&x={x}&y={y}&z={z}'
-          ],
-          tileSize: 256,
-          maxzoom: 22
-        }
-      },
-      layers: [{ id: 'google-hybrid-layer', type: 'raster', source: 'google-hybrid-source', minzoom: 0, maxzoom: 22 }]
-    },
+    style: mapModo === 'satelite' ? getSatelliteStyle() : MAP_STYLE_LIMPO,
     center: startCoords,
     zoom: currentZoomLevel,
     pitch: isCabinViewActive ? 45 : 25,
@@ -4971,6 +4997,43 @@ function handleAccelerate() {
   updateTripStatus();
 }
 
+// ============================================================
+// MANOBRA LATERAL NO MODO TRAJETO (A/D)
+// A posição só muda enquanto a tecla está pressionada.
+// Não há retorno automático ao centro: o ônibus fica onde foi deixado.
+// Ao parar no ponto, ele encosta suavemente na faixa da direita.
+// ============================================================
+
+function updateLineLateral(deltaTime) {
+  const dir = (keysPressed.Right ? 1 : 0) - (keysPressed.Left ? 1 : 0);
+
+  // Em baixa velocidade ainda dá para manobrar, mas um pouco mais devagar
+  const speedFactor = Math.min(1, Math.max(0.35, currentSpeedKmh / 30));
+  const targetVel = dir * LINE_LATERAL_SPEED_MPS * speedFactor;
+
+  // Acelera e freia a manobra rapidamente
+  const k = 1 - Math.exp(-LINE_LATERAL_RESPONSE * deltaTime);
+  lineLateralVelocity += (targetVel - lineLateralVelocity) * k;
+  if (dir === 0 && Math.abs(lineLateralVelocity) < 0.02) lineLateralVelocity = 0;
+
+  // Move a posição e respeita os limites
+  lineLateralCorrectionMeters = Math.max(
+    -MAX_LINE_LATERAL_ADJUST_METERS,
+    Math.min(MAX_LINE_LATERAL_ADJUST_METERS,
+      lineLateralCorrectionMeters + lineLateralVelocity * deltaTime)
+  );
+
+  // Sem retorno automático ao centro, exceto ao parar no ponto:
+  // o ônibus encosta suavemente na faixa da direita
+  if (stopDwell) {
+    lineLateralCorrectionMeters += (0 - lineLateralCorrectionMeters) * Math.min(1, 2.0 * deltaTime);
+  }
+
+  // Inclinação visual do ônibus acompanha a manobra
+  const targetYaw = (lineLateralVelocity / LINE_LATERAL_SPEED_MPS) * 12;
+  busVisualYawOffset += (targetYaw - busVisualYawOffset) * Math.min(1, 10 * deltaTime);
+}
+
 let lastFrameTime = performance.now();
 
 function gameLoop(now) {
@@ -5095,35 +5158,9 @@ function gameLoop(now) {
         const leftToStop = approachStop.routeMeters - getRouteProgressMeters(currentSegIndex, segProgressMeters);
         if (leftToStop <= STOP_ARRIVAL_TOLERANCE_METERS) beginStopDwell(approachStop);
       }
-
-      const speedFactor = Math.min(1, Math.max(0.45, currentSpeedKmh / 26));
-      const maxLateralSpeed = 5.4 * speedFactor;
-      const lineLateralLimit = MAX_LINE_LATERAL_ADJUST_METERS;
-      let targetLateralVel = 0;
-
-      if (keysPressed.Left) {
-        targetLateralVel = -maxLateralSpeed;
-      } else if (keysPressed.Right) {
-        targetLateralVel = maxLateralSpeed;
-      }
-
-      lineLateralVelocity += (targetLateralVel - lineLateralVelocity) * Math.min(1, 30.0 * deltaTime);
-      lineLateralCorrectionMeters = Math.max(
-        -lineLateralLimit,
-        Math.min(lineLateralLimit, lineLateralCorrectionMeters + lineLateralVelocity * deltaTime)
-      );
-
-      if (!keysPressed.Left && !keysPressed.Right) {
-        lineLateralVelocity *= Math.pow(0.004, deltaTime);
-        lineLateralCorrectionMeters += (0 - lineLateralCorrectionMeters) * Math.min(1, 3.2 * deltaTime);
-      }
-
-      const targetYawOffset = (lineLateralVelocity / Math.max(0.5, maxLateralSpeed)) * 18;
-      busVisualYawOffset += (targetYawOffset - busVisualYawOffset) * Math.min(1, 22.0 * deltaTime);
-    } else {
-      lineLateralVelocity = 0;
-      busVisualYawOffset += (0 - busVisualYawOffset) * Math.min(1, 14.0 * deltaTime);
     }
+
+    updateLineLateral(deltaTime);
 
     smoothHeading = lerpHeading(smoothHeading, targetHeading, 15.0 * deltaTime);
 
