@@ -1207,7 +1207,7 @@ const cssStyles = `
   }
 
   .free-wheel-stage {
-    --wheel-size: clamp(132px, 36vmin, 196px);
+    --wheel-size: clamp(160px, 43vmin, 235px);
     position: relative;
     width: var(--wheel-size);
     height: var(--wheel-size);
@@ -1268,8 +1268,8 @@ const cssStyles = `
   }
 
   .free-pedal-btn {
-    width: clamp(64px, 15vmin, 84px);
-    height: clamp(64px, 17vmin, 92px);
+    width: clamp(70px, 16.5vmin, 92px);
+    height: clamp(70px, 19vmin, 102px);
     border-radius: 14px 14px 18px 18px;
     border: 2px solid rgba(148, 163, 184, 0.75);
     background: linear-gradient(180deg, #334155 0%, #0f172a 100%);
@@ -1300,13 +1300,31 @@ const cssStyles = `
 
   @media (max-height: 520px) {
     .free-wheel-stage {
-      --wheel-size: clamp(116px, 42vmin, 160px);
+      --wheel-size: clamp(138px, 50vmin, 192px);
     }
     .free-pedal-btn {
-      height: clamp(54px, 20vmin, 72px);
+      height: clamp(60px, 23vmin, 82px);
     }
   }
 
+
+  .curve-slow-indicator {
+    position: fixed;
+    top: 132px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(10, 15, 25, 0.85);
+    color: #fbbf24;
+    padding: 3px 12px;
+    border-radius: 14px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    border: 1px solid rgba(251, 191, 36, 0.7);
+    z-index: 999998;
+    pointer-events: none;
+    display: none;
+    white-space: nowrap;
+  }
 
   .alert-toast {
     position: fixed;
@@ -2402,6 +2420,13 @@ speedBox.style.display = 'none';
 speedBox.innerHTML = '<span id="speedValue">0</span><span class="speed-unit">km/h</span>';
 document.body.appendChild(speedBox);
 
+const curveSlowIndicator = document.createElement('div');
+curveSlowIndicator.className = 'curve-slow-indicator';
+curveSlowIndicator.id = 'curveSlowIndicator';
+curveSlowIndicator.textContent = '↩ curva −15%';
+document.body.appendChild(curveSlowIndicator);
+let curveSlowIndicatorShown = false;
+
 const sideMinimapBox = document.createElement('div');
 sideMinimapBox.className = 'side-minimap-box';
 sideMinimapBox.id = 'sideMinimapBox';
@@ -2624,6 +2649,10 @@ let lastOutOfRadiusAlertTime = 0;
 let vehicleHeading = 0;
 let freeSteerRate = 0;
 let freeTapImpulseRate = 0;
+// Redução automática na curva (Modo Livre): ao virar, o alvo do cruzeiro
+// cai para 85% (15% a menos) só durante a curva; na reta volta ao normal.
+let freeCurveSlowTimer = 0;      // segundos restantes de redução ativa
+let freeCurveRecovering = false; // retomando a velocidade após a curva
 let distanceCoveredKm = 0;
 
 let currentSegIndex = 0;
@@ -2728,6 +2757,34 @@ function freeTapTurnDeg(speedKmh) {
   return freeSteerRateCapDegPerSec(speedKmh) * FREE_TAP_TURN_MULTIPLIER / FREE_TAP_DECAY_PER_SEC;
 }
 
+const FREE_CURVE_SPEED_FACTOR = 0.85;   // na curva: 85% do cruzeiro (−15%)
+const FREE_CURVE_HOLD_SEC = 0.8;        // segura a redução até 0,8 s após o último toque
+const FREE_CURVE_DECEL_KMH_PER_SEC = 16; // desaceleração gentil, sem tranco
+const FREE_CURVE_RECOVER_KMH_PER_SEC = 22; // retomada suave na reta/avenida
+const FREE_CURVE_MIN_TARGET_KMH = 15;   // piso de manobra: não reduz abaixo disso
+
+function freeCurveTargetKmh(cruiseKmh) {
+  return Math.max(cruiseKmh * FREE_CURVE_SPEED_FACTOR,
+    Math.min(cruiseKmh, FREE_CURVE_MIN_TARGET_KMH));
+}
+
+// Um passo do cruzeiro do Modo Livre (só para frente; ré/parado como antes).
+// slowActive: virando agora → alvo 85%. recovering: acabou a curva →
+// reacelera suave até o cruzeiro. Sem os dois, comportamento original.
+function freeCruiseStepKmh(speedKmh, cruiseKmh, slowActive, recovering, deltaTime) {
+  if (speedKmh < 0) return Math.min(cruiseKmh, speedKmh + 48 * deltaTime);
+  const target = slowActive ? freeCurveTargetKmh(cruiseKmh) : cruiseKmh;
+  if (speedKmh > target) {
+    const decel = slowActive ? FREE_CURVE_DECEL_KMH_PER_SEC : 34;
+    return Math.max(speedKmh - decel * deltaTime, target);
+  }
+  if (speedKmh < target) {
+    const accel = (!slowActive && recovering) ? FREE_CURVE_RECOVER_KMH_PER_SEC : 48;
+    return Math.min(target, speedKmh + accel * deltaTime);
+  }
+  return speedKmh;
+}
+
 function triggerFreeTapSteer(dir, nowMs) {
   if (currentGameMode !== 'free') return;
   const cap = freeSteerRateCapDegPerSec(currentSpeedKmh);
@@ -2754,6 +2811,13 @@ function triggerFreeTapSteer(dir, nowMs) {
   freeTapImpulseRate = Math.max(-maxAccumulated,
     Math.min(maxAccumulated, freeTapImpulseRate + dir * impulse));
   freeSteerRate = Math.max(-cap, Math.min(cap, freeTapImpulseRate * 0.95));
+
+  // Virando para frente: arma/renova a redução automática de 15% da curva.
+  // Parado ou em ré, nenhum efeito.
+  if (currentSpeedKmh > 5) {
+    freeCurveSlowTimer = FREE_CURVE_HOLD_SEC;
+    freeCurveRecovering = false;
+  }
 }
 
 function calculateBearing(startCoord, endCoord) {
@@ -4260,6 +4324,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   targetHeading = 0;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
+  freeCurveSlowTimer = 0;
+  freeCurveRecovering = false;
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
   busVisualYawOffset = 0;
@@ -4430,6 +4496,8 @@ function exitGame() {
   vehicleHeading = 0;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
+  freeCurveSlowTimer = 0;
+  freeCurveRecovering = false;
   distanceCoveredKm = 0;
   speedMultiplier = 1.0;
   updatePaceButtonUI();
@@ -5452,7 +5520,19 @@ function gameLoop(now) {
     const freeCap = typeof eventSpeedCap === 'number' ? Math.min(FREE_MAX_SPEED_KMH, eventSpeedCap) : FREE_MAX_SPEED_KMH;
     const freeCruise = typeof eventSpeedCap === 'number' ? Math.min(CRUISE_TARGET_KMH, eventSpeedCap) : CRUISE_TARGET_KMH;
 
+    // Relógio da redução de curva: conta enquanto vira e 0,8 s depois do
+    // último toque; ao zerar, marca a retomada suave na reta.
+    if (freeCurveSlowTimer > 0) {
+      freeCurveSlowTimer = Math.max(0, freeCurveSlowTimer - deltaTime);
+      if (freeCurveSlowTimer === 0 && currentSpeedKmh > 0 && currentSpeedKmh < freeCruise) {
+        freeCurveRecovering = true;
+      }
+    }
+    const freeCurveSlowActive = freeCurveSlowTimer > 0 && currentSpeedKmh > 0;
+
     if (keysPressed.Up) {
+      // Pedal de acelerar pressionado suspende a redução: ele manda.
+      freeCurveRecovering = false;
       freeCruiseEngaged = true;
       if (currentSpeedKmh < 0) {
         currentSpeedKmh = Math.min(currentSpeedKmh + 85 * deltaTime, freeCruise);
@@ -5462,6 +5542,9 @@ function gameLoop(now) {
         currentSpeedKmh = Math.min(freeCap, currentSpeedKmh + 34 * deltaTime);
       }
     } else if (keysPressed.Down) {
+      // Freio dele manda: cancela a redução e a retomada.
+      freeCurveSlowTimer = 0;
+      freeCurveRecovering = false;
       freeCruiseEngaged = false;
       if (currentSpeedKmh > 0) {
         currentSpeedKmh = Math.max(currentSpeedKmh - 85 * deltaTime, 0);
@@ -5469,10 +5552,10 @@ function gameLoop(now) {
         currentSpeedKmh = Math.max(currentSpeedKmh - 32 * deltaTime, MAX_REVERSE_SPEED_KMH);
       }
     } else if (freeCruiseEngaged) {
-      if (currentSpeedKmh < freeCruise) {
-        currentSpeedKmh = Math.min(freeCruise, currentSpeedKmh + 48 * deltaTime);
-      } else if (currentSpeedKmh > freeCruise) {
-        currentSpeedKmh = Math.max(currentSpeedKmh - 34 * deltaTime, freeCruise);
+      currentSpeedKmh = freeCruiseStepKmh(
+        currentSpeedKmh, freeCruise, freeCurveSlowActive, freeCurveRecovering, deltaTime);
+      if (freeCurveRecovering && currentSpeedKmh >= freeCruise - 0.05) {
+        freeCurveRecovering = false;
       }
     } else {
       if (currentSpeedKmh > 0) {
@@ -5556,6 +5639,13 @@ function gameLoop(now) {
   document.getElementById('miniKmDisplay').textContent = distFormatted;
   document.getElementById('speedValue').textContent = speedDisplay;
   document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
+
+  const showCurveSlow = currentGameMode === 'free' && freeCurveSlowTimer > 0 &&
+    freeCruiseEngaged && currentSpeedKmh > 0 && !keysPressed.Up && !keysPressed.Down;
+  if (showCurveSlow !== curveSlowIndicatorShown) {
+    curveSlowIndicatorShown = showCurveSlow;
+    curveSlowIndicator.style.display = showCurveSlow ? 'block' : 'none';
+  }
 
   // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
   // (a mesma câmera serve aos dois módulos: linha e livre)
