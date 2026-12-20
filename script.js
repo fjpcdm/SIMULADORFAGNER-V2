@@ -789,6 +789,44 @@ const cssStyles = `
     display: block;
   }
 
+  .free-gps-banner {
+    position: fixed;
+    left: 50%;
+    top: 64px;
+    transform: translateX(-50%);
+    z-index: 999999;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: rgba(15, 23, 42, 0.92);
+    border: 1.5px solid rgba(56, 189, 248, 0.65);
+    border-radius: 14px;
+    padding: 8px 14px;
+    color: #f8fafc;
+    pointer-events: none;
+    box-shadow: 0 4px 15px rgba(0,0,0,0.6);
+    max-width: 92vw;
+  }
+  .free-gps-icon { font-size: 1.5rem; }
+  .free-gps-text-group { display: flex; flex-direction: column; line-height: 1.25; }
+  .free-gps-action { font-weight: 800; font-size: 0.95rem; white-space: nowrap; }
+  .free-gps-dist { font-size: 0.8rem; color: #7dd3fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70vw; }
+  .free-gps-stop-marker {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: #f59e0b; border: 2px solid #ffffff; color: #1e293b;
+    font-weight: 800; font-size: 0.85rem;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.6); pointer-events: none;
+  }
+  .free-gps-jam-marker { font-size: 20px; pointer-events: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.8)); }
+  .free-gps-stop-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .free-gps-stop-row input { flex: 1; }
+  .btn-remove-stop, .btn-add-stop {
+    border: 1px solid rgba(56,189,248,0.6); background: rgba(15,23,42,0.85);
+    color: #e2e8f0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 700;
+  }
+  .btn-add-stop { width: 100%; margin-bottom: 10px; }
+
   .side-minimap-box {
     position: fixed !important;
     right: 12px !important;
@@ -2118,12 +2156,14 @@ setupModal.innerHTML = `
       <select id="selectColorFree">${colorOptionsHtml}</select>
     </div>
     <div class="form-group">
-      <label>Engarrafamento em Trechos Movimentados:</label>
-      <select id="selectEventsFree">${eventsOptionsHtml}</select>
-    </div>
-    <div class="form-group">
-      <label>Pesquisar Local / Rua:</label>
+      <label>Destino inicial (origem) / Pesquisar Local:</label>
       <input type="text" id="inputFreeLocation" value="Avenida Amazonas, Belo Horizonte" />
+    </div>
+    <div id="freeGpsStopsBox"></div>
+    <button type="button" class="btn-add-stop" id="btnAddFreeStop">+ Adicionar parada (até 5)</button>
+    <div class="form-group">
+      <label>Destino final (opcional — rota tipo GPS):</label>
+      <input type="text" id="inputFreeDestination" placeholder="Ex: Conselheiro Lafaiete — vazio = dirigir livre" />
     </div>
     <button class="btn-start-sim" id="btnStartFreeMode">Iniciar na Rua</button>
     <button class="btn-back-menu" id="btnBackFree">Voltar</button>
@@ -2350,10 +2390,6 @@ document.getElementById('selectColorFree').addEventListener('change', (e) => {
     activePresetKey = e.target.value;
     updateBusMarkerIcon(currentVehicleType, activePresetKey);
   }
-});
-
-document.getElementById('selectEventsFree').addEventListener('change', (e) => {
-  setEventsEnabled(e.target.value === 'on', true);
 });
 
 document.getElementById('inputFreeLocation').addEventListener('change', (e) => {
@@ -4273,6 +4309,510 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   startSimulation(activePath[0], initialLanePos, chosenTimeMode === 'night');
 });
 
+// ============================================================
+// ROTA GPS NO MODO LIVRE (origem + até 5 paradas + destino)
+// Rota mais rápida por ruas reais via OSRM público gratuito,
+// setas no mapa como no modo linha, recálculo ao sair do
+// trajeto e 3 engarrafamentos aleatórios por viagem.
+// Só Modo Livre: o modo linha não usa nada daqui.
+// ============================================================
+
+const FREE_GPS_MAX_STOPS = 5;
+const FREE_GPS_OFF_ROUTE_METERS = 60;
+const FREE_GPS_OFF_ROUTE_SECONDS = 3;
+const FREE_GPS_RECALC_MIN_INTERVAL_MS = 8000;
+const FREE_GPS_JAM_COUNT = 3;
+
+const freeGps = {
+  active: false,
+  coords: [],
+  cumulativeMeters: [],
+  totalMeters: 0,
+  waypoints: [], // { name, coords, routeMeters, isStop }
+  nextWaypointIndex: 1,
+  steps: [],
+  jams: [], // { startMeters, endMeters, capKmh, warned, fraction }
+  progressMeters: 0,
+  distanceToRouteMeters: 0,
+  lastSegIndex: 0,
+  offRouteSeconds: 0,
+  lastRecalcAtMs: 0,
+  recalculating: false,
+  arrived: false,
+  markers: []
+};
+
+const freeGpsBanner = document.createElement('div');
+freeGpsBanner.className = 'free-gps-banner';
+freeGpsBanner.id = 'freeGpsBanner';
+freeGpsBanner.style.display = 'none';
+freeGpsBanner.innerHTML = `
+  <span class="free-gps-icon" id="freeGpsIcon">⬆</span>
+  <div class="free-gps-text-group">
+    <span class="free-gps-action" id="freeGpsAction">Siga em frente</span>
+    <span class="free-gps-dist" id="freeGpsDist"></span>
+  </div>
+`;
+document.body.appendChild(freeGpsBanner);
+
+function buildOsrmUrl(points) {
+  const coordsPart = points.map(p => `${p[0]},${p[1]}`).join(';');
+  return `https://router.project-osrm.org/route/v1/driving/${coordsPart}?overview=full&geometries=geojson&steps=true`;
+}
+
+function parseOsrmRoute(data) {
+  if (!data || data.code !== 'Ok' || !Array.isArray(data.routes) || !data.routes[0]) return null;
+  const route = data.routes[0];
+  const coords = route.geometry && Array.isArray(route.geometry.coordinates)
+    ? route.geometry.coordinates.filter(c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]))
+    : [];
+  if (coords.length < 2) return null;
+  const legDistances = Array.isArray(route.legs) ? route.legs.map(l => Number(l.distance) || 0) : [];
+  const steps = [];
+  if (Array.isArray(route.legs)) {
+    for (const leg of route.legs) {
+      if (Array.isArray(leg.steps)) steps.push(...leg.steps);
+    }
+  }
+  return { coords, distanceMeters: Number(route.distance) || 0, legDistances, steps };
+}
+
+function cumulativeDistancesMeters(coords) {
+  const cum = [0];
+  for (let i = 1; i < coords.length; i++) {
+    cum.push(cum[i - 1] + getMetersBetween(coords[i - 1], coords[i]));
+  }
+  return cum;
+}
+
+// Ponto mais próximo da rota (projeção no segmento, em metros locais).
+function closestOnFreeGpsRoute(lng, lat, coords, cumulative, hintSegIndex = 0) {
+  if (!Array.isArray(coords) || coords.length < 2) return null;
+  const cosLat = Math.max(0.1, Math.cos(lat * Math.PI / 180));
+  const toXY = (c) => [(c[0] - lng) * 111320 * cosLat, (c[1] - lat) * 111320];
+  const scan = (from, to) => {
+    let best = null;
+    for (let i = Math.max(0, from); i < Math.min(coords.length - 1, to); i++) {
+      const a = toXY(coords[i]);
+      const b = toXY(coords[i + 1]);
+      const abx = b[0] - a[0];
+      const aby = b[1] - a[1];
+      const lenSq = abx * abx + aby * aby;
+      const t = lenSq > 0 ? Math.max(0, Math.min(1, -(a[0] * abx + a[1] * aby) / lenSq)) : 0;
+      const px = a[0] + abx * t;
+      const py = a[1] + aby * t;
+      const dist = Math.hypot(px, py);
+      if (!best || dist < best.distanceMeters) {
+        const segLen = cumulative[i + 1] - cumulative[i];
+        best = {
+          segIndex: i,
+          distanceMeters: dist,
+          progressMeters: cumulative[i] + segLen * t,
+          coord: [coords[i][0] + (coords[i + 1][0] - coords[i][0]) * t,
+                  coords[i][1] + (coords[i + 1][1] - coords[i][1]) * t]
+        };
+      }
+    }
+    return best;
+  };
+  let best = scan(hintSegIndex - 250, hintSegIndex + 250);
+  if (!best || best.distanceMeters > 250) {
+    const full = scan(0, coords.length - 1);
+    if (full && (!best || full.distanceMeters < best.distanceMeters)) best = full;
+  }
+  return best;
+}
+
+// Próxima curva no trajeto a partir do progresso atual.
+function nextTurnOnFreeGpsRoute(coords, cumulative, progressMeters, lookaheadMeters = 350) {
+  for (let i = 1; i < coords.length - 1; i++) {
+    if (cumulative[i] <= progressMeters + 5) continue;
+    const distToCorner = cumulative[i] - progressMeters;
+    if (distToCorner > lookaheadMeters) break;
+    const segBefore = cumulative[i] - cumulative[i - 1];
+    const segAfter = cumulative[i + 1] - cumulative[i];
+    if (segBefore < 8 || segAfter < 8) continue;
+    const b1 = calculateBearing(coords[i - 1], coords[i]);
+    const b2 = calculateBearing(coords[i], coords[i + 1]);
+    const delta = normalizeSignedAngle(b2 - b1);
+    if (Math.abs(delta) >= 25) {
+      return { distanceMeters: distToCorner, turnDelta: delta, isRight: delta > 0 };
+    }
+  }
+  return null;
+}
+
+function freeGpsInstructionText(turn) {
+  if (!turn) return { icon: '⬆', action: 'Siga em frente' };
+  return turn.isRight
+    ? { icon: '↱', action: 'Vire à direita' }
+    : { icon: '↰', action: 'Vire à esquerda' };
+}
+
+function formatGpsDistance(meters) {
+  if (!Number.isFinite(meters) || meters < 0) return '';
+  if (meters < 950) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
+  return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
+}
+
+// 3 engarrafamentos aleatórios espalhados pelo trajeto (longe da
+// origem e do destino), cada um com teto de 15–25 km/h.
+function generateFreeGpsJams(totalMeters, rand = Math.random) {
+  if (!Number.isFinite(totalMeters) || totalMeters < 1500) return [];
+  const fractions = [];
+  let guard = 0;
+  while (fractions.length < FREE_GPS_JAM_COUNT && guard < 200) {
+    guard++;
+    const f = 0.12 + rand() * 0.76;
+    if (fractions.every(other => Math.abs(other - f) >= 0.15)) fractions.push(f);
+  }
+  fractions.sort((a, b) => a - b);
+  const jamLength = Math.min(900, Math.max(250, totalMeters * 0.02));
+  return fractions.map(f => {
+    const center = totalMeters * f;
+    return {
+      fraction: f,
+      startMeters: Math.max(0, center - jamLength / 2),
+      endMeters: Math.min(totalMeters, center + jamLength / 2),
+      capKmh: Math.round(15 + rand() * 10),
+      warned: false
+    };
+  });
+}
+
+function freeGpsJamCapAt(progressMeters, jams) {
+  for (const jam of jams || []) {
+    if (progressMeters >= jam.startMeters && progressMeters <= jam.endMeters) {
+      return jam.capKmh;
+    }
+  }
+  return null;
+}
+
+function shouldRecalcFreeGps(distanceToRouteMeters, offRouteSeconds, nowMs, lastRecalcAtMs, recalculating) {
+  return distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS &&
+    offRouteSeconds >= FREE_GPS_OFF_ROUTE_SECONDS &&
+    !recalculating &&
+    (nowMs - lastRecalcAtMs) >= FREE_GPS_RECALC_MIN_INTERVAL_MS;
+}
+
+async function geocodeFreeGpsPlace(query) {
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+  const data = await res.json();
+  if (Array.isArray(data) && data.length > 0) {
+    const lon = parseFloat(data[0].lon);
+    const lat = parseFloat(data[0].lat);
+    if (Number.isFinite(lon) && Number.isFinite(lat)) return [lon, lat];
+  }
+  return null;
+}
+
+async function fetchFreeGpsRoute(points) {
+  const res = await fetch(buildOsrmUrl(points));
+  const data = await res.json();
+  return parseOsrmRoute(data);
+}
+
+function applyFreeGpsRoute(route, waypoints) {
+  freeGps.coords = route.coords;
+  freeGps.cumulativeMeters = cumulativeDistancesMeters(route.coords);
+  freeGps.totalMeters = freeGps.cumulativeMeters[freeGps.cumulativeMeters.length - 1];
+  freeGps.steps = route.steps;
+  // Posição de cada parada/destino ao longo do trajeto: soma das
+  // distâncias das pernas do OSRM (perna i termina no ponto i+1).
+  let acc = 0;
+  freeGps.waypoints = waypoints.map((wp, idx) => {
+    if (idx > 0) acc += route.legDistances[idx - 1] || 0;
+    return { ...wp, routeMeters: idx === 0 ? 0 : Math.min(acc, freeGps.totalMeters) };
+  });
+  freeGps.progressMeters = 0;
+  freeGps.lastSegIndex = 0;
+  freeGps.offRouteSeconds = 0;
+  freeGps.arrived = false;
+  freeGps.jams = generateFreeGpsJams(freeGps.totalMeters);
+  freeGps.active = true;
+}
+
+function clearFreeGpsRoute() {
+  freeGps.active = false;
+  freeGps.coords = [];
+  freeGps.cumulativeMeters = [];
+  freeGps.totalMeters = 0;
+  freeGps.waypoints = [];
+  freeGps.nextWaypointIndex = 1;
+  freeGps.steps = [];
+  freeGps.jams = [];
+  freeGps.progressMeters = 0;
+  freeGps.distanceToRouteMeters = 0;
+  freeGps.offRouteSeconds = 0;
+  freeGps.recalculating = false;
+  freeGps.arrived = false;
+  for (const marker of freeGps.markers) {
+    try { marker.remove(); } catch (e) {}
+  }
+  freeGps.markers = [];
+  freeGpsBanner.style.display = 'none';
+}
+
+function coordAtFreeGpsProgress(progressMeters) {
+  const coords = freeGps.coords;
+  const cum = freeGps.cumulativeMeters;
+  if (coords.length < 2) return null;
+  const target = Math.max(0, Math.min(freeGps.totalMeters, progressMeters));
+  let lo = 0;
+  let hi = cum.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (cum[mid] <= target) lo = mid; else hi = mid;
+  }
+  const segLen = cum[lo + 1] - cum[lo];
+  const t = segLen > 0 ? (target - cum[lo]) / segLen : 0;
+  return {
+    coord: [coords[lo][0] + (coords[lo + 1][0] - coords[lo][0]) * t,
+            coords[lo][1] + (coords[lo + 1][1] - coords[lo][1]) * t],
+    bearing: calculateBearing(coords[lo], coords[lo + 1])
+  };
+}
+
+// Desenha linha do trajeto + setas (mesmo estilo do modo linha),
+// marcadores numerados das paradas/destino e trechos de
+// engarrafamento em laranja com 🚗.
+function drawFreeGpsRoute() {
+  if (!map || !freeGps.active || freeGps.coords.length < 2) return;
+  for (const marker of freeGps.markers) {
+    try { marker.remove(); } catch (e) {}
+  }
+  freeGps.markers = [];
+
+  const routeGeoJson = {
+    type: 'Feature',
+    geometry: { type: 'LineString', coordinates: freeGps.coords }
+  };
+  const jamFeatures = freeGps.jams.map(jam => {
+    const pts = [];
+    const stepsCount = 12;
+    for (let s = 0; s <= stepsCount; s++) {
+      const at = coordAtFreeGpsProgress(jam.startMeters + (jam.endMeters - jam.startMeters) * (s / stepsCount));
+      if (at) pts.push(at.coord);
+    }
+    return { type: 'Feature', geometry: { type: 'LineString', coordinates: pts } };
+  });
+  const jamGeoJson = { type: 'FeatureCollection', features: jamFeatures };
+
+  const upsertLayer = (sourceId, data, layers) => {
+    const existing = map.getSource(sourceId);
+    if (existing) {
+      existing.setData(data);
+    } else {
+      map.addSource(sourceId, { type: 'geojson', data });
+      for (const layer of layers) map.addLayer(layer);
+    }
+  };
+  try {
+    upsertLayer('free-gps-route', routeGeoJson, [
+      {
+        id: 'free-gps-route-casing', type: 'line', source: 'free-gps-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#0f172a', 'line-width': 9, 'line-opacity': 0.55 }
+      },
+      {
+        id: 'free-gps-route-line', type: 'line', source: 'free-gps-route',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#38bdf8', 'line-width': 5.5, 'line-opacity': 0.9 }
+      }
+    ]);
+    upsertLayer('free-gps-jams', jamGeoJson, [
+      {
+        id: 'free-gps-jams-line', type: 'line', source: 'free-gps-jams',
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: { 'line-color': '#f97316', 'line-width': 8, 'line-opacity': 0.85 }
+      }
+    ]);
+  } catch (err) {
+    console.warn('[gps livre] Não foi possível desenhar a rota:', err);
+  }
+
+  // Setas de direção ao longo do trajeto (mesmo visual do modo linha).
+  const arrowSpacing = Math.max(250, freeGps.totalMeters / 40);
+  for (let at = arrowSpacing; at < freeGps.totalMeters - 50; at += arrowSpacing) {
+    const pos = coordAtFreeGpsProgress(at);
+    if (!pos) continue;
+    const el = createRoadArrowElement();
+    const marker = new maplibregl.Marker({
+      element: el, anchor: 'center', rotationAlignment: 'map', pitchAlignment: 'map'
+    }).setLngLat(pos.coord).setRotation(pos.bearing).addTo(map);
+    freeGps.markers.push(marker);
+  }
+
+  // Marcadores numerados: paradas 1..5 e destino 🏁.
+  freeGps.waypoints.forEach((wp, idx) => {
+    if (idx === 0) return;
+    const el = document.createElement('div');
+    el.className = 'free-gps-stop-marker';
+    el.textContent = wp.isStop ? String(idx) : '🏁';
+    el.title = wp.name;
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat(wp.coords).addTo(map);
+    freeGps.markers.push(marker);
+  });
+
+  // 🚗 no começo de cada engarrafamento.
+  for (const jam of freeGps.jams) {
+    const pos = coordAtFreeGpsProgress(jam.startMeters);
+    if (!pos) continue;
+    const el = document.createElement('div');
+    el.className = 'free-gps-jam-marker';
+    el.textContent = '🚗';
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat(pos.coord).addTo(map);
+    freeGps.markers.push(marker);
+  }
+}
+
+async function recalcFreeGpsRoute() {
+  if (!freeGps.active || freeGps.recalculating) return;
+  const remaining = freeGps.waypoints.slice(freeGps.nextWaypointIndex);
+  if (remaining.length === 0) return;
+  freeGps.recalculating = true;
+  freeGps.lastRecalcAtMs = performance.now();
+  showAlert('🧭 Recalculando rota…');
+  try {
+    const points = [[busLng, busLat], ...remaining.map(wp => wp.coords)];
+    const route = await fetchFreeGpsRoute(points);
+    if (!route) throw new Error('OSRM sem rota');
+    const nextIndex = freeGps.nextWaypointIndex;
+    applyFreeGpsRoute(route, [
+      { name: 'Posição atual', coords: [busLng, busLat], isStop: false },
+      ...remaining
+    ]);
+    freeGps.nextWaypointIndex = 1;
+    void nextIndex;
+    drawFreeGpsRoute();
+    showAlert('🧭 Nova rota traçada — siga as setas');
+  } catch (err) {
+    showAlert('⚠️ Não consegui recalcular agora — mantendo a rota anterior');
+  } finally {
+    freeGps.recalculating = false;
+    freeGps.offRouteSeconds = 0;
+  }
+}
+
+// Teto de velocidade do engarrafamento (null = sem teto).
+function freeGpsCurrentJamCapKmh() {
+  if (!freeGps.active || currentGameMode !== 'free') return null;
+  if (freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS) return null;
+  return freeGpsJamCapAt(freeGps.progressMeters, freeGps.jams);
+}
+
+function updateFreeGpsNavigation(deltaTime, nowMs) {
+  if (!freeGps.active || currentGameMode !== 'free' || freeGps.arrived) {
+    if (!freeGps.active) freeGpsBanner.style.display = 'none';
+    return;
+  }
+  const closest = closestOnFreeGpsRoute(
+    busLng, busLat, freeGps.coords, freeGps.cumulativeMeters, freeGps.lastSegIndex);
+  if (!closest) return;
+  freeGps.lastSegIndex = closest.segIndex;
+  freeGps.progressMeters = closest.progressMeters;
+  freeGps.distanceToRouteMeters = closest.distanceMeters;
+
+  // Chegada em parada/destino.
+  const nextWp = freeGps.waypoints[freeGps.nextWaypointIndex];
+  if (nextWp) {
+    const distToWp = getMetersBetween([busLng, busLat], nextWp.coords);
+    const passedWp = freeGps.progressMeters >= nextWp.routeMeters - 30 &&
+      freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS;
+    if (distToWp < 70 || passedWp) {
+      if (nextWp.isStop) {
+        showAlert(`🚏 Parada: ${nextWp.name}`);
+        freeGps.nextWaypointIndex++;
+      } else {
+        freeGps.arrived = true;
+        showAlert(`🏁 Você chegou: ${nextWp.name}`);
+        freeGpsBanner.style.display = 'none';
+        return;
+      }
+    }
+  }
+
+  // Aviso de engarrafamento à frente.
+  for (const jam of freeGps.jams) {
+    if (!jam.warned && freeGps.progressMeters < jam.startMeters &&
+        jam.startMeters - freeGps.progressMeters < 400 &&
+        freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS) {
+      jam.warned = true;
+      showAlert('🚗 Engarrafamento à frente — reduza a velocidade');
+    }
+  }
+
+  // Saída do trajeto → recálculo tipo GPS.
+  if (freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS && Math.abs(currentSpeedKmh) > 1) {
+    freeGps.offRouteSeconds += deltaTime;
+  } else {
+    freeGps.offRouteSeconds = 0;
+  }
+  if (shouldRecalcFreeGps(freeGps.distanceToRouteMeters, freeGps.offRouteSeconds,
+      nowMs, freeGps.lastRecalcAtMs, freeGps.recalculating)) {
+    recalcFreeGpsRoute();
+  }
+
+  // HUD: instrução + distância até a próxima parada/destino.
+  const turn = nextTurnOnFreeGpsRoute(freeGps.coords, freeGps.cumulativeMeters, freeGps.progressMeters);
+  const instruction = freeGpsInstructionText(turn);
+  const iconEl = document.getElementById('freeGpsIcon');
+  const actionEl = document.getElementById('freeGpsAction');
+  const distEl = document.getElementById('freeGpsDist');
+  const currentNext = freeGps.waypoints[freeGps.nextWaypointIndex];
+  if (iconEl) iconEl.textContent = freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS ? '🧭' : instruction.icon;
+  if (actionEl) {
+    actionEl.textContent = freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS
+      ? 'Fora do trajeto'
+      : (turn ? `${instruction.action} em ${formatGpsDistance(turn.distanceMeters)}` : instruction.action);
+  }
+  if (distEl && currentNext) {
+    const remaining = Math.max(0, currentNext.routeMeters - freeGps.progressMeters);
+    distEl.textContent = `${currentNext.isStop ? '🚏' : '🏁'} ${currentNext.name} • ${formatGpsDistance(remaining)}`;
+  }
+  freeGpsBanner.style.display = 'flex';
+}
+
+
+// Paradas do Modo Livre: até 5 campos com remover.
+function refreshFreeStopRows() {
+  const box = document.getElementById('freeGpsStopsBox');
+  const btn = document.getElementById('btnAddFreeStop');
+  if (!box || !btn) return;
+  const rows = box.querySelectorAll('.free-gps-stop-row');
+  rows.forEach((row, idx) => {
+    const input = row.querySelector('input');
+    if (input) input.placeholder = `Parada ${idx + 1} — ex: Rodoviária de Congonhas`;
+  });
+  btn.style.display = rows.length >= FREE_GPS_MAX_STOPS ? 'none' : 'block';
+}
+
+function addFreeStopRow() {
+  const box = document.getElementById('freeGpsStopsBox');
+  if (!box || box.querySelectorAll('.free-gps-stop-row').length >= FREE_GPS_MAX_STOPS) return;
+  const row = document.createElement('div');
+  row.className = 'free-gps-stop-row';
+  row.innerHTML = `<input type="text" class="input-free-stop" /><button type="button" class="btn-remove-stop" title="Remover parada">✕</button>`;
+  row.querySelector('.btn-remove-stop').addEventListener('click', () => {
+    row.remove();
+    refreshFreeStopRows();
+  });
+  box.appendChild(row);
+  refreshFreeStopRows();
+}
+
+document.getElementById('btnAddFreeStop')?.addEventListener('click', addFreeStopRow);
+
+function readFreeStopQueries() {
+  return Array.from(document.querySelectorAll('.input-free-stop'))
+    .map(input => input.value.trim())
+    .filter(Boolean)
+    .slice(0, FREE_GPS_MAX_STOPS);
+}
+
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
   initAudio();
   currentGameMode = 'free';
@@ -4285,7 +4825,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   activePresetKey = document.getElementById('selectColorFree').value || 'vermelho';
   const chosenTimeMode = 'day';
   const chosenWeather = 'limpo';
-  const chosenEventsOn = (document.getElementById('selectEventsFree')?.value || 'on') === 'on';
+  const chosenEventsOn = false; // sem opção de engarrafamento no menu: na rota GPS são 3 aleatórios
   const locationQuery = document.getElementById('inputFreeLocation').value.trim();
   saveUserPreferences({
     colorFree: activePresetKey,
@@ -4299,6 +4839,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 
   clearSameDirTraffic();
   clearRoadArrows();
+  clearFreeGpsRoute();
   activePath = [];
   resetActiveStops();
   resetRoadEventsForSession([]);
@@ -4337,23 +4878,56 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 
   let targetCoords = [-43.941879, -19.913783];
   let foundSearchedLocation = false;
-  if (locationQuery) {
+  const destinationQuery = document.getElementById('inputFreeDestination')?.value.trim() || '';
+  const stopQueries = readFreeStopQueries();
+  let gpsRouteReady = false;
+
+  if (locationQuery && destinationQuery) {
+    // Rota tipo GPS: origem → paradas (até 5) → destino final.
     try {
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(locationQuery)}`);
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        const lon = parseFloat(data[0].lon);
-        const lat = parseFloat(data[0].lat);
-        if (Number.isFinite(lon) && Number.isFinite(lat)) {
-          targetCoords = [lon, lat];
-          foundSearchedLocation = true;
-        }
+      showAlert('🧭 Traçando rota…');
+      const names = [locationQuery, ...stopQueries, destinationQuery];
+      const points = [];
+      for (const name of names) {
+        const coords = await geocodeFreeGpsPlace(name);
+        if (!coords) throw new Error(`Não achei: ${name}`);
+        points.push(coords);
+      }
+      const route = await fetchFreeGpsRoute(points);
+      if (!route) throw new Error('Sem rota');
+      const waypoints = names.map((name, idx) => ({
+        name,
+        coords: points[idx],
+        isStop: idx > 0 && idx < names.length - 1
+      }));
+      applyFreeGpsRoute(route, waypoints);
+      freeGps.nextWaypointIndex = 1;
+      targetCoords = freeGps.coords[0];
+      foundSearchedLocation = true;
+      gpsRouteReady = true;
+      // Nasce parado na origem, alinhado com o início do trajeto.
+      vehicleHeading = calculateBearing(freeGps.coords[0], freeGps.coords[1]);
+      smoothHeading = vehicleHeading;
+      targetHeading = vehicleHeading;
+      currentCameraBearing = vehicleHeading;
+    } catch (err) {
+      clearFreeGpsRoute();
+      showAlert(`⚠️ Não consegui traçar a rota (${err.message || 'erro'}) — começando só na origem`);
+    }
+  }
+
+  if (!gpsRouteReady && locationQuery) {
+    try {
+      const coords = await geocodeFreeGpsPlace(locationQuery);
+      if (coords) {
+        targetCoords = coords;
+        foundSearchedLocation = true;
       }
     } catch (err) {}
   }
 
   if (foundSearchedLocation) {
-    // Parado no local pesquisado: só sai do lugar quando apertar ▲
+    // Parado no local pesquisado/origem: só sai do lugar quando apertar ▲
     // (acelerar já liga o freeCruiseEngaged na lógica existente).
     currentSpeedKmh = 0;
     freeCruiseEngaged = false;
@@ -4363,7 +4937,10 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   }
 
   startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night');
-  if (foundSearchedLocation) {
+  if (gpsRouteReady) {
+    const totalKm = (freeGps.totalMeters / 1000).toFixed(1).replace('.', ',');
+    showAlert(`🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — aperte ▲ para sair`);
+  } else if (foundSearchedLocation) {
     showAlert(`📍 Parado em: ${locationQuery} — aperte ▲ para sair`);
   } else if (locationQuery) {
     showAlert(`⚠️ Não achei “${locationQuery}” — começando no ponto padrão, cruzeiro 80 km/h`);
@@ -4466,6 +5043,7 @@ function exitGame() {
   resetActiveStops();
   clearSameDirTraffic();
   clearRoadArrows();
+  clearFreeGpsRoute();
   resetRoadEventsForSession([]);
   setCabinView(false);
   applyDayNightTheme(false, true);
@@ -4721,6 +5299,7 @@ function initMap(startCoords) {
     setTimeout(() => { if (map) map.resize(); }, 250);
     busMarker.setLngLat(startCoords);
     if (currentGameMode === 'line') addStopMarkersToMap();
+    if (currentGameMode === 'free' && freeGps.active) drawFreeGpsRoute();
     const closest = findClosestPointOnRoute(busLng, busLat);
     updateGuidanceArrowsAndRadius(closest, performance.now());
     lastFrameTime = performance.now();
@@ -5519,8 +6098,12 @@ function gameLoop(now) {
     renderLat = lanePos[1];
     busWorldHeading = (smoothHeading + busVisualYawOffset + 360) % 360;
   } else {
-    const freeCap = typeof eventSpeedCap === 'number' ? Math.min(FREE_MAX_SPEED_KMH, eventSpeedCap) : FREE_MAX_SPEED_KMH;
-    const freeCruise = typeof eventSpeedCap === 'number' ? Math.min(CRUISE_TARGET_KMH, eventSpeedCap) : CRUISE_TARGET_KMH;
+    const jamCapKmh = freeGpsCurrentJamCapKmh();
+    const gpsCap = typeof jamCapKmh === 'number' ? jamCapKmh : null;
+    const combinedCap = [eventSpeedCap, gpsCap].filter(v => typeof v === 'number');
+    const effectiveCap = combinedCap.length ? Math.min(...combinedCap) : null;
+    const freeCap = effectiveCap !== null ? Math.min(FREE_MAX_SPEED_KMH, effectiveCap) : FREE_MAX_SPEED_KMH;
+    const freeCruise = effectiveCap !== null ? Math.min(CRUISE_TARGET_KMH, effectiveCap) : CRUISE_TARGET_KMH;
 
     // Relógio da redução de curva: conta enquanto vira e 0,8 s depois do
     // último toque; ao zerar, marca a retomada suave na reta.
@@ -5610,6 +6193,8 @@ function gameLoop(now) {
     renderLng = busLng;
     renderLat = busLat;
     busWorldHeading = vehicleHeading;
+
+    updateFreeGpsNavigation(deltaTime, now);
   }
 
   const distStep = getMetersBetween(prev, [busLng, busLat]) / 1000;
