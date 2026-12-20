@@ -1,4 +1,4 @@
-const CACHE_NAME = 'simulador-onibus-v5';
+const CACHE_NAME = 'simulador-onibus-v6';
 
 // Lista de arquivos essenciais para o app rodar sem internet
 const assetsToCache = [
