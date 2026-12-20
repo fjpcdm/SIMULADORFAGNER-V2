@@ -260,13 +260,13 @@ const cssStyles = `
     pointer-events: none;
   }
 
-  .free-pedals-col .btn-horn {
+  .free-mode-controls .btn-horn {
     position: static;
     transform: none;
     align-self: center;
   }
 
-  .free-pedals-col .btn-horn:active {
+  .free-mode-controls .btn-horn:active {
     transform: scale(0.92);
   }
 
@@ -1032,15 +1032,10 @@ const cssStyles = `
       --arm-r: 9px;
     }
 
-    .free-wheel-stage {
-      width: 138px;
-      height: 138px;
-    }
-
-    .free-pedal-btn {
-      width: 64px;
-      height: 52px;
-      font-size: 0.7rem;
+    .free-cross-dpad {
+      --pad-size: 132px;
+      --arm-w: 44px;
+      --arm-r: 12px;
     }
 
     .rear-indicator-bar {
@@ -1163,89 +1158,25 @@ const cssStyles = `
     pointer-events: auto;
   }
 
-  body.free-mode-active .cross-dpad {
+  body.free-mode-active .cross-dpad:not(.free-cross-dpad) {
     display: none !important;
+  }
+
+  .free-cross-dpad {
+    --pad-size: 168px;
+    --arm-w: 56px;
+    --arm-r: 14px;
+  }
+
+  .free-cross-dpad .dpad-arm-btn svg {
+    width: 26px;
+    height: 26px;
   }
 
   body.free-mode-active .free-mode-controls {
     display: flex !important;
   }
 
-  .free-wheel-stage {
-    position: relative;
-    width: 218px;
-    height: 218px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-
-  @media (max-width: 640px) {
-    .free-wheel-stage {
-      width: 184px;
-      height: 184px;
-    }
-  }
-
-  .free-steering-wheel {
-    width: 100%;
-    height: 100%;
-    border-radius: 50%;
-    transition: transform 0.05s linear;
-    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.85));
-    pointer-events: none;
-  }
-
-  .free-steer-zone {
-    position: absolute;
-    top: 10%;
-    bottom: 10%;
-    width: 46%;
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    z-index: 3;
-    border-radius: 28px;
-  }
-
-  .free-steer-left {
-    left: 0;
-  }
-
-  .free-steer-right {
-    right: 0;
-  }
-
-  .free-pedals-col {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
-  .free-pedal-btn {
-    width: 78px;
-    height: 68px;
-    border-radius: 14px;
-    border: 2px solid rgba(255, 255, 255, 0.25);
-    font-weight: 800;
-    font-size: 0.78rem;
-    color: #ffffff;
-    cursor: pointer;
-    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
-  }
-
-  .free-pedal-accel {
-    background: linear-gradient(180deg, #10b981 0%, #047857 100%);
-  }
-
-  .free-pedal-brake {
-    background: linear-gradient(180deg, #ef4444 0%, #991b1b 100%);
-  }
-
-  .free-pedal-btn.pressed {
-    transform: scale(0.95);
-    filter: brightness(1.18);
-  }
 
   .alert-toast {
     position: fixed;
@@ -2360,22 +2291,6 @@ sideMinimapBox.innerHTML = `
 `;
 document.body.appendChild(sideMinimapBox);
 
-function getSteeringWheelSvg() {
-  const wheelSvg = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-      <circle cx="100" cy="100" r="84" fill="none" stroke="#090d16" stroke-width="20"/>
-      <circle cx="100" cy="100" r="84" fill="none" stroke="#334155" stroke-width="5"/>
-      <path d="M 24 102 L 76 102" stroke="#0f172a" stroke-width="16" stroke-linecap="round"/>
-      <path d="M 124 102 L 176 102" stroke="#0f172a" stroke-width="16" stroke-linecap="round"/>
-      <path d="M 100 116 L 100 176" stroke="#0f172a" stroke-width="18" stroke-linecap="round"/>
-      <circle cx="100" cy="102" r="24" fill="#1e293b" stroke="#38bdf8" stroke-width="3"/>
-      <path d="M 100 22 L 94 34 L 106 34 Z" fill="#f59e0b"/>
-      <text x="100" y="106" fill="#e2e8f0" font-size="9" font-weight="bold" font-family="sans-serif" text-anchor="middle">BUS</text>
-    </svg>
-  `;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(wheelSvg.trim());
-}
-
 let bottomCockpitBar = document.createElement('div');
 bottomCockpitBar.className = 'bottom-cockpit-bar';
 bottomCockpitBar.style.display = 'none';
@@ -2399,16 +2314,23 @@ bottomCockpitBar.innerHTML = `
   </div>
 
   <div class="free-mode-controls" id="freeModeControls">
-    <div class="free-wheel-stage">
-      <img class="free-steering-wheel" id="freeSteeringWheelImg" src="${getSteeringWheelSvg()}" alt="Volante" />
-      <button class="free-steer-zone free-steer-left" id="btnWheelLeft" title="Virar Esquerda"></button>
-      <button class="free-steer-zone free-steer-right" id="btnWheelRight" title="Virar Direita"></button>
+    <div class="cross-dpad free-cross-dpad" aria-label="Controle Direcional do Modo Livre">
+      <div class="dpad-cross-v"></div>
+      <div class="dpad-cross-h"></div>
+      <button class="dpad-arm-btn dpad-up" id="btnFreeUp" title="Acelerar">
+        <svg viewBox="0 0 24 24"><path d="M12 4.5c.6 0 1.2.3 1.5.9l6.8 11.2c.7 1.1-.1 2.6-1.5 2.6H5.2c-1.4 0-2.2-1.5-1.5-2.6l6.8-11.2c.3-.6.9-.9 1.5-.9z"/></svg>
+      </button>
+      <button class="dpad-arm-btn dpad-left" id="btnFreeLeft" title="Virar à esquerda">
+        <svg viewBox="0 0 24 24"><path d="M4.5 12c0-.6.3-1.2.9-1.5l11.2-6.8c1.1-.7 2.6.1 2.6 1.5v13.6c0 1.4-1.5 2.2-2.6 1.5L5.4 13.5c-.6-.3-.9-.9-.9-1.5z"/></svg>
+      </button>
+      <button class="dpad-arm-btn dpad-right" id="btnFreeRight" title="Virar à direita">
+        <svg viewBox="0 0 24 24"><path d="M19.5 12c0 .6-.3 1.2-.9 1.5L7.4 20.3c-1.1.7-2.6-.1-2.6-1.5V5.2c0-1.4 1.5-2.2 2.6-1.5l11.2 6.8c.6.3.9.9.9 1.5z"/></svg>
+      </button>
+      <button class="dpad-arm-btn dpad-down" id="btnFreeDown" title="Freio / Ré">
+        <svg viewBox="0 0 24 24"><path d="M12 19.5c-.6 0-1.2-.3-1.5-.9L3.7 7.4c-.7-1.1.1-2.6 1.5-2.6h13.6c1.4 0 2.2 1.5 1.5 2.6l-6.8 11.2c-.3.6-.9.9-1.5.9z"/></svg>
+      </button>
     </div>
-    <div class="free-pedals-col">
-      <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
-      <button class="free-pedal-btn free-pedal-accel" id="btnFreeAccel">▲ ACE</button>
-      <button class="free-pedal-btn free-pedal-brake" id="btnFreeBrake">▼ FRE</button>
-    </div>
+    <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
   </div>
 `;
 document.body.appendChild(bottomCockpitBar);
@@ -2427,7 +2349,6 @@ let isCabinViewActive = false;
 const isFrontViewActive = false;
 let letreiroMarker = null;
 let isNightMode = false;
-let wheelAngleDeg = 0;
 
 function syncModeBodyClass() {
   document.body.classList.toggle('free-mode-active', currentGameMode === 'free');
@@ -3797,10 +3718,10 @@ bindControlTouch('btnDpadUp', 'Up');
 bindControlTouch('btnDpadDown', 'Down');
 bindControlTouch('btnDpadLeft', 'Left');
 bindControlTouch('btnDpadRight', 'Right');
-bindControlTouch('btnWheelLeft', 'Left');
-bindControlTouch('btnWheelRight', 'Right');
-bindControlTouch('btnFreeAccel', 'Up');
-bindControlTouch('btnFreeBrake', 'Down');
+bindControlTouch('btnFreeUp', 'Up');
+bindControlTouch('btnFreeDown', 'Down');
+bindControlTouch('btnFreeLeft', 'Left');
+bindControlTouch('btnFreeRight', 'Right');
 
 document.getElementById('btnSelectLineMode').addEventListener('click', () => {
   refreshLinesDropdown();
@@ -3917,7 +3838,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
   busVisualYawOffset = 0;
-  wheelAngleDeg = 0;
 
   targetHeading = calculateBearing(activePath[0], activePath[1]);
   smoothHeading = targetHeading;
@@ -3986,7 +3906,6 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   targetHeading = 0;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
-  wheelAngleDeg = 0;
   lineLateralCorrectionMeters = 0;
   lineLateralVelocity = 0;
   busVisualYawOffset = 0;
@@ -4139,7 +4058,6 @@ function exitGame() {
   vehicleHeading = 0;
   freeSteerRate = 0;
   freeTapImpulseRate = 0;
-  wheelAngleDeg = 0;
   distanceCoveredKm = 0;
   speedMultiplier = 1.0;
   updatePaceButtonUI();
@@ -5206,13 +5124,6 @@ function gameLoop(now) {
       freeSteerRate = 0;
     }
 
-    const targetWheelDeg = Math.max(-95, Math.min(95, freeSteerRate * 1.35));
-    wheelAngleDeg += (targetWheelDeg - wheelAngleDeg) * Math.min(1, 28.0 * deltaTime);
-    const wheelImg = document.getElementById('freeSteeringWheelImg');
-    if (wheelImg) {
-      wheelImg.style.transform = `rotate(${wheelAngleDeg.toFixed(1)}deg)`;
-    }
-
     if (absSpeed > 0.05) {
       const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
       vehicleHeading = (vehicleHeading + freeSteerRate * reverseDirFactor * deltaTime + 360) % 360;
@@ -5345,22 +5256,24 @@ window.addEventListener('keydown', (e) => {
     }
     keysPressed.Up = true;
     document.getElementById('btnDpadUp')?.classList.add('pressed');
-    document.getElementById('btnFreeAccel')?.classList.add('pressed');
+    document.getElementById('btnFreeUp')?.classList.add('pressed');
   }
   if (['ArrowDown', 'KeyS'].includes(e.code)) {
     keysPressed.Down = true;
     document.getElementById('btnDpadDown')?.classList.add('pressed');
-    document.getElementById('btnFreeBrake')?.classList.add('pressed');
+    document.getElementById('btnFreeDown')?.classList.add('pressed');
   }
   if (['ArrowLeft', 'KeyA'].includes(e.code)) {
     if (!keysPressed.Left) triggerFreeTapSteer(-1);
     keysPressed.Left = true;
     document.getElementById('btnDpadLeft')?.classList.add('pressed');
+    document.getElementById('btnFreeLeft')?.classList.add('pressed');
   }
   if (['ArrowRight', 'KeyD'].includes(e.code)) {
     if (!keysPressed.Right) triggerFreeTapSteer(1);
     keysPressed.Right = true;
     document.getElementById('btnDpadRight')?.classList.add('pressed');
+    document.getElementById('btnFreeRight')?.classList.add('pressed');
   }
 });
 
@@ -5368,19 +5281,21 @@ window.addEventListener('keyup', (e) => {
   if (['ArrowUp', 'KeyW'].includes(e.code)) {
     keysPressed.Up = false;
     document.getElementById('btnDpadUp')?.classList.remove('pressed');
-    document.getElementById('btnFreeAccel')?.classList.remove('pressed');
+    document.getElementById('btnFreeUp')?.classList.remove('pressed');
   }
   if (['ArrowDown', 'KeyS'].includes(e.code)) {
     keysPressed.Down = false;
     document.getElementById('btnDpadDown')?.classList.remove('pressed');
-    document.getElementById('btnFreeBrake')?.classList.remove('pressed');
+    document.getElementById('btnFreeDown')?.classList.remove('pressed');
   }
   if (['ArrowLeft', 'KeyA'].includes(e.code)) {
     keysPressed.Left = false;
     document.getElementById('btnDpadLeft')?.classList.remove('pressed');
+    document.getElementById('btnFreeLeft')?.classList.remove('pressed');
   }
   if (['ArrowRight', 'KeyD'].includes(e.code)) {
     keysPressed.Right = false;
     document.getElementById('btnDpadRight')?.classList.remove('pressed');
+    document.getElementById('btnFreeRight')?.classList.remove('pressed');
   }
 });
