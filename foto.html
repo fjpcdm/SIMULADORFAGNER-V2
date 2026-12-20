@@ -9,10 +9,7 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
   #mly{position:absolute;inset:0}
-  /* Cabine desenhada por cima da foto (não bloqueia os botões) */
-  #cabine{position:absolute;inset:0;z-index:5;pointer-events:none}
-  #cabine svg{width:100%;height:100%;display:block}
-  #volante{transform-origin:19% 88%;transition:transform .18s ease-out}
+  /* Sem painel sobre a foto: a rua fica livre; só os botões de comando */
   .hud{position:absolute;z-index:10;background:rgba(3,7,18,.68);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 14px;backdrop-filter:blur(6px)}
   #hudTopo{top:12px;left:12px;max-width:min(92vw,430px)}
   #hudTopo b{font-size:16px}
@@ -53,33 +50,6 @@
 </head>
 <body>
 <div id="mly"></div>
-
-<!-- Cabine: painel, volante e colunas do para-brisa sobre a foto -->
-<div id="cabine" aria-hidden="true">
-  <svg viewBox="0 0 1000 600" preserveAspectRatio="none">
-    <!-- colunas laterais do para-brisa -->
-    <polygon points="0,0 70,0 150,600 0,600" fill="#111827" opacity="0.92"/>
-    <polygon points="1000,0 930,0 850,600 1000,600" fill="#111827" opacity="0.92"/>
-    <!-- teto / quebra-sol -->
-    <rect x="0" y="0" width="1000" height="34" fill="#111827" opacity="0.92"/>
-    <!-- espelho interno -->
-    <rect x="440" y="40" width="120" height="34" rx="8" fill="#0b1220" stroke="#374151" stroke-width="3"/>
-    <!-- painel inferior -->
-    <path d="M0,600 L0,470 Q250,425 500,440 Q750,425 1000,470 L1000,600 Z" fill="#111827" opacity="0.96"/>
-    <path d="M0,470 Q250,425 500,440 Q750,425 1000,470" fill="none" stroke="#374151" stroke-width="4"/>
-    <!-- volante -->
-    <g id="volante">
-      <circle cx="190" cy="528" r="86" fill="none" stroke="#030712" stroke-width="22"/>
-      <circle cx="190" cy="528" r="86" fill="none" stroke="#4b5563" stroke-width="5"/>
-      <line x1="112" y1="500" x2="268" y2="500" stroke="#030712" stroke-width="17"/>
-      <line x1="190" y1="528" x2="190" y2="608" stroke="#030712" stroke-width="17"/>
-      <circle cx="190" cy="528" r="27" fill="#1f2937" stroke="#4b5563" stroke-width="3"/>
-    </g>
-    <!-- câmbio -->
-    <line x1="690" y1="600" x2="655" y2="505" stroke="#030712" stroke-width="13" stroke-linecap="round"/>
-    <circle cx="652" cy="498" r="17" fill="#1f2937" stroke="#4b5563" stroke-width="3"/>
-  </svg>
-</div>
 
 <div class="hud" id="hudTopo">
   <b id="tituloLinha">🚌 Modo Foto Real</b>
@@ -213,10 +183,15 @@ function amostrarRota(trajeto, passoM) {
   return amostras;
 }
 
-// Escolhe a melhor imagem do Mapillary para uma amostra da rota:
-// perto do ponto (≤60 m) e olhando no sentido da rota (diferença ≤60°).
-// Pontuação menor = melhor; foto 360° (is_pano) ganha desconto no empate.
-function escolherMelhorImagem(imagens, amostra) {
+// Escolhe a melhor imagem do Mapillary para uma amostra da rota, fiel
+// ao trajeto: foto colada no ponto da linha e olhando no sentido dela.
+// - Critério estrito: ≤45 m do ponto e diferença de rumo ≤45°.
+// - Só se não houver nenhuma assim, aceita ≤60 m / ≤60° (com penalidade,
+//   para nunca vencer uma foto da rua certa).
+// - Continuidade: foto da mesma sequência (mesma rua/câmera) da anterior
+//   ganha bônus forte, para não pular para rua paralela no meio do caminho.
+// Pontuação menor = melhor; foto 360° (is_pano) ganha pequeno desconto.
+function escolherMelhorImagem(imagens, amostra, anterior) {
   var melhor = null, melhorPontos = Infinity;
   (imagens || []).forEach(function (img) {
     if (!img || !img.id || !img.computed_geometry || !img.computed_geometry.coordinates) return;
@@ -227,10 +202,46 @@ function escolherMelhorImagem(imagens, amostra) {
       ? diferencaAngular(img.compass_angle, amostra.rumo)
       : 90;
     if (dif > 60) return;
-    var pontos = dist + dif * 0.7 - (img.is_pano ? 12 : 0);
+    var estrita = dist <= 45 && dif <= 45;
+    var pontos = dist * 1.4 + dif * 0.9 - (img.is_pano ? 8 : 0) + (estrita ? 0 : 60);
+    if (anterior && img.sequence && anterior.sequence && img.sequence === anterior.sequence) {
+      pontos -= 25; // mesma sequência/rua da foto anterior: continuidade
+    }
     if (pontos < melhorPontos) { melhorPontos = pontos; melhor = img; }
   });
   return melhor;
+}
+
+// Monta a playlist fiel a partir dos candidatos de cada amostra, em ordem
+// do trajeto: escolha sequencial (com bônus de mesma sequência), sem
+// repetir foto, distâncias sempre crescentes (nunca volta para trás) e
+// fotos fora do corredor descartadas pela escolha estrita acima.
+// Amostra sem foto vira buraco (contado), para pular e retomar no trajeto.
+function montarPlaylistFiel(candidatosPorAmostra, amostras) {
+  var playlist = [];
+  var buracos = 0;
+  var vistos = {};
+  var anterior = null;
+  var ultimaDist = -Infinity;
+  (amostras || []).forEach(function (amostra, i) {
+    var img = escolherMelhorImagem((candidatosPorAmostra || [])[i], amostra, anterior);
+    if (!img) { buracos++; return; }
+    if (vistos[img.id]) return;
+    if (amostra.dist <= ultimaDist) return; // monotonicidade garantida
+    vistos[img.id] = true;
+    ultimaDist = amostra.dist;
+    anterior = img;
+    playlist.push({
+      id: img.id,
+      dist: amostra.dist,
+      lon: img.computed_geometry.coordinates[0],
+      lat: img.computed_geometry.coordinates[1],
+      pano: !!img.is_pano,
+      sequence: img.sequence || null,
+      thumb: img.thumb_1024_url || null
+    });
+  });
+  return { playlist: playlist, buracos: buracos };
 }
 
 // Índice da foto da playlist correspondente à distância percorrida
@@ -311,6 +322,7 @@ if (typeof module !== "undefined" && module.exports) {
     diferencaComSinal: diferencaComSinal,
     amostrarRota: amostrarRota,
     escolherMelhorImagem: escolherMelhorImagem,
+    montarPlaylistFiel: montarPlaylistFiel,
     indiceFotoNaDistancia: indiceFotoNaDistancia,
     instrucaoGuia: instrucaoGuia,
     resolverLinhaFoto: resolverLinhaFoto,
@@ -330,15 +342,15 @@ if (typeof document !== "undefined") {
     var NOME_LINHA = (linhaResolvida.dados && linhaResolvida.dados.nome) || CODIGO_LINHA;
     var TRAJETO = (linhaResolvida.dados && linhaResolvida.dados.trajeto) || [];
     var AUTO_SOLICITADO = parametros.get("auto") === "1";
-    var CHAVE_CACHE = "playlistFotoReal_" + CODIGO_LINHA;
-    var PASSO_AMOSTRA_M = 50;
+    var CHAVE_CACHE = "playlistFotoReal_v2_" + CODIGO_LINHA; // v2: playlist fiel ao trajeto
+    var PASSO_AMOSTRA_M = 30; // amostragem fina: segue o trajeto de perto
     var CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 
     var el = {};
     ["mly","hudTopo","tituloLinha","tituloToken","guiaHud","velHud","progressoHud","status","btnReset","btnTrocarChave",
      "btnEsquerda","btnDireita","btnFreio","btnAcelerar","telaToken","campoToken","btnSalvarToken",
      "telaMensagem","mensagemTitulo","mensagemTexto","barraProgresso","barraProgressoPreenchimento",
-     "btnMensagemAcao","btnMensagemChave","volante"].forEach(function (id) {
+     "btnMensagemAcao","btnMensagemChave"].forEach(function (id) {
       el[id] = document.getElementById(id);
     });
 
@@ -354,7 +366,6 @@ if (typeof document !== "undefined") {
     var dirigindo = false;
     var autoAtivo = false;
     var teclas = {};
-    var anguloVolante = 0;
 
     document.title = "Simulador de Ônibus — Foto Real " + CODIGO_LINHA;
     el.tituloLinha.textContent = "🚌 " + NOME_LINHA + " — Foto Real" + (AUTO_SOLICITADO ? " ▶ automática" : "");
@@ -410,6 +421,7 @@ if (typeof document !== "undefined") {
       try {
         localStorage.removeItem("mapillaryToken");
         localStorage.removeItem(CHAVE_CACHE);
+        localStorage.removeItem("playlistFotoReal_" + CODIGO_LINHA);
         localStorage.removeItem("playlist303m");
       } catch (e) {}
       token = null;
@@ -424,10 +436,10 @@ if (typeof document !== "undefined") {
     el.btnMensagemAcao.addEventListener("click", function () { iniciar(); });
 
     function buscarImagens(amostra) {
-      var d = 0.0012; // ~130 m para cada lado
+      var d = 0.0008; // ~85 m para cada lado: corredor do trajeto
       var bbox = [amostra.lon - d, amostra.lat - d, amostra.lon + d, amostra.lat + d].join(",");
       var url = "https://graph.mapillary.com/images?access_token=" + encodeURIComponent(token) +
-        "&fields=id,computed_geometry,compass_angle,is_pano,sequence,captured_at" +
+        "&fields=id,computed_geometry,compass_angle,is_pano,sequence,captured_at,thumb_1024_url" +
         "&bbox=" + bbox + "&limit=200";
       return fetch(url).then(function (r) {
         if (r.status === 401 || r.status === 403) {
@@ -443,8 +455,7 @@ if (typeof document !== "undefined") {
     function montarPlaylist() {
       // Cache de 7 dias para abrir rápido nas próximas vezes
       try {
-        var cache = JSON.parse(localStorage.getItem(CHAVE_CACHE) ||
-          (CODIGO_LINHA === "303M" ? localStorage.getItem("playlist303m") : null) || "null");
+        var cache = JSON.parse(localStorage.getItem(CHAVE_CACHE) || "null");
         if (cache && cache.fotos && cache.fotos.length &&
             (Date.now() - cache.ts) < CACHE_MS) {
           playlist = cache.fotos;
@@ -462,7 +473,7 @@ if (typeof document !== "undefined") {
         if (indice >= amostras.length) return Promise.resolve();
         var i = indice++;
         return buscarImagens(amostras[i]).then(function (imagens) {
-          resultados[i] = escolherMelhorImagem(imagens, amostras[i]);
+          resultados[i] = imagens; // candidatos; a escolha fiel é sequencial, no fim
         }).catch(function (erro) {
           if (erro && erro.tokenInvalido) throw erro;
           resultados[i] = null; // falha pontual vira buraco, não trava tudo
@@ -478,22 +489,9 @@ if (typeof document !== "undefined") {
       for (var k = 0; k < 6; k++) trabalhadores.push(trabalhador());
 
       return Promise.all(trabalhadores).then(function () {
-        playlist = [];
-        buracos = 0;
-        var vistos = {};
-        resultados.forEach(function (img, i) {
-          if (!img) { buracos++; return; }
-          if (vistos[img.id]) return;
-          vistos[img.id] = true;
-          playlist.push({
-            id: img.id,
-            dist: amostras[i].dist,
-            lon: img.computed_geometry.coordinates[0],
-            lat: img.computed_geometry.coordinates[1],
-            pano: !!img.is_pano
-          });
-        });
-        playlist.sort(function (a, b) { return a.dist - b.dist; });
+        var montada = montarPlaylistFiel(resultados, amostras);
+        playlist = montada.playlist;
+        buracos = montada.buracos;
         try {
           localStorage.setItem(CHAVE_CACHE, JSON.stringify({
             ts: Date.now(), fotos: playlist, buracos: buracos
@@ -512,9 +510,20 @@ if (typeof document !== "undefined") {
       });
     }
 
+    var preCarregadas = {};
+    function preCarregar(idx) {
+      var foto = playlist[idx];
+      if (!foto || !foto.thumb || preCarregadas[foto.id]) return;
+      preCarregadas[foto.id] = true;
+      var img = new Image();
+      img.src = foto.thumb; // aquece o cache do navegador p/ transição contínua
+    }
+
     function mostrarFoto(idx) {
       if (idx < 0 || idx >= playlist.length || idx === fotoAtual) return;
       fotoAtual = idx;
+      preCarregar(idx + 1);
+      preCarregar(idx + 2);
       viewer.moveTo(playlist[idx].id).catch(function () {
         // Cancelamento por troca rápida de foto é normal; outros erros
         // não devem travar a direção.
@@ -582,11 +591,6 @@ if (typeof document !== "undefined") {
       velocidade = resultadoVel.velocidade;
       autoAtivo = resultadoVel.autoAtivo;
 
-      // Volante gira um pouco ao virar e volta ao centro
-      var alvoVolante = (teclas.esquerda ? -38 : 0) + (teclas.direita ? 38 : 0);
-      anguloVolante += (alvoVolante - anguloVolante) * Math.min(1, dt * 8);
-      el.volante.style.transform = "rotate(" + anguloVolante.toFixed(1) + "deg)";
-
       distPercorrida += velocidade * dt;
       if (distPercorrida >= totalDist) {
         distPercorrida = totalDist;
@@ -606,6 +610,11 @@ if (typeof document !== "undefined") {
       var atual = playlist[Math.max(idx, 0)];
       var emBuraco = !!(atual && proxima && (proxima.dist - atual.dist > 180) &&
                         distPercorrida > atual.dist + 60 && distPercorrida < proxima.dist - 10);
+      if (emBuraco && velocidade > 0) {
+        // Sem foto neste trecho: atravessa o buraco mais rápido e retoma
+        // no trajeto, sem sair dele nem travar a animação.
+        distPercorrida = Math.min(proxima.dist, distPercorrida + velocidade * dt * 2);
+      }
       if (emBuraco && !avisoBuracoAtivo) {
         avisoBuracoAtivo = true;
         mostrarStatus("📷 Trecho sem foto — avançando até a próxima foto…");
