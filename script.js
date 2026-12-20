@@ -2407,6 +2407,7 @@ hudContainer.innerHTML = `
   <div class="zoom-controls">
     <button id="btnZoomNear" class="btn-zoom">🚌 Motorista</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
+    <button id="btnViewFotoReal" class="btn-zoom">📷 Foto real</button>
   </div>
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
@@ -5752,6 +5753,14 @@ document.getElementById('btnZoomFar').addEventListener('pointerdown', (e) => {
   currentZoomLevel = ZOOM_FAR_LEVEL;
   document.getElementById('btnZoomFar').classList.add('active');
   document.getElementById('btnZoomNear').classList.remove('active');
+});
+
+// Terceira visão: foto real da rua (Mapillary), página separada foto.html.
+// Abre na mesma aba para voltar com o botão voltar do celular. As visões
+// Motorista/Longe acima não mudam em nada.
+document.getElementById('btnViewFotoReal').addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  window.location.href = 'foto.html';
 });
 
 window.addEventListener('keydown', (e) => {
