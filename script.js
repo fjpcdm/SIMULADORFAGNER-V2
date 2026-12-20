@@ -1001,14 +1001,16 @@ const cssStyles = `
     font-size: .68rem; display: flex; align-items: center; justify-content: center;
   }
   .free-stop-dwell-banner {
-    position: fixed; left: 50%; top: 126px; transform: translateX(-50%);
+    position: fixed; left: 50%; top: 174px; transform: translateX(-50%);
     z-index: 1000000; display: none; background: rgba(15,23,42,.95);
     border: 2px solid #f59e0b; color: #fff; border-radius: 14px;
     padding: 9px 15px; font-weight: 800; text-align: center; pointer-events: none;
     box-shadow: 0 5px 18px rgba(0,0,0,.65); max-width: 92vw;
   }
   .free-passenger-hud {
-    position: fixed; left: 12px; top: 112px; z-index: 999998; display: none;
+    /* Alinhado com o painel GPS (centrado no topo), um pouco mais embaixo. */
+    position: fixed; left: 50%; top: 126px; transform: translateX(-50%);
+    z-index: 999998; display: none; white-space: nowrap;
     background: rgba(15,23,42,.92); border: 1.5px solid #38bdf8; color: #fff;
     border-radius: 12px; padding: 7px 11px; font-weight: 800; pointer-events: none;
   }
@@ -4740,21 +4742,26 @@ function freePassengerCapacityForType(type) {
 
 function freePassengerPointCount(totalMeters, type = 'metropolitana') {
   if (type === 'rodoviaria') {
-    // Rodoviária: poucos pontos, só estratégicos.
-    return Math.max(2, Math.min(5, Math.round(totalMeters / 18000)));
+    // Rodoviária: pontos estratégicos, um pouco mais em trajeto longo.
+    return Math.max(3, Math.min(8, Math.round(totalMeters / 12000)));
   }
-  return Math.max(4, Math.min(12, Math.round(totalMeters / 3500)));
+  // Metropolitana/municipal: mais pontos ao longo do trajeto.
+  return Math.max(8, Math.min(20, Math.round(totalMeters / 2200)));
 }
 
 function freePassengerPointSpacingMeters(totalMeters, type = 'metropolitana') {
   return type === 'rodoviaria'
-    ? Math.max(2500, totalMeters * 0.12)
-    : Math.max(450, totalMeters * 0.045);
+    ? Math.max(1500, totalMeters * 0.08)
+    : Math.max(280, Math.min(900, totalMeters * 0.03));
 }
 
+// Parada intermediária (ponto P ou parada cadastrada): 5 s e arranca
+// sozinho ao terminar a contagem. Os 60 s são só no ponto final/retorno.
+const FREE_STOP_DWELL_SECONDS = 5;
+const FREE_FINAL_DWELL_SECONDS = 60;
 function freeStopDwellSecondsFor(type = 'metropolitana', strategic = false) {
-  // Metropolitana/municipal: 60 s. Rodoviária estratégica: 90–120 s.
-  return type === 'rodoviaria' && strategic ? 105 : 60;
+  void type; void strategic;
+  return FREE_STOP_DWELL_SECONDS;
 }
 
 function freeInitialPassengersOnboard(capacity, type = 'metropolitana', rand = Math.random) {
@@ -5122,27 +5129,40 @@ function animateFreePeople(count, entering) {
   }, 5200);
 }
 
-// Parada obrigatória: 60 s parado e, depois, só sai ao acelerar de novo.
-function createFreeStopDwell(name, waypointIndex = null, pointId = null, dwellSeconds = 60) {
+// Parada intermediária: 5 s com contagem e saída automática ao terminar
+// (freio manual segura). Ponto final/retorno: 60 s (autoDepart conforme
+// o fluxo: final libera o botão de retorno; retorno arranca sozinho).
+function createFreeStopDwell(name, waypointIndex = null, pointId = null,
+    dwellSeconds = FREE_STOP_DWELL_SECONDS, options = {}) {
+  const seconds = Math.max(1, dwellSeconds || FREE_STOP_DWELL_SECONDS);
   return {
     name, waypointIndex, pointId,
-    remainingSeconds: Math.max(1, dwellSeconds || 60),
-    totalSeconds: Math.max(1, dwellSeconds || 60),
+    remainingSeconds: seconds,
+    totalSeconds: seconds,
+    autoDepart: options.autoDepart !== false,
+    isFinal: Boolean(options.isFinal),
     waitingAccelerate: false,
-    accelerateReleased: false
+    accelerateReleased: false,
+    manualHold: false
   };
 }
 
-function tickFreeStopDwellState(dwell, deltaTime, acceleratePressed) {
+function tickFreeStopDwellState(dwell, deltaTime, acceleratePressed, brakePressed = false) {
   if (!dwell) return { locked: false, finished: false };
-  if (!dwell.waitingAccelerate) {
+  if (dwell.remainingSeconds > 0) {
     dwell.remainingSeconds = Math.max(0, dwell.remainingSeconds - deltaTime);
-    if (dwell.remainingSeconds <= 0) {
-      dwell.waitingAccelerate = true;
-      dwell.accelerateReleased = !acceleratePressed;
-    }
+    if (dwell.remainingSeconds > 0) return { locked: true, finished: false };
+  }
+  // Contagem terminou.
+  if (brakePressed) {
+    // Freio manual dele manda: segura até soltar.
+    dwell.manualHold = true;
     return { locked: true, finished: false };
   }
+  if (dwell.autoDepart) {
+    return { locked: false, finished: true, autoDepart: true };
+  }
+  dwell.waitingAccelerate = true;
   if (!acceleratePressed) dwell.accelerateReleased = true;
   if (acceleratePressed && dwell.accelerateReleased) {
     return { locked: false, finished: true };
@@ -5190,9 +5210,11 @@ function updateFreeStopDwellBanner() {
     return;
   }
   freeStopDwellBanner.style.display = 'block';
-  freeStopDwellBanner.textContent = dwell.waitingAccelerate
-    ? `🚏 ${dwell.name} — embarque concluído. Aperte ▲ para sair`
-    : `🚏 Parada: ${dwell.name} — aguardando passageiros… ${Math.ceil(dwell.remainingSeconds)}s`;
+  freeStopDwellBanner.textContent = dwell.manualHold && dwell.remainingSeconds <= 0
+    ? `🚏 ${dwell.name} — segurando no freio. Solte para sair`
+    : dwell.waitingAccelerate
+      ? `🚏 ${dwell.name} — embarque concluído. Aperte ▲ para sair`
+      : `🚏 Parada: ${dwell.name} — aguardando passageiros… ${Math.ceil(dwell.remainingSeconds)}s`;
 }
 
 
@@ -5771,6 +5793,21 @@ function coordAtFreeGpsProgress(progressMeters) {
   };
 }
 
+// Ponto de ônibus de verdade: no lado DIREITO da via, conforme o sentido
+// da viagem. No retorno o trajeto inverte, o rumo inverte e o lado
+// direito acompanha automaticamente. O ônibus para na faixa, sem sair dela.
+const FREE_STOP_RIGHT_OFFSET_METERS = 9;
+function freeStopCoordAtProgress(progressMeters, offsetMeters = FREE_STOP_RIGHT_OFFSET_METERS) {
+  const pos = coordAtFreeGpsProgress(progressMeters);
+  if (!pos) return null;
+  return {
+    coord: applyRightLaneOffset(pos.coord[0], pos.coord[1], pos.bearing, offsetMeters),
+    routeCoord: pos.coord,
+    bearing: pos.bearing,
+    side: 'right'
+  };
+}
+
 // Setas discretas pintadas na pista, dentro da faixa do corredor certo:
 // espaçadas e em quantidade limitada para não poluir o mapa.
 const FREE_GPS_ARROW_MAX_COUNT = 60;
@@ -5882,7 +5919,7 @@ function removeFreeGpsMapLayers() {
 
 function createFreePassengerPointMarker(point) {
   if (!map || point.served) return null;
-  const pos = coordAtFreeGpsProgress(point.routeMeters);
+  const pos = freeStopCoordAtProgress(point.routeMeters);
   if (!pos) return null;
   const el = document.createElement('div');
   el.className = 'free-passenger-point';
@@ -5961,15 +5998,17 @@ function drawFreeGpsRoute() {
     freeGps.markers.push(marker);
   }
 
-  // Marcadores numerados: paradas 1..5 e destino 🏁.
+  // Marcadores numerados: paradas 1..5 e destino 🏁, no lado direito
+  // da via conforme o sentido da viagem (inverte junto no retorno).
   freeGps.waypoints.forEach((wp, idx) => {
     if (idx === 0) return;
     const el = document.createElement('div');
     el.className = 'free-gps-stop-marker';
     el.textContent = wp.isStop ? String(idx) : '🏁';
     el.title = wp.name;
+    const rightPos = freeStopCoordAtProgress(wp.routeMeters);
     const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
-      .setLngLat(wp.coords).addTo(map);
+      .setLngLat(rightPos ? rightPos.coord : wp.coords).addTo(map);
     freeGps.markers.push(marker);
   });
 
@@ -6056,7 +6095,12 @@ function startFreeReturnTrip() {
   freeReturnButton.style.display = 'none';
   drawFreeGpsRoute();
   updateFreePassengerHud();
-  showAlert(`↩ Retorno para ${reversedWaypoints[reversedWaypoints.length - 1].name} — aperte ▲ para sair`);
+  // Retorno: 60 s de espera no ponto e arranca sozinho ao terminar.
+  freeGps.dwell = createFreeStopDwell(
+    reversedWaypoints[0].name, 0, null, FREE_FINAL_DWELL_SECONDS,
+    { autoDepart: true, isFinal: false });
+  updateFreeStopDwellBanner();
+  showAlert(`↩ Retorno para ${reversedWaypoints[reversedWaypoints.length - 1].name} — saindo em ${FREE_FINAL_DWELL_SECONDS} segundos`);
   return true;
 }
 freeReturnButton.addEventListener('pointerdown', (e) => {
@@ -6135,10 +6179,15 @@ function beginFreeStopDwell(name, waypointIndex = null, pointId = null, options 
   const dwellSeconds = options.dwellSeconds || point?.dwellSeconds ||
     freeStopDwellSecondsFor(freeGps.passengerType, strategic);
   serveFreePassengerPointsNear(freeGps.progressMeters, 150, Boolean(options.isDestination));
-  freeGps.dwell = createFreeStopDwell(name, waypointIndex, pointId, dwellSeconds);
+  freeGps.dwell = createFreeStopDwell(name, waypointIndex, pointId, dwellSeconds, {
+    autoDepart: options.autoDepart !== false,
+    isFinal: Boolean(options.isFinal)
+  });
   updateFreePassengerHud();
   updateFreeStopDwellBanner();
-  showAlert(`🚏 Parada obrigatória: ${name} — ${dwellSeconds} segundos`);
+  showAlert(options.isFinal
+    ? `🏁 Ponto final: ${name} — aguardando ${dwellSeconds} segundos`
+    : `🚏 Parada: ${name} — ${dwellSeconds} segundos`);
 }
 
 // Seta maior na pista, só perto da virada, avisando com antecedência
@@ -6219,9 +6268,17 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
         if (alight.alighted > 0) animateFreePeople(alight.alighted, false);
         updateFreePassengerHud();
         freeGps.arrived = true;
-        freeGps.returnAvailable = true;
-        freeReturnButton.style.display = 'block';
-        showAlert(`🏁 Você chegou: ${nextWp.name} — toque em Fazer retorno para voltar`);
+        freeGps.returnAvailable = false;
+        freeReturnButton.style.display = 'none';
+        // Só o ponto final (e o retorno) espera 60 s; ao terminar a
+        // contagem, libera o botão de retorno (ver gameLoop).
+        beginFreeStopDwell(nextWp.name, freeGps.nextWaypointIndex, null, {
+          dwellSeconds: FREE_FINAL_DWELL_SECONDS,
+          autoDepart: true,
+          isFinal: true,
+          isDestination: true
+        });
+        showAlert(`🏁 Você chegou: ${nextWp.name} — aguardando ${FREE_FINAL_DWELL_SECONDS} segundos no ponto final`);
         removeFreeGpsAdvanceMarker();
         freeGpsBanner.classList.remove('advance', 'urgent');
         freeGpsBanner.style.display = 'none';
@@ -7690,14 +7747,25 @@ function gameLoop(now) {
     }
     const freeCurveSlowActive = freeCurveSlowTimer > 0 && currentSpeedKmh > 0;
 
-    // Parada obrigatória: 60 s sem sair; depois só sai ao acelerar de novo.
+    // Parada intermediária: 5 s e arranca sozinho (freio manual segura).
+    // Ponto final/retorno: 60 s; final libera o retorno, retorno arranca.
     let freeStopLocked = false;
     if (freeGps.dwell) {
-      const dwellTick = tickFreeStopDwellState(freeGps.dwell, deltaTime, Boolean(keysPressed.Up));
+      const dwellTick = tickFreeStopDwellState(freeGps.dwell, deltaTime,
+        Boolean(keysPressed.Up), Boolean(keysPressed.Down));
       if (dwellTick.finished) {
+        const wasFinal = Boolean(freeGps.dwell.isFinal);
         freeGps.dwell = null;
         updateFreeStopDwellBanner();
-        showAlert('🚌 Saindo da parada');
+        if (wasFinal) {
+          freeGps.returnAvailable = true;
+          freeReturnButton.style.display = 'block';
+          showAlert('🏁 Descanso concluído — toque em Fazer retorno para voltar');
+        } else {
+          // Saída automática ao terminar a contagem.
+          freeCruiseEngaged = true;
+          showAlert('🚌 Saindo da parada');
+        }
       } else {
         freeStopLocked = dwellTick.locked;
         currentSpeedKmh = 0;
