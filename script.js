@@ -2508,9 +2508,30 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
 });
 
 const ZOOM_FAR_LEVEL = 18.85;
-const ZOOM_NEAR_LEVEL = 20.4;   // visão do motorista (ajuste entre 19.8 e 20.8 se preferir)
+const ZOOM_NEAR_LEVEL = 19.95;  // visão do motorista: um pouco mais afastada que os 20.4 antigos, enxerga mais rua/laterais sem perder a cabine
 const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
+const DRIVER_LOOKAHEAD_METERS = 15; // centro da câmera do motorista à frente do ônibus: a curva aparece antes de chegar nela
 let currentZoomLevel = ZOOM_FAR_LEVEL;
+let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (afasta um pouquinho em curva fechada, suave)
+
+// Antecipação de curva: a câmera aponta alguns graus além do rumo atual do
+// ônibus, na direção do giro, para o traçado não sair da tela na curva.
+function cameraLeadDeg(diffDeg) {
+  return Math.max(-6, Math.min(6, diffDeg * 0.35));
+}
+
+// Resposta da câmera: suave em reta, mais rápida quando a diferença de
+// bearing é grande (curva fechada), sem oscilar.
+function cameraBearingRate(diffDeg) {
+  return 10 + Math.min(14, Math.abs(diffDeg) * 0.35);
+}
+
+// Em curva fechada o zoom do motorista afasta até 0,25 (mais campo de visão
+// para não perder o traçado) e volta na reta. Transição suave no gameLoop.
+function driverDynamicZoomTarget(diffDeg) {
+  const t = Math.max(0, Math.min(1, (Math.abs(diffDeg) - 8) / 60));
+  return ZOOM_NEAR_LEVEL - 0.25 * t;
+}
 
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
 
@@ -5223,12 +5244,34 @@ function gameLoop(now) {
   document.getElementById('speedValue').textContent = speedDisplay;
   document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
 
+  // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
+  // (a mesma câmera serve aos dois módulos: linha e livre)
+  const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
+
   const rawTargetBearing = currentGameMode === 'line' ? smoothHeading : vehicleHeading;
+  const cameraDiffDeg = normalizeSignedAngle(rawTargetBearing - currentCameraBearing);
   // Zona morta: pertinho do alvo, trava nele em vez de ficar oscilando
-  if (headingDifferenceDeg(currentCameraBearing, rawTargetBearing) < 0.05) {
+  if (Math.abs(cameraDiffDeg) < 0.05) {
     currentCameraBearing = rawTargetBearing;
+  } else if (isDriverView) {
+    // Na curva, a câmera vira junto/antes do ônibus (lead de até 6° além do
+    // rumo, no sentido do giro) e responde mais rápido quanto maior a
+    // diferença: assim o traçado continua na tela durante a curva.
+    const effectiveTargetBearing = (rawTargetBearing + cameraLeadDeg(cameraDiffDeg) + 360) % 360;
+    const bearingFactor = 1 - Math.exp(-cameraBearingRate(cameraDiffDeg) * deltaTime);
+    currentCameraBearing = lerpHeading(currentCameraBearing, effectiveTargetBearing, bearingFactor);
   } else {
     currentCameraBearing = lerpHeading(currentCameraBearing, rawTargetBearing, 10.0 * deltaTime);
+  }
+
+  // Zoom dinâmico do motorista: afasta um pouquinho em curva fechada e volta
+  // na reta, sempre suave (sem degrau). Fora da visão motorista, reseta.
+  if (isDriverView) {
+    const zoomTarget = driverDynamicZoomTarget(cameraDiffDeg);
+    driverZoomCurrent += (zoomTarget - driverZoomCurrent) * Math.min(1, 2.5 * deltaTime);
+    if (Math.abs(zoomTarget - driverZoomCurrent) < 0.001) driverZoomCurrent = zoomTarget;
+  } else {
+    driverZoomCurrent = ZOOM_NEAR_LEVEL;
   }
 
   updateSameDirTraffic(deltaTime, now, upcomingTurn);
@@ -5253,9 +5296,6 @@ function gameLoop(now) {
     }
   }
 
-  // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
-  const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
-
   // Esconde o ônibus e o letreiro na visão do motorista, porque a câmera está dentro dele
   const busEl = busMarker ? busMarker.getElement() : null;
   if (busEl) {
@@ -5269,14 +5309,15 @@ function gameLoop(now) {
   // Painel e para-brisa da cabine só aparecem na visão do motorista
   cockpitOverlay.classList.toggle('active', isDriverView);
 
-  // O centro da câmera do motorista fica alguns metros à frente, olhando para a rua
+  // O centro da câmera do motorista fica 15 m à frente, olhando para a rua:
+  // a curva entra na tela antes de o ônibus chegar nela
   const desiredCamera = {
     center: isDriverView
-      ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, 8)
+      ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, DRIVER_LOOKAHEAD_METERS)
       : currentCoords,
     bearing: currentCameraBearing,
     pitch: isDriverView ? DRIVER_EYE_PITCH : 25,
-    zoom: isDriverView ? ZOOM_NEAR_LEVEL : currentZoomLevel
+    zoom: isDriverView ? driverZoomCurrent : currentZoomLevel
   };
   if (!isDriverView) updateRealBusScale(renderLat, 1);
   if (shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
