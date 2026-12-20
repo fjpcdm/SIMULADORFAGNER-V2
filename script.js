@@ -826,6 +826,22 @@ const cssStyles = `
     color: #e2e8f0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 700;
   }
   .btn-add-stop { width: 100%; margin-bottom: 10px; }
+  .free-place-anchor { position: relative; }
+  .free-place-suggestions {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60;
+    background: #0f172a; border: 1px solid rgba(56,189,248,0.65); border-radius: 10px;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.55); overflow: hidden; display: none;
+    max-height: 240px; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  }
+  .free-gps-stop-row .free-place-suggestions { right: 44px; }
+  .free-place-suggestion {
+    display: block; width: 100%; text-align: left; background: transparent; border: 0;
+    border-bottom: 1px solid rgba(51,65,85,0.7); color: #e2e8f0; cursor: pointer;
+    padding: 10px 12px; font-size: 0.85rem; line-height: 1.35;
+  }
+  .free-place-suggestion:last-child { border-bottom: 0; }
+  .free-place-suggestion:active { background: rgba(56,189,248,0.25); }
+  .free-place-suggestion small { display: block; color: #94a3b8; font-size: 0.75rem; }
 
   .side-minimap-box {
     position: fixed !important;
@@ -1346,23 +1362,6 @@ const cssStyles = `
   }
 
 
-  .curve-slow-indicator {
-    position: fixed;
-    top: 132px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(10, 15, 25, 0.85);
-    color: #fbbf24;
-    padding: 3px 12px;
-    border-radius: 14px;
-    font-size: 0.75rem;
-    font-weight: 700;
-    border: 1px solid rgba(251, 191, 36, 0.7);
-    z-index: 999998;
-    pointer-events: none;
-    display: none;
-    white-space: nowrap;
-  }
 
   .alert-toast {
     position: fixed;
@@ -2456,13 +2455,6 @@ speedBox.style.display = 'none';
 speedBox.innerHTML = '<span id="speedValue">0</span><span class="speed-unit">km/h</span>';
 document.body.appendChild(speedBox);
 
-const curveSlowIndicator = document.createElement('div');
-curveSlowIndicator.className = 'curve-slow-indicator';
-curveSlowIndicator.id = 'curveSlowIndicator';
-curveSlowIndicator.textContent = '↩ curva −15%';
-document.body.appendChild(curveSlowIndicator);
-let curveSlowIndicatorShown = false;
-
 const sideMinimapBox = document.createElement('div');
 sideMinimapBox.className = 'side-minimap-box';
 sideMinimapBox.id = 'sideMinimapBox';
@@ -2740,12 +2732,22 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
   showAlert(`⚡ Ritmo da viagem ajustado para ${speedMultiplier.toFixed(1)}x`);
 });
 
-const ZOOM_FAR_LEVEL = 18.85;
+const ZOOM_FAR_LEVEL = 18.85;        // vista Longe do modo linha (inalterada)
+const ZOOM_FAR_FREE_LEVEL = 19.25;   // vista Longe do Modo Livre: um pouco mais perto do ônibus
 const ZOOM_NEAR_LEVEL = 19.95;  // visão do motorista: um pouco mais afastada que os 20.4 antigos, enxerga mais rua/laterais sem perder a cabine
 const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
 const DRIVER_LOOKAHEAD_METERS = 15; // centro da câmera do motorista à frente do ônibus: a curva aparece antes de chegar nela
 let currentZoomLevel = ZOOM_FAR_LEVEL;
 let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (afasta um pouquinho em curva fechada, suave)
+
+// Vista Longe por módulo: no Modo Livre um pouco mais próxima; no modo
+// linha exatamente como sempre. Motorista (19.95) igual nos dois.
+function farZoomLevelForMode(mode = currentGameMode) {
+  return mode === 'free' ? ZOOM_FAR_FREE_LEVEL : ZOOM_FAR_LEVEL;
+}
+function effectiveCurrentZoomLevel() {
+  return currentZoomLevel === ZOOM_NEAR_LEVEL ? ZOOM_NEAR_LEVEL : farZoomLevelForMode();
+}
 
 // Antecipação de curva: a câmera aponta alguns graus além do rumo atual do
 // ônibus, na direção do giro, para o traçado não sair da tela na curva.
@@ -2778,13 +2780,14 @@ function freeSteerRateCapDegPerSec(speedKmh) {
   return 52 - 26 * ((absSpeed - 20) / 60);
 }
 
-// Curva só com toque (Modo Livre), com resposta imediata: cada toque gira
-// um tanto fixo e firme — ~12,3° até 20 km/h (manobra) e ~6,2° a 80+ km/h.
-// 45% do giro é aplicado NA HORA no rumo do ônibus ("toquei, virou") e o
+// Curva só com toque (Modo Livre), com resposta imediata e leve: cada toque
+// gira um tanto fixo — ~17,8° até 20 km/h (manobra) e ~8,9° a 80+ km/h,
+// para a curva sair sem precisar tocar muitas vezes, sem sair do traçado.
+// 55% do giro é aplicado NA HORA no rumo do ônibus ("toquei, virou") e o
 // restante vem pelo impulso, que decai rápido (exp(-7,6·t) no gameLoop),
-// então o giro total do toque é ~1,8 × teto / 7,6.
-const FREE_TAP_TURN_MULTIPLIER = 1.8;
-const FREE_TAP_INSTANT_FRACTION = 0.45;
+// então o giro total do toque é ~2,6 × teto / 7,6.
+const FREE_TAP_TURN_MULTIPLIER = 2.6;
+const FREE_TAP_INSTANT_FRACTION = 0.55;
 const FREE_TAP_DECAY_PER_SEC = 7.6;
 // Toques mais rápidos que isso não repetem a parcela instantânea (ela entra
 // no impulso, que tem teto de acúmulo): apertar sem parar não fecha a curva.
@@ -2845,7 +2848,7 @@ function triggerFreeTapSteer(dir, nowMs) {
   const impulse = (totalTurnDeg - appliedInstantDeg) * FREE_TAP_DECAY_PER_SEC;
   // Toques repetidos somam, mas com teto de acúmulo para não fechar a curva
   // de uma vez: no máximo ~1,7 toque "cheio" de impulso guardado.
-  const maxAccumulated = cap * FREE_TAP_TURN_MULTIPLIER * 0.55 * 1.7;
+  const maxAccumulated = cap * FREE_TAP_TURN_MULTIPLIER * (1 - FREE_TAP_INSTANT_FRACTION) * 1.7;
   freeTapImpulseRate = Math.max(-maxAccumulated,
     Math.min(maxAccumulated, freeTapImpulseRate + dir * impulse));
   freeSteerRate = Math.max(-cap, Math.min(cap, freeTapImpulseRate * 0.95));
@@ -3737,7 +3740,7 @@ function getTremLiverySvg() {
 function updateRealBusScale(lat, sizeMultiplier = 1) {
   const imgs = document.querySelectorAll('img.bus-marker-img[data-real="1"]');
   if (!imgs.length) return 0;
-  const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, currentZoomLevel);
+  const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, effectiveCurrentZoomLevel());
   const widthPx = Math.max(BUS_MIN_PX, BUS_WIDTH_M / metersPerPixel) * sizeMultiplier;
   const heightPx = widthPx * (BUS_LENGTH_M / BUS_WIDTH_M);
   imgs.forEach((img) => {
@@ -4496,6 +4499,129 @@ function shouldRecalcFreeGps(distanceToRouteMeters, offRouteSeconds, nowMs, last
     (nowMs - lastRecalcAtMs) >= FREE_GPS_RECALC_MIN_INTERVAL_MS;
 }
 
+
+// Sugestões ao digitar os locais do Modo Livre (origem, paradas e destino):
+// lista tocável do Nominatim; ao escolher, guarda as coordenadas EXATAS da
+// opção para a rota parar naquele ponto, sem geocodificar de novo pelo texto.
+const FREE_PLACE_SUGGEST_DEBOUNCE_MS = 400;
+const FREE_PLACE_SUGGEST_MIN_CHARS = 3;
+
+function buildFreePlaceSuggestUrl(query) {
+  const params = new URLSearchParams({
+    format: 'jsonv2',
+    limit: '5',
+    countrycodes: 'br',
+    'accept-language': 'pt-BR',
+    addressdetails: '1',
+    // Prioriza Minas Gerais/região sem excluir o resto do Brasil.
+    viewbox: '-51.05,-14.23,-39.85,-22.92',
+    bounded: '0',
+    q: query
+  });
+  return `https://nominatim.openstreetmap.org/search?${params.toString()}`;
+}
+
+function parseFreePlaceSuggestions(data) {
+  if (!Array.isArray(data)) return [];
+  const out = [];
+  for (const item of data) {
+    const lon = parseFloat(item && item.lon);
+    const lat = parseFloat(item && item.lat);
+    const name = String((item && item.display_name) || '').trim();
+    if (!name || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+    out.push({ name, coords: [lon, lat] });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+function readFreePlaceEntry(input) {
+  if (!input) return { name: '', coords: null };
+  const name = input.value.trim();
+  const sel = input._freePlaceSelection;
+  // Coordenadas exatas só valem se o texto continua sendo o da opção escolhida.
+  const coords = (sel && sel.name === name && Array.isArray(sel.coords)) ? sel.coords : null;
+  return { name, coords };
+}
+
+function attachFreePlaceAutocomplete(input) {
+  if (!input || input.dataset.freePlaceAutocomplete === '1') return;
+  input.dataset.freePlaceAutocomplete = '1';
+  input.setAttribute('autocomplete', 'off');
+  const anchor = input.parentElement;
+  if (anchor) anchor.classList.add('free-place-anchor');
+  const list = document.createElement('div');
+  list.className = 'free-place-suggestions';
+  list.style.display = 'none';
+  if (anchor) anchor.appendChild(list);
+
+  let debounceTimer = null;
+  let requestSeq = 0;
+  let abortController = null;
+
+  const closeList = () => { list.style.display = 'none'; list.innerHTML = ''; };
+
+  const choose = (suggestion) => {
+    input.value = suggestion.name;
+    input._freePlaceSelection = { name: suggestion.name, coords: suggestion.coords };
+    requestSeq++;
+    closeList();
+  };
+
+  input.addEventListener('input', () => {
+    const sel = input._freePlaceSelection;
+    if (sel && sel.name !== input.value.trim()) input._freePlaceSelection = null;
+    const query = input.value.trim();
+    requestSeq++;
+    if (abortController) { try { abortController.abort(); } catch (e) {} }
+    if (debounceTimer) clearTimeout(debounceTimer);
+    if (query.length < FREE_PLACE_SUGGEST_MIN_CHARS) { closeList(); return; }
+    const seq = requestSeq;
+    debounceTimer = setTimeout(async () => {
+      try {
+        abortController = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const res = await fetch(buildFreePlaceSuggestUrl(query),
+          abortController ? { signal: abortController.signal } : undefined);
+        const data = await res.json();
+        if (seq !== requestSeq || input.value.trim() !== query) return; // resposta antiga
+        const suggestions = parseFreePlaceSuggestions(data);
+        list.innerHTML = '';
+        if (suggestions.length === 0) { closeList(); return; }
+        for (const suggestion of suggestions) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'free-place-suggestion';
+          const parts = suggestion.name.split(',').map(part => part.trim()).filter(Boolean);
+          btn.textContent = `📍 ${parts[0] || suggestion.name}`;
+          if (parts.length > 1) {
+            const small = document.createElement('small');
+            small.textContent = parts.slice(1).join(', ');
+            btn.appendChild(small);
+          }
+          btn.addEventListener('pointerdown', (e) => { e.preventDefault(); choose(suggestion); });
+          list.appendChild(btn);
+        }
+        list.style.display = 'block';
+      } catch (err) {
+        if (seq === requestSeq) closeList();
+      }
+    }, FREE_PLACE_SUGGEST_DEBOUNCE_MS);
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeList();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (e.target !== input && !list.contains(e.target)) closeList();
+  });
+}
+
+async function resolveFreePlaceEntry(entry) {
+  if (!entry || !entry.name) return null;
+  if (Array.isArray(entry.coords)) return entry.coords; // ponto exato escolhido
+  return geocodeFreeGpsPlace(entry.name); // texto sem escolha: como antes
+}
+
 async function geocodeFreeGpsPlace(query) {
   const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
   const data = await res.json();
@@ -4796,6 +4922,7 @@ function addFreeStopRow() {
   const row = document.createElement('div');
   row.className = 'free-gps-stop-row';
   row.innerHTML = `<input type="text" class="input-free-stop" /><button type="button" class="btn-remove-stop" title="Remover parada">✕</button>`;
+  attachFreePlaceAutocomplete(row.querySelector('input'));
   row.querySelector('.btn-remove-stop').addEventListener('click', () => {
     row.remove();
     refreshFreeStopRows();
@@ -4806,12 +4933,15 @@ function addFreeStopRow() {
 
 document.getElementById('btnAddFreeStop')?.addEventListener('click', addFreeStopRow);
 
-function readFreeStopQueries() {
+function readFreeStopEntries() {
   return Array.from(document.querySelectorAll('.input-free-stop'))
-    .map(input => input.value.trim())
-    .filter(Boolean)
+    .map(input => readFreePlaceEntry(input))
+    .filter(entry => entry.name)
     .slice(0, FREE_GPS_MAX_STOPS);
 }
+
+attachFreePlaceAutocomplete(document.getElementById('inputFreeLocation'));
+attachFreePlaceAutocomplete(document.getElementById('inputFreeDestination'));
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
   initAudio();
@@ -4826,7 +4956,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   const chosenTimeMode = 'day';
   const chosenWeather = 'limpo';
   const chosenEventsOn = false; // sem opção de engarrafamento no menu: na rota GPS são 3 aleatórios
-  const locationQuery = document.getElementById('inputFreeLocation').value.trim();
+  const originEntry = readFreePlaceEntry(document.getElementById('inputFreeLocation'));
+  const locationQuery = originEntry.name;
   saveUserPreferences({
     colorFree: activePresetKey,
     timeMode: chosenTimeMode,
@@ -4878,19 +5009,21 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 
   let targetCoords = [-43.941879, -19.913783];
   let foundSearchedLocation = false;
-  const destinationQuery = document.getElementById('inputFreeDestination')?.value.trim() || '';
-  const stopQueries = readFreeStopQueries();
+  const destinationEntry = readFreePlaceEntry(document.getElementById('inputFreeDestination'));
+  const destinationQuery = destinationEntry.name;
+  const stopEntries = readFreeStopEntries();
   let gpsRouteReady = false;
 
   if (locationQuery && destinationQuery) {
     // Rota tipo GPS: origem → paradas (até 5) → destino final.
     try {
       showAlert('🧭 Traçando rota…');
-      const names = [locationQuery, ...stopQueries, destinationQuery];
+      const entries = [originEntry, ...stopEntries, destinationEntry];
+      const names = entries.map(entry => entry.name);
       const points = [];
-      for (const name of names) {
-        const coords = await geocodeFreeGpsPlace(name);
-        if (!coords) throw new Error(`Não achei: ${name}`);
+      for (const entry of entries) {
+        const coords = await resolveFreePlaceEntry(entry);
+        if (!coords) throw new Error(`Não achei: ${entry.name}`);
         points.push(coords);
       }
       const route = await fetchFreeGpsRoute(points);
@@ -4918,7 +5051,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
 
   if (!gpsRouteReady && locationQuery) {
     try {
-      const coords = await geocodeFreeGpsPlace(locationQuery);
+      const coords = await resolveFreePlaceEntry(originEntry);
       if (coords) {
         targetCoords = coords;
         foundSearchedLocation = true;
@@ -5265,7 +5398,7 @@ function initMap(startCoords) {
     antialias: false,
     style: getSatelliteStyle(),
     center: startCoords,
-    zoom: currentZoomLevel,
+    zoom: effectiveCurrentZoomLevel(),
     pitch: isCabinViewActive ? 45 : 25,
     bearing: initialBearing,
     renderWorldCopies: false,
@@ -6227,13 +6360,6 @@ function gameLoop(now) {
   document.getElementById('speedValue').textContent = speedDisplay;
   document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
 
-  const showCurveSlow = currentGameMode === 'free' && freeCurveSlowTimer > 0 &&
-    freeCruiseEngaged && currentSpeedKmh > 0 && !keysPressed.Up && !keysPressed.Down;
-  if (showCurveSlow !== curveSlowIndicatorShown) {
-    curveSlowIndicatorShown = showCurveSlow;
-    curveSlowIndicator.style.display = showCurveSlow ? 'block' : 'none';
-  }
-
   // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
   // (a mesma câmera serve aos dois módulos: linha e livre)
   const isDriverView = currentZoomLevel === ZOOM_NEAR_LEVEL;
@@ -6307,7 +6433,7 @@ function gameLoop(now) {
       : currentCoords,
     bearing: currentCameraBearing,
     pitch: isDriverView ? DRIVER_EYE_PITCH : 25,
-    zoom: isDriverView ? driverZoomCurrent : currentZoomLevel
+    zoom: isDriverView ? driverZoomCurrent : farZoomLevelForMode()
   };
   if (!isDriverView) updateRealBusScale(renderLat, 1);
   if (shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
@@ -6336,7 +6462,7 @@ document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
 
 document.getElementById('btnZoomFar').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
-  currentZoomLevel = ZOOM_FAR_LEVEL;
+  currentZoomLevel = farZoomLevelForMode();
   document.getElementById('btnZoomFar').classList.add('active');
   document.getElementById('btnZoomNear').classList.remove('active');
 });
