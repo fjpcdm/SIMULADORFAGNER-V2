@@ -807,10 +807,28 @@ const cssStyles = `
     box-shadow: 0 4px 15px rgba(0,0,0,0.6);
     max-width: 92vw;
   }
+  .free-gps-banner.advance {
+    border-color: rgba(251, 191, 36, 0.9);
+    box-shadow: 0 4px 18px rgba(251, 191, 36, 0.35);
+  }
+  .free-gps-banner.urgent {
+    background: rgba(69, 26, 3, 0.96);
+    border-color: #fbbf24;
+    box-shadow: 0 4px 22px rgba(251, 191, 36, 0.55);
+  }
+  .free-gps-banner.urgent .free-gps-icon { font-size: 1.9rem; }
+  .free-gps-banner.urgent .free-gps-action { font-size: 1.08rem; }
   .free-gps-icon { font-size: 1.5rem; }
   .free-gps-text-group { display: flex; flex-direction: column; line-height: 1.25; }
   .free-gps-action { font-weight: 800; font-size: 0.95rem; white-space: nowrap; }
   .free-gps-dist { font-size: 0.8rem; color: #7dd3fc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70vw; }
+  .free-gps-turn-arrow-marker {
+    width: 48px; height: 48px; border-radius: 50%; pointer-events: none !important;
+    background: rgba(15, 23, 42, 0.94); border: 3px solid #fbbf24; color: #fde68a;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.75rem; font-weight: 900; line-height: 1;
+    box-shadow: 0 3px 14px rgba(0,0,0,0.75), 0 0 16px rgba(251,191,36,0.65);
+  }
   .free-gps-stop-marker {
     width: 26px; height: 26px; border-radius: 50%;
     background: #f59e0b; border: 2px solid #ffffff; color: #1e293b;
@@ -834,7 +852,7 @@ const cssStyles = `
     color: #e2e8f0; border-radius: 8px; padding: 6px 10px; cursor: pointer; font-weight: 700;
   }
   .btn-add-stop { width: 100%; margin-bottom: 10px; }
-  .free-place-anchor { position: relative; }
+  .free-place-anchor, .initial-field-anchor { position: relative; }
   .free-place-suggestions {
     position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 60;
     background: #0f172a; border: 1px solid rgba(56,189,248,0.65); border-radius: 10px;
@@ -858,7 +876,8 @@ const cssStyles = `
   }
   .free-place-clear.visible { display: flex; }
   .free-gps-stop-row .free-place-clear { right: 50px; }
-  .free-place-anchor input { padding-right: 42px !important; }
+  .free-place-anchor input, .initial-field-anchor input { padding-right: 42px !important; }
+  .initial-field-anchor .free-place-clear { top: auto; bottom: 5px; transform: none; }
   .free-passenger-point {
     width: 30px; height: 30px; border-radius: 7px; background: #2563eb;
     border: 2.5px solid #fff; color: #fff; font-weight: 900; font-size: 1rem;
@@ -4516,6 +4535,8 @@ const freeGps = {
   recalculating: false,
   arrived: false,
   markers: [],
+  advanceMarker: null,
+  advanceMarkerKey: '',
   passengerType: 'metropolitana',
   passengerCapacity: 72,
   passengersOnboard: 0,
@@ -4751,6 +4772,60 @@ function freeGpsInstructionText(turn) {
     : { icon: '↰', action: 'Vire à esquerda' };
 }
 
+// Aviso com antecedência: prepara a ~150 m e reforça a ~50 m da virada.
+// Em reta longa, confirma "siga em frente" em janelas periódicas, sem
+// transformar o HUD em uma sequência de alertas.
+const FREE_GPS_TURN_ADVANCE_METERS = 150;
+const FREE_GPS_TURN_URGENT_METERS = 50;
+const FREE_GPS_STRAIGHT_CONFIRM_EVERY_METERS = 500;
+const FREE_GPS_STRAIGHT_CONFIRM_WINDOW_METERS = 150;
+
+function freeGpsAdvanceGuidance(turn, progressMeters = 0) {
+  const instruction = freeGpsInstructionText(turn);
+  if (turn && Number.isFinite(turn.distanceMeters)) {
+    const distanceMeters = Math.max(0, turn.distanceMeters);
+    if (distanceMeters <= FREE_GPS_TURN_URGENT_METERS) {
+      return {
+        ...instruction,
+        stage: 'urgent',
+        distanceMeters,
+        showAdvanceArrow: true,
+        straightConfirm: false
+      };
+    }
+    if (distanceMeters <= FREE_GPS_TURN_ADVANCE_METERS) {
+      return {
+        ...instruction,
+        stage: 'advance',
+        distanceMeters,
+        showAdvanceArrow: true,
+        straightConfirm: false
+      };
+    }
+    return {
+      icon: '⬆',
+      action: 'Siga em frente',
+      stage: 'early',
+      distanceMeters,
+      showAdvanceArrow: false,
+      straightConfirm: false,
+      upcomingAction: instruction.action
+    };
+  }
+
+  const safeProgress = Number.isFinite(progressMeters) ? Math.max(0, progressMeters) : 0;
+  const straightConfirm =
+    (safeProgress % FREE_GPS_STRAIGHT_CONFIRM_EVERY_METERS) <
+      FREE_GPS_STRAIGHT_CONFIRM_WINDOW_METERS;
+  return {
+    ...instruction,
+    stage: 'straight',
+    distanceMeters: null,
+    showAdvanceArrow: false,
+    straightConfirm
+  };
+}
+
 function formatGpsDistance(meters) {
   if (!Number.isFinite(meters) || meters < 0) return '';
   if (meters < 950) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
@@ -4848,7 +4923,54 @@ function clearFreePlaceInput(input) {
   input.value = '';
   input._freePlaceSelection = null;
   input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
   input.focus();
+}
+
+// ✕ de apagar para qualquer campo de preencher da tela inicial que não
+// seja endereço com sugestões (ex.: prefixo do ônibus no modo linha).
+// Limpa só o texto/coordenadas guardadas; nunca remove o campo.
+function attachInitialFieldClear(input, label = 'campo') {
+  if (!input || input.dataset.initialFieldClear === '1' ||
+      input.dataset.freePlaceAutocomplete === '1') return false;
+  input.dataset.initialFieldClear = '1';
+  const anchor = input.parentElement;
+  if (anchor) anchor.classList.add('initial-field-anchor');
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'free-place-clear initial-field-clear';
+  clearBtn.textContent = '✕';
+  clearBtn.title = `Apagar ${label}`;
+  clearBtn.setAttribute('aria-label', `Apagar ${label}`);
+  const syncClearBtn = () => {
+    clearBtn.classList.toggle('visible', Boolean(String(input.value || '').trim()));
+  };
+  input._syncInitialFieldClear = syncClearBtn;
+  clearBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearFreePlaceInput(input);
+    syncClearBtn();
+  });
+  input.addEventListener('input', syncClearBtn);
+  input.addEventListener('change', syncClearBtn);
+  input.addEventListener('focus', syncClearBtn);
+  if (anchor) anchor.appendChild(clearBtn);
+  syncClearBtn();
+  return true;
+}
+
+function attachInitialFieldClearButtons(root = setupModal) {
+  if (!root || !root.querySelectorAll) return 0;
+  let attached = 0;
+  root.querySelectorAll('input[type="text"], input:not([type])').forEach((input) => {
+    const label = input.id === 'inputBusPrefixLine' ? 'prefixo do ônibus' : 'campo';
+    if (attachInitialFieldClear(input, label)) attached++;
+    if (typeof input._syncInitialFieldClear === 'function') {
+      input._syncInitialFieldClear();
+    }
+  });
+  return attached;
 }
 
 function attachFreePlaceAutocomplete(input) {
@@ -4864,6 +4986,7 @@ function attachFreePlaceAutocomplete(input) {
   clearBtn.title = 'Excluir endereço';
   clearBtn.setAttribute('aria-label', 'Excluir endereço');
   const syncClearBtn = () => clearBtn.classList.toggle('visible', Boolean(input.value.trim()));
+  input._syncInitialFieldClear = syncClearBtn;
   clearBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -5010,10 +5133,12 @@ function clearFreeGpsRoute() {
   freeGps.dwell = null;
   updateFreeStopDwellBanner();
   updateFreePassengerHud();
+  removeFreeGpsMapLayers();
   for (const marker of freeGps.markers) {
     try { marker.remove(); } catch (e) {}
   }
   freeGps.markers = [];
+  freeGpsBanner.classList.remove('advance', 'urgent');
   freeGpsBanner.style.display = 'none';
 }
 
@@ -5037,8 +5162,8 @@ function coordAtFreeGpsProgress(progressMeters) {
   };
 }
 
-// Setas discretas pintadas na pista ao longo do trajeto (sem linha azul
-// contínua): espaçadas e em quantidade limitada para não poluir o mapa.
+// Setas discretas pintadas na pista, dentro da faixa do corredor certo:
+// espaçadas e em quantidade limitada para não poluir o mapa.
 const FREE_GPS_ARROW_MAX_COUNT = 60;
 const FREE_GPS_ARROW_MIN_SPACING_METERS = 150;
 function freeGpsArrowPositions(totalMeters) {
@@ -5065,10 +5190,92 @@ function createFreeGpsArrowElement() {
   return el;
 }
 
-// Desenha só as setas discretas do trajeto (sem linha azul), marcadores
-// numerados das paradas/destino e trechos de engarrafamento em laranja.
+// Faixa discreta no chão marcando o corredor certo do trajeto: larga e
+// translúcida, com bordas suaves, para ficar claro por onde passar sem
+// voltar a ser a linha azul forte. As setas ficam dentro dela.
+function buildFreeGpsCorridorGeoJson(coords) {
+  const safeCoords = Array.isArray(coords)
+    ? coords.filter(c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]))
+    : [];
+  return {
+    type: 'FeatureCollection',
+    features: safeCoords.length >= 2 ? [{
+      type: 'Feature',
+      properties: { kind: 'free-gps-corridor' },
+      geometry: { type: 'LineString', coordinates: safeCoords }
+    }] : []
+  };
+}
+
+function freeGpsCorridorLayerSpecs() {
+  const corridorWidth = [
+    'interpolate', ['linear'], ['zoom'],
+    14, 10,
+    17, 22,
+    19.25, 34,
+    20, 44
+  ];
+  return [
+    {
+      id: 'free-gps-corridor-band', type: 'line', source: 'free-gps-corridor',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#22c55e',
+        'line-width': corridorWidth,
+        'line-opacity': 0.18
+      }
+    },
+    {
+      id: 'free-gps-corridor-edge', type: 'line', source: 'free-gps-corridor',
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: {
+        'line-color': '#86efac',
+        'line-width': [
+          'interpolate', ['linear'], ['zoom'],
+          14, 11,
+          17, 24,
+          19.25, 37,
+          20, 47
+        ],
+        'line-opacity': 0.12
+      }
+    }
+  ];
+}
+
+function removeFreeGpsAdvanceMarker() {
+  if (freeGps.advanceMarker) {
+    try { freeGps.advanceMarker.remove(); } catch (e) {}
+  }
+  freeGps.advanceMarker = null;
+  freeGps.advanceMarkerKey = '';
+}
+
+function removeFreeGpsMapLayers() {
+  removeFreeGpsAdvanceMarker();
+  if (!map) return;
+  const layerIds = [
+    'free-gps-route-line',
+    'free-gps-route-casing',
+    'free-gps-corridor-edge',
+    'free-gps-corridor-band',
+    'free-gps-jams-line'
+  ];
+  for (const layerId of layerIds) {
+    if (map.getLayer && map.getLayer(layerId)) map.removeLayer(layerId);
+  }
+  for (const sourceId of ['free-gps-route', 'free-gps-corridor', 'free-gps-jams']) {
+    if (map.getSource && map.getSource(sourceId) && map.removeSource) {
+      map.removeSource(sourceId);
+    }
+  }
+}
+
+// Desenha a faixa discreta do corredor certo com setas dentro dela,
+// marcadores numerados das paradas/destino/P e engarrafamentos.
 function drawFreeGpsRoute() {
   if (!map || !freeGps.active || freeGps.coords.length < 2) return;
+  removeFreeGpsAdvanceMarker();
   for (const marker of freeGps.markers) {
     try { marker.remove(); } catch (e) {}
   }
@@ -5095,13 +5302,19 @@ function drawFreeGpsRoute() {
     }
   };
   try {
-    // Sem linha azul contínua: remove camadas antigas se existirem.
+    // Sem linha azul forte: remove camadas antigas se existirem e desenha
+    // a faixa discreta do corredor certo antes dos engarrafamentos/setas.
     for (const layerId of ['free-gps-route-line', 'free-gps-route-casing']) {
       if (map.getLayer && map.getLayer(layerId)) map.removeLayer(layerId);
     }
     if (map.getSource('free-gps-route') && map.removeSource) {
       map.removeSource('free-gps-route');
     }
+    upsertLayer(
+      'free-gps-corridor',
+      buildFreeGpsCorridorGeoJson(freeGps.coords),
+      freeGpsCorridorLayerSpecs()
+    );
     upsertLayer('free-gps-jams', jamGeoJson, [
       {
         id: 'free-gps-jams-line', type: 'line', source: 'free-gps-jams',
@@ -5236,9 +5449,37 @@ function beginFreeStopDwell(name, waypointIndex = null, pointId = null, isDestin
   showAlert(`🚏 Parada obrigatória: ${name} — 60 segundos`);
 }
 
+// Seta maior na pista, só perto da virada, avisando com antecedência
+// para onde virar. Some ao passar da esquina ou sair do trajeto.
+function updateFreeGpsAdvanceArrow(turn, guidance) {
+  if (!map || !turn || !guidance || !guidance.showAdvanceArrow ||
+      freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS) {
+    removeFreeGpsAdvanceMarker();
+    return;
+  }
+  const cornerMeters = freeGps.progressMeters + turn.distanceMeters;
+  const key = `${Math.round(cornerMeters / 10)}:${turn.isRight ? 'R' : 'L'}`;
+  if (freeGps.advanceMarker && freeGps.advanceMarkerKey === key) return;
+  removeFreeGpsAdvanceMarker();
+  const pos = coordAtFreeGpsProgress(cornerMeters);
+  if (!pos) return;
+  const el = document.createElement('div');
+  el.className = 'free-gps-turn-arrow-marker';
+  el.textContent = guidance.icon;
+  el.title = guidance.action;
+  freeGps.advanceMarker = new maplibregl.Marker({
+    element: el, anchor: 'center', rotationAlignment: 'map', pitchAlignment: 'map'
+  }).setLngLat(pos.coord).setRotation(pos.bearing).addTo(map);
+  freeGps.advanceMarkerKey = key;
+}
+
 function updateFreeGpsNavigation(deltaTime, nowMs) {
   if (!freeGps.active || currentGameMode !== 'free' || freeGps.arrived) {
-    if (!freeGps.active) freeGpsBanner.style.display = 'none';
+    if (!freeGps.active || freeGps.arrived) {
+      removeFreeGpsAdvanceMarker();
+      freeGpsBanner.classList.remove('advance', 'urgent');
+      freeGpsBanner.style.display = 'none';
+    }
     return;
   }
   const closest = closestOnFreeGpsRoute(
@@ -5266,6 +5507,8 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
         updateFreePassengerHud();
         freeGps.arrived = true;
         showAlert(`🏁 Você chegou: ${nextWp.name}`);
+        removeFreeGpsAdvanceMarker();
+        freeGpsBanner.classList.remove('advance', 'urgent');
         freeGpsBanner.style.display = 'none';
         return;
       }
@@ -5301,18 +5544,32 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
     recalcFreeGpsRoute();
   }
 
-  // HUD: instrução + distância até a próxima parada/destino.
+  // HUD: aviso com antecedência da virada + próxima parada/destino.
+  // A ~150 m prepara, a ~50 m reforça; em reta longa confirma seguir
+  // em frente em janelas periódicas, sem aviso de curva −15%.
   const turn = nextTurnOnFreeGpsRoute(freeGps.coords, freeGps.cumulativeMeters, freeGps.progressMeters);
-  const instruction = freeGpsInstructionText(turn);
+  const guidance = freeGpsAdvanceGuidance(turn, freeGps.progressMeters);
+  const offRoute = freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS;
+  updateFreeGpsAdvanceArrow(offRoute ? null : turn, guidance);
+  freeGpsBanner.classList.toggle('advance', !offRoute && guidance.stage === 'advance');
+  freeGpsBanner.classList.toggle('urgent', !offRoute && guidance.stage === 'urgent');
   const iconEl = document.getElementById('freeGpsIcon');
   const actionEl = document.getElementById('freeGpsAction');
   const distEl = document.getElementById('freeGpsDist');
   const currentNext = freeGps.waypoints[freeGps.nextWaypointIndex];
-  if (iconEl) iconEl.textContent = freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS ? '🧭' : instruction.icon;
+  if (iconEl) iconEl.textContent = offRoute ? '🧭' : guidance.icon;
   if (actionEl) {
-    actionEl.textContent = freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS
-      ? 'Fora do trajeto'
-      : (turn ? `${instruction.action} em ${formatGpsDistance(turn.distanceMeters)}` : instruction.action);
+    if (offRoute) {
+      actionEl.textContent = 'Fora do trajeto — volte para a faixa';
+    } else if (guidance.stage === 'advance' || guidance.stage === 'urgent') {
+      actionEl.textContent = `${guidance.action} em ${formatGpsDistance(guidance.distanceMeters)}`;
+    } else if (guidance.stage === 'early') {
+      actionEl.textContent = `Siga em frente • ${guidance.upcomingAction.toLowerCase()} em ${formatGpsDistance(guidance.distanceMeters)}`;
+    } else {
+      actionEl.textContent = guidance.straightConfirm
+        ? '⬆ Siga em frente nesta faixa'
+        : 'Siga em frente';
+    }
   }
   if (distEl && currentNext) {
     const remaining = Math.max(0, currentNext.routeMeters - freeGps.progressMeters);
@@ -5361,6 +5618,12 @@ function readFreeStopEntries() {
 
 attachFreePlaceAutocomplete(document.getElementById('inputFreeLocation'));
 attachFreePlaceAutocomplete(document.getElementById('inputFreeDestination'));
+// Todos os demais campos de preencher da tela inicial (ex.: prefixo no
+// modo linha) também ganham ✕; origem/paradas/destino já têm o deles.
+attachInitialFieldClearButtons(setupModal);
+setupModal.addEventListener('pointerdown', () => {
+  attachInitialFieldClearButtons(setupModal);
+});
 
 document.getElementById('btnStartFreeMode').addEventListener('click', async () => {
   initAudio();
