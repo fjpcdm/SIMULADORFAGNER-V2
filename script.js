@@ -4550,6 +4550,7 @@ const freeGps = {
   passengerCapacity: 72,
   passengersOnboard: 0,
   passengerPoints: [],
+  passengerPointsRequestId: 0,
   dwell: null,
   originCoords: null,
   traveledMeters: 0,
@@ -4591,29 +4592,252 @@ function freePassengerCapacityForType(type) {
   return type === 'rodoviaria' ? 42 : 72;
 }
 
-function generateFreePassengerPoints(totalMeters, rand = Math.random) {
+function freePassengerPointCount(totalMeters) {
+  return Math.max(4, Math.min(12, Math.round(totalMeters / 3500)));
+}
+
+function freePassengerPointSpacingMeters(totalMeters) {
+  return Math.max(450, totalMeters * 0.045);
+}
+
+// Reserva sem lugares do mapa: prefere trechos longos e retos do trajeto
+// (avenidas e vias principais costumam aparecer assim na geometria da
+// rota), completando com posições aleatórias espaçadas se precisar.
+function generateFreePassengerPoints(totalMeters, rand = Math.random,
+    coords = null, cumulative = null) {
   // Sem ponto P perto da origem: em rota curta, 6% do trajeto caía logo
   // na saída do terminal e a espera de 60 s disparava de imediato.
   if (!Number.isFinite(totalMeters) ||
       totalMeters < FREE_GPS_PASSENGER_MIN_ROUTE_METERS + 450) return [];
-  const count = Math.max(4, Math.min(12, Math.round(totalMeters / 3500)));
-  const minFraction = FREE_GPS_PASSENGER_MIN_ROUTE_METERS / totalMeters;
-  const maxFraction = Math.max(minFraction, 1 - 200 / totalMeters);
-  const fractions = [];
-  let guard = 0;
-  while (fractions.length < count && guard < 300) {
-    guard++;
-    const f = minFraction + rand() * Math.max(0, maxFraction - minFraction);
-    if (fractions.every(other => Math.abs(other - f) >= 0.045)) fractions.push(f);
+  const count = freePassengerPointCount(totalMeters);
+  const minMeters = FREE_GPS_PASSENGER_MIN_ROUTE_METERS;
+  const maxMeters = Math.max(minMeters, totalMeters - 200);
+  const spacing = freePassengerPointSpacingMeters(totalMeters);
+  const chosenMeters = [];
+  const fits = (meters) => meters >= minMeters && meters <= maxMeters &&
+    chosenMeters.every(other => Math.abs(other - meters) >= spacing);
+
+  if (Array.isArray(coords) && Array.isArray(cumulative) &&
+      coords.length === cumulative.length && coords.length > 2) {
+    const candidates = [];
+    for (let i = 1; i < coords.length; i++) {
+      const segLen = cumulative[i] - cumulative[i - 1];
+      if (segLen < 60) continue;
+      let turnPenalty = 0;
+      if (i > 1 && i < coords.length - 1) {
+        const b1 = calculateBearing(coords[i - 1], coords[i]);
+        const b2 = calculateBearing(coords[i], coords[i + 1]);
+        turnPenalty = Math.abs(normalizeSignedAngle(b2 - b1));
+      }
+      candidates.push({
+        routeMeters: (cumulative[i - 1] + cumulative[i]) / 2,
+        score: segLen - turnPenalty * 2 + rand() * 80
+      });
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    for (const cand of candidates) {
+      if (chosenMeters.length >= count) break;
+      if (fits(cand.routeMeters)) chosenMeters.push(cand.routeMeters);
+    }
   }
-  fractions.sort((a,b) => a-b);
-  return fractions.map((fraction, idx) => ({
+
+  let guard = 0;
+  while (chosenMeters.length < count && guard < 300) {
+    guard++;
+    const meters = minMeters + rand() * Math.max(0, maxMeters - minMeters);
+    if (fits(meters)) chosenMeters.push(meters);
+  }
+  chosenMeters.sort((a, b) => a - b);
+  return chosenMeters.map((routeMeters, idx) => ({
     id: idx + 1,
-    fraction,
-    routeMeters: totalMeters * fraction,
+    fraction: routeMeters / totalMeters,
+    routeMeters,
     waiting: 2 + Math.floor(rand() * 14),
-    served: false
+    served: false,
+    name: null,
+    placeType: null
   }));
+}
+
+// Lugares movimentados reais perto do trajeto (avenidas/comércio,
+// hospital, empresas, escola/faculdade, terminal, prefeitura, igreja):
+// uma consulta leve ao Overpass/OpenStreetMap por viagem. Se falhar,
+// ficam os pontos de reserva em trechos principais, sem travar a rota.
+function freeBusyPlaceInfo(tags) {
+  if (!tags) return null;
+  const amenity = tags.amenity || '';
+  if (amenity === 'hospital' || amenity === 'clinic' || tags.building === 'hospital') {
+    return { label: 'Hospital', weight: 100 };
+  }
+  if (amenity === 'bus_station' || tags.public_transport === 'station' ||
+      tags.railway === 'station') {
+    return { label: 'Terminal', weight: 96 };
+  }
+  if (tags.shop === 'mall' || tags.shop === 'department_store') {
+    return { label: 'Centro comercial', weight: 94 };
+  }
+  if (amenity === 'marketplace' || tags.shop === 'supermarket' ||
+      tags.building === 'retail' || tags.building === 'commercial') {
+    return { label: 'Centro comercial', weight: 90 };
+  }
+  if (amenity === 'school' || amenity === 'university' || amenity === 'college' ||
+      tags.building === 'school' || tags.building === 'university') {
+    return { label: 'Escola/faculdade', weight: 84 };
+  }
+  if (tags.office || tags.building === 'office') {
+    return { label: 'Empresa', weight: 82 };
+  }
+  if (amenity === 'townhall') return { label: 'Prefeitura', weight: 80 };
+  if (amenity === 'place_of_worship') return { label: 'Igreja', weight: 72 };
+  return null;
+}
+
+function parseOverpassBusyPlaces(data) {
+  const places = [];
+  const seen = new Set();
+  const elements = data && Array.isArray(data.elements) ? data.elements : [];
+  for (const el of elements) {
+    const info = freeBusyPlaceInfo(el && el.tags);
+    if (!info) continue;
+    const lat = Number(el.lat ?? (el.center && el.center.lat));
+    const lng = Number(el.lon ?? (el.center && el.center.lon));
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) continue;
+    const name = String((el.tags && (el.tags.name || el.tags['name:pt'])) || info.label).trim();
+    const key = `${name.toLowerCase()}|${lat.toFixed(4)}|${lng.toFixed(4)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    places.push({ name, label: info.label, weight: info.weight, coords: [lng, lat] });
+  }
+  return places;
+}
+
+function sampleFreeRouteCoords(coords, cumulative, totalMeters, maxSamples = 20) {
+  if (!Array.isArray(coords) || coords.length < 2) return [];
+  const samples = [];
+  const spacing = Math.max(800, totalMeters / Math.max(1, maxSamples - 1));
+  let seg = 1;
+  for (let at = 0; at <= totalMeters && samples.length < maxSamples; at += spacing) {
+    while (seg < cumulative.length - 1 && cumulative[seg] < at) seg++;
+    const segLen = cumulative[seg] - cumulative[seg - 1];
+    const t = segLen > 0 ? Math.max(0, Math.min(1, (at - cumulative[seg - 1]) / segLen)) : 0;
+    samples.push([
+      coords[seg - 1][0] + (coords[seg][0] - coords[seg - 1][0]) * t,
+      coords[seg - 1][1] + (coords[seg][1] - coords[seg - 1][1]) * t
+    ]);
+  }
+  if (samples.length < maxSamples) samples.push(coords[coords.length - 1]);
+  return samples;
+}
+
+function buildOverpassBusyPlacesQuery(coords, cumulative, totalMeters) {
+  const samples = sampleFreeRouteCoords(coords, cumulative, totalMeters);
+  if (!samples.length) return '';
+  const sampleSpacing = totalMeters / Math.max(1, samples.length - 1);
+  const radius = Math.round(Math.max(300, Math.min(800, sampleSpacing * 0.6)));
+  const around = `around:${radius},${samples.map(c => `${c[1]},${c[0]}`).join(',')}`;
+  return `[out:json][timeout:10];(` +
+    `nwr["amenity"~"^(hospital|clinic|bus_station|marketplace|school|university|college|place_of_worship|townhall)$"](${around});` +
+    `nwr["shop"~"^(mall|department_store|supermarket)$"](${around});` +
+    `nwr["office"](${around});` +
+    `nwr["building"~"^(office|commercial|retail|hospital|school|university)$"](${around});` +
+    `nwr["public_transport"="station"](${around});` +
+    `nwr["railway"="station"](${around});` +
+    `);out center 140;`;
+}
+
+async function fetchOverpassBusyPlaces(coords, cumulative, totalMeters) {
+  const query = buildOverpassBusyPlacesQuery(coords, cumulative, totalMeters);
+  if (!query) return [];
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), 9000) : null;
+  try {
+    const res = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body: new URLSearchParams({ data: query }).toString(),
+      signal: controller ? controller.signal : undefined
+    });
+    if (!res.ok) throw new Error(`Overpass ${res.status}`);
+    return parseOverpassBusyPlaces(await res.json());
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function chooseFreePassengerPointsFromPlaces(places, coords, cumulative,
+    totalMeters, rand = Math.random) {
+  if (!Array.isArray(places) || !places.length ||
+      !Number.isFinite(totalMeters) ||
+      totalMeters < FREE_GPS_PASSENGER_MIN_ROUTE_METERS + 450) return [];
+  const count = freePassengerPointCount(totalMeters);
+  const spacing = freePassengerPointSpacingMeters(totalMeters);
+  const candidates = [];
+  for (const place of places) {
+    const closest = closestOnFreeGpsRoute(
+      place.coords[0], place.coords[1], coords, cumulative, 0);
+    if (!closest || closest.distanceMeters > 400) continue;
+    if (closest.progressMeters < FREE_GPS_PASSENGER_MIN_ROUTE_METERS ||
+        closest.progressMeters > totalMeters - 200) continue;
+    candidates.push({
+      ...place,
+      routeMeters: closest.progressMeters,
+      distanceMeters: closest.distanceMeters,
+      score: place.weight - closest.distanceMeters * 0.08 + rand() * 5
+    });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  const chosen = [];
+  for (const cand of candidates) {
+    if (chosen.length >= count) break;
+    if (chosen.some(other => Math.abs(other.routeMeters - cand.routeMeters) < spacing)) continue;
+    chosen.push({
+      id: 0,
+      fraction: cand.routeMeters / totalMeters,
+      routeMeters: cand.routeMeters,
+      waiting: Math.min(20, 5 + Math.floor(rand() * 12) +
+        (cand.weight >= 94 ? 4 : 0)),
+      served: false,
+      name: cand.name,
+      placeType: cand.label
+    });
+  }
+  // Completa com trechos principais se houver poucos lugares cadastrados.
+  if (chosen.length < count) {
+    const reserve = generateFreePassengerPoints(totalMeters, rand, coords, cumulative);
+    for (const point of reserve) {
+      if (chosen.length >= count) break;
+      if (chosen.some(other => Math.abs(other.routeMeters - point.routeMeters) < spacing)) continue;
+      chosen.push(point);
+    }
+  }
+  chosen.sort((a, b) => a.routeMeters - b.routeMeters);
+  chosen.forEach((point, idx) => { point.id = idx + 1; });
+  return chosen;
+}
+
+async function enrichFreePassengerPoints(requestId, coords, cumulative, totalMeters) {
+  try {
+    const places = await fetchOverpassBusyPlaces(coords, cumulative, totalMeters);
+    if (requestId !== freeGps.passengerPointsRequestId || !freeGps.active) return;
+    const chosen = chooseFreePassengerPointsFromPlaces(
+      places, coords, cumulative, totalMeters);
+    if (!chosen.some(point => point.name)) return; // reserva já está valendo
+    // Não mexe em ponto já atendido nem logo à frente do ônibus: só
+    // troca os pontos futuros pelos de lugares movimentados.
+    const keepUntil = freeGps.progressMeters + 200;
+    const kept = freeGps.passengerPoints.filter(point =>
+      point.served || point.routeMeters <= keepUntil);
+    const future = chosen.filter(point => point.routeMeters > keepUntil &&
+      kept.every(other => Math.abs(other.routeMeters - point.routeMeters) >=
+        freePassengerPointSpacingMeters(totalMeters)));
+    freeGps.passengerPoints = [...kept, ...future]
+      .sort((a, b) => a.routeMeters - b.routeMeters);
+    freeGps.passengerPoints.forEach((point, idx) => { point.id = idx + 1; });
+    drawFreeGpsRoute();
+  } catch (err) {
+    // Overpass fora do ar/limite: ficam os pontos de reserva, sem travar.
+    console.warn('[gps livre] Lugares movimentados indisponíveis:', err);
+  }
 }
 
 function boardFreePassengers(onboard, waiting, capacity) {
@@ -5181,8 +5405,12 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
   }
   freeGps.passengerCapacity = freePassengerCapacityForType(freeGps.passengerType);
   freeGps.passengersOnboard = Math.min(freeGps.passengersOnboard, freeGps.passengerCapacity);
-  freeGps.passengerPoints = generateFreePassengerPoints(freeGps.totalMeters);
+  freeGps.passengerPoints = generateFreePassengerPoints(
+    freeGps.totalMeters, Math.random, freeGps.coords, freeGps.cumulativeMeters);
   freeGps.active = true;
+  const passengerRequestId = ++freeGps.passengerPointsRequestId;
+  void enrichFreePassengerPoints(passengerRequestId, freeGps.coords,
+    freeGps.cumulativeMeters, freeGps.totalMeters);
   updateFreePassengerHud();
 }
 
@@ -5202,6 +5430,7 @@ function clearFreeGpsRoute() {
   freeGps.arrived = false;
   freeGps.passengersOnboard = 0;
   freeGps.passengerPoints = [];
+  freeGps.passengerPointsRequestId++;
   freeGps.dwell = null;
   freeGps.originCoords = null;
   freeGps.traveledMeters = 0;
@@ -5434,7 +5663,9 @@ function drawFreeGpsRoute() {
     const el = document.createElement('div');
     el.className = 'free-passenger-point';
     el.innerHTML = `P<small>${point.waiting}</small>`;
-    el.title = `${point.waiting} passageiros aguardando`;
+    el.title = point.name
+      ? `P — ${point.name} • ${point.waiting} passageiros aguardando`
+      : `${point.waiting} passageiros aguardando`;
     const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
       .setLngLat(pos.coord).addTo(map);
     freeGps.markers.push(marker);
@@ -5634,7 +5865,7 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
         speedKmh: currentSpeedKmh,
         dwellActive: false
       }));
-    if (point) beginFreeStopDwell(`Ponto P ${point.id}`, null, point.id);
+    if (point) beginFreeStopDwell(point.name ? `P — ${point.name}` : `Ponto P ${point.id}`, null, point.id);
   }
 
   // Aviso de engarrafamento à frente.
