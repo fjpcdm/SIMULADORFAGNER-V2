@@ -38,7 +38,7 @@ const cssStyles = `
   }
 
   #map.night-mode-map {
-    filter: brightness(0.62) contrast(1.18) saturate(0.85);
+    filter: brightness(0.42) contrast(1.22) saturate(0.72);
   }
 
   .night-tint-overlay {
@@ -852,6 +852,67 @@ const cssStyles = `
   .free-place-suggestion:last-child { border-bottom: 0; }
   .free-place-suggestion:active { background: rgba(56,189,248,0.25); }
   .free-place-suggestion small { display: block; color: #94a3b8; font-size: 0.75rem; }
+  .free-place-clear {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    width: 30px; height: 30px; border: 0; border-radius: 50%; cursor: pointer;
+    background: rgba(51,65,85,0.9); color: #f8fafc; font-size: 1rem; font-weight: 800;
+    display: none; align-items: center; justify-content: center; z-index: 5;
+  }
+  .free-place-clear.visible { display: flex; }
+  .free-gps-stop-row .free-place-clear { right: 50px; }
+  .free-place-anchor input { padding-right: 42px !important; }
+  .free-passenger-point {
+    width: 30px; height: 30px; border-radius: 7px; background: #2563eb;
+    border: 2.5px solid #fff; color: #fff; font-weight: 900; font-size: 1rem;
+    display: flex; align-items: center; justify-content: center; position: relative;
+    box-shadow: 0 3px 8px rgba(0,0,0,.65); pointer-events: none;
+  }
+  .free-passenger-point small {
+    position: absolute; right: -9px; top: -9px; min-width: 19px; height: 19px;
+    padding: 0 4px; border-radius: 999px; background: #f59e0b; color: #111827;
+    font-size: .68rem; display: flex; align-items: center; justify-content: center;
+  }
+  .free-stop-dwell-banner {
+    position: fixed; left: 50%; top: 126px; transform: translateX(-50%);
+    z-index: 1000000; display: none; background: rgba(15,23,42,.95);
+    border: 2px solid #f59e0b; color: #fff; border-radius: 14px;
+    padding: 9px 15px; font-weight: 800; text-align: center; pointer-events: none;
+    box-shadow: 0 5px 18px rgba(0,0,0,.65); max-width: 92vw;
+  }
+  .free-passenger-hud {
+    position: fixed; left: 12px; top: 112px; z-index: 999998; display: none;
+    background: rgba(15,23,42,.92); border: 1.5px solid #38bdf8; color: #fff;
+    border-radius: 12px; padding: 7px 11px; font-weight: 800; pointer-events: none;
+  }
+  .free-people-anim {
+    position: fixed; left: 50%; bottom: 24%; transform: translateX(-50%);
+    z-index: 1000001; display: none; gap: 5px; pointer-events: none;
+    filter: drop-shadow(0 3px 4px rgba(0,0,0,.7));
+  }
+  .free-person { font-size: 30px; animation: freePersonBoard 1.15s ease-in-out infinite alternate; }
+  .free-person.out { animation-name: freePersonAlight; }
+  @keyframes freePersonBoard {
+    from { transform: translate(-42px, 18px) scale(.82); opacity: .35; }
+    to { transform: translate(24px, -8px) scale(1); opacity: 1; }
+  }
+  @keyframes freePersonAlight {
+    from { transform: translate(24px, -8px) scale(1); opacity: 1; }
+    to { transform: translate(-46px, 20px) scale(.82); opacity: .35; }
+  }
+  .driver-headlight-cone {
+    position: fixed; left: 50%; bottom: 8%; width: min(78vw, 720px); height: 58vh;
+    transform: translateX(-50%); z-index: 4; pointer-events: none; display: none;
+    background: radial-gradient(ellipse at 50% 100%, rgba(254,249,195,.52) 0%, rgba(254,240,138,.24) 42%, rgba(254,240,138,0) 74%);
+    clip-path: polygon(38% 100%, 62% 100%, 100% 0, 0 0); mix-blend-mode: screen;
+  }
+  body.night-mode-active .driver-headlight-cone.active { display: block; }
+  .free-traffic-vehicle { position: relative; }
+  body.night-mode-active .free-traffic-vehicle::before {
+    content: ''; position: absolute; left: 50%; top: -42px; width: 54px; height: 48px;
+    transform: translateX(-50%); pointer-events: none;
+    background: radial-gradient(ellipse at 50% 100%, rgba(254,249,195,.72), rgba(254,240,138,0) 72%);
+    clip-path: polygon(36% 100%, 64% 100%, 100% 0, 0 0);
+  }
 
   .side-minimap-box {
     position: fixed !important;
@@ -1549,12 +1610,12 @@ const cssStyles = `
 
   .bus-headlight-beam {
     position: absolute;
-    top: -36px;
+    top: -118px;
     left: 50%;
     transform: translateX(-50%);
-    width: 52px;
-    height: 66px;
-    background: radial-gradient(ellipse at 50% 98%, rgba(254, 249, 195, 0.78) 0%, rgba(254, 240, 138, 0.32) 52%, rgba(254, 240, 138, 0) 100%);
+    width: 96px;
+    height: 132px;
+    background: radial-gradient(ellipse at 50% 98%, rgba(254, 249, 195, 0.92) 0%, rgba(254, 240, 138, 0.45) 52%, rgba(254, 240, 138, 0) 100%);
     clip-path: polygon(35% 100%, 65% 100%, 100% 0%, 0% 0%);
     opacity: 0;
     transition: opacity 0.35s ease;
@@ -2174,6 +2235,13 @@ setupModal.innerHTML = `
       <label>Destino final (opcional — rota tipo GPS):</label>
       <input type="text" id="inputFreeDestination" placeholder="Ex: Conselheiro Lafaiete — vazio = dirigir livre" />
     </div>
+    <div class="form-group">
+      <label>Tipo de linha (passageiros):</label>
+      <select id="selectFreePassengerType">
+        <option value="metropolitana">Metropolitana / Municipal — até 72 passageiros</option>
+        <option value="rodoviaria">Rodoviária — até 42 passageiros</option>
+      </select>
+    </div>
     <button class="btn-start-sim" id="btnStartFreeMode">Iniciar na Rua</button>
     <button class="btn-back-menu" id="btnBackFree">Voltar</button>
   </div>
@@ -2454,6 +2522,7 @@ hudContainer.innerHTML = `
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
   </div>
 
+  <button class="btn-pace-toggle" id="btnToggleTimeMode" type="button">☀️ Dia</button>
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
@@ -2597,14 +2666,24 @@ function applyDayNightTheme(nightEnabled, silent = false) {
 
   if (btnTime) {
     btnTime.classList.toggle('night-on', isNightMode);
-    btnTime.textContent = isNightMode ? '🌙 Noite' : '☀️ Dia';
+    btnTime.textContent = isNightMode ? '🌙 Noite • faróis altos' : '☀️ Dia';
   }
 
-  saveUserPreferences({ timeMode: isNightMode ? 'night' : 'day' });
+  // Sempre abre no dia: a escolha dia/noite NÃO é lembrada entre sessões.
   if (!silent) {
-    showAlert(isNightMode ? '🌙 Modo Noite ativo • Apenas farol aceso' : '☀️ Modo Dia ativo');
+    showAlert(isNightMode ? '🌙 Modo Noite ativo • Faróis altos acesos' : '☀️ Modo Dia ativo');
   }
 }
+
+document.getElementById('btnToggleTimeMode')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  applyDayNightTheme(!isNightMode);
+});
+
+const driverHeadlightCone = document.createElement('div');
+driverHeadlightCone.className = 'driver-headlight-cone';
+driverHeadlightCone.id = 'driverHeadlightCone';
+document.body.appendChild(driverHeadlightCone);
 
 const routeCheckpointState = {
   totalKm: 0,
@@ -4387,7 +4466,12 @@ const freeGps = {
   lastRecalcAtMs: 0,
   recalculating: false,
   arrived: false,
-  markers: []
+  markers: [],
+  passengerType: 'metropolitana',
+  passengerCapacity: 72,
+  passengersOnboard: 0,
+  passengerPoints: [],
+  dwell: null
 };
 
 const freeGpsBanner = document.createElement('div');
@@ -4402,6 +4486,127 @@ freeGpsBanner.innerHTML = `
   </div>
 `;
 document.body.appendChild(freeGpsBanner);
+
+const freeStopDwellBanner = document.createElement('div');
+freeStopDwellBanner.className = 'free-stop-dwell-banner';
+freeStopDwellBanner.id = 'freeStopDwellBanner';
+document.body.appendChild(freeStopDwellBanner);
+
+const freePassengerHud = document.createElement('div');
+freePassengerHud.className = 'free-passenger-hud';
+freePassengerHud.id = 'freePassengerHud';
+document.body.appendChild(freePassengerHud);
+
+const freePeopleAnim = document.createElement('div');
+freePeopleAnim.className = 'free-people-anim';
+freePeopleAnim.id = 'freePeopleAnim';
+document.body.appendChild(freePeopleAnim);
+let freePeopleAnimTimer = null;
+
+function freePassengerCapacityForType(type) {
+  return type === 'rodoviaria' ? 42 : 72;
+}
+
+function generateFreePassengerPoints(totalMeters, rand = Math.random) {
+  if (!Number.isFinite(totalMeters) || totalMeters < 800) return [];
+  const count = Math.max(4, Math.min(12, Math.round(totalMeters / 3500)));
+  const fractions = [];
+  let guard = 0;
+  while (fractions.length < count && guard < 300) {
+    guard++;
+    const f = 0.06 + rand() * 0.88;
+    if (fractions.every(other => Math.abs(other - f) >= 0.045)) fractions.push(f);
+  }
+  fractions.sort((a,b) => a-b);
+  return fractions.map((fraction, idx) => ({
+    id: idx + 1,
+    fraction,
+    routeMeters: totalMeters * fraction,
+    waiting: 2 + Math.floor(rand() * 14),
+    served: false
+  }));
+}
+
+function boardFreePassengers(onboard, waiting, capacity) {
+  const safeOnboard = Math.max(0, Math.min(capacity, onboard || 0));
+  const safeWaiting = Math.max(0, waiting || 0);
+  const boarded = Math.min(safeWaiting, Math.max(0, capacity - safeOnboard));
+  return {
+    onboard: safeOnboard + boarded,
+    boarded,
+    remainingWaiting: safeWaiting - boarded,
+    full: safeOnboard + boarded >= capacity
+  };
+}
+
+function alightFreePassengers(onboard, isDestination, rand = Math.random) {
+  const safe = Math.max(0, onboard || 0);
+  if (isDestination) return { onboard: 0, alighted: safe };
+  if (safe === 0) return { onboard: 0, alighted: 0 };
+  const alighted = Math.max(1, Math.round(safe * (0.2 + rand() * 0.4)));
+  return { onboard: Math.max(0, safe - alighted), alighted: Math.min(safe, alighted) };
+}
+
+function updateFreePassengerHud() {
+  const show = currentGameMode === 'free' && freeGps.active;
+  freePassengerHud.style.display = show ? 'block' : 'none';
+  if (show) {
+    freePassengerHud.textContent = `🧍 Passageiros: ${freeGps.passengersOnboard}/${freeGps.passengerCapacity}`;
+  }
+}
+
+function animateFreePeople(count, entering) {
+  if (!count || count <= 0) return;
+  const shown = Math.min(8, count);
+  freePeopleAnim.innerHTML = Array.from({ length: shown }, () =>
+    `<span class="free-person${entering ? '' : ' out'}">🧍</span>`).join('');
+  freePeopleAnim.style.display = 'flex';
+  if (freePeopleAnimTimer) clearTimeout(freePeopleAnimTimer);
+  freePeopleAnimTimer = setTimeout(() => {
+    freePeopleAnim.style.display = 'none';
+    freePeopleAnim.innerHTML = '';
+  }, 5200);
+}
+
+// Parada obrigatória: 60 s parado e, depois, só sai ao acelerar de novo.
+function createFreeStopDwell(name, waypointIndex = null, pointId = null) {
+  return {
+    name, waypointIndex, pointId,
+    remainingSeconds: 60,
+    waitingAccelerate: false,
+    accelerateReleased: false
+  };
+}
+
+function tickFreeStopDwellState(dwell, deltaTime, acceleratePressed) {
+  if (!dwell) return { locked: false, finished: false };
+  if (!dwell.waitingAccelerate) {
+    dwell.remainingSeconds = Math.max(0, dwell.remainingSeconds - deltaTime);
+    if (dwell.remainingSeconds <= 0) {
+      dwell.waitingAccelerate = true;
+      dwell.accelerateReleased = !acceleratePressed;
+    }
+    return { locked: true, finished: false };
+  }
+  if (!acceleratePressed) dwell.accelerateReleased = true;
+  if (acceleratePressed && dwell.accelerateReleased) {
+    return { locked: false, finished: true };
+  }
+  return { locked: true, finished: false };
+}
+
+function updateFreeStopDwellBanner() {
+  const dwell = freeGps.dwell;
+  if (!dwell || currentGameMode !== 'free') {
+    freeStopDwellBanner.style.display = 'none';
+    return;
+  }
+  freeStopDwellBanner.style.display = 'block';
+  freeStopDwellBanner.textContent = dwell.waitingAccelerate
+    ? `🚏 ${dwell.name} — embarque concluído. Aperte ▲ para sair`
+    : `🚏 Parada: ${dwell.name} — aguardando passageiros… ${Math.ceil(dwell.remainingSeconds)}s`;
+}
+
 
 function buildOsrmUrl(points) {
   const coordsPart = points.map(p => `${p[0]},${p[1]}`).join(';');
@@ -4589,12 +4794,35 @@ function readFreePlaceEntry(input) {
   return { name, coords };
 }
 
+function clearFreePlaceInput(input) {
+  if (!input) return;
+  input.value = '';
+  input._freePlaceSelection = null;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  input.focus();
+}
+
 function attachFreePlaceAutocomplete(input) {
   if (!input || input.dataset.freePlaceAutocomplete === '1') return;
   input.dataset.freePlaceAutocomplete = '1';
   input.setAttribute('autocomplete', 'off');
   const anchor = input.parentElement;
   if (anchor) anchor.classList.add('free-place-anchor');
+  const clearBtn = document.createElement('button');
+  clearBtn.type = 'button';
+  clearBtn.className = 'free-place-clear';
+  clearBtn.textContent = '✕';
+  clearBtn.title = 'Excluir endereço';
+  clearBtn.setAttribute('aria-label', 'Excluir endereço');
+  const syncClearBtn = () => clearBtn.classList.toggle('visible', Boolean(input.value.trim()));
+  clearBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    clearFreePlaceInput(input);
+    syncClearBtn();
+  });
+  if (anchor) anchor.appendChild(clearBtn);
+  syncClearBtn();
   const list = document.createElement('div');
   list.className = 'free-place-suggestions';
   list.style.display = 'none';
@@ -4608,12 +4836,14 @@ function attachFreePlaceAutocomplete(input) {
 
   const choose = (suggestion) => {
     input.value = suggestion.name;
+    syncClearBtn();
     input._freePlaceSelection = { name: suggestion.name, coords: suggestion.coords };
     requestSeq++;
     closeList();
   };
 
   input.addEventListener('input', () => {
+    syncClearBtn();
     const sel = input._freePlaceSelection;
     if (sel && sel.name !== input.value.trim()) input._freePlaceSelection = null;
     const query = input.value.trim();
@@ -4684,7 +4914,7 @@ async function fetchFreeGpsRoute(points) {
   return parseOsrmRoute(data);
 }
 
-function applyFreeGpsRoute(route, waypoints) {
+function applyFreeGpsRoute(route, waypoints, options = {}) {
   clearFreeTraffic(); // posições antigas não valem na rota nova
   freeGps.coords = route.coords;
   freeGps.cumulativeMeters = cumulativeDistancesMeters(route.coords);
@@ -4702,7 +4932,15 @@ function applyFreeGpsRoute(route, waypoints) {
   freeGps.offRouteSeconds = 0;
   freeGps.arrived = false;
   freeGps.jams = generateFreeGpsJams(freeGps.totalMeters);
+  if (!options.preservePassengers) {
+    freeGps.passengersOnboard = 0;
+    freeGps.dwell = null;
+  }
+  freeGps.passengerCapacity = freePassengerCapacityForType(freeGps.passengerType);
+  freeGps.passengersOnboard = Math.min(freeGps.passengersOnboard, freeGps.passengerCapacity);
+  freeGps.passengerPoints = generateFreePassengerPoints(freeGps.totalMeters);
   freeGps.active = true;
+  updateFreePassengerHud();
 }
 
 function clearFreeGpsRoute() {
@@ -4720,6 +4958,11 @@ function clearFreeGpsRoute() {
   freeGps.offRouteSeconds = 0;
   freeGps.recalculating = false;
   freeGps.arrived = false;
+  freeGps.passengersOnboard = 0;
+  freeGps.passengerPoints = [];
+  freeGps.dwell = null;
+  updateFreeStopDwellBanner();
+  updateFreePassengerHud();
   for (const marker of freeGps.markers) {
     try { marker.remove(); } catch (e) {}
   }
@@ -4846,6 +5089,20 @@ function drawFreeGpsRoute() {
     freeGps.markers.push(marker);
   });
 
+  // Pontos aleatórios de passageiros, sinalizados com a letra P.
+  for (const point of freeGps.passengerPoints) {
+    if (point.served) continue;
+    const pos = coordAtFreeGpsProgress(point.routeMeters);
+    if (!pos) continue;
+    const el = document.createElement('div');
+    el.className = 'free-passenger-point';
+    el.innerHTML = `P<small>${point.waiting}</small>`;
+    el.title = `${point.waiting} passageiros aguardando`;
+    const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+      .setLngLat(pos.coord).addTo(map);
+    freeGps.markers.push(marker);
+  }
+
   // 🚗 no começo de cada engarrafamento.
   for (const jam of freeGps.jams) {
     const pos = coordAtFreeGpsProgress(jam.startMeters);
@@ -4874,7 +5131,7 @@ async function recalcFreeGpsRoute() {
     applyFreeGpsRoute(route, [
       { name: 'Posição atual', coords: [busLng, busLat], isStop: false },
       ...remaining
-    ]);
+    ], { preservePassengers: true });
     freeGps.nextWaypointIndex = 1;
     void nextIndex;
     drawFreeGpsRoute();
@@ -4892,6 +5149,44 @@ function freeGpsCurrentJamCapKmh() {
   if (!freeGps.active || currentGameMode !== 'free') return null;
   if (freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS) return null;
   return freeGpsJamCapAt(freeGps.progressMeters, freeGps.jams);
+}
+
+function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150) {
+  let totalBoarded = 0;
+  let leftBehind = 0;
+  for (const point of freeGps.passengerPoints) {
+    if (point.served || Math.abs(point.routeMeters - routeMeters) > radiusMeters) continue;
+    const result = boardFreePassengers(
+      freeGps.passengersOnboard, point.waiting, freeGps.passengerCapacity);
+    freeGps.passengersOnboard = result.onboard;
+    totalBoarded += result.boarded;
+    leftBehind += result.remainingWaiting;
+    point.waiting = result.remainingWaiting;
+    point.served = true;
+  }
+  if (totalBoarded > 0) animateFreePeople(totalBoarded, true);
+  if (leftBehind > 0) showAlert(`🚌 Ônibus lotado — ${leftBehind} passageiro(s) ficaram no ponto`);
+  else if (totalBoarded > 0) showAlert(`🧍 ${totalBoarded} passageiro(s) embarcaram • ${freeGps.passengersOnboard}/${freeGps.passengerCapacity}`);
+  updateFreePassengerHud();
+  drawFreeGpsRoute();
+  return totalBoarded;
+}
+
+function beginFreeStopDwell(name, waypointIndex = null, pointId = null, isDestination = false) {
+  currentSpeedKmh = 0;
+  freeCruiseEngaged = false;
+  const alight = alightFreePassengers(freeGps.passengersOnboard, isDestination);
+  freeGps.passengersOnboard = alight.onboard;
+  if (alight.alighted > 0) {
+    animateFreePeople(alight.alighted, false);
+    setTimeout(() => serveFreePassengerPointsNear(freeGps.progressMeters), 1400);
+  } else {
+    serveFreePassengerPointsNear(freeGps.progressMeters);
+  }
+  freeGps.dwell = createFreeStopDwell(name, waypointIndex, pointId);
+  updateFreePassengerHud();
+  updateFreeStopDwellBanner();
+  showAlert(`🚏 Parada obrigatória: ${name} — 60 segundos`);
 }
 
 function updateFreeGpsNavigation(deltaTime, nowMs) {
@@ -4912,17 +5207,30 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
     const distToWp = getMetersBetween([busLng, busLat], nextWp.coords);
     const passedWp = freeGps.progressMeters >= nextWp.routeMeters - 30 &&
       freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS;
-    if (distToWp < 70 || passedWp) {
+    if ((distToWp < 70 || passedWp) && !freeGps.dwell) {
       if (nextWp.isStop) {
-        showAlert(`🚏 Parada: ${nextWp.name}`);
+        const arrivedIndex = freeGps.nextWaypointIndex;
         freeGps.nextWaypointIndex++;
+        beginFreeStopDwell(nextWp.name, arrivedIndex);
       } else {
+        const alight = alightFreePassengers(freeGps.passengersOnboard, true);
+        freeGps.passengersOnboard = alight.onboard;
+        if (alight.alighted > 0) animateFreePeople(alight.alighted, false);
+        updateFreePassengerHud();
         freeGps.arrived = true;
         showAlert(`🏁 Você chegou: ${nextWp.name}`);
         freeGpsBanner.style.display = 'none';
         return;
       }
     }
+  }
+
+  // Ponto P: se ele parar perto, embarque com espera; passar direto segue.
+  if (!freeGps.dwell && Math.abs(currentSpeedKmh) < 3 &&
+      freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS) {
+    const point = freeGps.passengerPoints.find(pt => !pt.served &&
+      Math.abs(pt.routeMeters - freeGps.progressMeters) < 55);
+    if (point) beginFreeStopDwell(`Ponto P ${point.id}`, null, point.id);
   }
 
   // Aviso de engarrafamento à frente.
@@ -5230,6 +5538,10 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   currentGameMode = 'free';
   syncModeBodyClass();
   const chosenFreeCategory = 'urbano';
+  freeGps.passengerType = document.getElementById('selectFreePassengerType')?.value || 'metropolitana';
+  freeGps.passengerCapacity = freePassengerCapacityForType(freeGps.passengerType);
+  freeGps.passengersOnboard = 0;
+  freeGps.dwell = null;
   const modelMeta = getModelMeta(chosenFreeCategory);
   playerBusPrefix = '';
   currentVehicleType = chosenFreeCategory;
@@ -5435,7 +5747,7 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
 
   const startRender = initialRenderCoords || baseCoords;
   initMap(startRender);
-  applyDayNightTheme(startAtNight, true);
+  applyDayNightTheme(false, true); // sempre abre no modo dia
   applyWeatherMode(currentWeatherMode, true);
   setTimeout(() => {
     if (map) map.resize();
@@ -5514,6 +5826,9 @@ function exitGame() {
   bottomCockpitBar.style.display = 'none';
   mapBanner.style.display = 'none';
   hideRearIndicator();
+  driverHeadlightCone.classList.remove('active');
+  freePassengerHud.style.display = 'none';
+  freeStopDwellBanner.style.display = 'none';
 
   document.getElementById('cardLineMode').style.display = 'none';
   document.getElementById('cardFreeMode').style.display = 'none';
@@ -6530,7 +6845,25 @@ function gameLoop(now) {
     }
     const freeCurveSlowActive = freeCurveSlowTimer > 0 && currentSpeedKmh > 0;
 
-    if (keysPressed.Up) {
+    // Parada obrigatória: 60 s sem sair; depois só sai ao acelerar de novo.
+    let freeStopLocked = false;
+    if (freeGps.dwell) {
+      const dwellTick = tickFreeStopDwellState(freeGps.dwell, deltaTime, Boolean(keysPressed.Up));
+      if (dwellTick.finished) {
+        freeGps.dwell = null;
+        updateFreeStopDwellBanner();
+        showAlert('🚌 Saindo da parada');
+      } else {
+        freeStopLocked = dwellTick.locked;
+        currentSpeedKmh = 0;
+        freeCruiseEngaged = false;
+        updateFreeStopDwellBanner();
+      }
+    }
+
+    if (freeStopLocked) {
+      currentSpeedKmh = 0;
+    } else if (keysPressed.Up) {
       // Pedal de acelerar pressionado suspende a redução: ele manda.
       freeCurveRecovering = false;
       freeCruiseEngaged = true;
@@ -6714,6 +7047,7 @@ function gameLoop(now) {
 
   // Painel e para-brisa da cabine só aparecem na visão do motorista
   cockpitOverlay.classList.toggle('active', isDriverView);
+  driverHeadlightCone.classList.toggle('active', isDriverView && isNightMode);
 
   // O centro da câmera do motorista fica 15 m à frente, olhando para a rua:
   // a curva entra na tela antes de o ônibus chegar nela
