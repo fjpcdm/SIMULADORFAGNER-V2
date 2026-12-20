@@ -1177,6 +1177,136 @@ const cssStyles = `
     display: flex !important;
   }
 
+  /* Modo Livre: computador mantém as setas; celular/tablet (toque) ganham
+     volante + pedais, para dar a sensação de realidade ao dirigir. */
+  .free-desktop-controls {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+
+  .free-touch-controls {
+    display: none;
+  }
+
+  body.touch-device .free-desktop-controls {
+    display: none !important;
+  }
+
+  body.touch-device.free-mode-active .free-mode-controls {
+    width: min(97vw, 860px);
+  }
+
+  body.touch-device .free-touch-controls {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    width: 100%;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .free-wheel-stage {
+    --wheel-size: clamp(132px, 36vmin, 196px);
+    position: relative;
+    width: var(--wheel-size);
+    height: var(--wheel-size);
+    flex-shrink: 0;
+    pointer-events: auto;
+    touch-action: none;
+    filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.8));
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  .free-steering-wheel {
+    width: 100%;
+    height: 100%;
+    display: block;
+    transform-origin: 50% 50%;
+    will-change: transform;
+  }
+
+  .free-steering-wheel.returning {
+    transition: transform 0.28s ease-out;
+  }
+
+  .free-steer-zone {
+    position: absolute;
+    top: 0;
+    width: 50%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    z-index: 2;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .free-steer-left { left: 0; }
+  .free-steer-right { right: 0; }
+
+  .free-touch-side {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    pointer-events: none;
+  }
+
+  .free-touch-side .btn-horn {
+    pointer-events: auto;
+    margin-bottom: 18px;
+  }
+
+  .free-pedals-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  .free-pedal-btn {
+    width: clamp(64px, 15vmin, 84px);
+    height: clamp(64px, 17vmin, 92px);
+    border-radius: 14px 14px 18px 18px;
+    border: 2px solid rgba(148, 163, 184, 0.75);
+    background: linear-gradient(180deg, #334155 0%, #0f172a 100%);
+    color: #ffffff;
+    font-size: clamp(0.72rem, 2.4vmin, 0.9rem);
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.7), inset 0 2px 0 rgba(255,255,255,0.18);
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  .free-pedal-accel {
+    border-color: rgba(74, 222, 128, 0.9);
+  }
+
+  .free-pedal-brake {
+    border-color: rgba(248, 113, 113, 0.9);
+  }
+
+  .free-pedal-btn:active,
+  .free-pedal-btn.pressed {
+    transform: translateY(3px) scale(0.97);
+    filter: brightness(1.35);
+  }
+
+  @media (max-height: 520px) {
+    .free-wheel-stage {
+      --wheel-size: clamp(116px, 42vmin, 160px);
+    }
+    .free-pedal-btn {
+      height: clamp(54px, 20vmin, 72px);
+    }
+  }
+
 
   .alert-toast {
     position: fixed;
@@ -2314,26 +2444,62 @@ bottomCockpitBar.innerHTML = `
   </div>
 
   <div class="free-mode-controls" id="freeModeControls">
-    <div class="cross-dpad free-cross-dpad" aria-label="Controle Direcional do Modo Livre">
-      <div class="dpad-cross-v"></div>
-      <div class="dpad-cross-h"></div>
-      <button class="dpad-arm-btn dpad-up" id="btnFreeUp" title="Acelerar">
-        <svg viewBox="0 0 24 24"><path d="M12 4.5c.6 0 1.2.3 1.5.9l6.8 11.2c.7 1.1-.1 2.6-1.5 2.6H5.2c-1.4 0-2.2-1.5-1.5-2.6l6.8-11.2c.3-.6.9-.9 1.5-.9z"/></svg>
-      </button>
-      <button class="dpad-arm-btn dpad-left" id="btnFreeLeft" title="Virar à esquerda">
-        <svg viewBox="0 0 24 24"><path d="M4.5 12c0-.6.3-1.2.9-1.5l11.2-6.8c1.1-.7 2.6.1 2.6 1.5v13.6c0 1.4-1.5 2.2-2.6 1.5L5.4 13.5c-.6-.3-.9-.9-.9-1.5z"/></svg>
-      </button>
-      <button class="dpad-arm-btn dpad-right" id="btnFreeRight" title="Virar à direita">
-        <svg viewBox="0 0 24 24"><path d="M19.5 12c0 .6-.3 1.2-.9 1.5L7.4 20.3c-1.1.7-2.6-.1-2.6-1.5V5.2c0-1.4 1.5-2.2 2.6-1.5l11.2 6.8c.6.3.9.9.9 1.5z"/></svg>
-      </button>
-      <button class="dpad-arm-btn dpad-down" id="btnFreeDown" title="Freio / Ré">
-        <svg viewBox="0 0 24 24"><path d="M12 19.5c-.6 0-1.2-.3-1.5-.9L3.7 7.4c-.7-1.1.1-2.6 1.5-2.6h13.6c1.4 0 2.2 1.5 1.5 2.6l-6.8 11.2c-.3.6-.9.9-1.5.9z"/></svg>
-      </button>
+    <div class="free-desktop-controls">
+
+      <div class="cross-dpad free-cross-dpad" aria-label="Controle Direcional do Modo Livre">
+        <div class="dpad-cross-v"></div>
+        <div class="dpad-cross-h"></div>
+        <button class="dpad-arm-btn dpad-up" id="btnFreeUp" title="Acelerar">
+          <svg viewBox="0 0 24 24"><path d="M12 4.5c.6 0 1.2.3 1.5.9l6.8 11.2c.7 1.1-.1 2.6-1.5 2.6H5.2c-1.4 0-2.2-1.5-1.5-2.6l6.8-11.2c.3-.6.9-.9 1.5-.9z"/></svg>
+        </button>
+        <button class="dpad-arm-btn dpad-left" id="btnFreeLeft" title="Virar à esquerda">
+          <svg viewBox="0 0 24 24"><path d="M4.5 12c0-.6.3-1.2.9-1.5l11.2-6.8c1.1-.7 2.6.1 2.6 1.5v13.6c0 1.4-1.5 2.2-2.6 1.5L5.4 13.5c-.6-.3-.9-.9-.9-1.5z"/></svg>
+        </button>
+        <button class="dpad-arm-btn dpad-right" id="btnFreeRight" title="Virar à direita">
+          <svg viewBox="0 0 24 24"><path d="M19.5 12c0 .6-.3 1.2-.9 1.5L7.4 20.3c-1.1.7-2.6-.1-2.6-1.5V5.2c0-1.4 1.5-2.2 2.6-1.5l11.2 6.8c.6.3.9.9.9 1.5z"/></svg>
+        </button>
+        <button class="dpad-arm-btn dpad-down" id="btnFreeDown" title="Freio / Ré">
+          <svg viewBox="0 0 24 24"><path d="M12 19.5c-.6 0-1.2-.3-1.5-.9L3.7 7.4c-.7-1.1.1-2.6 1.5-2.6h13.6c1.4 0 2.2 1.5 1.5 2.6l-6.8 11.2c-.3.6-.9.9-1.5.9z"/></svg>
+        </button>
+      </div>
+      <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
     </div>
-    <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
+    <div class="free-touch-controls" aria-label="Volante e pedais do Modo Livre">
+      <div class="free-wheel-stage" id="freeWheelStage" aria-label="Volante: toque ou arraste para virar">
+        <svg class="free-steering-wheel" id="freeSteeringWheel" viewBox="0 0 200 200" aria-hidden="true">
+          <circle cx="100" cy="100" r="88" fill="none" stroke="#111827" stroke-width="22"/>
+          <circle cx="100" cy="100" r="88" fill="none" stroke="#475569" stroke-width="4" stroke-dasharray="10 14" opacity="0.65"/>
+          <circle cx="100" cy="100" r="76" fill="none" stroke="#1f2937" stroke-width="3"/>
+          <path d="M24 100 L76 100 M124 100 L176 100 M100 112 L100 176" stroke="#111827" stroke-width="20" stroke-linecap="round"/>
+          <path d="M24 100 L76 100 M124 100 L176 100 M100 112 L100 176" stroke="#374151" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="100" cy="100" r="27" fill="#111827" stroke="#64748b" stroke-width="3"/>
+          <circle cx="100" cy="100" r="11" fill="#f59e0b"/>
+          <path d="M100 14 L100 30" stroke="#f59e0b" stroke-width="7" stroke-linecap="round"/>
+        </svg>
+        <button class="free-steer-zone free-steer-left" id="btnFreeWheelLeft" type="button" title="Toque para virar à esquerda" aria-label="Virar à esquerda"></button>
+        <button class="free-steer-zone free-steer-right" id="btnFreeWheelRight" type="button" title="Toque para virar à direita" aria-label="Virar à direita"></button>
+      </div>
+      <div class="free-touch-side">
+        <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
+        <div class="free-pedals-col">
+          <button class="free-pedal-btn free-pedal-accel" id="btnFreePedalAccel" type="button" title="Acelerar">▲ ACE</button>
+          <button class="free-pedal-btn free-pedal-brake" id="btnFreePedalBrake" type="button" title="Freio / Ré">▼ FRE</button>
+        </div>
+      </div>
+    </div>
   </div>
 `;
 document.body.appendChild(bottomCockpitBar);
+
+// Celular/tablet (ponteiro grosso/toque): Modo Livre com volante + pedais.
+// Computador (mouse/teclado): mantém as 4 setas em cruz.
+function isTouchDevice() {
+  return Boolean(
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    'ontouchstart' in window
+  );
+}
+document.body.classList.toggle('touch-device', isTouchDevice());
 
 let map = null;
 let busMarker = null;
@@ -2545,11 +2711,24 @@ function freeSteerRateCapDegPerSec(speedKmh) {
   return 52 - 26 * ((absSpeed - 20) / 60);
 }
 
+// Curva só com toque (Modo Livre): cada toque gira um tanto fixo e firme,
+// menos em alta velocidade e mais em manobra. O impulso decai rápido
+// (exp(-7,6·t) no gameLoop), então o giro total do toque é ~impulso/7,6:
+// impulso = 1,15 × teto → ~7,9° até 20 km/h e ~3,9° a 80+ km/h.
+function freeTapTurnDeg(speedKmh) {
+  return freeSteerRateCapDegPerSec(speedKmh) * 1.15 / 7.6;
+}
+
 function triggerFreeTapSteer(dir) {
   if (currentGameMode !== 'free') return;
-  // Toque curto = só um ajustezinho de direção, sem tranco.
-  freeTapImpulseRate = Math.max(-28, Math.min(28, freeTapImpulseRate + dir * 16));
-  freeSteerRate = freeTapImpulseRate * 0.85;
+  const cap = freeSteerRateCapDegPerSec(currentSpeedKmh);
+  const impulse = cap * 1.15;
+  // Toques repetidos somam, mas com teto de acúmulo para não fechar a curva
+  // de uma vez: no máximo ~1,7 toque "cheio" de impulso guardado.
+  const maxAccumulated = impulse * 1.7;
+  freeTapImpulseRate = Math.max(-maxAccumulated,
+    Math.min(maxAccumulated, freeTapImpulseRate + dir * impulse));
+  freeSteerRate = Math.max(-cap, Math.min(cap, freeTapImpulseRate * 0.85));
 }
 
 function calculateBearing(startCoord, endCoord) {
@@ -3780,6 +3959,94 @@ bindControlTouch('btnFreeUp', 'Up');
 bindControlTouch('btnFreeDown', 'Down');
 bindControlTouch('btnFreeLeft', 'Left');
 bindControlTouch('btnFreeRight', 'Right');
+bindControlTouch('btnFreePedalAccel', 'Up');
+bindControlTouch('btnFreePedalBrake', 'Down');
+
+// Volante do Modo Livre (celular/tablet): tocar num lado = um toque de
+// curva; arrastar gira o volante com o dedo e dispara um novo toque a cada
+// ~24° de arrasto. Segurar parado NÃO continua virando. Ao soltar, o
+// volante volta ao centro.
+let freeWheelAngleDeg = 0;
+function setFreeWheelAngle(deg, returning = false) {
+  freeWheelAngleDeg = Math.max(-75, Math.min(75, deg));
+  const wheel = document.getElementById('freeSteeringWheel');
+  if (!wheel) return;
+  wheel.classList.toggle('returning', returning);
+  wheel.style.transform = `rotate(${freeWheelAngleDeg}deg)`;
+}
+
+(function bindFreeWheel() {
+  const stage = document.getElementById('freeWheelStage');
+  if (!stage) return;
+  let activePointerId = null;
+  let startPointerAngle = 0;
+  let startWheelAngle = 0;
+  let lastTapWheelAngle = 0;
+
+  const pointerAngleDeg = (e) => {
+    const rect = stage.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    return Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI;
+  };
+  const angleDelta = (a, b) => {
+    let d = a - b;
+    while (d > 180) d -= 360;
+    while (d < -180) d += 360;
+    return d;
+  };
+  const markPressed = (dir) => {
+    document.getElementById('btnFreeWheelLeft')?.classList.toggle('pressed', dir < 0);
+    document.getElementById('btnFreeWheelRight')?.classList.toggle('pressed', dir > 0);
+    keysPressed.Left = dir < 0;
+    keysPressed.Right = dir > 0;
+  };
+  const endWheelTouch = (e) => {
+    if (activePointerId === null || (e && e.pointerId !== activePointerId)) return;
+    activePointerId = null;
+    markPressed(0);
+    setFreeWheelAngle(0, true);
+  };
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (activePointerId !== null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    activePointerId = e.pointerId;
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    const rect = stage.getBoundingClientRect();
+    const dir = (e.clientX - rect.left) < rect.width / 2 ? -1 : 1;
+    startPointerAngle = pointerAngleDeg(e);
+    startWheelAngle = dir * 28;
+    lastTapWheelAngle = startWheelAngle;
+    setFreeWheelAngle(startWheelAngle, false);
+    markPressed(dir);
+    triggerFreeTapSteer(dir);
+  });
+
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== activePointerId) return;
+    e.preventDefault();
+    const dragDeg = angleDelta(pointerAngleDeg(e), startPointerAngle);
+    const wheelDeg = Math.max(-75, Math.min(75, startWheelAngle + dragDeg));
+    setFreeWheelAngle(wheelDeg, false);
+    // Um novo toque de curva a cada ~24° arrastados além do último toque.
+    while (wheelDeg - lastTapWheelAngle >= 24) {
+      lastTapWheelAngle += 24;
+      markPressed(1);
+      triggerFreeTapSteer(1);
+    }
+    while (lastTapWheelAngle - wheelDeg >= 24) {
+      lastTapWheelAngle -= 24;
+      markPressed(-1);
+      triggerFreeTapSteer(-1);
+    }
+  });
+
+  stage.addEventListener('pointerup', endWheelTouch);
+  stage.addEventListener('pointercancel', endWheelTouch);
+  stage.addEventListener('pointerleave', endWheelTouch);
+})();
 
 document.getElementById('btnSelectLineMode').addEventListener('click', () => {
   refreshLinesDropdown();
@@ -5193,21 +5460,23 @@ function gameLoop(now) {
     }
 
     const absSpeed = Math.abs(currentSpeedKmh);
-    const steerHold = (keysPressed.Right ? 1 : 0) - (keysPressed.Left ? 1 : 0);
 
+    // Curva só com toque: segurar a seta/volante NÃO sustenta a curva.
+    // Quem gira é o impulso do toque, que decai rápido e volta ao centro;
+    // para virar mais, tocar de novo. (keysPressed.Left/Right continua
+    // existindo para o modo linha, onde segurar vale — lá nada mudou.)
     freeTapImpulseRate *= Math.pow(0.0005, deltaTime);
     if (Math.abs(freeTapImpulseRate) < 1.2) freeTapImpulseRate = 0;
 
-    // Teto de giro conforme a velocidade: segurando a seta, o ônibus vira
-    // firme e previsível, sem fechar a curva a ponto de sair do traçado.
+    // Teto de giro conforme a velocidade: o toque vira firme e previsível,
+    // sem fechar a curva a ponto de sair do traçado.
     const steerCap = freeSteerRateCapDegPerSec(currentSpeedKmh);
-    const rawTargetRate = Math.max(-steerCap, Math.min(steerCap, steerHold * steerCap + freeTapImpulseRate));
-    // Segurando: entrada suave. Soltando: retorno decidido ao centro,
-    // sem ficar balangando depois da curva.
-    const steerResponsiveness = steerHold !== 0 ? 26.0 : 48.0;
+    const rawTargetRate = Math.max(-steerCap, Math.min(steerCap, freeTapImpulseRate));
+    // Retorno decidido ao centro ao fim do impulso, sem balangar.
+    const steerResponsiveness = 48.0;
     freeSteerRate += (rawTargetRate - freeSteerRate) * (1 - Math.exp(-steerResponsiveness * deltaTime));
     freeSteerRate = Math.max(-steerCap, Math.min(steerCap, freeSteerRate));
-    if (steerHold === 0 && Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 2.5) {
+    if (Math.abs(freeTapImpulseRate) === 0 && Math.abs(freeSteerRate) < 2.5) {
       freeSteerRate = 0;
     }
 
@@ -5377,23 +5646,27 @@ window.addEventListener('keydown', (e) => {
     keysPressed.Up = true;
     document.getElementById('btnDpadUp')?.classList.add('pressed');
     document.getElementById('btnFreeUp')?.classList.add('pressed');
+    document.getElementById('btnFreePedalAccel')?.classList.add('pressed');
   }
   if (['ArrowDown', 'KeyS'].includes(e.code)) {
     keysPressed.Down = true;
     document.getElementById('btnDpadDown')?.classList.add('pressed');
     document.getElementById('btnFreeDown')?.classList.add('pressed');
+    document.getElementById('btnFreePedalBrake')?.classList.add('pressed');
   }
   if (['ArrowLeft', 'KeyA'].includes(e.code)) {
-    if (!keysPressed.Left) triggerFreeTapSteer(-1);
+    if (!e.repeat && !keysPressed.Left) { triggerFreeTapSteer(-1); setFreeWheelAngle(-28, false); }
     keysPressed.Left = true;
     document.getElementById('btnDpadLeft')?.classList.add('pressed');
     document.getElementById('btnFreeLeft')?.classList.add('pressed');
+    document.getElementById('btnFreeWheelLeft')?.classList.add('pressed');
   }
   if (['ArrowRight', 'KeyD'].includes(e.code)) {
-    if (!keysPressed.Right) triggerFreeTapSteer(1);
+    if (!e.repeat && !keysPressed.Right) { triggerFreeTapSteer(1); setFreeWheelAngle(28, false); }
     keysPressed.Right = true;
     document.getElementById('btnDpadRight')?.classList.add('pressed');
     document.getElementById('btnFreeRight')?.classList.add('pressed');
+    document.getElementById('btnFreeWheelRight')?.classList.add('pressed');
   }
 });
 
@@ -5402,20 +5675,26 @@ window.addEventListener('keyup', (e) => {
     keysPressed.Up = false;
     document.getElementById('btnDpadUp')?.classList.remove('pressed');
     document.getElementById('btnFreeUp')?.classList.remove('pressed');
+    document.getElementById('btnFreePedalAccel')?.classList.remove('pressed');
   }
   if (['ArrowDown', 'KeyS'].includes(e.code)) {
     keysPressed.Down = false;
     document.getElementById('btnDpadDown')?.classList.remove('pressed');
     document.getElementById('btnFreeDown')?.classList.remove('pressed');
+    document.getElementById('btnFreePedalBrake')?.classList.remove('pressed');
   }
   if (['ArrowLeft', 'KeyA'].includes(e.code)) {
     keysPressed.Left = false;
     document.getElementById('btnDpadLeft')?.classList.remove('pressed');
     document.getElementById('btnFreeLeft')?.classList.remove('pressed');
+    document.getElementById('btnFreeWheelLeft')?.classList.remove('pressed');
+    if (!keysPressed.Right) setFreeWheelAngle(0, true);
   }
   if (['ArrowRight', 'KeyD'].includes(e.code)) {
     keysPressed.Right = false;
     document.getElementById('btnDpadRight')?.classList.remove('pressed');
     document.getElementById('btnFreeRight')?.classList.remove('pressed');
+    document.getElementById('btnFreeWheelRight')?.classList.remove('pressed');
+    if (!keysPressed.Left) setFreeWheelAngle(0, true);
   }
 });
