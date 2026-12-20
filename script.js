@@ -2407,7 +2407,6 @@ hudContainer.innerHTML = `
   <div class="zoom-controls">
     <button id="btnZoomNear" class="btn-zoom">🚌 Motorista</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
-    <button id="btnViewFotoReal" class="btn-zoom">📷 Foto real</button>
   </div>
 
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
@@ -2532,7 +2531,6 @@ let busMarker = null;
 let animationFrameId = null;
 
 let currentGameMode = 'line';
-let activeLineKey = '';
 let activePresetKey = 'vermelho';
 let currentVehicleType = 'urbano';
 let activeLetreiroText = 'EXECUTIVO';
@@ -2545,17 +2543,6 @@ let isNightMode = false;
 
 function syncModeBodyClass() {
   document.body.classList.toggle('free-mode-active', currentGameMode === 'free');
-  // A terceira visão (foto real) é só do modo linha: no Modo Livre ele
-  // usa a visão do motorista. Motorista/Longe aparecem nos dois módulos.
-  const btnFotoReal = document.getElementById('btnViewFotoReal');
-  if (btnFotoReal) {
-    btnFotoReal.style.display = currentGameMode === 'line' ? '' : 'none';
-  }
-}
-
-function montarUrlFotoReal(lineKey) {
-  const codigo = String(lineKey || '').trim() || '303M';
-  return 'foto.html?linha=' + encodeURIComponent(codigo) + '&auto=1';
 }
 
 syncModeBodyClass();
@@ -4223,9 +4210,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
     showAlert('Nenhuma linha cadastrada disponível no dados_rotas.js.');
     return;
   }
-  activeLineKey = db[selectedKey]
-    ? selectedKey
-    : (Object.keys(db).find((key) => db[key] === lineData) || selectedKey);
 
   const chosenCategory = inferCategoryFromLine(lineData);
   const modelMeta = getModelMeta(chosenCategory);
@@ -4486,7 +4470,6 @@ function exitGame() {
   setCabinView(false);
   applyDayNightTheme(false, true);
   currentGameMode = 'line';
-  activeLineKey = '';
   syncModeBodyClass();
   if (animationFrameId) {
     cancelAnimationFrame(animationFrameId);
@@ -5771,18 +5754,6 @@ document.getElementById('btnZoomFar').addEventListener('pointerdown', (e) => {
   currentZoomLevel = ZOOM_FAR_LEVEL;
   document.getElementById('btnZoomFar').classList.add('active');
   document.getElementById('btnZoomNear').classList.remove('active');
-});
-
-// Terceira visão: foto real da rua (Mapillary), página separada foto.html.
-// Só aparece no modo linha (ver syncModeBodyClass) e abre seguindo o
-// trajeto da linha escolhida, com animação contínua automática (auto=1).
-// Abre na mesma aba para voltar com o botão voltar do celular. As visões
-// Motorista/Longe acima não mudam em nada.
-document.getElementById('btnViewFotoReal').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  if (currentGameMode !== 'line') return;
-  const lineKey = activeLineKey || document.getElementById('selectLine')?.value || '303M';
-  window.location.href = montarUrlFotoReal(lineKey);
 });
 
 window.addEventListener('keydown', (e) => {
