@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Simulador de Ônibus — Modo Foto Real (303M)</title>
+<link href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+  #mly{position:absolute;inset:0}
+  /* Cabine desenhada por cima da foto (não bloqueia os botões) */
+  #cabine{position:absolute;inset:0;z-index:5;pointer-events:none}
+  #cabine svg{width:100%;height:100%;display:block}
+  #volante{transform-origin:19% 88%;transition:transform .18s ease-out}
+  .hud{position:absolute;z-index:10;background:rgba(3,7,18,.68);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 14px;backdrop-filter:blur(6px)}
+  #hudTopo{top:12px;left:12px;max-width:min(92vw,430px)}
+  #hudTopo b{font-size:16px}
+  #hudTopo div{font-size:13px;opacity:.95;margin-top:2px}
+  #guiaHud{font-size:15px;font-weight:800;color:#7dd3fc}
+  #velHud{font-size:26px;font-weight:800}
+  #hudPainel{top:12px;right:12px;display:flex;flex-direction:column;gap:8px}
+  #hudPainel button{border:0;border-radius:10px;padding:9px 12px;background:#0284c7;color:#fff;font-weight:800;cursor:pointer;font-size:13px}
+  #hudPainel button:active{background:#0369a1}
+  #hudPainel button.discreto{background:rgba(255,255,255,.14);font-weight:600}
+  #status{top:12px;left:50%;transform:translateX(-50%);font-size:13px;font-weight:700;display:none;white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+  #credito{position:absolute;right:10px;bottom:8px;z-index:9;font-size:11px;opacity:.85;text-shadow:0 1px 3px #000}
+  .pad{position:absolute;bottom:70px;z-index:10;display:flex;gap:10px}
+  #padDirecao{left:14px}
+  #padPedais{right:14px}
+  .pad-btn{width:70px;height:70px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(17,24,39,.72);color:#fff;font-size:27px;font-weight:800;touch-action:none;cursor:pointer}
+  .pad-btn:active,.pad-btn.pressionado{background:#0284c7}
+  .tela{position:absolute;inset:0;z-index:30;display:none;align-items:center;justify-content:center;background:rgba(3,7,18,.88);padding:20px}
+  .cartao{background:#0f172a;border:1px solid rgba(255,255,255,.2);border-radius:18px;padding:24px;max-width:520px;width:100%;box-shadow:0 18px 50px rgba(0,0,0,.5)}
+  .cartao h2{margin:0 0 10px;font-size:22px}
+  .cartao p{margin:8px 0;line-height:1.5;font-size:15px;color:#e2e8f0}
+  .cartao ol{margin:10px 0 14px;padding-left:22px;line-height:1.55;font-size:15px;color:#e2e8f0}
+  .cartao input{width:100%;border:1px solid rgba(255,255,255,.3);border-radius:10px;padding:12px;font-size:15px;margin:8px 0;background:#020617;color:#fff}
+  .cartao button{width:100%;border:0;border-radius:12px;padding:14px;background:#0284c7;color:#fff;font-weight:800;font-size:16px;cursor:pointer;margin-top:6px}
+  .cartao button:active{background:#0369a1}
+  .cartao button.secundario{background:rgba(255,255,255,.14)}
+  .cartao a{color:#7dd3fc}
+  #barraProgresso{height:12px;background:rgba(255,255,255,.15);border-radius:999px;overflow:hidden;margin:14px 0 6px}
+  #barraProgresso div{height:100%;width:0;background:#38bdf8;transition:width .25s}
+  @media(max-width:700px){
+    #hudTopo{max-width:62vw;padding:8px 10px}
+    #hudTopo b{font-size:13px}
+    #velHud{font-size:21px}
+    .pad{bottom:96px}
+    .pad-btn{width:62px;height:62px}
+  }
+</style>
+</head>
+<body>
+<div id="mly"></div>
+
+<!-- Cabine: painel, volante e colunas do para-brisa sobre a foto -->
+<div id="cabine" aria-hidden="true">
+  <svg viewBox="0 0 1000 600" preserveAspectRatio="none">
+    <!-- colunas laterais do para-brisa -->
+    <polygon points="0,0 70,0 150,600 0,600" fill="#111827" opacity="0.92"/>
+    <polygon points="1000,0 930,0 850,600 1000,600" fill="#111827" opacity="0.92"/>
+    <!-- teto / quebra-sol -->
+    <rect x="0" y="0" width="1000" height="34" fill="#111827" opacity="0.92"/>
+    <!-- espelho interno -->
+    <rect x="440" y="40" width="120" height="34" rx="8" fill="#0b1220" stroke="#374151" stroke-width="3"/>
+    <!-- painel inferior -->
+    <path d="M0,600 L0,470 Q250,425 500,440 Q750,425 1000,470 L1000,600 Z" fill="#111827" opacity="0.96"/>
+    <path d="M0,470 Q250,425 500,440 Q750,425 1000,470" fill="none" stroke="#374151" stroke-width="4"/>
+    <!-- volante -->
+    <g id="volante">
+      <circle cx="190" cy="528" r="86" fill="none" stroke="#030712" stroke-width="22"/>
+      <circle cx="190" cy="528" r="86" fill="none" stroke="#4b5563" stroke-width="5"/>
+      <line x1="112" y1="500" x2="268" y2="500" stroke="#030712" stroke-width="17"/>
+      <line x1="190" y1="528" x2="190" y2="608" stroke="#030712" stroke-width="17"/>
+      <circle cx="190" cy="528" r="27" fill="#1f2937" stroke="#4b5563" stroke-width="3"/>
+    </g>
+    <!-- câmbio -->
+    <line x1="690" y1="600" x2="655" y2="505" stroke="#030712" stroke-width="13" stroke-linecap="round"/>
+    <circle cx="652" cy="498" r="17" fill="#1f2937" stroke="#4b5563" stroke-width="3"/>
+  </svg>
+</div>
+
+<div class="hud" id="hudTopo">
+  <b>🚌 303M — Modo Foto Real</b>
+  <div id="guiaHud">⬆ Siga em frente pela rota</div>
+  <div><span id="velHud">0 km/h</span> &nbsp;•&nbsp; <span id="progressoHud">Rota: 0%</span></div>
+</div>
+
+<div class="hud" id="hudPainel">
+  <button id="btnReset" type="button">↩ Voltar ao início (R)</button>
+  <button id="btnTrocarChave" type="button" class="discreto">Trocar chave</button>
+</div>
+
+<div class="hud" id="status"></div>
+
+<div class="pad" id="padDirecao">
+  <button class="pad-btn" id="btnEsquerda" type="button" aria-label="Virar à esquerda">◀</button>
+  <button class="pad-btn" id="btnDireita" type="button" aria-label="Virar à direita">▶</button>
+</div>
+<div class="pad" id="padPedais">
+  <button class="pad-btn" id="btnFreio" type="button" aria-label="Frear">▼</button>
+  <button class="pad-btn" id="btnAcelerar" type="button" aria-label="Acelerar">▲</button>
+</div>
+
+<div id="credito">Fotos: Mapillary (CC BY-SA)</div>
+
+<!-- Tela inicial: colar a chave gratuita do Mapillary -->
+<div class="tela" id="telaToken">
+  <div class="cartao">
+    <h2>📷 Modo Foto Real da 303M</h2>
+    <p>Para dirigir pelas <b>fotos reais da rua</b>, o simulador usa o <b>Mapillary</b> — gratuito, sem cartão. Você só precisa de uma chave de acesso sua:</p>
+    <ol>
+      <li>Crie uma conta gratuita em <a href="https://www.mapillary.com" target="_blank" rel="noopener">mapillary.com</a></li>
+      <li>Entre no <a href="https://www.mapillary.com/dashboard/developers" target="_blank" rel="noopener">painel de desenvolvedor</a> e clique em <b>Register Application</b> (registrar aplicação)</li>
+      <li>Dê um nome qualquer (ex.: <i>Meu Simulador</i>) e confirme</li>
+      <li>Copie o <b>Client Access Token</b> (começa com <i>MLY|</i>) e cole aqui embaixo</li>
+    </ol>
+    <input id="campoToken" type="text" placeholder="Cole sua chave aqui (MLY|...)" autocomplete="off" autocapitalize="off" spellcheck="false">
+    <button id="btnSalvarToken" type="button">Salvar e dirigir</button>
+    <p style="font-size:13px;opacity:.8">A chave fica guardada só neste aparelho e só é enviada para a API do Mapillary.</p>
+  </div>
+</div>
+
+<!-- Tela de progresso / erro -->
+<div class="tela" id="telaMensagem">
+  <div class="cartao">
+    <h2 id="mensagemTitulo">Procurando fotos da rota…</h2>
+    <p id="mensagemTexto"></p>
+    <div id="barraProgresso"><div id="barraProgressoPreenchimento"></div></div>
+    <button id="btnMensagemAcao" type="button" style="display:none">Tentar de novo</button>
+    <button id="btnMensagemChave" type="button" class="secundario" style="display:none">Trocar chave</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.js"></script>
+<script src="dados_rotas.js?v=2"></script>
+<script>
+"use strict";
+
+/* ============================================================
+   Lógica pura (testável em Node, sem navegador)
+   ============================================================ */
+var RAIO_TERRA_M = 6371000;
+
+function paraRad(graus) { return graus * Math.PI / 180; }
+function paraGraus(rad) { return rad * 180 / Math.PI; }
+
+// Distância em metros entre [lon,lat] e [lon,lat] (haversine)
+function distanciaMetros(a, b) {
+  var dLat = paraRad(b[1] - a[1]);
+  var dLon = paraRad(b[0] - a[0]);
+  var lat1 = paraRad(a[1]), lat2 = paraRad(b[1]);
+  var h = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+          Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * RAIO_TERRA_M * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+// Rumo (bússola) de a para b: 0 = norte, 90 = leste, 180 = sul, 270 = oeste
+function rumoGraus(a, b) {
+  var dLon = paraRad(b[0] - a[0]);
+  var lat1 = paraRad(a[1]), lat2 = paraRad(b[1]);
+  var y = Math.sin(dLon) * Math.cos(lat2);
+  var x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon);
+  return (paraGraus(Math.atan2(y, x)) + 360) % 360;
+}
+
+// Menor diferença entre dois rumos, de 0 a 180
+function diferencaAngular(a, b) {
+  var d = Math.abs((a - b) % 360);
+  return d > 180 ? 360 - d : d;
+}
+
+// Diferença com sinal de "de" para "para": positivo = virar à direita (sentido horário)
+function diferencaComSinal(de, para) {
+  var d = (para - de) % 360;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+// Amostra o trajeto a cada ~passoM metros.
+// Retorna [{lon, lat, dist, rumo}] com dist acumulada desde o início.
+function amostrarRota(trajeto, passoM) {
+  if (!trajeto || trajeto.length < 2) return [];
+  var amostras = [];
+  var distAcumulada = 0;
+  var proximaAmostra = 0;
+  for (var i = 0; i + 1 < trajeto.length; i++) {
+    var a = trajeto[i], b = trajeto[i + 1];
+    var seg = distanciaMetros(a, b);
+    if (seg < 0.01) continue;
+    var rumo = rumoGraus(a, b);
+    while (proximaAmostra <= distAcumulada + seg) {
+      var t = (proximaAmostra - distAcumulada) / seg;
+      amostras.push({
+        lon: a[0] + (b[0] - a[0]) * t,
+        lat: a[1] + (b[1] - a[1]) * t,
+        dist: proximaAmostra,
+        rumo: rumo
+      });
+      proximaAmostra += passoM;
+    }
+    distAcumulada += seg;
+  }
+  // Garante uma amostra no fim da rota
+  var ultimo = trajeto[trajeto.length - 1];
+  var penultimo = trajeto[trajeto.length - 2];
+  if (!amostras.length || distAcumulada - amostras[amostras.length - 1].dist > 5) {
+    amostras.push({ lon: ultimo[0], lat: ultimo[1], dist: distAcumulada, rumo: rumoGraus(penultimo, ultimo) });
+  }
+  amostras.totalDist = distAcumulada;
+  return amostras;
+}
+
+// Escolhe a melhor imagem do Mapillary para uma amostra da rota:
+// perto do ponto (≤60 m) e olhando no sentido da rota (diferença ≤60°).
+// Pontuação menor = melhor; foto 360° (is_pano) ganha desconto no empate.
+function escolherMelhorImagem(imagens, amostra) {
+  var melhor = null, melhorPontos = Infinity;
+  (imagens || []).forEach(function (img) {
+    if (!img || !img.id || !img.computed_geometry || !img.computed_geometry.coordinates) return;
+    var coord = img.computed_geometry.coordinates;
+    var dist = distanciaMetros([amostra.lon, amostra.lat], coord);
+    if (dist > 60) return;
+    var dif = (typeof img.compass_angle === "number")
+      ? diferencaAngular(img.compass_angle, amostra.rumo)
+      : 90;
+    if (dif > 60) return;
+    var pontos = dist + dif * 0.7 - (img.is_pano ? 12 : 0);
+    if (pontos < melhorPontos) { melhorPontos = pontos; melhor = img; }
+  });
+  return melhor;
+}
+
+// Índice da foto da playlist correspondente à distância percorrida
+// (a última foto cuja dist já foi alcançada). -1 se ainda não chegou na primeira.
+function indiceFotoNaDistancia(playlist, dist) {
+  var idx = -1;
+  for (var i = 0; i < playlist.length; i++) {
+    if (playlist[i].dist <= dist) idx = i; else break;
+  }
+  return idx;
+}
+
+// Instrução de guia comparando o rumo atual da rota com o rumo ~80 m à frente
+function instrucaoGuia(amostras, dist) {
+  if (!amostras.length) return { texto: "⬆ Siga em frente pela rota", direcao: 0 };
+  function rumoEm(d) {
+    var idx = indiceFotoNaDistancia(amostras, d);
+    if (idx < 0) idx = 0;
+    return amostras[Math.min(idx, amostras.length - 1)].rumo;
+  }
+  var diff = diferencaComSinal(rumoEm(dist), rumoEm(dist + 80));
+  if (diff > 35) return { texto: "➡ Vire à direita seguindo a rota", direcao: 1 };
+  if (diff < -35) return { texto: "⬅ Vire à esquerda seguindo a rota", direcao: -1 };
+  return { texto: "⬆ Siga em frente pela rota", direcao: 0 };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    distanciaMetros: distanciaMetros,
+    rumoGraus: rumoGraus,
+    diferencaAngular: diferencaAngular,
+    diferencaComSinal: diferencaComSinal,
+    amostrarRota: amostrarRota,
+    escolherMelhorImagem: escolherMelhorImagem,
+    indiceFotoNaDistancia: indiceFotoNaDistancia,
+    instrucaoGuia: instrucaoGuia
+  };
+}
+
+/* ============================================================
+   Página (só no navegador)
+   ============================================================ */
+if (typeof document !== "undefined") {
+  (function () {
+    var TRAJETO = (window.linesDatabase && window.linesDatabase["303M"] && window.linesDatabase["303M"].trajeto) || [];
+    var PASSO_AMOSTRA_M = 50;
+    var CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+
+    var el = {};
+    ["mly","hudTopo","guiaHud","velHud","progressoHud","status","btnReset","btnTrocarChave",
+     "btnEsquerda","btnDireita","btnFreio","btnAcelerar","telaToken","campoToken","btnSalvarToken",
+     "telaMensagem","mensagemTitulo","mensagemTexto","barraProgresso","barraProgressoPreenchimento",
+     "btnMensagemAcao","btnMensagemChave","volante"].forEach(function (id) {
+      el[id] = document.getElementById(id);
+    });
+
+    var token = null;
+    var viewer = null;
+    var amostras = [];
+    var totalDist = 0;
+    var playlist = [];       // [{id, dist, lon, lat, pano}]
+    var buracos = 0;
+    var distPercorrida = 0;  // metros
+    var velocidade = 0;      // m/s
+    var fotoAtual = -1;
+    var dirigindo = false;
+    var teclas = {};
+    var anguloVolante = 0;
+
+    function mostrarStatus(texto, ms) {
+      el.status.textContent = texto;
+      el.status.style.display = "block";
+      if (ms) setTimeout(function () { el.status.style.display = "none"; }, ms);
+    }
+    function esconderStatus() { el.status.style.display = "none"; }
+
+    function mostrarMensagem(titulo, texto, mostrarBarra, acaoTexto, mostrarChave) {
+      el.mensagemTitulo.textContent = titulo;
+      el.mensagemTexto.textContent = texto || "";
+      el.barraProgresso.style.display = mostrarBarra ? "block" : "none";
+      el.btnMensagemAcao.style.display = acaoTexto ? "block" : "none";
+      if (acaoTexto) el.btnMensagemAcao.textContent = acaoTexto;
+      el.btnMensagemChave.style.display = mostrarChave ? "block" : "none";
+      el.telaMensagem.style.display = "flex";
+    }
+    function esconderMensagem() { el.telaMensagem.style.display = "none"; }
+
+    function obterToken() {
+      var daUrl = new URLSearchParams(window.location.search).get("token");
+      if (daUrl) {
+        try { localStorage.setItem("mapillaryToken", daUrl); } catch (e) {}
+        return daUrl;
+      }
+      try { return localStorage.getItem("mapillaryToken"); } catch (e) { return null; }
+    }
+
+    function pedirToken() {
+      dirigindo = false;
+      esconderMensagem();
+      el.telaToken.style.display = "flex";
+      el.campoToken.focus();
+    }
+
+    el.btnSalvarToken.addEventListener("click", function () {
+      var valor = el.campoToken.value.trim();
+      if (!valor) { el.campoToken.focus(); return; }
+      token = valor;
+      try { localStorage.setItem("mapillaryToken", token); } catch (e) {}
+      el.telaToken.style.display = "none";
+      iniciar();
+    });
+    el.campoToken.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") el.btnSalvarToken.click();
+    });
+
+    function trocarChave() {
+      try {
+        localStorage.removeItem("mapillaryToken");
+        localStorage.removeItem("playlist303m");
+      } catch (e) {}
+      token = null;
+      playlist = [];
+      fotoAtual = -1;
+      el.campoToken.value = "";
+      pedirToken();
+    }
+    el.btnTrocarChave.addEventListener("click", trocarChave);
+    el.btnMensagemChave.addEventListener("click", trocarChave);
+    el.btnMensagemAcao.addEventListener("click", function () { iniciar(); });
+
+    function buscarImagens(amostra) {
+      var d = 0.0012; // ~130 m para cada lado
+      var bbox = [amostra.lon - d, amostra.lat - d, amostra.lon + d, amostra.lat + d].join(",");
+      var url = "https://graph.mapillary.com/images?access_token=" + encodeURIComponent(token) +
+        "&fields=id,computed_geometry,compass_angle,is_pano,sequence,captured_at" +
+        "&bbox=" + bbox + "&limit=200";
+      return fetch(url).then(function (r) {
+        if (r.status === 401 || r.status === 403) {
+          var erro = new Error("token-invalido");
+          erro.tokenInvalido = true;
+          throw erro;
+        }
+        if (!r.ok) throw new Error("HTTP " + r.status);
+        return r.json();
+      }).then(function (json) { return json.data || []; });
+    }
+
+    function montarPlaylist() {
+      // Cache de 7 dias para abrir rápido nas próximas vezes
+      try {
+        var cache = JSON.parse(localStorage.getItem("playlist303m") || "null");
+        if (cache && cache.fotos && cache.fotos.length &&
+            (Date.now() - cache.ts) < CACHE_MS) {
+          playlist = cache.fotos;
+          buracos = cache.buracos || 0;
+          return Promise.resolve(true);
+        }
+      } catch (e) {}
+
+      var resultados = new Array(amostras.length);
+      var feitas = 0;
+      var indice = 0;
+      mostrarMensagem("Procurando fotos da rota…", "Isso leva um pouquinho na primeira vez.", true);
+
+      function trabalhador() {
+        if (indice >= amostras.length) return Promise.resolve();
+        var i = indice++;
+        return buscarImagens(amostras[i]).then(function (imagens) {
+          resultados[i] = escolherMelhorImagem(imagens, amostras[i]);
+        }).catch(function (erro) {
+          if (erro && erro.tokenInvalido) throw erro;
+          resultados[i] = null; // falha pontual vira buraco, não trava tudo
+        }).then(function () {
+          feitas++;
+          el.mensagemTexto.textContent = "Procurando fotos da rota… " + feitas + "/" + amostras.length;
+          el.barraProgressoPreenchimento.style.width = Math.round(feitas / amostras.length * 100) + "%";
+          return trabalhador();
+        });
+      }
+
+      var trabalhadores = [];
+      for (var k = 0; k < 6; k++) trabalhadores.push(trabalhador());
+
+      return Promise.all(trabalhadores).then(function () {
+        playlist = [];
+        buracos = 0;
+        var vistos = {};
+        resultados.forEach(function (img, i) {
+          if (!img) { buracos++; return; }
+          if (vistos[img.id]) return;
+          vistos[img.id] = true;
+          playlist.push({
+            id: img.id,
+            dist: amostras[i].dist,
+            lon: img.computed_geometry.coordinates[0],
+            lat: img.computed_geometry.coordinates[1],
+            pano: !!img.is_pano
+          });
+        });
+        playlist.sort(function (a, b) { return a.dist - b.dist; });
+        try {
+          localStorage.setItem("playlist303m", JSON.stringify({
+            ts: Date.now(), fotos: playlist, buracos: buracos
+          }));
+        } catch (e) {}
+        return playlist.length > 0;
+      });
+    }
+
+    function criarViewer() {
+      if (viewer) return;
+      viewer = new mapillary.Viewer({
+        accessToken: token,
+        container: "mly",
+        component: { cover: false }
+      });
+    }
+
+    function mostrarFoto(idx) {
+      if (idx < 0 || idx >= playlist.length || idx === fotoAtual) return;
+      fotoAtual = idx;
+      viewer.moveTo(playlist[idx].id).catch(function () {
+        // Cancelamento por troca rápida de foto é normal; outros erros
+        // não devem travar a direção.
+      });
+    }
+
+    function reiniciar() {
+      distPercorrida = 0;
+      velocidade = 0;
+      fotoAtual = -1;
+      if (playlist.length) mostrarFoto(0);
+      atualizarHud();
+    }
+    el.btnReset.addEventListener("click", reiniciar);
+
+    function atualizarHud() {
+      el.velHud.textContent = Math.round(velocidade * 3.6) + " km/h";
+      var pct = totalDist > 0 ? Math.min(100, Math.round(distPercorrida / totalDist * 100)) : 0;
+      el.progressoHud.textContent = "Rota: " + pct + "%";
+      var guia = instrucaoGuia(amostras, distPercorrida);
+      el.guiaHud.textContent = guia.texto;
+      el.guiaHud.style.color = "#7dd3fc";
+    }
+
+    // Controles: botões na tela + teclado
+    function ligarBotao(botao, codigo) {
+      function apertar(e) { e.preventDefault(); teclas[codigo] = true; botao.classList.add("pressionado"); }
+      function soltar(e) { e.preventDefault(); teclas[codigo] = false; botao.classList.remove("pressionado"); }
+      botao.addEventListener("pointerdown", apertar);
+      botao.addEventListener("pointerup", soltar);
+      botao.addEventListener("pointerleave", soltar);
+      botao.addEventListener("pointercancel", soltar);
+    }
+    ligarBotao(el.btnAcelerar, "acelerar");
+    ligarBotao(el.btnFreio, "frear");
+    ligarBotao(el.btnEsquerda, "esquerda");
+    ligarBotao(el.btnDireita, "direita");
+
+    window.addEventListener("keydown", function (e) {
+      if (e.code === "KeyW" || e.code === "ArrowUp") teclas.acelerar = true;
+      if (e.code === "KeyS" || e.code === "ArrowDown") teclas.frear = true;
+      if (e.code === "KeyA" || e.code === "ArrowLeft") teclas.esquerda = true;
+      if (e.code === "KeyD" || e.code === "ArrowRight") teclas.direita = true;
+      if (e.code === "KeyR") reiniciar();
+    });
+    window.addEventListener("keyup", function (e) {
+      if (e.code === "KeyW" || e.code === "ArrowUp") teclas.acelerar = false;
+      if (e.code === "KeyS" || e.code === "ArrowDown") teclas.frear = false;
+      if (e.code === "KeyA" || e.code === "ArrowLeft") teclas.esquerda = false;
+      if (e.code === "KeyD" || e.code === "ArrowRight") teclas.direita = false;
+    });
+
+    var ultimoTempo = null;
+    var avisoBuracoAtivo = false;
+    function loop(tempo) {
+      requestAnimationFrame(loop);
+      if (ultimoTempo === null) { ultimoTempo = tempo; return; }
+      var dt = Math.min((tempo - ultimoTempo) / 1000, 0.1);
+      ultimoTempo = tempo;
+      if (!dirigindo) return;
+
+      var VEL_MAX = 16.7; // 60 km/h
+      if (teclas.acelerar) velocidade = Math.min(VEL_MAX, velocidade + 2.4 * dt);
+      else if (teclas.frear) velocidade = Math.max(0, velocidade - 5 * dt);
+      else velocidade = Math.max(0, velocidade - 0.7 * dt); // perde velocidade aos poucos
+
+      // Volante gira um pouco ao virar e volta ao centro
+      var alvoVolante = (teclas.esquerda ? -38 : 0) + (teclas.direita ? 38 : 0);
+      anguloVolante += (alvoVolante - anguloVolante) * Math.min(1, dt * 8);
+      el.volante.style.transform = "rotate(" + anguloVolante.toFixed(1) + "deg)";
+
+      distPercorrida += velocidade * dt;
+      if (distPercorrida >= totalDist) {
+        distPercorrida = totalDist;
+        if (velocidade > 0) {
+          velocidade = 0;
+          mostrarStatus("🏁 Fim da rota! Toque em “Voltar ao início” para dirigir de novo.", 6000);
+        }
+      }
+
+      var idx = indiceFotoNaDistancia(playlist, distPercorrida);
+      if (idx >= 0) mostrarFoto(idx);
+
+      // Trecho sem foto: buraco grande entre a foto atual e a próxima
+      var proxima = playlist[idx + 1];
+      var atual = playlist[Math.max(idx, 0)];
+      var emBuraco = !!(atual && proxima && (proxima.dist - atual.dist > 180) &&
+                        distPercorrida > atual.dist + 60 && distPercorrida < proxima.dist - 10);
+      if (emBuraco && !avisoBuracoAtivo) {
+        avisoBuracoAtivo = true;
+        mostrarStatus("📷 Trecho sem foto — avançando até a próxima foto…");
+      } else if (!emBuraco && avisoBuracoAtivo) {
+        avisoBuracoAtivo = false;
+        esconderStatus();
+      }
+
+      atualizarHud();
+    }
+    requestAnimationFrame(loop);
+
+    function iniciar() {
+      if (!TRAJETO.length) {
+        mostrarMensagem("Ops!", "Não encontrei o trajeto da linha 303M em dados_rotas.js.", false, null, false);
+        return;
+      }
+      if (typeof mapillary === "undefined") {
+        mostrarMensagem("Ops!", "Não consegui carregar a biblioteca de fotos do Mapillary. Verifique sua internet e tente de novo.", false, "Tentar de novo", false);
+        return;
+      }
+      amostras = amostrarRota(TRAJETO, PASSO_AMOSTRA_M);
+      totalDist = amostras.totalDist || 0;
+
+      montarPlaylist().then(function (temFotos) {
+        if (!temFotos) {
+          mostrarMensagem("Nenhuma foto encontrada",
+            "Não achei fotos do Mapillary ao longo da rota 303M. Pode ser a chave ou a cobertura da região.",
+            false, "Tentar de novo", true);
+          return;
+        }
+        esconderMensagem();
+        criarViewer();
+        dirigindo = true;
+        reiniciar();
+        mostrarStatus("📷 " + playlist.length + " fotos da rota carregadas" +
+          (buracos ? " (" + buracos + " trechos sem foto)" : "") + " — boa viagem!", 5000);
+      }).catch(function (erro) {
+        if (erro && erro.tokenInvalido) {
+          mostrarMensagem("Chave não aceita",
+            "O Mapillary recusou essa chave. Confira se copiou o Client Access Token inteiro (começa com MLY|) e tente de novo.",
+            false, null, true);
+        } else {
+          mostrarMensagem("Falha de rede",
+            "Não consegui falar com o Mapillary agora. Verifique sua internet e tente de novo.",
+            false, "Tentar de novo", false);
+        }
+      });
+    }
+
+    token = obterToken();
+    if (token) iniciar();
+    else pedirToken();
+  })();
+}
+</script>
+</body>
+</html>
