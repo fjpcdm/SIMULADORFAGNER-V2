@@ -2466,6 +2466,11 @@ let currentSegLength = 0;
 let targetHeading = 0;
 let smoothHeading = 0;
 let currentCameraBearing = 0;
+// Última câmera/marcador realmente aplicados no mapa: serve para não reaplicar
+// jumpTo/setLngLat todo frame (causa da tela tremendo, principalmente no celular)
+let lastAppliedCamera = null;
+let lastAppliedBusMarker = null;
+let lastAppliedLetreiroCoords = null;
 
 // Faixa de rolamento e manobra lateral no modo trajeto
 const BASE_RIGHT_LANE_OFFSET_METERS = 0.85;
@@ -2536,6 +2541,27 @@ function lerpHeading(current, target, factor) {
   const clampedFactor = Math.min(1, Math.max(0, factor));
   let diff = normalizeSignedAngle(target - current);
   return (current + diff * clampedFactor + 360) % 360;
+}
+
+function headingDifferenceDeg(a, b) {
+  return Math.abs(normalizeSignedAngle(a - b));
+}
+
+// A câmera só é reaplicada quando algo mudou de verdade: centro andou mais de
+// 0,15 m, bearing girou mais de 0,02° ou zoom/pitch mudaram (botões de zoom).
+// Com o ônibus parado, nenhum jumpTo é chamado e a tela fica totalmente quieta.
+function shouldUpdateCamera(next, last) {
+  if (!last) return true;
+  if (Math.abs(next.zoom - last.zoom) > 0.001) return true;
+  if (Math.abs(next.pitch - last.pitch) > 0.001) return true;
+  if (headingDifferenceDeg(next.bearing, last.bearing) > 0.02) return true;
+  return getMetersBetween(next.center, last.center) > 0.15;
+}
+
+function shouldUpdateMarker(coords, rotation, last) {
+  if (!last) return true;
+  if (headingDifferenceDeg(rotation, last.rotation) > 0.02) return true;
+  return getMetersBetween(coords, last.coords) > 0.1;
 }
 
 function applyRightLaneOffset(lng, lat, headingDeg, lateralMeters) {
@@ -3888,8 +3914,10 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   routeCheckpointState.milestones = [];
   document.getElementById('lineBadgeDisplay').textContent = `Modo Livre • ${modelMeta.name}`;
 
-  currentSpeedKmh = CRUISE_TARGET_KMH;
-  freeCruiseEngaged = true;
+  // Velocidade/cruzeiro são decididos depois da pesquisa de endereço:
+  // se ele pesquisou um lugar e achou, o ônibus nasce parado lá.
+  currentSpeedKmh = 0;
+  freeCruiseEngaged = false;
   isAutopilotMoving = false;
   holdBoostActive = false;
   isLineFinished = false;
@@ -3914,6 +3942,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   startTripTimer();
 
   let targetCoords = [-43.941879, -19.913783];
+  let foundSearchedLocation = false;
   if (locationQuery) {
     try {
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(locationQuery)}`);
@@ -3923,13 +3952,30 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
         const lat = parseFloat(data[0].lat);
         if (Number.isFinite(lon) && Number.isFinite(lat)) {
           targetCoords = [lon, lat];
+          foundSearchedLocation = true;
         }
       }
     } catch (err) {}
   }
 
+  if (foundSearchedLocation) {
+    // Parado no local pesquisado: só sai do lugar quando apertar ▲
+    // (acelerar já liga o freeCruiseEngaged na lógica existente).
+    currentSpeedKmh = 0;
+    freeCruiseEngaged = false;
+  } else {
+    currentSpeedKmh = CRUISE_TARGET_KMH;
+    freeCruiseEngaged = true;
+  }
+
   startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night');
-  showAlert(chosenTimeMode === 'night' ? '🌙 Modo Livre • Cruzeiro 80 km/h' : '🗺️ Modo Livre • Cruzeiro 80 km/h');
+  if (foundSearchedLocation) {
+    showAlert(`📍 Parado em: ${locationQuery} — aperte ▲ para sair`);
+  } else if (locationQuery) {
+    showAlert(`⚠️ Não achei “${locationQuery}” — começando no ponto padrão, cruzeiro 80 km/h`);
+  } else {
+    showAlert(chosenTimeMode === 'night' ? '🌙 Modo Livre • Cruzeiro 80 km/h' : '🗺️ Modo Livre • Cruzeiro 80 km/h');
+  }
 });
 
 function updateForceLandscape() {
@@ -4234,6 +4280,9 @@ function initMap(startCoords) {
     map.remove();
     map = null;
   }
+  lastAppliedCamera = null;
+  lastAppliedBusMarker = null;
+  lastAppliedLetreiroCoords = null;
 
   const initialBearing = currentGameMode === 'line' ? targetHeading : vehicleHeading;
 
@@ -5175,7 +5224,12 @@ function gameLoop(now) {
   document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
 
   const rawTargetBearing = currentGameMode === 'line' ? smoothHeading : vehicleHeading;
-  currentCameraBearing = lerpHeading(currentCameraBearing, rawTargetBearing, 10.0 * deltaTime);
+  // Zona morta: pertinho do alvo, trava nele em vez de ficar oscilando
+  if (headingDifferenceDeg(currentCameraBearing, rawTargetBearing) < 0.05) {
+    currentCameraBearing = rawTargetBearing;
+  } else {
+    currentCameraBearing = lerpHeading(currentCameraBearing, rawTargetBearing, 10.0 * deltaTime);
+  }
 
   updateSameDirTraffic(deltaTime, now, upcomingTurn);
 
@@ -5183,13 +5237,20 @@ function gameLoop(now) {
   updateBrakeSound(Boolean(keysPressed.Down), currentSpeedKmh);
 
   const currentCoords = [renderLng, renderLat];
-  if (busMarker) {
+  if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
+    lastAppliedBusMarker = { coords: [...currentCoords], rotation: busWorldHeading };
   }
   if (letreiroMarker) {
-    letreiroMarker.setLngLat(currentCoords);
-    letreiroMarker.getElement().style.display = isFrontViewActive ? 'block' : 'none';
+    if (!lastAppliedLetreiroCoords || getMetersBetween(currentCoords, lastAppliedLetreiroCoords) > 0.1) {
+      letreiroMarker.setLngLat(currentCoords);
+      lastAppliedLetreiroCoords = [...currentCoords];
+    }
+    const letreiroDisplay = isFrontViewActive ? 'block' : 'none';
+    if (letreiroMarker.getElement().style.display !== letreiroDisplay) {
+      letreiroMarker.getElement().style.display = letreiroDisplay;
+    }
   }
 
   // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
@@ -5197,29 +5258,30 @@ function gameLoop(now) {
 
   // Esconde o ônibus e o letreiro na visão do motorista, porque a câmera está dentro dele
   const busEl = busMarker ? busMarker.getElement() : null;
-  if (busEl) busEl.style.display = isDriverView ? 'none' : '';
-  if (letreiroMarker) letreiroMarker.getElement().style.display = 'none';
+  if (busEl) {
+    const busDisplay = isDriverView ? 'none' : '';
+    if (busEl.style.display !== busDisplay) busEl.style.display = busDisplay;
+  }
+  if (letreiroMarker && letreiroMarker.getElement().style.display !== 'none') {
+    letreiroMarker.getElement().style.display = 'none';
+  }
 
   // Painel e para-brisa da cabine só aparecem na visão do motorista
   cockpitOverlay.classList.toggle('active', isDriverView);
 
-  if (isDriverView) {
-    // O centro da câmera fica alguns metros à frente, então a câmera olha para a rua
-    const eyeCenter = offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, 8);
-    map.jumpTo({
-      center: eyeCenter,
-      bearing: currentCameraBearing,
-      pitch: DRIVER_EYE_PITCH,
-      zoom: ZOOM_NEAR_LEVEL
-    });
-  } else {
-    updateRealBusScale(renderLat, 1);
-    map.jumpTo({
-      center: currentCoords,
-      bearing: currentCameraBearing,
-      pitch: 25,
-      zoom: currentZoomLevel
-    });
+  // O centro da câmera do motorista fica alguns metros à frente, olhando para a rua
+  const desiredCamera = {
+    center: isDriverView
+      ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, 8)
+      : currentCoords,
+    bearing: currentCameraBearing,
+    pitch: isDriverView ? DRIVER_EYE_PITCH : 25,
+    zoom: isDriverView ? ZOOM_NEAR_LEVEL : currentZoomLevel
+  };
+  if (!isDriverView) updateRealBusScale(renderLat, 1);
+  if (shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
+    map.jumpTo(desiredCamera);
+    lastAppliedCamera = { ...desiredCamera, center: [...desiredCamera.center] };
   }
 
   if (!isLineFinished) {
