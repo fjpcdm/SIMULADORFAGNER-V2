@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Simulador de Ônibus — Modo Foto Real (303M)</title>
+<title>Simulador de Ônibus — Modo Foto Real</title>
 <link href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css" rel="stylesheet">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -82,7 +82,7 @@
 </div>
 
 <div class="hud" id="hudTopo">
-  <b>🚌 303M — Modo Foto Real</b>
+  <b id="tituloLinha">🚌 Modo Foto Real</b>
   <div id="guiaHud">⬆ Siga em frente pela rota</div>
   <div><span id="velHud">0 km/h</span> &nbsp;•&nbsp; <span id="progressoHud">Rota: 0%</span></div>
 </div>
@@ -108,7 +108,7 @@
 <!-- Tela inicial: colar a chave gratuita do Mapillary -->
 <div class="tela" id="telaToken">
   <div class="cartao">
-    <h2>📷 Modo Foto Real da 303M</h2>
+    <h2 id="tituloToken">📷 Modo Foto Real</h2>
     <p>Para dirigir pelas <b>fotos reais da rua</b>, o simulador usa o <b>Mapillary</b> — gratuito, sem cartão. Você só precisa de uma chave de acesso sua:</p>
     <ol>
       <li>Crie uma conta gratuita em <a href="https://www.mapillary.com" target="_blank" rel="noopener">mapillary.com</a></li>
@@ -257,6 +257,52 @@ function instrucaoGuia(amostras, dist) {
   return { texto: "⬆ Siga em frente pela rota", direcao: 0 };
 }
 
+// Resolve a linha pedida na URL (?linha=303M) no banco de rotas.
+// Se a linha não existir (ou não tiver trajeto), cai para a 303M e
+// sinaliza o fallback para a página avisar em português.
+function resolverLinhaFoto(banco, codigoPedido) {
+  banco = banco || {};
+  var pedido = String(codigoPedido || "").trim();
+  if (pedido && banco[pedido] && banco[pedido].trajeto && banco[pedido].trajeto.length >= 2) {
+    return { codigo: pedido, dados: banco[pedido], usouFallback: false };
+  }
+  var padrao = banco["303M"];
+  if (padrao && padrao.trajeto && padrao.trajeto.length >= 2) {
+    return { codigo: "303M", dados: padrao, usouFallback: !!pedido && pedido !== "303M" };
+  }
+  return { codigo: pedido || "303M", dados: null, usouFallback: false };
+}
+
+var VEL_MAX_FOTO_MS = 16.7;      // 60 km/h
+var VEL_CRUZEIRO_AUTO_MS = 11.1; // ~40 km/h no automático
+
+// Próxima velocidade (m/s) do modo foto real.
+// - Freio: pausa o automático e freia forte.
+// - Acelerar: retoma o automático (se foi pedido com auto=1) e acelera.
+// - Automático ativo sem pedal: tende ao cruzeiro de ~40 km/h, suave.
+// - Manual sem pedal: perde velocidade aos poucos, como antes.
+function calcularVelocidadeFoto(velocidade, dt, teclas, autoSolicitado, autoAtivo) {
+  teclas = teclas || {};
+  var vel = velocidade;
+  var ativo = !!autoAtivo;
+  if (teclas.frear) {
+    ativo = false;
+    vel = Math.max(0, vel - 5 * dt);
+  } else if (teclas.acelerar) {
+    if (autoSolicitado) ativo = true;
+    vel = Math.min(VEL_MAX_FOTO_MS, vel + 2.4 * dt);
+  } else if (ativo) {
+    if (vel < VEL_CRUZEIRO_AUTO_MS) {
+      vel = Math.min(VEL_CRUZEIRO_AUTO_MS, vel + 2.4 * dt);
+    } else if (vel > VEL_CRUZEIRO_AUTO_MS) {
+      vel = Math.max(VEL_CRUZEIRO_AUTO_MS, vel - 1.8 * dt);
+    }
+  } else {
+    vel = Math.max(0, vel - 0.7 * dt);
+  }
+  return { velocidade: vel, autoAtivo: ativo };
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     distanciaMetros: distanciaMetros,
@@ -266,7 +312,10 @@ if (typeof module !== "undefined" && module.exports) {
     amostrarRota: amostrarRota,
     escolherMelhorImagem: escolherMelhorImagem,
     indiceFotoNaDistancia: indiceFotoNaDistancia,
-    instrucaoGuia: instrucaoGuia
+    instrucaoGuia: instrucaoGuia,
+    resolverLinhaFoto: resolverLinhaFoto,
+    calcularVelocidadeFoto: calcularVelocidadeFoto,
+    VEL_CRUZEIRO_AUTO_MS: VEL_CRUZEIRO_AUTO_MS
   };
 }
 
@@ -275,12 +324,18 @@ if (typeof module !== "undefined" && module.exports) {
    ============================================================ */
 if (typeof document !== "undefined") {
   (function () {
-    var TRAJETO = (window.linesDatabase && window.linesDatabase["303M"] && window.linesDatabase["303M"].trajeto) || [];
+    var parametros = new URLSearchParams(window.location.search);
+    var linhaResolvida = resolverLinhaFoto(window.linesDatabase, parametros.get("linha"));
+    var CODIGO_LINHA = linhaResolvida.codigo;
+    var NOME_LINHA = (linhaResolvida.dados && linhaResolvida.dados.nome) || CODIGO_LINHA;
+    var TRAJETO = (linhaResolvida.dados && linhaResolvida.dados.trajeto) || [];
+    var AUTO_SOLICITADO = parametros.get("auto") === "1";
+    var CHAVE_CACHE = "playlistFotoReal_" + CODIGO_LINHA;
     var PASSO_AMOSTRA_M = 50;
     var CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 
     var el = {};
-    ["mly","hudTopo","guiaHud","velHud","progressoHud","status","btnReset","btnTrocarChave",
+    ["mly","hudTopo","tituloLinha","tituloToken","guiaHud","velHud","progressoHud","status","btnReset","btnTrocarChave",
      "btnEsquerda","btnDireita","btnFreio","btnAcelerar","telaToken","campoToken","btnSalvarToken",
      "telaMensagem","mensagemTitulo","mensagemTexto","barraProgresso","barraProgressoPreenchimento",
      "btnMensagemAcao","btnMensagemChave","volante"].forEach(function (id) {
@@ -297,8 +352,13 @@ if (typeof document !== "undefined") {
     var velocidade = 0;      // m/s
     var fotoAtual = -1;
     var dirigindo = false;
+    var autoAtivo = false;
     var teclas = {};
     var anguloVolante = 0;
+
+    document.title = "Simulador de Ônibus — Foto Real " + CODIGO_LINHA;
+    el.tituloLinha.textContent = "🚌 " + NOME_LINHA + " — Foto Real" + (AUTO_SOLICITADO ? " ▶ automática" : "");
+    el.tituloToken.textContent = "📷 Modo Foto Real — " + NOME_LINHA;
 
     function mostrarStatus(texto, ms) {
       el.status.textContent = texto;
@@ -349,9 +409,11 @@ if (typeof document !== "undefined") {
     function trocarChave() {
       try {
         localStorage.removeItem("mapillaryToken");
+        localStorage.removeItem(CHAVE_CACHE);
         localStorage.removeItem("playlist303m");
       } catch (e) {}
       token = null;
+      autoAtivo = false;
       playlist = [];
       fotoAtual = -1;
       el.campoToken.value = "";
@@ -381,7 +443,8 @@ if (typeof document !== "undefined") {
     function montarPlaylist() {
       // Cache de 7 dias para abrir rápido nas próximas vezes
       try {
-        var cache = JSON.parse(localStorage.getItem("playlist303m") || "null");
+        var cache = JSON.parse(localStorage.getItem(CHAVE_CACHE) ||
+          (CODIGO_LINHA === "303M" ? localStorage.getItem("playlist303m") : null) || "null");
         if (cache && cache.fotos && cache.fotos.length &&
             (Date.now() - cache.ts) < CACHE_MS) {
           playlist = cache.fotos;
@@ -432,7 +495,7 @@ if (typeof document !== "undefined") {
         });
         playlist.sort(function (a, b) { return a.dist - b.dist; });
         try {
-          localStorage.setItem("playlist303m", JSON.stringify({
+          localStorage.setItem(CHAVE_CACHE, JSON.stringify({
             ts: Date.now(), fotos: playlist, buracos: buracos
           }));
         } catch (e) {}
@@ -462,6 +525,8 @@ if (typeof document !== "undefined") {
       distPercorrida = 0;
       velocidade = 0;
       fotoAtual = -1;
+      // Com auto=1, voltar ao início já sai andando de novo sozinho.
+      autoAtivo = AUTO_SOLICITADO && dirigindo;
       if (playlist.length) mostrarFoto(0);
       atualizarHud();
     }
@@ -513,10 +578,9 @@ if (typeof document !== "undefined") {
       ultimoTempo = tempo;
       if (!dirigindo) return;
 
-      var VEL_MAX = 16.7; // 60 km/h
-      if (teclas.acelerar) velocidade = Math.min(VEL_MAX, velocidade + 2.4 * dt);
-      else if (teclas.frear) velocidade = Math.max(0, velocidade - 5 * dt);
-      else velocidade = Math.max(0, velocidade - 0.7 * dt); // perde velocidade aos poucos
+      var resultadoVel = calcularVelocidadeFoto(velocidade, dt, teclas, AUTO_SOLICITADO, autoAtivo);
+      velocidade = resultadoVel.velocidade;
+      autoAtivo = resultadoVel.autoAtivo;
 
       // Volante gira um pouco ao virar e volta ao centro
       var alvoVolante = (teclas.esquerda ? -38 : 0) + (teclas.direita ? 38 : 0);
@@ -526,9 +590,11 @@ if (typeof document !== "undefined") {
       distPercorrida += velocidade * dt;
       if (distPercorrida >= totalDist) {
         distPercorrida = totalDist;
-        if (velocidade > 0) {
+        if (velocidade > 0 || autoAtivo) {
           velocidade = 0;
-          mostrarStatus("🏁 Fim da rota! Toque em “Voltar ao início” para dirigir de novo.", 6000);
+          autoAtivo = false;
+          mostrarStatus("🏁 Fim da rota! Toque em “Voltar ao início” para " +
+            (AUTO_SOLICITADO ? "ver de novo." : "dirigir de novo."), 8000);
         }
       }
 
@@ -554,7 +620,7 @@ if (typeof document !== "undefined") {
 
     function iniciar() {
       if (!TRAJETO.length) {
-        mostrarMensagem("Ops!", "Não encontrei o trajeto da linha 303M em dados_rotas.js.", false, null, false);
+        mostrarMensagem("Ops!", "Não encontrei o trajeto da linha " + CODIGO_LINHA + " em dados_rotas.js.", false, null, false);
         return;
       }
       if (typeof mapillary === "undefined") {
@@ -567,16 +633,21 @@ if (typeof document !== "undefined") {
       montarPlaylist().then(function (temFotos) {
         if (!temFotos) {
           mostrarMensagem("Nenhuma foto encontrada",
-            "Não achei fotos do Mapillary ao longo da rota 303M. Pode ser a chave ou a cobertura da região.",
+            "Não achei fotos do Mapillary ao longo da rota " + CODIGO_LINHA + ". Pode ser a chave ou a cobertura da região.",
             false, "Tentar de novo", true);
           return;
         }
         esconderMensagem();
         criarViewer();
         dirigindo = true;
-        reiniciar();
-        mostrarStatus("📷 " + playlist.length + " fotos da rota carregadas" +
-          (buracos ? " (" + buracos + " trechos sem foto)" : "") + " — boa viagem!", 5000);
+        reiniciar(); // com auto=1 já sai andando sozinho, sem dar play
+        var avisoLinha = linhaResolvida.usouFallback
+          ? "A linha pedida não foi encontrada; seguindo pela 303M. "
+          : "";
+        mostrarStatus(avisoLinha + "📷 " + playlist.length + " fotos da rota carregadas" +
+          (buracos ? " (" + buracos + " trechos sem foto)" : "") +
+          (AUTO_SOLICITADO ? " — seguindo sozinho pelo trajeto. ▼ pausa, ▲ retoma." : " — boa viagem!"),
+          avisoLinha ? 8000 : 5000);
       }).catch(function (erro) {
         if (erro && erro.tokenInvalido) {
           mostrarMensagem("Chave não aceita",
