@@ -2711,24 +2711,49 @@ function freeSteerRateCapDegPerSec(speedKmh) {
   return 52 - 26 * ((absSpeed - 20) / 60);
 }
 
-// Curva só com toque (Modo Livre): cada toque gira um tanto fixo e firme,
-// menos em alta velocidade e mais em manobra. O impulso decai rápido
-// (exp(-7,6·t) no gameLoop), então o giro total do toque é ~impulso/7,6:
-// impulso = 1,15 × teto → ~7,9° até 20 km/h e ~3,9° a 80+ km/h.
+// Curva só com toque (Modo Livre), com resposta imediata: cada toque gira
+// um tanto fixo e firme — ~12,3° até 20 km/h (manobra) e ~6,2° a 80+ km/h.
+// 45% do giro é aplicado NA HORA no rumo do ônibus ("toquei, virou") e o
+// restante vem pelo impulso, que decai rápido (exp(-7,6·t) no gameLoop),
+// então o giro total do toque é ~1,8 × teto / 7,6.
+const FREE_TAP_TURN_MULTIPLIER = 1.8;
+const FREE_TAP_INSTANT_FRACTION = 0.45;
+const FREE_TAP_DECAY_PER_SEC = 7.6;
+// Toques mais rápidos que isso não repetem a parcela instantânea (ela entra
+// no impulso, que tem teto de acúmulo): apertar sem parar não fecha a curva.
+const FREE_TAP_INSTANT_COOLDOWN_MS = 180;
+let freeTapInstantCooldownUntil = 0;
+
 function freeTapTurnDeg(speedKmh) {
-  return freeSteerRateCapDegPerSec(speedKmh) * 1.15 / 7.6;
+  return freeSteerRateCapDegPerSec(speedKmh) * FREE_TAP_TURN_MULTIPLIER / FREE_TAP_DECAY_PER_SEC;
 }
 
-function triggerFreeTapSteer(dir) {
+function triggerFreeTapSteer(dir, nowMs) {
   if (currentGameMode !== 'free') return;
   const cap = freeSteerRateCapDegPerSec(currentSpeedKmh);
-  const impulse = cap * 1.15;
+  const totalTurnDeg = freeTapTurnDeg(currentSpeedKmh);
+  const instantTurnDeg = totalTurnDeg * FREE_TAP_INSTANT_FRACTION;
+  const now = typeof nowMs === 'number' ? nowMs : performance.now();
+
+  // Arranque instantâneo: andando, o rumo já gira uma parcela do toque.
+  // Parado não gira no lugar (como antes); na ré, inverte igual ao gameLoop.
+  let appliedInstantDeg = 0;
+  if (Math.abs(currentSpeedKmh) > 0.05 && now >= freeTapInstantCooldownUntil) {
+    const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
+    appliedInstantDeg = instantTurnDeg;
+    vehicleHeading = (vehicleHeading + dir * instantTurnDeg * reverseDirFactor + 360) % 360;
+    freeTapInstantCooldownUntil = now + FREE_TAP_INSTANT_COOLDOWN_MS;
+  }
+
+  // O restante do giro (ou o giro todo, se a parcela instantânea não coube)
+  // entra como impulso suavizado.
+  const impulse = (totalTurnDeg - appliedInstantDeg) * FREE_TAP_DECAY_PER_SEC;
   // Toques repetidos somam, mas com teto de acúmulo para não fechar a curva
   // de uma vez: no máximo ~1,7 toque "cheio" de impulso guardado.
-  const maxAccumulated = impulse * 1.7;
+  const maxAccumulated = cap * FREE_TAP_TURN_MULTIPLIER * 0.55 * 1.7;
   freeTapImpulseRate = Math.max(-maxAccumulated,
     Math.min(maxAccumulated, freeTapImpulseRate + dir * impulse));
-  freeSteerRate = Math.max(-cap, Math.min(cap, freeTapImpulseRate * 0.85));
+  freeSteerRate = Math.max(-cap, Math.min(cap, freeTapImpulseRate * 0.95));
 }
 
 function calculateBearing(startCoord, endCoord) {
@@ -3972,6 +3997,8 @@ function setFreeWheelAngle(deg, returning = false) {
   const wheel = document.getElementById('freeSteeringWheel');
   if (!wheel) return;
   wheel.classList.toggle('returning', returning);
+  // Ida instantânea (toque já gira o volante); transição só na volta ao centro.
+  wheel.style.transition = returning ? '' : 'none';
   wheel.style.transform = `rotate(${freeWheelAngleDeg}deg)`;
 }
 
@@ -5465,7 +5492,7 @@ function gameLoop(now) {
     // Quem gira é o impulso do toque, que decai rápido e volta ao centro;
     // para virar mais, tocar de novo. (keysPressed.Left/Right continua
     // existindo para o modo linha, onde segurar vale — lá nada mudou.)
-    freeTapImpulseRate *= Math.pow(0.0005, deltaTime);
+    freeTapImpulseRate *= Math.exp(-FREE_TAP_DECAY_PER_SEC * deltaTime);
     if (Math.abs(freeTapImpulseRate) < 1.2) freeTapImpulseRate = 0;
 
     // Teto de giro conforme a velocidade: o toque vira firme e previsível,
