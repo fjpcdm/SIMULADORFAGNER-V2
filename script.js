@@ -4517,6 +4517,15 @@ const FREE_GPS_OFF_ROUTE_METERS = 60;
 const FREE_GPS_OFF_ROUTE_SECONDS = 3;
 const FREE_GPS_RECALC_MIN_INTERVAL_MS = 8000;
 const FREE_GPS_JAM_COUNT = 3;
+// Proteção contra parada disparando logo na saída do terminal: nenhuma
+// parada/P/destino vale nos primeiros metros da viagem nem dentro do
+// raio de exclusão ao redor da origem.
+const FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS = 300;
+const FREE_GPS_ORIGIN_EXCLUSION_METERS = 300;
+const FREE_GPS_PASSENGER_MIN_ROUTE_METERS = 350;
+const FREE_GPS_WAYPOINT_ARM_DISTANCE_METERS = 180;
+const FREE_GPS_WAYPOINT_ARRIVAL_RADIUS_METERS = 70;
+const FREE_GPS_STOP_APPROACH_METERS = 300;
 
 const freeGps = {
   active: false,
@@ -4541,7 +4550,12 @@ const freeGps = {
   passengerCapacity: 72,
   passengersOnboard: 0,
   passengerPoints: [],
-  dwell: null
+  dwell: null,
+  originCoords: null,
+  traveledMeters: 0,
+  lastTrackedCoord: null,
+  waypointWasOutside: false,
+  destinationNearOrigin: false
 };
 
 const freeGpsBanner = document.createElement('div');
@@ -4578,13 +4592,18 @@ function freePassengerCapacityForType(type) {
 }
 
 function generateFreePassengerPoints(totalMeters, rand = Math.random) {
-  if (!Number.isFinite(totalMeters) || totalMeters < 800) return [];
+  // Sem ponto P perto da origem: em rota curta, 6% do trajeto caía logo
+  // na saída do terminal e a espera de 60 s disparava de imediato.
+  if (!Number.isFinite(totalMeters) ||
+      totalMeters < FREE_GPS_PASSENGER_MIN_ROUTE_METERS + 450) return [];
   const count = Math.max(4, Math.min(12, Math.round(totalMeters / 3500)));
+  const minFraction = FREE_GPS_PASSENGER_MIN_ROUTE_METERS / totalMeters;
+  const maxFraction = Math.max(minFraction, 1 - 200 / totalMeters);
   const fractions = [];
   let guard = 0;
   while (fractions.length < count && guard < 300) {
     guard++;
-    const f = 0.06 + rand() * 0.88;
+    const f = minFraction + rand() * Math.max(0, maxFraction - minFraction);
     if (fractions.every(other => Math.abs(other - f) >= 0.045)) fractions.push(f);
   }
   fractions.sort((a,b) => a-b);
@@ -4663,6 +4682,39 @@ function tickFreeStopDwellState(dwell, deltaTime, acceleratePressed) {
     return { locked: false, finished: true };
   }
   return { locked: true, finished: false };
+}
+
+// Chegada de verdade numa parada/destino: já andou o mínimo da viagem,
+// veio de fora do raio (aproximação real), está perto/no ponto do trajeto
+// e em velocidade baixa (a aproximação automática freia antes). Sem isso,
+// waypoint perto da origem ou projeção no trajeto disparava na saída.
+function shouldTriggerFreeWaypointArrival(state) {
+  if (!state || state.dwellActive) return false;
+  if ((state.traveledMeters || 0) < FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) return false;
+  if (!state.wasOutside) return false;
+  if (Math.abs(state.speedKmh || 0) > 25) return false;
+  const nearPoint = (state.distanceToWaypointMeters ?? Infinity) <
+    FREE_GPS_WAYPOINT_ARRIVAL_RADIUS_METERS;
+  const passedPoint = (state.progressMeters || 0) >= (state.routeMeters || 0) - 20 &&
+    (state.distanceToRouteMeters ?? Infinity) <= FREE_GPS_OFF_ROUTE_METERS;
+  return nearPoint || passedPoint;
+}
+
+function shouldTriggerFreePassengerPoint(state) {
+  if (!state || state.dwellActive) return false;
+  if ((state.traveledMeters || 0) < FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) return false;
+  if ((state.pointRouteMeters || 0) < FREE_GPS_PASSENGER_MIN_ROUTE_METERS) return false;
+  if (Math.abs(state.speedKmh || 0) >= 3) return false;
+  if ((state.distanceToRouteMeters ?? Infinity) > FREE_GPS_OFF_ROUTE_METERS) return false;
+  return Math.abs((state.pointRouteMeters || 0) - (state.progressMeters || 0)) < 55;
+}
+
+// Teto suave ao se aproximar da próxima parada/destino, para chegar
+// devagar e a parada obrigatória disparar com o ônibus quase parado.
+function freeGpsStopApproachCapKmh(remainingMeters) {
+  if (!Number.isFinite(remainingMeters) || remainingMeters < 0 ||
+      remainingMeters > FREE_GPS_STOP_APPROACH_METERS) return null;
+  return Math.max(12, Math.min(35, 12 + remainingMeters * 0.08));
 }
 
 function updateFreeStopDwellBanner() {
@@ -5070,7 +5122,19 @@ async function resolveFreePlaceEntry(entry) {
 }
 
 async function geocodeFreeGpsPlace(query) {
-  const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+  // Mesmo viés Brasil/MG das sugestões: sem isso, endereço ambíguo
+  // ("Rua Alberto Ferreira, Nossa Senhora de Fátima") podia cair em
+  // outra cidade, longe do terminal de onde ele saiu.
+  const params = new URLSearchParams({
+    format: 'jsonv2',
+    limit: '1',
+    countrycodes: 'br',
+    'accept-language': 'pt-BR',
+    viewbox: '-51.05,-14.23,-39.85,-22.92',
+    bounded: '0',
+    q: query
+  });
+  const res = await fetch(`https://nominatim.openstreetmap.org/search?${params.toString()}`);
   const data = await res.json();
   if (Array.isArray(data) && data.length > 0) {
     const lon = parseFloat(data[0].lon);
@@ -5102,6 +5166,14 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
   freeGps.lastSegIndex = 0;
   freeGps.offRouteSeconds = 0;
   freeGps.arrived = false;
+  freeGps.originCoords = waypoints[0] ? waypoints[0].coords : route.coords[0];
+  if (!options.preservePassengers) freeGps.traveledMeters = 0;
+  freeGps.lastTrackedCoord = null;
+  freeGps.waypointWasOutside = Boolean(options.preservePassengers);
+  const finalWp = freeGps.waypoints[freeGps.waypoints.length - 1];
+  freeGps.destinationNearOrigin = Boolean(finalWp && freeGps.originCoords &&
+    getMetersBetween(freeGps.originCoords, finalWp.coords) <
+      FREE_GPS_ORIGIN_EXCLUSION_METERS);
   freeGps.jams = generateFreeGpsJams(freeGps.totalMeters);
   if (!options.preservePassengers) {
     freeGps.passengersOnboard = 0;
@@ -5131,6 +5203,11 @@ function clearFreeGpsRoute() {
   freeGps.passengersOnboard = 0;
   freeGps.passengerPoints = [];
   freeGps.dwell = null;
+  freeGps.originCoords = null;
+  freeGps.traveledMeters = 0;
+  freeGps.lastTrackedCoord = null;
+  freeGps.waypointWasOutside = false;
+  freeGps.destinationNearOrigin = false;
   updateFreeStopDwellBanner();
   updateFreePassengerHud();
   removeFreeGpsMapLayers();
@@ -5408,7 +5485,16 @@ async function recalcFreeGpsRoute() {
 function freeGpsCurrentJamCapKmh() {
   if (!freeGps.active || currentGameMode !== 'free') return null;
   if (freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS) return null;
-  return freeGpsJamCapAt(freeGps.progressMeters, freeGps.jams);
+  const jamCap = freeGpsJamCapAt(freeGps.progressMeters, freeGps.jams);
+  let approachCap = null;
+  const nextWp = freeGps.waypoints[freeGps.nextWaypointIndex];
+  if (nextWp && !freeGps.dwell &&
+      freeGps.traveledMeters >= FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) {
+    approachCap = freeGpsStopApproachCapKmh(nextWp.routeMeters - freeGps.progressMeters);
+  }
+  if (jamCap === null) return approachCap;
+  if (approachCap === null) return jamCap;
+  return Math.min(jamCap, approachCap);
 }
 
 function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150) {
@@ -5489,13 +5575,34 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
   freeGps.progressMeters = closest.progressMeters;
   freeGps.distanceToRouteMeters = closest.distanceMeters;
 
-  // Chegada em parada/destino.
+  // Odômetro da viagem: parada/P/destino só valem depois de andar de
+  // verdade a partir da origem (nada de disparar parado no terminal).
+  if (freeGps.lastTrackedCoord) {
+    const moved = getMetersBetween(freeGps.lastTrackedCoord, [busLng, busLat]);
+    if (Number.isFinite(moved) && moved < 100) freeGps.traveledMeters += moved;
+  }
+  freeGps.lastTrackedCoord = [busLng, busLat];
+
+  // Chegada em parada/destino: exige aproximação real vindo de fora.
   const nextWp = freeGps.waypoints[freeGps.nextWaypointIndex];
   if (nextWp) {
     const distToWp = getMetersBetween([busLng, busLat], nextWp.coords);
-    const passedWp = freeGps.progressMeters >= nextWp.routeMeters - 30 &&
-      freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS;
-    if ((distToWp < 70 || passedWp) && !freeGps.dwell) {
+    if (distToWp > FREE_GPS_WAYPOINT_ARM_DISTANCE_METERS ||
+        freeGps.progressMeters < nextWp.routeMeters - FREE_GPS_WAYPOINT_ARM_DISTANCE_METERS) {
+      freeGps.waypointWasOutside = true;
+    }
+    const arrivedWp = shouldTriggerFreeWaypointArrival({
+      traveledMeters: freeGps.traveledMeters,
+      progressMeters: freeGps.progressMeters,
+      routeMeters: nextWp.routeMeters,
+      distanceToWaypointMeters: distToWp,
+      distanceToRouteMeters: freeGps.distanceToRouteMeters,
+      speedKmh: currentSpeedKmh,
+      wasOutside: freeGps.waypointWasOutside,
+      dwellActive: Boolean(freeGps.dwell)
+    });
+    if (arrivedWp) {
+      freeGps.waypointWasOutside = false;
       if (nextWp.isStop) {
         const arrivedIndex = freeGps.nextWaypointIndex;
         freeGps.nextWaypointIndex++;
@@ -5516,10 +5623,17 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
   }
 
   // Ponto P: se ele parar perto, embarque com espera; passar direto segue.
-  if (!freeGps.dwell && Math.abs(currentSpeedKmh) < 3 &&
-      freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS) {
+  // Nunca logo na saída: exige viagem andada e ponto longe da origem.
+  if (!freeGps.dwell) {
     const point = freeGps.passengerPoints.find(pt => !pt.served &&
-      Math.abs(pt.routeMeters - freeGps.progressMeters) < 55);
+      shouldTriggerFreePassengerPoint({
+        traveledMeters: freeGps.traveledMeters,
+        progressMeters: freeGps.progressMeters,
+        pointRouteMeters: pt.routeMeters,
+        distanceToRouteMeters: freeGps.distanceToRouteMeters,
+        speedKmh: currentSpeedKmh,
+        dwellActive: false
+      }));
     if (point) beginFreeStopDwell(`Ponto P ${point.id}`, null, point.id);
   }
 
@@ -5758,7 +5872,9 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night');
   if (gpsRouteReady) {
     const totalKm = (freeGps.totalMeters / 1000).toFixed(1).replace('.', ',');
-    showAlert(`🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — aperte ▲ para sair`);
+    showAlert(freeGps.destinationNearOrigin
+      ? `⚠️ O destino parece ficar colado na origem — confira o endereço. Rota de ${totalKm} km pronta, aperte ▲ para sair`
+      : `🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — aperte ▲ para sair`);
   } else if (foundSearchedLocation) {
     showAlert(`📍 Parado em: ${locationQuery} — aperte ▲ para sair`);
   } else if (locationQuery) {
