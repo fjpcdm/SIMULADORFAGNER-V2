@@ -9,6 +9,8 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;height:100%;overflow:hidden;background:#0b1220;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
   #mly{position:absolute;inset:0}
+  /* Crossfade curto entre fotos: animação contínua, sem piscar */
+  #fadeFoto{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;background-size:cover;background-position:center;transition:opacity .38s ease}
   /* Sem painel sobre a foto: a rua fica livre; só os botões de comando */
   .hud{position:absolute;z-index:10;background:rgba(3,7,18,.68);border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:10px 14px;backdrop-filter:blur(6px)}
   #hudTopo{top:12px;left:12px;max-width:min(92vw,430px)}
@@ -50,6 +52,7 @@
 </head>
 <body>
 <div id="mly"></div>
+<div id="fadeFoto"></div>
 
 <div class="hud" id="hudTopo">
   <b id="tituloLinha">🚌 Modo Foto Real</b>
@@ -88,7 +91,7 @@
     </ol>
     <input id="campoToken" type="text" placeholder="Cole sua chave aqui (MLY|...)" autocomplete="off" autocapitalize="off" spellcheck="false">
     <button id="btnSalvarToken" type="button">Salvar e dirigir</button>
-    <p style="font-size:13px;opacity:.8">A chave fica guardada só neste aparelho e só é enviada para a API do Mapillary.</p>
+    <p style="font-size:13px;opacity:.8"><b>Você cola uma vez só; fica guardada neste aparelho</b> e não precisa colar de novo nas próximas vezes. Ela só é enviada para a API do Mapillary.</p>
   </div>
 </div>
 
@@ -238,6 +241,7 @@ function montarPlaylistFiel(candidatosPorAmostra, amostras) {
       lat: img.computed_geometry.coordinates[1],
       pano: !!img.is_pano,
       sequence: img.sequence || null,
+      compass: (typeof img.compass_angle === "number") ? img.compass_angle : null,
       thumb: img.thumb_1024_url || null
     });
   });
@@ -314,6 +318,70 @@ function calcularVelocidadeFoto(velocidade, dt, teclas, autoSolicitado, autoAtiv
   return { velocidade: vel, autoAtivo: ativo };
 }
 
+
+var FOV_RUA_GRAUS = 42;      // campo de visão estreito: só a rua à frente, sem laterais
+var PRE_CARGA_QTD = 6;       // fotos pré-carregadas à frente, em segundo plano
+var ESPERA_MAX_FOTO_S = 1.5; // espera máxima por foto carregando (nunca congela)
+
+// Centro da foto (coordenadas básicas 0..1) para olhar só para a rua,
+// no rumo do trajeto, ignorando as laterais da panorâmica.
+// Na foto 360°, o centro da imagem (x=0,5) olha para o compass_angle;
+// desloca-se x pela diferença entre o rumo da rota e o da foto.
+// Foto comum já olha para frente: centro simples.
+function centroFotoParaRumo(rumoRota, compassFoto, pano) {
+  if (!pano || typeof compassFoto !== "number" || typeof rumoRota !== "number") {
+    return [0.5, 0.5];
+  }
+  var x = 0.5 + diferencaComSinal(compassFoto, rumoRota) / 360;
+  x = ((x % 1) + 1) % 1;
+  return [x, 0.5];
+}
+
+// Suaviza um ângulo em direção ao alvo pelo caminho mais curto (graus),
+// para a câmera girar contínua, como vídeo, sem tranco.
+function suavizarAngulo(atual, alvo, fator) {
+  var f = Math.max(0, Math.min(1, fator));
+  return (atual + diferencaComSinal(atual, alvo) * f + 360) % 360;
+}
+
+// Índices das próximas fotos a pré-carregar em segundo plano.
+function janelaPreCarga(idxAtual, total, qtd) {
+  var indices = [];
+  for (var i = 1; i <= (qtd || PRE_CARGA_QTD); i++) {
+    var idx = idxAtual + i;
+    if (idx >= 0 && idx < total) indices.push(idx);
+  }
+  return indices;
+}
+
+// Decide o avanço quando a próxima foto ainda está carregando:
+// segura a atual só um instante (distância limitada perto da próxima)
+// e depois segue de qualquer jeito — nunca congela a animação inteira
+// nem sai do trajeto.
+function decidirAvancoFoto(dist, proximaDist, proximaCarregada, esperaS, dt) {
+  if (proximaDist === null || proximaDist === undefined || proximaCarregada ||
+      dist < proximaDist || esperaS >= ESPERA_MAX_FOTO_S) {
+    return { dist: dist, esperaS: 0, aguardando: false };
+  }
+  return {
+    dist: Math.min(dist, proximaDist + 15),
+    esperaS: esperaS + dt,
+    aguardando: true
+  };
+}
+
+// A chave é colada uma vez só: se já há chave salva no aparelho,
+// abre direto sem pedir; só pede se não houver nenhuma salva.
+function decidirInicioFoto(tokenSalvo) {
+  return tokenSalvo ? "iniciar" : "pedir-chave";
+}
+
+// Nenhum erro apaga a chave sozinho: rede fora do ar não apaga, e
+// chave recusada só sugere trocar — quem apaga é o botão "Trocar chave".
+function erroApagaChave(tipoErro) {
+  return false;
+}
+
 if (typeof module !== "undefined" && module.exports) {
   module.exports = {
     distanciaMetros: distanciaMetros,
@@ -327,7 +395,14 @@ if (typeof module !== "undefined" && module.exports) {
     instrucaoGuia: instrucaoGuia,
     resolverLinhaFoto: resolverLinhaFoto,
     calcularVelocidadeFoto: calcularVelocidadeFoto,
-    VEL_CRUZEIRO_AUTO_MS: VEL_CRUZEIRO_AUTO_MS
+    VEL_CRUZEIRO_AUTO_MS: VEL_CRUZEIRO_AUTO_MS,
+    centroFotoParaRumo: centroFotoParaRumo,
+    suavizarAngulo: suavizarAngulo,
+    janelaPreCarga: janelaPreCarga,
+    decidirAvancoFoto: decidirAvancoFoto,
+    decidirInicioFoto: decidirInicioFoto,
+    erroApagaChave: erroApagaChave,
+    FOV_RUA_GRAUS: FOV_RUA_GRAUS
   };
 }
 
@@ -342,12 +417,12 @@ if (typeof document !== "undefined") {
     var NOME_LINHA = (linhaResolvida.dados && linhaResolvida.dados.nome) || CODIGO_LINHA;
     var TRAJETO = (linhaResolvida.dados && linhaResolvida.dados.trajeto) || [];
     var AUTO_SOLICITADO = parametros.get("auto") === "1";
-    var CHAVE_CACHE = "playlistFotoReal_v2_" + CODIGO_LINHA; // v2: playlist fiel ao trajeto
+    var CHAVE_CACHE = "playlistFotoReal_v3_" + CODIGO_LINHA; // v3: playlist fiel + rumo da foto p/ enquadrar só a rua
     var PASSO_AMOSTRA_M = 30; // amostragem fina: segue o trajeto de perto
     var CACHE_MS = 7 * 24 * 60 * 60 * 1000;
 
     var el = {};
-    ["mly","hudTopo","tituloLinha","tituloToken","guiaHud","velHud","progressoHud","status","btnReset","btnTrocarChave",
+    ["mly","fadeFoto","hudTopo","tituloLinha","tituloToken","guiaHud","velHud","progressoHud","status","btnReset","btnTrocarChave",
      "btnEsquerda","btnDireita","btnFreio","btnAcelerar","telaToken","campoToken","btnSalvarToken",
      "telaMensagem","mensagemTitulo","mensagemTexto","barraProgresso","barraProgressoPreenchimento",
      "btnMensagemAcao","btnMensagemChave"].forEach(function (id) {
@@ -506,25 +581,88 @@ if (typeof document !== "undefined") {
       viewer = new mapillary.Viewer({
         accessToken: token,
         container: "mly",
-        component: { cover: false }
+        // Transição padrão do MapillaryJS: movimento + blending entre
+        // fotos (animação contínua tipo vídeo, sem piscar).
+        transitionMode: (mapillary.TransitionMode && mapillary.TransitionMode.Default),
+        component: { cover: false, bearing: false, direction: false, zoom: false, pointer: false }
       });
     }
 
-    var preCarregadas = {};
+    var preCarregadas = {}; // id -> true quando a miniatura já baixou
+    var preCarregando = {};
     function preCarregar(idx) {
       var foto = playlist[idx];
-      if (!foto || !foto.thumb || preCarregadas[foto.id]) return;
-      preCarregadas[foto.id] = true;
+      if (!foto || !foto.thumb || preCarregadas[foto.id] || preCarregando[foto.id]) return;
+      preCarregando[foto.id] = true;
       var img = new Image();
-      img.src = foto.thumb; // aquece o cache do navegador p/ transição contínua
+      img.onload = function () { preCarregadas[foto.id] = true; };
+      img.onerror = function () { preCarregadas[foto.id] = true; }; // não trava esperando
+      img.src = foto.thumb; // baixa em segundo plano, sem prejudicar a rota
+    }
+    function preCarregarAdiante(idx) {
+      janelaPreCarga(idx, playlist.length, PRE_CARGA_QTD).forEach(preCarregar);
+    }
+    function fotoCarregada(idx) {
+      var foto = playlist[idx];
+      return !foto || !foto.thumb || !!preCarregadas[foto.id];
+    }
+
+    // Enquadramento só na rua: centro no rumo do trajeto + FOV estreito,
+    // escondendo as laterais da panorâmica. Rumo suavizado = vídeo contínuo.
+    var rumoCamera = null;
+    var olharOffset = 0; // ◀ ▶ olham um pouco para o lado e volta sozinho
+    var ultimoCentroX = null;
+    var ultimoFov = null;
+    function rumoRotaEm(dist) {
+      var idx = indiceFotoNaDistancia(amostras, dist);
+      if (idx < 0) idx = 0;
+      return amostras.length ? amostras[Math.min(idx, amostras.length - 1)].rumo : 0;
+    }
+    function aplicarEnquadramento(dt) {
+      if (!viewer || fotoAtual < 0 || !playlist[fotoAtual]) return;
+      var alvo = (rumoRotaEm(distPercorrida) + olharOffset + 360) % 360;
+      if (rumoCamera === null) rumoCamera = alvo;
+      rumoCamera = suavizarAngulo(rumoCamera, alvo, 1 - Math.exp(-2.2 * dt));
+      var foto = playlist[fotoAtual];
+      var centro = centroFotoParaRumo(rumoCamera, foto.compass, foto.pano);
+      if (ultimoCentroX === null || Math.abs(centro[0] - ultimoCentroX) > 0.0008) {
+        ultimoCentroX = centro[0];
+        try { viewer.setCenter(centro); } catch (e) {}
+      }
+      // Zoom suave de aproximação entre uma foto e a próxima (sensação
+      // de andar para frente, como vídeo), sempre só na rua.
+      var proxima = playlist[fotoAtual + 1];
+      var fracao = 0;
+      if (proxima && proxima.dist > foto.dist) {
+        fracao = Math.max(0, Math.min(1, (distPercorrida - foto.dist) / (proxima.dist - foto.dist)));
+      }
+      var fov = FOV_RUA_GRAUS + 5 - 5 * fracao;
+      if (ultimoFov === null || Math.abs(fov - ultimoFov) > 0.6) {
+        ultimoFov = fov;
+        try { viewer.setFieldOfView(fov); } catch (e) {}
+      }
     }
 
     function mostrarFoto(idx) {
       if (idx < 0 || idx >= playlist.length || idx === fotoAtual) return;
+      var anterior = playlist[fotoAtual];
       fotoAtual = idx;
-      preCarregar(idx + 1);
-      preCarregar(idx + 2);
-      viewer.moveTo(playlist[idx].id).catch(function () {
+      ultimoCentroX = null;
+      ultimoFov = null;
+      preCarregarAdiante(idx); // próximas 6 fotos em segundo plano
+      // Crossfade curto: a foto anterior esmaece sobre a nova, sem piscar.
+      if (anterior && anterior.thumb) {
+        el.fadeFoto.style.transition = "none";
+        el.fadeFoto.style.backgroundImage = "url(" + anterior.thumb + ")";
+        el.fadeFoto.style.opacity = "1";
+        requestAnimationFrame(function () {
+          el.fadeFoto.style.transition = "opacity .38s ease";
+          el.fadeFoto.style.opacity = "0";
+        });
+      }
+      viewer.moveTo(playlist[idx].id).then(function () {
+        aplicarEnquadramento(0.5);
+      }).catch(function () {
         // Cancelamento por troca rápida de foto é normal; outros erros
         // não devem travar a direção.
       });
@@ -580,6 +718,7 @@ if (typeof document !== "undefined") {
 
     var ultimoTempo = null;
     var avisoBuracoAtivo = false;
+    var esperaFotoS = 0;
     function loop(tempo) {
       requestAnimationFrame(loop);
       if (ultimoTempo === null) { ultimoTempo = tempo; return; }
@@ -591,7 +730,22 @@ if (typeof document !== "undefined") {
       velocidade = resultadoVel.velocidade;
       autoAtivo = resultadoVel.autoAtivo;
 
+      // ◀ ▶: olha um pouco para o lado; soltou, volta para a rua sozinho
+      if (teclas.esquerda) olharOffset = Math.max(-35, olharOffset - 70 * dt);
+      else if (teclas.direita) olharOffset = Math.min(35, olharOffset + 70 * dt);
+      else olharOffset *= Math.exp(-2.5 * dt);
+
       distPercorrida += velocidade * dt;
+
+      // Próxima foto ainda carregando: segura a atual só um instante,
+      // sem congelar a animação nem sair do trajeto.
+      var idxProximaFoto = indiceFotoNaDistancia(playlist, distPercorrida) + 1;
+      var fotoSeguinte = playlist[idxProximaFoto];
+      var avanco = decidirAvancoFoto(distPercorrida,
+        fotoSeguinte ? fotoSeguinte.dist : null,
+        fotoCarregada(idxProximaFoto), esperaFotoS, dt);
+      distPercorrida = avanco.dist;
+      esperaFotoS = avanco.aguardando ? avanco.esperaS : 0;
       if (distPercorrida >= totalDist) {
         distPercorrida = totalDist;
         if (velocidade > 0 || autoAtivo) {
@@ -604,6 +758,8 @@ if (typeof document !== "undefined") {
 
       var idx = indiceFotoNaDistancia(playlist, distPercorrida);
       if (idx >= 0) mostrarFoto(idx);
+      preCarregarAdiante(Math.max(idx, 0));
+      aplicarEnquadramento(dt); // câmera contínua, só na rua
 
       // Trecho sem foto: buraco grande entre a foto atual e a próxima
       var proxima = playlist[idx + 1];
@@ -670,8 +826,9 @@ if (typeof document !== "undefined") {
       });
     }
 
+    // Chave uma vez só: salva no aparelho, abre direto sem pedir de novo.
     token = obterToken();
-    if (token) iniciar();
+    if (decidirInicioFoto(token) === "iniciar") iniciar();
     else pedirToken();
   })();
 }
