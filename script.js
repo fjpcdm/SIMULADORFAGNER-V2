@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 16 - visão do motorista, sem botão de mapa limpo, manobra lateral sem escorregar');
+console.info('[Simulador] script.js versão 17 - visão do motorista com maior nitidez, manobra lateral sem escorregar');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -2582,7 +2582,7 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
 });
 
 const ZOOM_FAR_LEVEL = 18.85;
-const ZOOM_NEAR_LEVEL = 20.4;   // visão do motorista (rua bem de perto)
+const ZOOM_NEAR_LEVEL = 20.4;   // visão do motorista (ajuste entre 19.8 e 20.8 se preferir)
 const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
 let currentZoomLevel = ZOOM_FAR_LEVEL;
 
@@ -4327,7 +4327,9 @@ function initMap(startCoords) {
     zoom: currentZoomLevel,
     pitch: isCabinViewActive ? 45 : 25,
     bearing: initialBearing,
-    renderWorldCopies: false
+    renderWorldCopies: false,
+    // Usa a densidade de pixels do aparelho (até 2x) para a imagem sair mais nítida em celulares e telas HiDPI
+    pixelRatio: Math.min(window.devicePixelRatio || 1, 2)
   });
 
   const preset = COLOR_PRESETS[activePresetKey] || COLOR_PRESETS['vermelho'];
