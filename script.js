@@ -824,8 +824,6 @@ const cssStyles = `
     opacity: 0.82; filter: drop-shadow(0 1px 3px rgba(0,0,0,0.75));
   }
   .free-gps-arrow-svg { width: 26px; height: 26px; display: block; }
-  .free-traffic-vehicle { pointer-events: none !important; filter: drop-shadow(0 2px 3px rgba(0,0,0,0.55)); }
-  .free-traffic-vehicle svg { display: block; }
   body.touch-device.free-mode-active .bus-marker-img {
     width: 38px !important; height: 128px !important;
   }
@@ -906,13 +904,6 @@ const cssStyles = `
     clip-path: polygon(38% 100%, 62% 100%, 100% 0, 0 0); mix-blend-mode: screen;
   }
   body.night-mode-active .driver-headlight-cone.active { display: block; }
-  .free-traffic-vehicle { position: relative; }
-  body.night-mode-active .free-traffic-vehicle::before {
-    content: ''; position: absolute; left: 50%; top: -42px; width: 54px; height: 48px;
-    transform: translateX(-50%); pointer-events: none;
-    background: radial-gradient(ellipse at 50% 100%, rgba(254,249,195,.72), rgba(254,240,138,0) 72%);
-    clip-path: polygon(36% 100%, 64% 100%, 100% 0, 0 0);
-  }
 
   .side-minimap-box {
     position: fixed !important;
@@ -1372,6 +1363,29 @@ const cssStyles = `
 
   .free-steer-left { left: 0; }
   .free-steer-right { right: 0; }
+
+  /* Só as laterais comandam o volante: faixas discretas no meio de cada
+     lado. Em cima e embaixo são zonas mortas, sem giro. */
+  .free-steer-zone::before {
+    content: '';
+    position: absolute;
+    top: 27%;
+    width: 16%;
+    height: 46%;
+    pointer-events: none;
+    opacity: 0.42;
+  }
+  .free-steer-left::before {
+    left: 3%;
+    border-left: 5px solid rgba(245, 158, 11, 0.85);
+    border-radius: 999px 0 0 999px;
+  }
+  .free-steer-right::before {
+    right: 3%;
+    border-right: 5px solid rgba(245, 158, 11, 0.85);
+    border-radius: 0 999px 999px 0;
+  }
+  .free-steer-zone.pressed::before { opacity: 1; }
 
   .free-touch-side {
     display: flex;
@@ -2597,7 +2611,7 @@ bottomCockpitBar.innerHTML = `
       <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
     </div>
     <div class="free-touch-controls" aria-label="Volante e pedais do Modo Livre">
-      <div class="free-wheel-stage" id="freeWheelStage" aria-label="Volante: toque ou arraste para virar">
+      <div class="free-wheel-stage" id="freeWheelStage" aria-label="Volante: toque ou arraste pelas laterais para virar">
         <svg class="free-steering-wheel" id="freeSteeringWheel" viewBox="0 0 200 200" aria-hidden="true">
           <circle cx="100" cy="100" r="88" fill="none" stroke="#111827" stroke-width="22"/>
           <circle cx="100" cy="100" r="88" fill="none" stroke="#475569" stroke-width="4" stroke-dasharray="10 14" opacity="0.65"/>
@@ -2608,8 +2622,8 @@ bottomCockpitBar.innerHTML = `
           <circle cx="100" cy="100" r="11" fill="#f59e0b"/>
           <path d="M100 14 L100 30" stroke="#f59e0b" stroke-width="7" stroke-linecap="round"/>
         </svg>
-        <button class="free-steer-zone free-steer-left" id="btnFreeWheelLeft" type="button" title="Toque para virar à esquerda" aria-label="Virar à esquerda"></button>
-        <button class="free-steer-zone free-steer-right" id="btnFreeWheelRight" type="button" title="Toque para virar à direita" aria-label="Virar à direita"></button>
+        <button class="free-steer-zone free-steer-left" id="btnFreeWheelLeft" type="button" title="Toque ou arraste a lateral esquerda para virar" aria-label="Virar à esquerda"></button>
+        <button class="free-steer-zone free-steer-right" id="btnFreeWheelRight" type="button" title="Toque ou arraste a lateral direita para virar" aria-label="Virar à direita"></button>
       </div>
       <div class="free-touch-side">
         <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
@@ -2894,6 +2908,33 @@ const FREE_WHEEL_MAX_ANGLE_DEG = 75;
 const FREE_WHEEL_DEADZONE_DEG = 6;
 let freeWheelHeld = false;
 let freeWheelHeldAngleDeg = 0;
+
+// Zonas do volante: só os terços laterais, fora das faixas de cima e de
+// baixo, comandam a direção. Coordenadas normalizadas de -1 a 1 a partir
+// do centro. Apertar em cima/embaixo retorna 0: não vira o ônibus.
+const FREE_WHEEL_SIDE_ZONE_X = 1 / 3;
+const FREE_WHEEL_TOP_BOTTOM_DEAD_Y = 0.55;
+
+function freeWheelTouchDirection(xNorm, yNorm) {
+  const x = Number(xNorm);
+  const y = Number(yNorm);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 0;
+  if (Math.abs(y) > FREE_WHEEL_TOP_BOTTOM_DEAD_Y) return 0;
+  if (x <= -FREE_WHEEL_SIDE_ZONE_X) return -1;
+  if (x >= FREE_WHEEL_SIDE_ZONE_X) return 1;
+  return 0;
+}
+
+// Arrastar: o ângulo do volante vem só do movimento horizontal do dedo.
+// O movimento vertical é ignorado de propósito, para arrastar para cima
+// ou para baixo não girar o volante nem o ônibus.
+function freeWheelDragAngleDeg(startAngleDeg, deltaXPx, stageWidthPx) {
+  const width = Math.max(1, Number(stageWidthPx) || 1);
+  const angle = (Number(startAngleDeg) || 0) +
+    ((Number(deltaXPx) || 0) / width) * (FREE_WHEEL_MAX_ANGLE_DEG * 2);
+  return Math.max(-FREE_WHEEL_MAX_ANGLE_DEG,
+    Math.min(FREE_WHEEL_MAX_ANGLE_DEG, angle));
+}
 
 function freeWheelSteerRateDegPerSec(wheelAngleDeg, speedKmh) {
   const angle = Math.max(-FREE_WHEEL_MAX_ANGLE_DEG,
@@ -4209,9 +4250,11 @@ bindControlTouch('btnFreeRight', 'Right');
 bindControlTouch('btnFreePedalAccel', 'Up');
 bindControlTouch('btnFreePedalBrake', 'Down');
 
-// Volante do Modo Livre (celular/tablet): livre e contínuo — segurar ou
-// arrastar virado faz o ônibus virar proporcionalmente; soltou, o volante
-// volta ao centro e o ônibus segue firme reto. Toque rápido = curvinha.
+// Volante do Modo Livre (celular/tablet): livre e contínuo pelas laterais.
+// Segurar ou arrastar uma lateral virada faz o ônibus virar proporcionalmente;
+// soltou, o volante volta ao centro e o ônibus segue firme reto. Apertar em
+// cima ou embaixo é zona morta: não gira o volante nem o ônibus. Toque
+// rápido numa lateral = curvinha.
 let freeWheelAngleDeg = 0;
 function setFreeWheelAngle(deg, returning = false) {
   freeWheelAngleDeg = Math.max(-75, Math.min(75, deg));
@@ -4227,23 +4270,13 @@ function setFreeWheelAngle(deg, returning = false) {
   const stage = document.getElementById('freeWheelStage');
   if (!stage) return;
   let activePointerId = null;
-  let startPointerAngle = 0;
+  let steeringActive = false;
+  let startClientX = 0;
+  let stageWidthPx = 1;
   let startWheelAngle = 0;
   let downAtMs = 0;
   let maxDragDeg = 0;
 
-  const pointerAngleDeg = (e) => {
-    const rect = stage.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    return Math.atan2(e.clientY - cy, e.clientX - cx) * 180 / Math.PI;
-  };
-  const angleDelta = (a, b) => {
-    let d = a - b;
-    while (d > 180) d -= 360;
-    while (d < -180) d += 360;
-    return d;
-  };
   const markPressed = (dir) => {
     document.getElementById('btnFreeWheelLeft')?.classList.toggle('pressed', dir < 0);
     document.getElementById('btnFreeWheelRight')?.classList.toggle('pressed', dir > 0);
@@ -4260,14 +4293,16 @@ function setFreeWheelAngle(deg, returning = false) {
   const endWheelTouch = (e) => {
     if (activePointerId === null || (e && e.pointerId !== activePointerId)) return;
     const heldMs = performance.now() - downAtMs;
-    const tapDir = Math.sign(startWheelAngle);
+    const tapDir = steeringActive ? Math.sign(startWheelAngle) : 0;
     activePointerId = null;
+    steeringActive = false;
     freeWheelHeld = false;
     freeWheelHeldAngleDeg = 0;
     markPressed(0);
     setFreeWheelAngle(0, true);
-    // Toque rápido no lado, sem arrastar: uma curvinha, como antes.
+    // Toque rápido numa lateral, sem arrastar: uma curvinha, como antes.
     // Segurar/arrastar já virou de forma contínua enquanto estava virado.
+    // Toque em cima/embaixo não entra aqui: tapDir fica 0.
     if (heldMs < 220 && maxDragDeg < 10 && tapDir !== 0) {
       triggerFreeTapSteer(tapDir);
     }
@@ -4282,21 +4317,35 @@ function setFreeWheelAngle(deg, returning = false) {
     maxDragDeg = 0;
     try { stage.setPointerCapture(e.pointerId); } catch (err) {}
     const rect = stage.getBoundingClientRect();
-    const dir = (e.clientX - rect.left) < rect.width / 2 ? -1 : 1;
-    startPointerAngle = pointerAngleDeg(e);
+    stageWidthPx = Math.max(1, rect.width);
+    const xNorm = ((e.clientX - rect.left) / stageWidthPx) * 2 - 1;
+    const yNorm = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+    const dir = freeWheelTouchDirection(xNorm, yNorm);
+
+    // Em cima, embaixo ou no centro: zona morta. O gesto fica registrado
+    // só para não misturar com outro dedo, mas não comanda direção.
+    steeringActive = dir !== 0;
+    startClientX = e.clientX;
     startWheelAngle = dir * 28;
-    freeWheelHeld = true;
-    applyHeldAngle(startWheelAngle);
+    freeWheelHeld = steeringActive;
+    freeWheelHeldAngleDeg = 0;
+    if (steeringActive) {
+      applyHeldAngle(startWheelAngle);
+    } else {
+      markPressed(0);
+      setFreeWheelAngle(0, false);
+    }
   });
 
   stage.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== activePointerId) return;
+    if (e.pointerId !== activePointerId || !steeringActive) return;
     e.preventDefault();
-    const dragDeg = angleDelta(pointerAngleDeg(e), startPointerAngle);
-    maxDragDeg = Math.max(maxDragDeg, Math.abs(dragDeg));
-    // Volante livre: o ângulo acompanha o dedo e o giro é proporcional
-    // enquanto ele mantiver virado; centrou, o ônibus segue firme reto.
-    applyHeldAngle(startWheelAngle + dragDeg);
+    // Só o movimento horizontal conta. Arrastar para cima/baixo, sem mover
+    // para o lado, mantém o mesmo ângulo e não vira o ônibus.
+    const heldAngle = freeWheelDragAngleDeg(
+      startWheelAngle, e.clientX - startClientX, stageWidthPx);
+    maxDragDeg = Math.max(maxDragDeg, Math.abs(heldAngle - startWheelAngle));
+    applyHeldAngle(heldAngle);
   });
 
   stage.addEventListener('pointerup', endWheelTouch);
@@ -4915,7 +4964,6 @@ async function fetchFreeGpsRoute(points) {
 }
 
 function applyFreeGpsRoute(route, waypoints, options = {}) {
-  clearFreeTraffic(); // posições antigas não valem na rota nova
   freeGps.coords = route.coords;
   freeGps.cumulativeMeters = cumulativeDistancesMeters(route.coords);
   freeGps.totalMeters = freeGps.cumulativeMeters[freeGps.cumulativeMeters.length - 1];
@@ -4944,7 +4992,6 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
 }
 
 function clearFreeGpsRoute() {
-  clearFreeTraffic();
   freeGps.active = false;
   freeGps.coords = [];
   freeGps.cumulativeMeters = [];
@@ -5272,224 +5319,6 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
     distEl.textContent = `${currentNext.isStop ? '🚏' : '🏁'} ${currentNext.name} • ${formatGpsDistance(remaining)}`;
   }
   freeGpsBanner.style.display = 'flex';
-}
-
-
-// ============================================================
-// TRÂNSITO DO MODO LIVRE: carros, outros ônibus, caminhões e
-// carretas nos dois sentidos, inclusive nos engarrafamentos.
-// Não é corrida: velocidades comuns, cada um na sua faixa,
-// sem bater no ônibus do jogador. Só Modo Livre.
-// ============================================================
-const FREE_TRAFFIC_COUNT = 16;
-const FREE_TRAFFIC_LANE_OFFSET_METERS = 3.4;
-const FREE_TRAFFIC_RANGE_METERS = 650;
-const FREE_TRAFFIC_TYPES = [
-  { key: 'carro', label: 'Carro', weight: 5, lengthM: 4.4, widthPx: 17, heightPx: 36, minKmh: 45, maxKmh: 75 },
-  { key: 'onibus', label: 'Ônibus', weight: 2, lengthM: 12, widthPx: 23, heightPx: 68, minKmh: 40, maxKmh: 60 },
-  { key: 'caminhao', label: 'Caminhão', weight: 2, lengthM: 9, widthPx: 23, heightPx: 58, minKmh: 38, maxKmh: 55 },
-  { key: 'carreta', label: 'Carreta', weight: 1, lengthM: 16, widthPx: 25, heightPx: 88, minKmh: 35, maxKmh: 50 }
-];
-const FREE_TRAFFIC_COLORS = ['#e2e8f0', '#38bdf8', '#f87171', '#facc15', '#4ade80', '#c084fc', '#fb923c', '#94a3b8'];
-const freeTraffic = { vehicles: [], nextId: 1 };
-
-function pickFreeTrafficType(rand = Math.random) {
-  const totalWeight = FREE_TRAFFIC_TYPES.reduce((sum, t) => sum + t.weight, 0);
-  let roll = rand() * totalWeight;
-  for (const type of FREE_TRAFFIC_TYPES) {
-    roll -= type.weight;
-    if (roll <= 0) return type;
-  }
-  return FREE_TRAFFIC_TYPES[0];
-}
-
-// Velocidade-alvo de um veículo do trânsito: normal da via, devagar em
-// fila no engarrafamento, respeitando quem vai na frente e mantendo
-// distância atrás do ônibus do jogador (sem bater).
-function freeTrafficTargetKmh(vehicle, context = {}) {
-  let target = vehicle.baseSpeedKmh;
-  if (typeof context.jamCapKmh === 'number') {
-    target = Math.min(target, Math.max(8, context.jamCapKmh - 5));
-  }
-  if (typeof context.leaderGapMeters === 'number' &&
-      typeof context.leaderSpeedKmh === 'number' && context.leaderGapMeters < 30) {
-    const factor = context.leaderGapMeters < 14 ? 0.45 : 0.8;
-    target = Math.min(target, Math.max(0, context.leaderSpeedKmh * factor));
-  }
-  if (typeof context.playerGapMeters === 'number' &&
-      typeof context.playerSpeedKmh === 'number' &&
-      context.playerGapMeters > 0 && context.playerGapMeters < 42) {
-    const playerSpeed = Math.max(0, context.playerSpeedKmh);
-    target = Math.min(target,
-      context.playerGapMeters < 18 ? Math.max(0, playerSpeed - 10) : playerSpeed);
-  }
-  return Math.max(0, target);
-}
-
-function createFreeTrafficElement(vehicle) {
-  const type = vehicle.type;
-  const color = vehicle.color;
-  const el = document.createElement('div');
-  el.className = 'free-traffic-vehicle';
-  el.title = type.label;
-  const w = type.widthPx;
-  const h = type.heightPx;
-  const cabH = type.key === 'carro' ? h * 0.42 : h * 0.2;
-  el.innerHTML = `
-    <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg">
-      <rect x="1" y="1" width="${w - 2}" height="${h - 2}" rx="${Math.min(6, w / 3)}"
-        fill="${color}" stroke="rgba(15,23,42,0.85)" stroke-width="1.4" />
-      <rect x="${w * 0.14}" y="${h * 0.1}" width="${w * 0.72}" height="${cabH}" rx="3"
-        fill="rgba(15,23,42,0.78)" />
-      ${type.key === 'carreta' || type.key === 'caminhao'
-        ? `<line x1="1" y1="${h * 0.34}" x2="${w - 1}" y2="${h * 0.34}" stroke="rgba(15,23,42,0.6)" stroke-width="1.6" />`
-        : ''}
-      ${type.key === 'onibus'
-        ? `<rect x="${w * 0.14}" y="${h * 0.42}" width="${w * 0.72}" height="${h * 0.42}" rx="2" fill="rgba(255,255,255,0.35)" />`
-        : ''}
-      <circle cx="${w * 0.24}" cy="3" r="1.8" fill="#fef9c3" />
-      <circle cx="${w * 0.76}" cy="3" r="1.8" fill="#fef9c3" />
-      <circle cx="${w * 0.24}" cy="${h - 3}" r="1.8" fill="#ef4444" />
-      <circle cx="${w * 0.76}" cy="${h - 3}" r="1.8" fill="#ef4444" />
-    </svg>`;
-  return el;
-}
-
-function clearFreeTraffic() {
-  for (const vehicle of freeTraffic.vehicles) {
-    if (vehicle.marker) {
-      try { vehicle.marker.remove(); } catch (e) {}
-    }
-  }
-  freeTraffic.vehicles = [];
-}
-
-function freeTrafficSpawnOffset(dir, rand = Math.random) {
-  // Mesmo sentido: espalhados à frente e atrás. Contrário: vêm de frente.
-  if (dir < 0) return 180 + rand() * 420;
-  return (rand() < 0.62 ? 1 : -1) * (70 + rand() * 430);
-}
-
-function spawnFreeTrafficVehicle(dir, rand = Math.random) {
-  const type = pickFreeTrafficType(rand);
-  const baseSpeedKmh = Math.round(type.minKmh + rand() * (type.maxKmh - type.minKmh));
-  const vehicle = {
-    id: freeTraffic.nextId++,
-    type,
-    dir,
-    color: FREE_TRAFFIC_COLORS[Math.floor(rand() * FREE_TRAFFIC_COLORS.length)],
-    baseSpeedKmh,
-    speedKmh: baseSpeedKmh,
-    offsetMeters: freeTrafficSpawnOffset(dir, rand),
-    routeMeters: null,
-    marker: null
-  };
-  if (freeGps.active) {
-    vehicle.routeMeters = Math.max(40, Math.min(freeGps.totalMeters - 40,
-      freeGps.progressMeters + vehicle.offsetMeters));
-  }
-  if (map) {
-    vehicle.marker = new maplibregl.Marker({
-      element: createFreeTrafficElement(vehicle),
-      anchor: 'center',
-      rotationAlignment: 'map',
-      pitchAlignment: 'map'
-    }).setLngLat([busLng, busLat]).addTo(map);
-  }
-  return vehicle;
-}
-
-function recycleFreeTrafficVehicle(vehicle, rand = Math.random) {
-  // Recicla longe do jogador mantendo tipo/cor do marcador já criado.
-  const type = vehicle.type;
-  vehicle.baseSpeedKmh = Math.round(type.minKmh + rand() * (type.maxKmh - type.minKmh));
-  vehicle.speedKmh = vehicle.baseSpeedKmh;
-  vehicle.offsetMeters = vehicle.dir < 0
-    ? 480 + rand() * 170
-    : (rand() < 0.5 ? 420 + rand() * 200 : -(380 + rand() * 200));
-  if (freeGps.active) {
-    vehicle.routeMeters = Math.max(40, Math.min(freeGps.totalMeters - 40,
-      freeGps.progressMeters + vehicle.offsetMeters));
-  }
-}
-
-function updateFreeTraffic(deltaTime) {
-  if (currentGameMode !== 'free' || !map) {
-    if (freeTraffic.vehicles.length) clearFreeTraffic();
-    return;
-  }
-  // Mantém a quantidade moderada ao redor do jogador.
-  while (freeTraffic.vehicles.length < FREE_TRAFFIC_COUNT) {
-    const sameCount = freeTraffic.vehicles.filter(v => v.dir > 0).length;
-    const dir = sameCount <= FREE_TRAFFIC_COUNT * 0.55 ? 1 : -1;
-    freeTraffic.vehicles.push(spawnFreeTrafficVehicle(dir));
-  }
-
-  const playerProgress = freeGps.active ? freeGps.progressMeters : 0;
-  const positionOf = (v) => freeGps.active ? v.routeMeters : v.offsetMeters;
-
-  for (const vehicle of freeTraffic.vehicles) {
-    const pos = positionOf(vehicle);
-    // Quem vai na frente, no mesmo sentido e na mesma faixa.
-    let leader = null;
-    let leaderGap = Infinity;
-    for (const other of freeTraffic.vehicles) {
-      if (other === vehicle || other.dir !== vehicle.dir) continue;
-      const gap = vehicle.dir > 0
-        ? positionOf(other) - pos
-        : pos - positionOf(other);
-      if (gap > 0 && gap < leaderGap) { leaderGap = gap; leader = other; }
-    }
-    const jamCapKmh = freeGps.active
-      ? freeGpsJamCapAt(vehicle.routeMeters, freeGps.jams) : null;
-    const playerGap = vehicle.dir > 0 ? playerProgress - pos : null;
-    const target = freeTrafficTargetKmh(vehicle, {
-      jamCapKmh,
-      leaderGapMeters: leader ? leaderGap - leader.type.lengthM : undefined,
-      leaderSpeedKmh: leader ? leader.speedKmh : undefined,
-      playerGapMeters: playerGap,
-      playerSpeedKmh: currentSpeedKmh
-    });
-    if (vehicle.speedKmh < target) {
-      vehicle.speedKmh = Math.min(target, vehicle.speedKmh + 22 * deltaTime);
-    } else if (vehicle.speedKmh > target) {
-      vehicle.speedKmh = Math.max(target, vehicle.speedKmh - 34 * deltaTime);
-    }
-
-    const stepMeters = (vehicle.speedKmh / 3.6) * deltaTime;
-    if (freeGps.active) {
-      vehicle.routeMeters += vehicle.dir * stepMeters;
-      vehicle.offsetMeters = vehicle.routeMeters - playerProgress;
-    } else {
-      // Sem rota: circulam ao longo da direção atual do jogador.
-      vehicle.offsetMeters += ((vehicle.dir * vehicle.speedKmh) -
-        Math.max(0, currentSpeedKmh)) / 3.6 * deltaTime;
-    }
-
-    if (Math.abs(vehicle.offsetMeters) > FREE_TRAFFIC_RANGE_METERS ||
-        (freeGps.active && (vehicle.routeMeters < 20 ||
-          vehicle.routeMeters > freeGps.totalMeters - 20))) {
-      recycleFreeTrafficVehicle(vehicle);
-    }
-
-    if (!vehicle.marker) continue;
-    let coord;
-    let travelBearing;
-    if (freeGps.active) {
-      const at = coordAtFreeGpsProgress(vehicle.routeMeters);
-      if (!at) continue;
-      coord = at.coord;
-      travelBearing = vehicle.dir > 0 ? at.bearing : (at.bearing + 180) % 360;
-    } else {
-      coord = offsetLngLatAhead(busLng, busLat, vehicleHeading, vehicle.offsetMeters);
-      travelBearing = vehicle.dir > 0 ? vehicleHeading : (vehicleHeading + 180) % 360;
-    }
-    // Cada um na sua faixa: direita do próprio sentido de viagem.
-    const lanePos = applyRightLaneOffset(coord[0], coord[1], travelBearing,
-      FREE_TRAFFIC_LANE_OFFSET_METERS);
-    vehicle.marker.setLngLat(lanePos);
-    vehicle.marker.setRotation(travelBearing);
-  }
 }
 
 
@@ -6950,7 +6779,6 @@ function gameLoop(now) {
     busWorldHeading = vehicleHeading;
 
     updateFreeGpsNavigation(deltaTime, now);
-    updateFreeTraffic(deltaTime);
   }
 
   const distStep = getMetersBetween(prev, [busLng, busLat]) / 1000;
