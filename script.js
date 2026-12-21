@@ -2726,6 +2726,7 @@ hudContainer.innerHTML = `
 
   <button class="btn-pace-toggle" id="btnToggleTimeMode" type="button">☀️ Dia</button>
   <button class="btn-pace-toggle" id="btnToggleEconomyMode" type="button">🔋 Economia: desligada</button>
+  <button class="btn-pace-toggle" id="btnToggleEngineSound" type="button">🔊 Som do motor: ligado</button>
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
@@ -3768,6 +3769,8 @@ function beginStopDwell(stop) {
   applyStopPassengers(stop);
   const dwellSec = Math.max(0.5, Number(stop.dwellSeconds) || STOP_FIXED_DWELL_SECONDS);
   stopDwell = { stop, remaining: dwellSec };
+  playAirBrakeSound(1);
+  playDoorSound();
   console.info('[Parada] iniciada:', stop.nome, '| espera:', dwellSec + 's', '| km no trajeto:', (stop.routeMeters/1000).toFixed(2));
   showAlert(`🚏 ${stop.nome} • parada (${dwellSec.toFixed(0)}s)`);
 }
@@ -3781,6 +3784,7 @@ function tickStopDwell(deltaTime) {
   stopDwell.remaining -= deltaTime * Math.max(1, speedMultiplier);
   if (stopDwell.remaining <= 0) {
     stopDwell = null;
+    playDoorSound();
     hideReturnCountdown();
     updateTripStatus();
     return;
@@ -4351,12 +4355,16 @@ function ensureLetreiroMarker() {
 }
 
 // ============================================================
-// ÁUDIO: MOTOR E BUZINA
-// Sintetizados por padrão. Para usar sons reais, coloque o caminho de um MP3
-// (ex.: 'assets/motor_onibus.mp3') nas constantes abaixo.
+// ÁUDIO: MOTOR DIESEL DE ÔNIBUS, FREIO DE AR, PORTA E BUZINA
+// Tudo gerado no próprio aparelho (WebAudio), sem baixar arquivo:
+// leve para internet e bateria. O motor imita um diesel de 6 cilindros:
+// ronco grave em marcha lenta, giro subindo ao acelerar, queda de giro
+// perceptível a cada troca de marcha e redução ao frear/soltar o pedal.
+// Na visão do motorista o som é mais presente; na vista Longe, distante.
 // ============================================================
 const ENGINE_AUDIO_URL = '';
 const HORN_AUDIO_URL = '';
+const ENGINE_SOUND_STORAGE_KEY = 'simulador_som_motor';
 
 let audioCtx = null;
 let audioMasterGain = null;
@@ -4364,6 +4372,92 @@ let engineSynth = null;
 let engineBufferGain = null;
 let engineBufferSource = null;
 let hornBuffer = null;
+let engineSoundEnabled = (() => {
+  try { return localStorage.getItem(ENGINE_SOUND_STORAGE_KEY) !== '0'; }
+  catch (e) { return true; }
+})();
+let engineLastGear = 0;
+let engineShiftDipUntilMs = 0;
+let engineLastUpdateAtMs = 0;
+let enginePrevSpeedKmh = 0;
+let lastAirBrakeAtMs = 0;
+let whiteNoiseBuffer = null;
+
+// Velocidade máxima de cada marcha (km/h): 6 marchas de ônibus urbano.
+const ENGINE_GEAR_TOPS_KMH = [16, 30, 46, 64, 86, 120];
+const ENGINE_IDLE_RPM = 650;
+
+function engineGearForSpeed(speedKmh) {
+  const v = Math.abs(Number(speedKmh) || 0);
+  for (let i = 0; i < ENGINE_GEAR_TOPS_KMH.length; i++) {
+    if (v <= ENGINE_GEAR_TOPS_KMH[i]) return i + 1;
+  }
+  return ENGINE_GEAR_TOPS_KMH.length;
+}
+
+// Lógica pura do som do motor (testável): giro, marcha, volume e timbre
+// a partir da velocidade e do estado de condução.
+function engineSoundState(options = {}) {
+  const {
+    speedKmh = 0, throttle = false, braking = false,
+    driverView = false, economy = false,
+    enabled = true, hidden = false, active = true
+  } = options;
+  if (!enabled || hidden || !active) {
+    return { on: false, rpm: 0, gear: 0, firingHz: 0, level: 0, filterHz: 0, load: 0 };
+  }
+  const v = Math.abs(Number(speedKmh) || 0);
+  const gear = engineGearForSpeed(v);
+  const top = ENGINE_GEAR_TOPS_KMH[gear - 1];
+  const bottom = gear === 1 ? 0 : ENGINE_GEAR_TOPS_KMH[gear - 2];
+  const frac = Math.min(1, Math.max(0, (v - bottom) / Math.max(1, top - bottom)));
+
+  // Marcha lenta parado; dentro da marcha o giro sobe até ~2.100 rpm e
+  // cai na troca (a faixa da marcha seguinte começa bem mais baixa).
+  let rpm;
+  if (v < 0.5) {
+    rpm = ENGINE_IDLE_RPM + (throttle ? 320 : 0); // arrancando, o giro sobe
+  } else if (gear === 1) {
+    rpm = 780 + frac * 1320;
+  } else {
+    rpm = 1050 + frac * 1050;
+  }
+  const load = braking ? 0.15 : (throttle ? 1 : (v > 0.5 ? 0.45 : 0.25));
+  if (throttle && v >= 0.5) rpm += 140;
+  if (braking) rpm = Math.max(ENGINE_IDLE_RPM, rpm - 260);
+  rpm = Math.min(2250, Math.round(rpm));
+
+  // Diesel 6 cilindros 4 tempos: 3 explosões por volta do virabrequim.
+  const firingHz = (rpm / 60) * 3;
+  const viewLevel = driverView ? 0.17 : 0.095;
+  const level = viewLevel * (0.55 + load * 0.45) * (economy ? 0.85 : 1);
+  const filterHz = (driverView ? 320 : 220) + load * (driverView ? 720 : 420) + frac * 160;
+  return { on: true, rpm, gear, firingHz, level, filterHz, load };
+}
+
+function updateEngineSoundButton() {
+  const btn = document.getElementById('btnToggleEngineSound');
+  if (!btn) return;
+  btn.classList.toggle('fast', engineSoundEnabled);
+  btn.textContent = `🔊 Som do motor: ${engineSoundEnabled ? 'ligado' : 'desligado'}`;
+}
+
+function setEngineSoundEnabled(enabled, silent = false) {
+  engineSoundEnabled = Boolean(enabled);
+  try { localStorage.setItem(ENGINE_SOUND_STORAGE_KEY, engineSoundEnabled ? '1' : '0'); } catch (e) {}
+  updateEngineSoundButton();
+  if (engineSoundEnabled) {
+    initAudio();
+  } else if (audioCtx) {
+    const now = audioCtx.currentTime;
+    if (engineSynth) engineSynth.gain.gain.setTargetAtTime(0, now, 0.06);
+    if (engineBufferGain) engineBufferGain.gain.setTargetAtTime(0, now, 0.06);
+    if (brakeGain) brakeGain.gain.setTargetAtTime(0, now, 0.06);
+  }
+  if (!silent && typeof showAlert === 'function') {
+    showAlert(engineSoundEnabled ? '🔊 Som do motor ligado' : '🔇 Som do motor desligado');
+  }
+}
 
 function loadOptionalAudioBuffer(url) {
   if (!url || !audioCtx) return Promise.resolve(null);
@@ -4387,28 +4481,64 @@ function createBrownNoiseBuffer(ctx) {
 }
 
 function startSynthEngine() {
+  // Vozes do diesel: explosões (serra), harmônico (quadrada) e o giro
+  // do virabrequim (senoide grave), mais o ronco de ruído marrom.
   const osc1 = audioCtx.createOscillator();
-  osc1.type = 'sine';
+  osc1.type = 'sawtooth';
+  osc1.frequency.value = 32.5;
+  const osc1Gain = audioCtx.createGain();
+  osc1Gain.gain.value = 0.55;
   const osc2 = audioCtx.createOscillator();
-  osc2.type = 'sine';
+  osc2.type = 'square';
+  osc2.frequency.value = 65;
+  osc2.detune.value = 4;
+  const osc2Gain = audioCtx.createGain();
+  osc2Gain.gain.value = 0.16;
+  const sub = audioCtx.createOscillator();
+  sub.type = 'sine';
+  sub.frequency.value = 10.8;
+  const subGain = audioCtx.createGain();
+  subGain.gain.value = 0.9;
+
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.value = 150;
-  lp.Q.value = 0.5;
+  lp.frequency.value = 340;
+  lp.Q.value = 1.1;
+
+  // Saturação leve: o "grão" do escapamento diesel sem estourar.
+  const shaper = audioCtx.createWaveShaper();
+  const curve = new Float32Array(256);
+  for (let i = 0; i < 256; i++) {
+    const x = (i / 128) - 1;
+    curve[i] = Math.tanh(1.6 * x);
+  }
+  shaper.curve = curve;
+
   const gain = audioCtx.createGain();
   gain.gain.value = 0;
+
   const rumble = audioCtx.createBufferSource();
   rumble.buffer = createBrownNoiseBuffer(audioCtx);
   rumble.loop = true;
-  osc1.connect(lp);
-  osc2.connect(lp);
-  rumble.connect(lp);
-  lp.connect(gain);
+  const rumbleFilter = audioCtx.createBiquadFilter();
+  rumbleFilter.type = 'bandpass';
+  rumbleFilter.frequency.value = 95;
+  rumbleFilter.Q.value = 0.6;
+  const rumbleGain = audioCtx.createGain();
+  rumbleGain.gain.value = 0.5;
+
+  osc1.connect(osc1Gain); osc1Gain.connect(lp);
+  osc2.connect(osc2Gain); osc2Gain.connect(lp);
+  sub.connect(subGain); subGain.connect(lp);
+  rumble.connect(rumbleFilter); rumbleFilter.connect(rumbleGain); rumbleGain.connect(lp);
+  lp.connect(shaper);
+  shaper.connect(gain);
   gain.connect(audioMasterGain);
   osc1.start();
   osc2.start();
+  sub.start();
   rumble.start();
-  engineSynth = { osc1, osc2, lp, gain };
+  engineSynth = { osc1, osc2, sub, osc2Gain, rumbleGain, lp, gain };
 }
 
 function startRealEngineLoop(buffer) {
@@ -4509,30 +4639,135 @@ function updateBrakeSound(braking, speedKmh) {
   brakeFilter.frequency.setTargetAtTime(2000 + sNorm * 1200, now, 0.1);
 }
 
-function updateEngineSound(speedKmh, throttle, active) {
+function updateEngineSound(speedKmh, throttle, active, braking = false) {
   if (!active) {
     stopAllTrafficEngineAudio();
     if (brakeGain && audioCtx) brakeGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
   }
   if (!audioCtx || !engineSynth) return;
-  const now = audioCtx.currentTime;
-  const s = Math.min(1, Math.abs(speedKmh) / 200);
-  const level = active ? 0.05 + s * 0.06 + (throttle ? 0.02 : 0) : 0;
-  const useReal = Boolean(engineBufferGain);
 
-  engineSynth.gain.gain.setTargetAtTime(useReal ? 0 : level, now, 0.08);
-  const f = 30 + s * 45 + (throttle ? 8 : 0);
-  engineSynth.osc1.frequency.setTargetAtTime(f, now, 0.05);
-  engineSynth.osc2.frequency.setTargetAtTime(f * 0.5, now, 0.05);
-  engineSynth.lp.frequency.setTargetAtTime(120 + s * 80, now, 0.1);
+  // Economia: atualiza o som com menos frequência (o giro continua suave
+  // porque cada atualização usa rampa). Desligar é sempre imediato.
+  const economy = economyModeEnabled();
+  const nowMs = performance.now();
+  const state = engineSoundState({
+    speedKmh, throttle, braking,
+    driverView: currentViewMode === 'driver',
+    economy, enabled: engineSoundEnabled,
+    hidden: document.hidden, active
+  });
+  if (state.on && economy && nowMs - engineLastUpdateAtMs < 160) return;
+  engineLastUpdateAtMs = nowMs;
+
+  // Sopro do freio de ar ao terminar de parar freando (fora do ponto
+  // também; no ponto quem chama é a parada, com trava anti-repetição).
+  if (state.on && braking && enginePrevSpeedKmh > 9 && Math.abs(speedKmh) < 0.6) {
+    playAirBrakeSound(0.8);
+  }
+  enginePrevSpeedKmh = Math.abs(speedKmh);
+
+  // Troca de marcha: corte breve de força, como no câmbio de verdade.
+  if (state.on && engineLastGear !== 0 && state.gear !== engineLastGear && Math.abs(speedKmh) > 4) {
+    engineShiftDipUntilMs = nowMs + 220;
+  }
+  if (state.on) engineLastGear = state.gear;
+  const shiftDip = state.on && nowMs < engineShiftDipUntilMs ? 0.45 : 1;
+
+  const now = audioCtx.currentTime;
+  const useReal = Boolean(engineBufferGain);
+  const level = state.level * shiftDip;
+
+  engineSynth.gain.gain.setTargetAtTime(useReal ? 0 : level, now, 0.07);
+  if (state.on) {
+    engineSynth.osc1.frequency.setTargetAtTime(state.firingHz, now, 0.06);
+    engineSynth.osc2.frequency.setTargetAtTime(state.firingHz * 2, now, 0.06);
+    engineSynth.sub.frequency.setTargetAtTime(state.rpm / 60, now, 0.06);
+    engineSynth.lp.frequency.setTargetAtTime(state.filterHz, now, 0.09);
+    // Em economia, menos harmônico e menos ronco: qualidade menor, leve.
+    engineSynth.osc2Gain.gain.setTargetAtTime(economy ? 0.07 : 0.16, now, 0.2);
+    engineSynth.rumbleGain.gain.setTargetAtTime(economy ? 0.25 : 0.5, now, 0.2);
+  }
 
   if (useReal) {
     engineBufferGain.gain.setTargetAtTime(level * 1.6, now, 0.08);
-    if (engineBufferSource) {
-      engineBufferSource.playbackRate.setTargetAtTime(0.75 + s * 0.9, now, 0.1);
+    if (engineBufferSource && state.on) {
+      engineBufferSource.playbackRate.setTargetAtTime(state.rpm / 1400, now, 0.1);
     }
   }
 }
+
+// Ruído branco reaproveitado pelo freio de ar e pela porta.
+function getWhiteNoiseBuffer() {
+  if (!whiteNoiseBuffer) {
+    const len = audioCtx.sampleRate;
+    whiteNoiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const data = whiteNoiseBuffer.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+  }
+  return whiteNoiseBuffer;
+}
+
+function playNoiseBurst({ at = 0, duration = 0.4, peak = 0.12, type = 'bandpass', freq = 3800, q = 0.7 }) {
+  const now = audioCtx.currentTime + at;
+  const src = audioCtx.createBufferSource();
+  src.buffer = getWhiteNoiseBuffer();
+  src.loop = true;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = freq;
+  filter.Q.value = q;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.001, peak), now + 0.035);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  src.connect(filter);
+  filter.connect(g);
+  g.connect(audioMasterGain);
+  src.start(now);
+  src.stop(now + duration + 0.05);
+}
+
+function engineSoundAudible() {
+  return Boolean(engineSoundEnabled && audioCtx && audioCtx.state === 'running' && !document.hidden);
+}
+
+// "Pshhh" do freio de ar ao parar no ponto.
+function playAirBrakeSound(strength = 1) {
+  if (!engineSoundAudible()) return;
+  const nowMs = performance.now();
+  if (nowMs - lastAirBrakeAtMs < 2500) return;
+  lastAirBrakeAtMs = nowMs;
+  playNoiseBurst({ duration: 0.55, peak: 0.13 * strength, freq: 4200, q: 0.6 });
+  playNoiseBurst({ at: 0.05, duration: 0.4, peak: 0.06 * strength, type: 'highpass', freq: 5200, q: 0.5 });
+}
+
+// Porta pneumática: sopro curto e o clique do fechamento/abertura.
+function playDoorSound() {
+  if (!engineSoundAudible()) return;
+  playNoiseBurst({ duration: 0.32, peak: 0.045, freq: 2600, q: 0.8 });
+  playNoiseBurst({ at: 0.3, duration: 0.07, peak: 0.09, type: 'bandpass', freq: 900, q: 2.5 });
+}
+
+// Botão no menu do jogo + primeiro toque/clique libera o áudio
+// (regra dos navegadores) e o motor já ronca em marcha lenta.
+document.getElementById('btnToggleEngineSound')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setEngineSoundEnabled(!engineSoundEnabled);
+});
+updateEngineSoundButton();
+['pointerdown', 'keydown'].forEach((eventName) => {
+  window.addEventListener(eventName, () => { if (engineSoundEnabled) initAudio(); }, { once: true });
+});
+
+// Aba escondida: pausa o áudio inteiro; ao voltar, retoma se ligado.
+document.addEventListener('visibilitychange', () => {
+  if (!audioCtx) return;
+  if (document.hidden) {
+    audioCtx.suspend().catch(() => {});
+  } else if (engineSoundEnabled) {
+    audioCtx.resume().catch(() => {});
+  }
+});
 
 function playHornSound() {
   if (!audioCtx || audioCtx.state !== 'running') return;
@@ -6593,6 +6828,8 @@ function beginFreeStopDwell(name, waypointIndex = null, pointId = null, options 
   });
   updateFreePassengerHud();
   updateFreeStopDwellBanner();
+  playAirBrakeSound(1);
+  playDoorSound();
   showAlert(options.isFinal
     ? `🏁 Ponto final: ${name} — aguardando ${dwellSeconds} segundos`
     : `🚏 Parada: ${name} — ${dwellSeconds} segundos`);
@@ -8297,6 +8534,7 @@ function gameLoop(now) {
       if (dwellTick.finished) {
         const wasFinal = Boolean(freeGps.dwell.isFinal);
         freeGps.dwell = null;
+        playDoorSound();
         updateFreeStopDwellBanner();
         if (wasFinal) {
           freeGps.returnAvailable = true;
@@ -8474,8 +8712,14 @@ function gameLoop(now) {
 
   updateSameDirTraffic(deltaTime, now, upcomingTurn);
 
-  updateEngineSound(currentSpeedKmh, holdBoostActive, (isTripActive || currentGameMode === 'free') && !isLineFinished);
-  updateBrakeSound(Boolean(keysPressed.Down), currentSpeedKmh);
+  // Motor ligado com o jogo aberto (marcha lenta parado), nos dois módulos.
+  updateEngineSound(
+    currentSpeedKmh,
+    holdBoostActive || Boolean(keysPressed.Up),
+    setupModal.style.display === 'none' && !isLineFinished,
+    Boolean(keysPressed.Down)
+  );
+  updateBrakeSound(Boolean(keysPressed.Down) && engineSoundEnabled && !document.hidden, currentSpeedKmh);
 
   const currentCoords = [renderLng, renderLat];
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
