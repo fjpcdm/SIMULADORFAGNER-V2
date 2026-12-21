@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 19 - Modo Livre sem pontos automáticos, modelos urbano/rodoviário das fotos, motor do áudio do Gontijo, porta audível nas paradas');
+console.info('[Simulador] script.js versão 20 - passageiros visíveis esperando/embarcando/descendo (frente/trás no urbano, dianteira no rodoviário), tempo de parada conforme a quantidade de gente');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -3780,10 +3780,12 @@ function emptyTarget(occ, left) {
   return Math.max(0, occ - randomBetween(Math.ceil(occ / left * 0.6), Math.ceil(occ / left * 1.4)));
 }
 
-// Regras de lotação aplicadas ao ônibus do jogador a cada parada
-function applyStopPassengers(stop) {
+// Regras de lotação aplicadas ao ônibus do jogador a cada parada.
+// Calculado antes da chegada para a fila no ponto bater com o
+// número que embarca de verdade.
+function computeStopExchange(stop) {
   const ps = passengerState;
-  if (!ps.active) return;
+  if (!ps.active) return { board: 0, alight: 0, occ: ps.occupancy };
   const n = activeStops.length;
   const i = stop.stopIndex;
   const cap = ps.capacity;
@@ -3820,6 +3822,14 @@ function applyStopPassengers(stop) {
     }
   }
 
+  return res;
+}
+
+function applyStopPassengers(stop) {
+  const ps = passengerState;
+  if (!ps.active) return;
+  const res = stop.plannedExchange || computeStopExchange(stop);
+  stop.plannedExchange = null;
   ps.occupancy = res.occ;
   ps.lastBoard = res.board;
   ps.lastAlight = res.alight;
@@ -3827,6 +3837,7 @@ function applyStopPassengers(stop) {
 }
 
 function resetActiveStops() {
+  clearVisiblePeople();
   activeStops = [];
   activeStopMarkers = [];
   nextStopIdx = 0;
@@ -4002,8 +4013,16 @@ function beginStopDwell(stop) {
   nextStopIdx++;
   currentSpeedKmh = 0;
   applyStopPassengers(stop);
-  const dwellSec = Math.max(0.5, Number(stop.dwellSeconds) || STOP_FIXED_DWELL_SECONDS);
+  const dwellSec = stop.isReturn
+    ? Math.max(0.5, Number(stop.dwellSeconds) || STOP_FINAL_DWELL_SECONDS)
+    : peopleDwellSeconds(passengerState.lastBoard, passengerState.lastAlight, 5);
   stopDwell = { stop, remaining: dwellSec };
+  startPeopleExchange({
+    board: passengerState.lastBoard,
+    alight: passengerState.lastAlight,
+    rodoviario: passengerState.rodoviario,
+    groupKey: 'line-stop-' + stop.stopIndex
+  });
   playAirBrakeSound(1);
   playDoorSound(true); // porta abrindo no ponto (Modo Linha)
   console.info('[Parada] iniciada:', stop.nome, '| espera:', dwellSec + 's', '| km no trajeto:', (stop.routeMeters/1000).toFixed(2));
@@ -4049,6 +4068,371 @@ function addStopMarkersToMap() {
     console.warn('[paradas] Não foi possível desenhar os pontos no mapa:', err);
   }
 }
+
+
+// ============================================================
+// PASSAGEIROS VISÍVEIS (bonecos com traço de gente)
+// Esperando no ponto, no início, no retorno e no ponto final;
+// embarcam pela porta da frente e descem pela de trás nas
+// linhas municipais/urbanas/metropolitanas; na rodoviária
+// entram e saem pela porta dianteira. Só desenho: os números
+// de passageiros continuam vindo das regras existentes.
+// ============================================================
+
+const PEOPLE_MAX_SHOWN = 14;
+const PEOPLE_SPAWN_AHEAD_METERS = 450;
+let visiblePeople = [];
+let visiblePeopleNextId = 1;
+let visiblePeopleSpawnCheckAt = 0;
+let visiblePeopleHurry = false;
+let lastBusRenderCoords = null;
+let lastBusRenderHeading = 0;
+let startPeopleSpawnedForTrip = false;
+
+const PEOPLE_SKIN = ['#f1c27d', '#e0ac69', '#c68642', '#8d5524', '#ffdbac', '#a0663a'];
+const PEOPLE_SHIRT = ['#2563eb', '#dc2626', '#16a34a', '#f59e0b', '#7c3aed', '#ec4899', '#0891b2', '#f8fafc', '#334155', '#ea580c'];
+const PEOPLE_PANTS = ['#1e3a5f', '#111827', '#374151', '#5b3a29', '#0f766e', '#7f1d1d', '#e5e7eb'];
+const PEOPLE_HAIR = ['#111827', '#3b2314', '#6b4423', '#9ca3af', '#1f2937', '#b45309'];
+
+function peopleDemandMultiplier() {
+  // Ajustado pelo horário/lotação (etapa 6); por enquanto neutro.
+  return typeof hourDemandMultiplier === 'function' ? hourDemandMultiplier() : 1;
+}
+
+function ensurePeopleStyles() {
+  if (document.getElementById('visiblePeopleStyles')) return;
+  const style = document.createElement('style');
+  style.id = 'visiblePeopleStyles';
+  style.textContent = `
+    .vp-person{width:20px;height:34px;pointer-events:none;transition:opacity .45s ease;}
+    .vp-person svg{width:100%;height:100%;display:block;overflow:visible;}
+    .vp-person.flip svg{transform:scaleX(-1);}
+    .vp-person .vp-leg{transform-box:fill-box;transform-origin:top center;}
+    .vp-person.walking .vp-leg-l{animation:vpStep .36s ease-in-out infinite alternate;}
+    .vp-person.walking .vp-leg-r{animation:vpStep .36s ease-in-out infinite alternate-reverse;}
+    .vp-person.walking .vp-body{animation:vpBob .36s ease-in-out infinite alternate;}
+    .vp-person.waiting .vp-body{animation:vpSway 2.6s ease-in-out infinite alternate;}
+    .vp-person .vp-arm-r{transform-box:fill-box;transform-origin:top center;}
+    .vp-person.waving .vp-arm-r{animation:vpWave .5s ease-in-out infinite alternate;}
+    @keyframes vpStep{from{transform:rotate(24deg);}to{transform:rotate(-24deg);}}
+    @keyframes vpBob{from{transform:translateY(0);}to{transform:translateY(-1.1px);}}
+    @keyframes vpSway{from{transform:translateY(0) rotate(-1.2deg);}to{transform:translateY(-.6px) rotate(1.2deg);}}
+    @keyframes vpWave{from{transform:rotate(-128deg);}to{transform:rotate(-96deg);}}
+  `;
+  document.head.appendChild(style);
+}
+
+function pickFrom(list) {
+  return list[Math.floor(Math.random() * list.length)];
+}
+
+function personSvg() {
+  const skin = pickFrom(PEOPLE_SKIN);
+  const shirt = pickFrom(PEOPLE_SHIRT);
+  const pants = pickFrom(PEOPLE_PANTS);
+  const hair = pickFrom(PEOPLE_HAIR);
+  const backpack = Math.random() < 0.35
+    ? `<rect x="13.6" y="12.5" width="4.6" height="8" rx="1.8" fill="${pickFrom(PEOPLE_SHIRT)}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`
+    : '';
+  const bag = !backpack && Math.random() < 0.3
+    ? `<rect x="1.2" y="19" width="4.4" height="5.4" rx="1" fill="${pickFrom(PEOPLE_PANTS)}" stroke="rgba(0,0,0,.25)" stroke-width=".6"/>`
+    : '';
+  return `<svg viewBox="0 0 20 34" aria-hidden="true">
+    <ellipse cx="10" cy="32.6" rx="5.6" ry="1.5" fill="rgba(0,0,0,.32)"/>
+    <g class="vp-body">
+      ${backpack}
+      <rect class="vp-leg vp-leg-l" x="6.4" y="21" width="3" height="10" rx="1.4" fill="${pants}"/>
+      <rect class="vp-leg vp-leg-r" x="10.6" y="21" width="3" height="10" rx="1.4" fill="${pants}"/>
+      <rect x="5.9" y="30.4" width="4" height="1.9" rx=".9" fill="#111827"/>
+      <rect x="10.2" y="30.4" width="4" height="1.9" rx=".9" fill="#111827"/>
+      <rect x="5.6" y="11.4" width="8.8" height="10.6" rx="3" fill="${shirt}"/>
+      <rect class="vp-arm-l" x="3.4" y="12" width="2.7" height="8.6" rx="1.3" fill="${shirt}"/>
+      <rect class="vp-arm-r" x="13.9" y="12" width="2.7" height="8.6" rx="1.3" fill="${shirt}"/>
+      <circle cx="4.7" cy="21" r="1.5" fill="${skin}"/>
+      <circle cx="15.3" cy="21" r="1.5" fill="${skin}"/>
+      ${bag}
+      <circle cx="10" cy="6.8" r="4.4" fill="${skin}"/>
+      <path d="M5.6 6.6a4.4 4.4 0 0 1 8.8 0l0-1.2a4.4 3.4 0 0 0-8.8 0z" fill="${hair}"/>
+    </g>
+  </svg>`;
+}
+
+// Desloca uma coordenada: metros para a frente e para a direita
+// conforme o rumo (graus, 0 = norte).
+function offsetCoordByHeading(coord, headingDeg, forwardMeters, rightMeters) {
+  const rad = headingDeg * Math.PI / 180;
+  const east = Math.sin(rad) * forwardMeters + Math.cos(rad) * rightMeters;
+  const north = Math.cos(rad) * forwardMeters - Math.sin(rad) * rightMeters;
+  const mLng = 111320 * Math.max(0.1, Math.cos(coord[1] * Math.PI / 180));
+  return [coord[0] + east / mLng, coord[1] + north / 111320];
+}
+
+function createVisiblePerson(coord, groupKey, state) {
+  if (!map || visiblePeople.length >= 70) return null;
+  ensurePeopleStyles();
+  const el = document.createElement('div');
+  el.className = 'vp-person ' + (state || 'waiting');
+  el.style.zIndex = '5';
+  el.innerHTML = personSvg();
+  const scale = 0.88 + Math.random() * 0.26;
+  el.style.width = Math.round(20 * scale) + 'px';
+  el.style.height = Math.round(34 * scale) + 'px';
+  const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+    .setLngLat(coord).addTo(map);
+  const person = {
+    id: visiblePeopleNextId++,
+    el, marker,
+    coord: [...coord],
+    groupKey: groupKey || '',
+    state: state || 'waiting',
+    target: null,
+    delay: 0,
+    fadeAt: 0,
+    removeOnArrive: false,
+    speed: 1.35 + Math.random() * 0.45
+  };
+  visiblePeople.push(person);
+  return person;
+}
+
+function removeVisiblePerson(person) {
+  try { person.marker.remove(); } catch (e) {}
+  visiblePeople = visiblePeople.filter(p => p !== person);
+}
+
+function clearVisiblePeople() {
+  for (const person of [...visiblePeople]) {
+    try { person.marker.remove(); } catch (e) {}
+  }
+  visiblePeople = [];
+  startPeopleSpawnedForTrip = false;
+}
+
+// Fila esperando na calçada, do lado direito da via.
+function spawnWaitingPeople(groupKey, stopCoord, headingDeg, count) {
+  const shown = Math.max(0, Math.min(PEOPLE_MAX_SHOWN, Math.round(count || 0)));
+  if (!shown || !stopCoord) return 0;
+  if (visiblePeople.some(p => p.groupKey === groupKey && p.state === 'waiting')) return 0;
+  for (let i = 0; i < shown; i++) {
+    const along = (i - (shown - 1) / 2) * 1.05 + (Math.random() * 0.5 - 0.25);
+    const side = 5.4 + (i % 3) * 0.85 + Math.random() * 0.5;
+    const coord = offsetCoordByHeading(stopCoord, headingDeg, along, side);
+    createVisiblePerson(coord, groupKey, 'waiting');
+  }
+  return shown;
+}
+
+function busDoorCoord(front) {
+  const base = lastBusRenderCoords || [busLng, busLat];
+  return offsetCoordByHeading(base, lastBusRenderHeading, front ? 3.9 : -3.0, 1.45);
+}
+
+function sendPersonWalking(person, target, delaySeconds, removeOnArrive) {
+  person.state = 'walking';
+  person.el.classList.remove('waiting', 'waving');
+  person.el.classList.add('walking');
+  person.target = target;
+  person.delay = Math.max(0, delaySeconds || 0);
+  person.removeOnArrive = Boolean(removeOnArrive);
+}
+
+// Embarque/desembarque visível na parada atual.
+// Urbano/municipal/metropolitana: entra na frente, sai atrás.
+// Rodoviária: entra e sai pela porta dianteira (sai primeiro).
+function startPeopleExchange(options) {
+  if (!map) return;
+  const board = Math.max(0, Math.round(options.board || 0));
+  const alight = Math.max(0, Math.round(options.alight || 0));
+  const rodoviario = Boolean(options.rodoviario);
+  const groupKey = options.groupKey || '';
+  const shownAlight = Math.min(PEOPLE_MAX_SHOWN, alight);
+  const alightDoor = busDoorCoord(rodoviario);
+  const boardDoor = busDoorCoord(true);
+  const base = lastBusRenderCoords || [busLng, busLat];
+
+  for (let i = 0; i < shownAlight; i++) {
+    const person = createVisiblePerson(alightDoor, groupKey + '-out', 'walking');
+    if (!person) break;
+    const along = -4 - i * 0.95 + (Math.random() * 0.6 - 0.3);
+    const sidewalk = offsetCoordByHeading(base, lastBusRenderHeading, along, 6.2 + (i % 3) * 0.9);
+    sendPersonWalking(person, sidewalk, i * 0.5, false);
+    person.fadeAfterArriveSeconds = 1.6;
+  }
+
+  let boarders = visiblePeople.filter(p => p.groupKey === groupKey && p.state === 'waiting');
+  const shownBoard = Math.min(PEOPLE_MAX_SHOWN, board);
+  if (boarders.length < shownBoard) {
+    const missing = shownBoard - boarders.length;
+    spawnWaitingPeople(groupKey + '-extra', base, lastBusRenderHeading, missing);
+    boarders = boarders.concat(
+      visiblePeople.filter(p => p.groupKey === groupKey + '-extra' && p.state === 'waiting'));
+  }
+  const boardStartDelay = rodoviario ? Math.min(shownAlight, 10) * 0.45 + 0.4 : 0.25;
+  boarders.slice(0, shownBoard).forEach((person, i) => {
+    sendPersonWalking(person, boardDoor, boardStartDelay + i * 0.55, true);
+  });
+  // Quem ficou no ponto (ônibus lotado) continua esperando.
+  boarders.slice(shownBoard).forEach(person => { person.groupKey = groupKey + '-left'; });
+}
+
+// Passageiros do ponto inicial entrando antes da saída.
+function spawnStartBoardingPeople(count, rodoviario) {
+  if (!map || startPeopleSpawnedForTrip) return;
+  startPeopleSpawnedForTrip = true;
+  const shown = Math.min(PEOPLE_MAX_SHOWN, Math.max(0, Math.round(count || 0)));
+  if (!shown) return;
+  const base = lastBusRenderCoords || [busLng, busLat];
+  spawnWaitingPeople('trip-start', base, lastBusRenderHeading, shown);
+  const door = busDoorCoord(true);
+  visiblePeople
+    .filter(p => p.groupKey === 'trip-start' && p.state === 'waiting')
+    .forEach((person, i) => sendPersonWalking(person, door, 0.6 + i * 0.55, true));
+  void rodoviario;
+}
+
+// Tempo de parada acompanhando a quantidade de gente:
+// ponto vazio é rapidinho, ponto cheio demora mais.
+function peopleDwellSeconds(board, alight, baseSeconds) {
+  const shown = Math.min(PEOPLE_MAX_SHOWN, board || 0) + Math.min(PEOPLE_MAX_SHOWN, alight || 0);
+  const seconds = Math.max(baseSeconds || 5, 4 + shown * 0.62);
+  return Math.min(18, Math.round(seconds * 10) / 10);
+}
+
+function headingAtPathMeters(path, cumulative, meters) {
+  if (!Array.isArray(path) || path.length < 2) return lastBusRenderHeading;
+  const target = Math.max(0, Math.min(cumulative[cumulative.length - 1] || 0, meters || 0));
+  let lo = 0;
+  let hi = cumulative.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (cumulative[mid] <= target) lo = mid; else hi = mid;
+  }
+  return calculateBearing(path[lo], path[Math.min(lo + 1, path.length - 1)]);
+}
+
+function coordAtPathMeters(path, cumulative, meters) {
+  if (!Array.isArray(path) || path.length < 2) return null;
+  const target = Math.max(0, Math.min(cumulative[cumulative.length - 1] || 0, meters || 0));
+  let lo = 0;
+  let hi = cumulative.length - 1;
+  while (lo < hi - 1) {
+    const mid = (lo + hi) >> 1;
+    if (cumulative[mid] <= target) lo = mid; else hi = mid;
+  }
+  const segLen = (cumulative[lo + 1] || 0) - (cumulative[lo] || 0);
+  const t = segLen > 0 ? (target - cumulative[lo]) / segLen : 0;
+  return [
+    path[lo][0] + (path[lo + 1][0] - path[lo][0]) * t,
+    path[lo][1] + (path[lo + 1][1] - path[lo][1]) * t
+  ];
+}
+
+// Gente esperando aparece quando o ônibus está chegando no ponto
+// (e no ponto final), sem pesar: só perto, só o próximo ponto.
+function tickPeopleSpawning(nowMs) {
+  if (!map || nowMs - visiblePeopleSpawnCheckAt < 400) return;
+  visiblePeopleSpawnCheckAt = nowMs;
+
+  if (currentGameMode === 'line' && activePath.length > 1) {
+    const progress = getRouteProgressMeters(currentSegIndex, segProgressMeters);
+    const { cumulative, totalMeters } = getRouteCumulative();
+    const nextStop = activeStops[nextStopIdx] || null;
+    if (nextStop && !nextStop.peopleSpawned &&
+        nextStop.routeMeters - progress <= PEOPLE_SPAWN_AHEAD_METERS &&
+        nextStop.routeMeters - progress > -30) {
+      nextStop.peopleSpawned = true;
+      if (passengerState.active && !nextStop.plannedExchange) {
+        nextStop.plannedExchange = computeStopExchange(nextStop);
+      }
+      const board = nextStop.plannedExchange ? nextStop.plannedExchange.board : 5;
+      spawnWaitingPeople('line-stop-' + nextStop.stopIndex, nextStop.coords,
+        headingAtPathMeters(activePath, cumulative, nextStop.routeMeters), board);
+    }
+    if (totalMeters - progress <= PEOPLE_SPAWN_AHEAD_METERS) {
+      const finalCoord = activePath[activePath.length - 1];
+      spawnWaitingPeople('line-final', finalCoord,
+        headingAtPathMeters(activePath, cumulative, totalMeters),
+        Math.round(6 * peopleDemandMultiplier()));
+    }
+    return;
+  }
+
+  if (currentGameMode === 'free' && freeGps.active && freeGps.coords.length > 1) {
+    const wpIndex = freeGps.nextWaypointIndex;
+    const wp = freeGps.waypoints[wpIndex];
+    if (!wp || wp.peopleSpawned) return;
+    const remaining = (wp.routeMeters || 0) - freeGps.progressMeters;
+    if (remaining > PEOPLE_SPAWN_AHEAD_METERS || remaining < -60) return;
+    wp.peopleSpawned = true;
+    const isDestination = wpIndex >= freeGps.waypoints.length - 1;
+    if (wp.waitingPeople === undefined) {
+      const fraction = freeGps.totalMeters > 0 ? (wp.routeMeters || 0) / freeGps.totalMeters : 0;
+      const rodoviario = freeGps.passengerType === 'rodoviaria';
+      const baseWaiting = isDestination
+        ? 5
+        : rodoviario
+          ? randomBetween(2, 8)
+          : Math.round(randomBetween(4, 14) * (1 - fraction * 0.45));
+      wp.waitingPeople = Math.max(0, Math.round(baseWaiting * peopleDemandMultiplier()));
+    }
+    const at = coordAtFreeGpsProgress(wp.routeMeters || 0);
+    spawnWaitingPeople('free-wp-' + wpIndex, wp.coords,
+      at ? at.bearing : lastBusRenderHeading, wp.waitingPeople);
+  }
+}
+
+function tickVisiblePeople(deltaTime, nowMs) {
+  if (!visiblePeople.length) return;
+  const busCoord = lastBusRenderCoords || [busLng, busLat];
+  for (const person of [...visiblePeople]) {
+    if (person.state === 'waiting') {
+      const nearBus = getMetersBetween(person.coord, busCoord) < 75;
+      person.el.classList.toggle('waving', nearBus);
+      continue;
+    }
+    if (person.state !== 'walking' || !person.target) continue;
+    if (person.delay > 0) {
+      person.delay -= deltaTime;
+      continue;
+    }
+    const dist = getMetersBetween(person.coord, person.target);
+    const speed = person.speed * (visiblePeopleHurry ? 1.9 : 1);
+    const step = speed * deltaTime;
+    if (dist <= Math.max(0.35, step)) {
+      person.coord = [...person.target];
+      person.marker.setLngLat(person.coord);
+      if (person.removeOnArrive) {
+        person.el.style.opacity = '0';
+        const toRemove = person;
+        setTimeout(() => removeVisiblePerson(toRemove), 260);
+        person.state = 'gone';
+      } else {
+        person.state = 'waiting';
+        person.el.classList.remove('walking', 'waving');
+        person.el.classList.add('waiting');
+        if (person.fadeAfterArriveSeconds) {
+          const toFade = person;
+          setTimeout(() => {
+            toFade.el.style.opacity = '0';
+            setTimeout(() => removeVisiblePerson(toFade), 500);
+          }, person.fadeAfterArriveSeconds * 1000);
+          person.fadeAfterArriveSeconds = 0;
+        }
+      }
+      continue;
+    }
+    const t = step / dist;
+    const nextCoord = [
+      person.coord[0] + (person.target[0] - person.coord[0]) * t,
+      person.coord[1] + (person.target[1] - person.coord[1]) * t
+    ];
+    person.el.classList.toggle('flip', nextCoord[0] < person.coord[0]);
+    person.coord = nextCoord;
+    person.marker.setLngLat(person.coord);
+  }
+  void nowMs;
+}
+
 
 // ============================================================
 // GPS DE CURVAS (ESQUERDA / DIREITA), SETAS DO TRAJETO E RAIO
@@ -7865,6 +8249,7 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
 }
 
 function clearFreeGpsRoute() {
+  clearVisiblePeople();
   freeGps.active = false;
   freeGps.coords = [];
   freeGps.cumulativeMeters = [];
@@ -8230,6 +8615,11 @@ function startFreeReturnTrip() {
     reversedWaypoints[0].name, 0, null, FREE_FINAL_DWELL_SECONDS,
     { autoDepart: true, isFinal: false });
   updateFreeStopDwellBanner();
+  clearVisiblePeople();
+  lastBusRenderCoords = [busLng, busLat];
+  lastBusRenderHeading = vehicleHeading;
+  spawnStartBoardingPeople(freeGps.passengersOnboard,
+    freeGps.passengerType === 'rodoviaria');
   showAlert(`↩ Retorno para ${reversedWaypoints[reversedWaypoints.length - 1].name} — saindo em ${FREE_FINAL_DWELL_SECONDS} segundos`);
   return true;
 }
@@ -8267,10 +8657,12 @@ function freeGpsCurrentJamCapKmh() {
   return Math.min(jamCap, approachCap);
 }
 
-function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150, isDestination = false) {
+function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150, isDestination = false, waitingOverride = null) {
   const nearby = freeGps.passengerPoints.filter(point =>
     !point.served && Math.abs(point.routeMeters - routeMeters) <= radiusMeters);
-  const waiting = nearby.reduce((sum, point) => sum + Math.max(0, point.waiting || 0), 0);
+  const waiting = waitingOverride !== null && waitingOverride !== undefined
+    ? Math.max(0, waitingOverride)
+    : nearby.reduce((sum, point) => sum + Math.max(0, point.waiting || 0), 0);
   const fraction = freeGps.totalMeters > 0 ? routeMeters / freeGps.totalMeters : 0;
   const result = exchangeFreePassengers({
     onboard: freeGps.passengersOnboard,
@@ -8284,10 +8676,8 @@ function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150, isDestina
     point.served = true;
     point.waiting = 0;
   }
-  if (result.alighted > 0) animateFreePeople(result.alighted, false);
-  if (result.boarded > 0) {
-    setTimeout(() => animateFreePeople(result.boarded, true), result.alighted > 0 ? 1400 : 0);
-  }
+  // O embarque/desembarque visível é feito pelos bonecos no mapa
+  // (startPeopleExchange, chamado por beginFreeStopDwell).
   if (result.full && result.leftBehind > 0) {
     showAlert(`🚌 Ônibus lotado — ${result.leftBehind} passageiro(s) ficaram no ponto`);
   } else if (result.boarded > 0 || result.alighted > 0) {
@@ -8306,9 +8696,24 @@ function beginFreeStopDwell(name, waypointIndex = null, pointId = null, options 
     : null;
   const strategic = Boolean(options.strategic || point?.strategic ||
     freeGps.passengerType === 'rodoviaria');
+  const waypoint = waypointIndex !== null && waypointIndex !== undefined
+    ? freeGps.waypoints[waypointIndex]
+    : null;
+  const waitingHere = waypoint && waypoint.waitingPeople !== undefined
+    ? waypoint.waitingPeople
+    : null;
+  const exchange = serveFreePassengerPointsNear(
+    freeGps.progressMeters, 150, Boolean(options.isDestination), waitingHere);
+  if (waypoint) waypoint.waitingPeople = Math.max(0, (waypoint.waitingPeople || 0) - exchange.boarded);
   const dwellSeconds = options.dwellSeconds || point?.dwellSeconds ||
-    freeStopDwellSecondsFor(freeGps.passengerType, strategic);
-  serveFreePassengerPointsNear(freeGps.progressMeters, 150, Boolean(options.isDestination));
+    peopleDwellSeconds(exchange.boarded, exchange.alighted,
+      freeStopDwellSecondsFor(freeGps.passengerType, strategic));
+  startPeopleExchange({
+    board: exchange.boarded,
+    alight: exchange.alighted,
+    rodoviario: freeGps.passengerType === 'rodoviaria',
+    groupKey: 'free-wp-' + waypointIndex
+  });
   freeGps.dwell = createFreeStopDwell(name, waypointIndex, pointId, dwellSeconds, {
     autoDepart: options.autoDepart !== false,
     isFinal: Boolean(options.isFinal)
@@ -8395,9 +8800,8 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
         freeGps.nextWaypointIndex++;
         beginFreeStopDwell(nextWp.name, arrivedIndex, null, { strategic: freeGps.passengerType === 'rodoviaria' });
       } else {
-        const alight = alightFreePassengers(freeGps.passengersOnboard, true);
-        freeGps.passengersOnboard = alight.onboard;
-        if (alight.alighted > 0) animateFreePeople(alight.alighted, false);
+        // O desembarque de todos acontece em beginFreeStopDwell
+        // (isDestination), com os bonecos saindo pela porta.
         updateFreePassengerHud();
         freeGps.arrived = true;
         freeGps.returnAvailable = false;
@@ -8868,6 +9272,12 @@ function exitGame() {
 document.getElementById('btnExitGame').addEventListener('click', exitGame);
 
 function mostrarRelatorioFinal() {
+  startPeopleExchange({
+    board: 0,
+    alight: passengerState.occupancy,
+    rodoviario: passengerState.rodoviario,
+    groupKey: 'line-final-alight'
+  });
   updateEngineSound(0, false, false);
   stopTripTimer();
   isTripActive = false;
@@ -9022,10 +9432,17 @@ function initMap(startCoords) {
     .setRotation(initialBearing)
     .addTo(map);
 
+  lastBusRenderCoords = [...startCoords];
+  lastBusRenderHeading = initialBearing;
   map.on('load', () => {
     map.resize();
     setTimeout(() => { if (map) map.resize(); }, 250);
     busMarker.setLngLat(startCoords);
+    spawnStartBoardingPeople(
+      currentGameMode === 'line' ? passengerState.occupancy : freeGps.passengersOnboard,
+      currentGameMode === 'line'
+        ? passengerState.rodoviario
+        : freeGps.passengerType === 'rodoviaria');
     if (currentGameMode === 'line') addStopMarkersToMap();
     if (currentGameMode === 'free' && freeGps.active) drawFreeGpsRoute();
     const closest = findClosestPointOnRoute(busLng, busLat);
@@ -10321,6 +10738,13 @@ function gameLoop(now) {
   updateBrakeSound(Boolean(keysPressed.Down) && engineSoundEnabled && !document.hidden, currentSpeedKmh);
 
   const currentCoords = [renderLng, renderLat];
+  lastBusRenderCoords = currentCoords;
+  lastBusRenderHeading = busWorldHeading;
+  visiblePeopleHurry = currentSpeedKmh > 6 ||
+    (stopDwell && stopDwell.remaining < 3.5) ||
+    (freeGps.dwell && freeGps.dwell.remainingSeconds < 3.5);
+  tickPeopleSpawning(now);
+  tickVisiblePeople(deltaTime, now);
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
