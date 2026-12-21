@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 17 - visão do motorista com maior nitidez, manobra lateral sem escorregar');
+console.info('[Simulador] script.js versão 18 - quadro Próximo(s) carro(s) com números, só o primeiro auxiliar ultrapassa, botão Mapa da rota');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -1124,6 +1124,96 @@ const cssStyles = `
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .radar-row-proximos {
+    align-items: flex-start;
+    white-space: normal;
+  }
+
+  .radar-row-proximos .radar-val-proximo {
+    text-align: right;
+    word-break: break-word;
+    line-height: 1.3;
+  }
+
+  .btn-route-map {
+    pointer-events: auto;
+    width: 100%;
+    padding: 6px 8px;
+    border-radius: 9px;
+    border: 1px solid rgba(56, 189, 248, 0.65);
+    background: rgba(2, 132, 199, 0.9);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .btn-route-map:active {
+    background: rgba(3, 105, 161, 0.95);
+  }
+
+  .route-map-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(2, 6, 23, 0.72);
+    padding: 14px;
+    box-sizing: border-box;
+  }
+
+  .route-map-card {
+    background: rgba(15, 23, 42, 0.97);
+    border: 1.5px solid rgba(56, 189, 248, 0.65);
+    border-radius: 16px;
+    padding: 12px;
+    width: min(94vw, 580px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+  }
+
+  .route-map-title {
+    color: #e2e8f0;
+    font-size: 0.95rem;
+    font-weight: 800;
+    text-align: center;
+  }
+
+  .route-map-canvas {
+    width: 100%;
+    height: min(68vh, 540px);
+    border-radius: 12px;
+    background: rgba(2, 6, 23, 0.94);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    display: block;
+  }
+
+  .route-map-legend {
+    color: #cbd5e1;
+    font-size: 0.72rem;
+    text-align: center;
+    line-height: 1.5;
+  }
+
+  .btn-route-map-close {
+    pointer-events: auto;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(248, 113, 113, 0.7);
+    background: rgba(185, 28, 28, 0.92);
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
   }
 
   @media (max-width: 640px) {
@@ -2771,15 +2861,135 @@ sideMinimapBox.innerHTML = `
       <span class="radar-label-atual">Carro Atual:</span>
       <span class="radar-val-atual" id="radarCurrentBusVal">---</span>
     </div>
-    <div class="radar-row-line">
-      <span class="radar-label-proximo">Proximo Carro:</span>
+    <div class="radar-row-line radar-row-proximos">
+      <span class="radar-label-proximo">Próximo(s) carro(s):</span>
       <span class="radar-val-proximo" id="minimapNextBadge">Aguardando</span>
     </div>
   </div>
   <canvas class="side-minimap-canvas" id="sideMinimapCanvas" width="142" height="142"></canvas>
   <div class="side-minimap-footer" id="minimapNextInfo">Aguardando saída</div>
+  <button type="button" class="btn-route-map" id="btnRouteMap">🗺️ Mapa da rota</button>
 `;
 document.body.appendChild(sideMinimapBox);
+
+// Mapa da rota inteira (só observar e fechar): trajeto todo na
+// tela, você e os carros auxiliares numerados, ao vivo.
+const routeMapOverlay = document.createElement('div');
+routeMapOverlay.className = 'route-map-overlay';
+routeMapOverlay.id = 'routeMapOverlay';
+routeMapOverlay.innerHTML = `
+  <div class="route-map-card">
+    <div class="route-map-title">🗺️ Mapa da rota</div>
+    <canvas class="route-map-canvas" id="routeMapCanvas" width="640" height="640"></canvas>
+    <div class="route-map-legend">🔵 Você &nbsp; 🟠 Carros auxiliares &nbsp; 🟢 Início &nbsp; 🔴 Fim</div>
+    <button type="button" class="btn-route-map-close" id="btnRouteMapClose">✕ Fechar</button>
+  </div>
+`;
+document.body.appendChild(routeMapOverlay);
+
+let routeMapTimer = null;
+
+function drawRouteMap() {
+  const canvas = document.getElementById('routeMapCanvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  if (!Array.isArray(activePath) || activePath.length < 2) {
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = '700 22px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('Sem rota', w / 2, h / 2);
+    return;
+  }
+
+  let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  for (const p of activePath) {
+    if (p[0] < minLng) minLng = p[0];
+    if (p[0] > maxLng) maxLng = p[0];
+    if (p[1] < minLat) minLat = p[1];
+    if (p[1] > maxLat) maxLat = p[1];
+  }
+  const midLat = (minLat + maxLat) / 2;
+  const lngScale = Math.cos(midLat * Math.PI / 180);
+  const spanX = Math.max(0.0001, (maxLng - minLng) * lngScale);
+  const spanY = Math.max(0.0001, maxLat - minLat);
+  const pad = 46;
+  const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanY);
+  const offX = (w - spanX * scale) / 2;
+  const offY = (h - spanY * scale) / 2;
+  const toXY = (lng, lat) => [
+    offX + (lng - minLng) * lngScale * scale,
+    h - (offY + (lat - minLat) * scale)
+  ];
+
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.9)';
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  activePath.forEach((p, i) => {
+    const [x, y] = toXY(p[0], p[1]);
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  const dot = (lng, lat, color, radius) => {
+    const [x, y] = toXY(lng, lat);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    return [x, y];
+  };
+  const label = (x, y, text, color) => {
+    ctx.font = '800 17px monospace';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(2, 6, 23, 0.92)';
+    ctx.strokeText(text, x, y - 13);
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y - 13);
+  };
+
+  dot(activePath[0][0], activePath[0][1], '#22c55e', 7);
+  const last = activePath[activePath.length - 1];
+  dot(last[0], last[1], '#ef4444', 7);
+
+  const auxList = (sameDirTraffic.vehicles || []).filter(v => !v.finished);
+  for (const v of auxList) {
+    const [x, y] = dot(v.lng, v.lat, '#f59e0b', 8);
+    label(x, y, String(v.prefix), '#fde047');
+  }
+
+  const [px, py] = dot(busLng, busLat, '#38bdf8', 9);
+  label(px, py, String(playerBusPrefix || 'Você'), '#7dd3fc');
+}
+
+function openRouteMap() {
+  routeMapOverlay.style.display = 'flex';
+  drawRouteMap();
+  if (routeMapTimer) clearInterval(routeMapTimer);
+  routeMapTimer = setInterval(drawRouteMap, 250);
+}
+
+function closeRouteMap() {
+  routeMapOverlay.style.display = 'none';
+  if (routeMapTimer) {
+    clearInterval(routeMapTimer);
+    routeMapTimer = null;
+  }
+}
+
+document.getElementById('btnRouteMap').addEventListener('click', openRouteMap);
+document.getElementById('btnRouteMapClose').addEventListener('click', closeRouteMap);
+routeMapOverlay.addEventListener('click', (event) => {
+  if (event.target === routeMapOverlay) closeRouteMap();
+});
 
 let bottomCockpitBar = document.createElement('div');
 bottomCockpitBar.className = 'bottom-cockpit-bar';
@@ -9433,9 +9643,10 @@ function spawnSupportCarAt(routeMeters, seqNumber, direction = 1) {
     smoothHeading: state.heading,
     baseSpeedKmh,
     speedKmh: baseSpeedKmh,
-    // Um em cada dois tem fôlego para ultrapassar o titular; os
-    // outros andam no ritmo deles e são ultrapassados.
-    isOvertaker: seqNumber % 2 === 0,
+    // Só o PRIMEIRO carro que sai depois do titular anda um
+    // pouco mais rápido e ultrapassa; os demais seguem o fluxo
+    // normal, sem perseguir nem ultrapassar.
+    isOvertaker: seqNumber === 1,
     overtaking: false,
     lateralShift: 0,
     turnSignal: null,
@@ -9616,8 +9827,13 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   ctx.fill();
 
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
+  // Quadro "Próximo(s) carro(s):" lista os números dos carros
+  // que já saíram do ponto inicial e estão na rota, na ordem
+  // de saída (ex.: 38159, 38200, 38145).
+  badgeEl.textContent = activeList.length === 0
+    ? 'Aguardando'
+    : activeList.slice().sort((a, b) => a.id - b.id).map(v => v.prefix).join(', ');
   if (activeList.length === 0) {
-    badgeEl.textContent = 'A cada 4 km';
     infoEl.textContent = 'Auxiliar sai do início atrás de você, a cada 4 km';
     return;
   }
@@ -9655,15 +9871,15 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
     const nextPct = routeTotalMeters > 0
       ? Math.max(0, Math.min(100, Math.round((nextVehicleItem.routeMeters / routeTotalMeters) * 100)))
       : 0;
-    badgeEl.textContent = `${nextVehicleItem.prefix} · ${nextPct}%`;
-    infoEl.textContent = `${nextVehicleItem.statusLabel || 'Próximo'} • ${distStr}`;
+    infoEl.textContent = `${nextVehicleItem.prefix} ${nextPct}% • ${nextVehicleItem.statusLabel || 'Próximo'} • ${distStr}`;
   } else if (trailingCandidates && trailingCandidates.length > 0) {
     const nearest = trailingCandidates[0];
     const distStr = nearest.distMeters >= 1000
       ? `${(nearest.distMeters / 1000).toFixed(2)} km`
       : `${Math.round(nearest.distMeters)} m`;
-    badgeEl.textContent = nearest.prefix;
-    infoEl.textContent = `${nearest.tag} • ${distStr}`;
+    infoEl.textContent = `${nearest.prefix} • ${nearest.tag} • ${distStr}`;
+  } else {
+    infoEl.textContent = `${activeList.length} carro(s) na rota`;
   }
 }
 
@@ -9757,6 +9973,17 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
     );
     v.overtaking = plan.overtaking;
     v.turnSignal = plan.turnSignal;
+    // Só o primeiro carro: enquanto está longe atrás, anda um
+    // pouco mais rápido para alcançar o titular e ultrapassar
+    // (perto, quem manda é o plano de ultrapassagem acima, só
+    // um pouco acima da velocidade do titular). Depois de
+    // passar, volta ao fluxo normal. Os demais não perseguem.
+    if (v.isOvertaker && !v.overtaking && deltaAlongRouteMeters > 190 &&
+        currentSpeedKmh >= 3) {
+      const catchUpBoostKmh = deltaAlongRouteMeters > 400 ? 30 : 16;
+      plan.targetSpeedKmh = Math.max(plan.targetSpeedKmh,
+        Math.min(132, currentSpeedKmh + catchUpBoostKmh));
+    }
     // Retornando à direita depois de passar: mantém a seta direita
     // piscando até estar de volta na faixa da direita.
     if (!v.turnSignal && deltaAlongRouteMeters < 0 && (v.lateralShift || 0) < -0.2) {
