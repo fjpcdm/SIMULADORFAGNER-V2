@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 27 - Modo Livre sempre com volante e pedais (buzina no meio do volante), engarrafamento aleatório no máximo 2 bem separados, ônibus chega vazio e a fila embarca antes de sair nos dois módulos');
+console.info('[Simulador] script.js versão 28 - Modo Livre nasce parado no local digitado, na posição de embarque, e só anda quando acelerar; local não achado não começa em outro lugar');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -9717,6 +9717,13 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   let foundSearchedLocation = false;
   const destinationEntry = readFreePlaceEntry(document.getElementById('inputFreeDestination'));
   const destinationQuery = destinationEntry.name;
+  if (destinationQuery && !locationQuery) {
+    isTripActive = false;
+    stopTripTimer();
+    showAlert('📍 Digite também o ponto inicial para eu sair de lá');
+    document.getElementById('inputFreeLocation')?.focus();
+    return;
+  }
   const stopEntries = readFreeStopEntries();
   let gpsRouteReady = false;
 
@@ -9741,7 +9748,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
       }));
       applyFreeGpsRoute(route, waypoints);
       freeGps.nextWaypointIndex = 1;
-      targetCoords = freeGps.coords[0];
+      targetCoords = points[0]; // exatamente o local digitado/escolhido
       foundSearchedLocation = true;
       gpsRouteReady = true;
       // Nasce parado na origem, alinhado com o início do trajeto.
@@ -9765,28 +9772,35 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
     } catch (err) {}
   }
 
-  if (foundSearchedLocation) {
-    // Parado no local pesquisado/origem: só sai do lugar quando apertar ▲
-    // (acelerar já liga o freeCruiseEngaged na lógica existente).
-    currentSpeedKmh = 0;
-    freeCruiseEngaged = false;
-  } else {
-    currentSpeedKmh = CRUISE_TARGET_KMH;
-    freeCruiseEngaged = true;
+  if (locationQuery && !foundSearchedLocation) {
+    isTripActive = false;
+    stopTripTimer();
+    clearFreeGpsRoute();
+    showAlert(`⚠️ Não achei “${locationQuery}”. Confira o nome ou toque numa sugestão da lista — não vou começar em outro lugar`);
+    document.getElementById('inputFreeLocation')?.focus();
+    return;
+  }
+
+  // Modo Livre SEMPRE nasce parado, na posição de embarque: a fila
+  // entra e a viagem só começa quando ele acelerar.
+  currentSpeedKmh = 0;
+  freeCruiseEngaged = false;
+  if (!gpsRouteReady) {
+    freeGps.initialBoardingTarget = freeInitialPassengersOnboard(
+      freeGps.passengerCapacity, freeGps.passengerType);
+    freeGps.initialBoarding = true;
   }
 
   startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night');
   if (gpsRouteReady) {
     const totalKm = (freeGps.totalMeters / 1000).toFixed(1).replace('.', ',');
     showAlert(freeGps.destinationNearOrigin
-      ? `⚠️ O destino parece ficar colado na origem — confira o endereço. Rota de ${totalKm} km pronta, aperte ▲ para sair`
-      : `🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — aperte ▲ para sair`);
+      ? `⚠️ O destino parece ficar colado na origem — confira o endereço. Rota de ${totalKm} km pronta; embarque e acelere para sair`
+      : `🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — embarque e acelere para sair`);
   } else if (foundSearchedLocation) {
-    showAlert(`📍 Parado em: ${locationQuery} — aperte ▲ para sair`);
-  } else if (locationQuery) {
-    showAlert(`⚠️ Não achei “${locationQuery}” — começando no ponto padrão, cruzeiro 80 km/h`);
+    showAlert(`📍 Parado em: ${locationQuery} — embarque e acelere para sair`);
   } else {
-    showAlert(chosenTimeMode === 'night' ? '🌙 Modo Livre • Cruzeiro 80 km/h' : '🗺️ Modo Livre • Cruzeiro 80 km/h');
+    showAlert('🗺️ Modo Livre — embarque e acelere para sair');
   }
 });
 
@@ -9838,6 +9852,10 @@ function tryUnlockOrientation() {
 }
 
 function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) {
+  keysPressed.Up = false;
+  keysPressed.Down = false;
+  keysPressed.Left = false;
+  keysPressed.Right = false;
   document.body.classList.toggle('touch-device', isTouchDevice());
   tryLockLandscapeMobile();
   setupModal.style.display = 'none';
