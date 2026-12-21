@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 23 - passageiros visíveis, anúncio de parada, semáforos reais e lombadas/valetas com balanço e som de suspensão');
+console.info('[Simulador] script.js versão 24 - passageiros visíveis, anúncio de parada, semáforos reais, lombadas/valetas e chuva no para-brisa com limpador no painel');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -2843,6 +2843,7 @@ hudContainer.innerHTML = `
   <button class="btn-pace-toggle" id="btnToggleEconomyMode" type="button">🔋 Economia: desligada</button>
   <button class="btn-pace-toggle" id="btnToggleEngineSound" type="button" title="Motor real: áudio do Gontijo 15080 (Contagem até BH) que o Fagner mandou">🔊 Som do motor: ligado</button>
   <button class="btn-pace-toggle" id="btnToggleStopAnnounce" type="button">📢 Anúncio de parada: ligado</button>
+  <button class="btn-pace-toggle" id="btnToggleWiper" type="button">🌧️ Chuva/limpador: desligado</button>
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
@@ -4520,6 +4521,11 @@ function setStopAnnounceEnabled(enabled) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
   updateStopAnnounceButton();
+document.getElementById('btnToggleWiper')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setWiperState(wiperState + 1);
+});
+updateWiperButton();
   showAlert(stopAnnounceEnabled ? '📢 Anúncio de parada ligado' : '🔇 Anúncio de parada desligado');
   if (stopAnnounceEnabled) speakStopAnnouncement('Anúncio de parada ligado.');
 }
@@ -5096,6 +5102,181 @@ function tickRoadBumps(nowMs, progressMeters) {
     }
   }
 }
+
+
+
+// ============================================================
+// CHUVA NO PARA-BRISA + LIMPADOR (botão no painel)
+// Toque no botão: liga a chuva com limpador lento; toque de
+// novo: limpador rápido; toque de novo: desliga e limpa.
+// As gotas juntam no vidro na visão Motorista e o limpador
+// varre limpando, com o barulhinho da palheta.
+// ============================================================
+
+let wiperState = 0; // 0 desligado, 1 lento, 2 rápido
+let windshieldDrops = [];
+let wiperSweepStartedAt = 0;
+let wiperNextSweepAt = 0;
+let windshieldCanvas = null;
+let windshieldCtx = null;
+let windshieldFrameAt = 0;
+
+function ensureWindshieldCanvas() {
+  if (windshieldCanvas) return;
+  windshieldCanvas = document.createElement('canvas');
+  windshieldCanvas.id = 'windshieldRainCanvas';
+  windshieldCanvas.style.cssText =
+    'position:fixed;inset:0;z-index:999989;pointer-events:none;display:none;';
+  document.body.appendChild(windshieldCanvas);
+  windshieldCtx = windshieldCanvas.getContext('2d');
+  const resize = () => {
+    windshieldCanvas.width = window.innerWidth;
+    windshieldCanvas.height = window.innerHeight;
+  };
+  resize();
+  window.addEventListener('resize', resize);
+}
+
+function updateWiperButton() {
+  const btn = document.getElementById('btnToggleWiper');
+  if (!btn) return;
+  const labels = [
+    '🌧️ Chuva/limpador: desligado',
+    '🌧️ Limpador: lento',
+    '🌧️ Limpador: rápido'
+  ];
+  btn.textContent = labels[wiperState];
+  btn.classList.toggle('fast', wiperState > 0);
+}
+
+function setWiperState(state) {
+  wiperState = ((state % 3) + 3) % 3;
+  ensureWindshieldCanvas();
+  if (wiperState === 0) {
+    windshieldDrops = [];
+    if (currentWeatherMode === 'chuva') applyWeatherMode('limpo', true);
+    if (windshieldCanvas) windshieldCanvas.style.display = 'none';
+    showAlert('☀️ Chuva e limpador desligados');
+  } else {
+    applyWeatherMode('chuva', true);
+    wiperNextSweepAt = performance.now() + 350;
+    showAlert(wiperState === 1
+      ? '🌧️ Chuva com limpador lento — veja na visão Motorista'
+      : '🌧️ Limpador rápido');
+  }
+  updateWiperButton();
+}
+
+function playWiperSound() {
+  if (!engineSoundAudible()) return;
+  playNoiseBurst({ duration: 0.55, peak: 0.045, type: 'bandpass', freq: 1150, q: 1.4 });
+  playNoiseBurst({ at: 0.5, duration: 0.4, peak: 0.03, type: 'bandpass', freq: 850, q: 1.4 });
+}
+
+function renderWindshieldFrame(nowMs) {
+  requestAnimationFrame(renderWindshieldFrame);
+  if (wiperState === 0 || document.hidden) return;
+  if (nowMs - windshieldFrameAt < 1000 / 30) return;
+  windshieldFrameAt = nowMs;
+  ensureWindshieldCanvas();
+  const driverView = typeof currentViewMode !== 'undefined' && currentViewMode === 'driver' && map;
+  windshieldCanvas.style.display = driverView ? 'block' : 'none';
+  if (!driverView) return;
+
+  const w = windshieldCanvas.width;
+  const h = windshieldCanvas.height;
+  const ctx = windshieldCtx;
+  ctx.clearRect(0, 0, w, h);
+
+  // Gotas novas juntando no vidro.
+  const spawn = wiperState === 2 ? 7 : 4;
+  for (let i = 0; i < spawn && windshieldDrops.length < 260; i++) {
+    windshieldDrops.push({
+      x: w * (0.07 + Math.random() * 0.86),
+      y: h * (0.04 + Math.random() * 0.55),
+      r: 0.9 + Math.random() * 2.4,
+      vy: 0
+    });
+  }
+
+  // Limpador: varre de um lado ao outro e limpa as gotas do caminho.
+  const sweepInterval = wiperState === 2 ? 1250 : 2900;
+  const sweepDuration = wiperState === 2 ? 620 : 900;
+  if (nowMs >= wiperNextSweepAt && wiperSweepStartedAt === 0) {
+    wiperSweepStartedAt = nowMs;
+    playWiperSound();
+  }
+  let bladeAngle = 57; // estacionado à direita
+  if (wiperSweepStartedAt > 0) {
+    const t = (nowMs - wiperSweepStartedAt) / sweepDuration;
+    if (t >= 1) {
+      wiperSweepStartedAt = 0;
+      wiperNextSweepAt = nowMs + sweepInterval;
+    } else {
+      // Vai e volta: 57° -> -57° -> 57°
+      const swing = t < 0.5 ? t * 2 : 2 - t * 2;
+      const eased = swing * swing * (3 - 2 * swing);
+      bladeAngle = 57 - eased * 114;
+    }
+  }
+  const pivotX = w * 0.5;
+  const pivotY = h * 0.86;
+  const bladeLength = h * 0.62;
+  const bladeRad = bladeAngle * Math.PI / 180;
+  const tipX = pivotX + Math.sin(bladeRad) * bladeLength;
+  const tipY = pivotY - Math.cos(bladeRad) * bladeLength;
+
+  if (wiperSweepStartedAt > 0) {
+    windshieldDrops = windshieldDrops.filter(drop => {
+      const dx = drop.x - pivotX;
+      const dy = pivotY - drop.y;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist > bladeLength) return true;
+      const dropAngle = Math.atan2(dx, dy) * 180 / Math.PI;
+      return Math.abs(dropAngle - bladeAngle) > 6.5;
+    });
+  }
+
+  // Desenha as gotas (as grandes escorrem).
+  for (const drop of windshieldDrops) {
+    if (drop.r > 2.7) {
+      drop.vy = Math.min(3.2, drop.vy + 0.08);
+      drop.y += drop.vy;
+      drop.x += Math.sin(drop.y * 0.05) * 0.35;
+    } else {
+      drop.r += 0.004;
+    }
+    ctx.beginPath();
+    ctx.arc(drop.x, drop.y, drop.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(191, 219, 254, 0.34)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(drop.x - drop.r * 0.35, drop.y - drop.r * 0.35, Math.max(0.5, drop.r * 0.32), 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.fill();
+  }
+  windshieldDrops = windshieldDrops.filter(drop => drop.y < h * 0.88);
+
+  // Palheta do limpador.
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
+  ctx.lineWidth = 6;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(pivotX, pivotY);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(100, 116, 139, 0.9)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(pivotX, pivotY);
+  ctx.lineTo(tipX, tipY);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(pivotX, pivotY, 7, 0, Math.PI * 2);
+  ctx.fillStyle = '#1e293b';
+  ctx.fill();
+}
+requestAnimationFrame(renderWindshieldFrame);
 
 
 // ============================================================
@@ -9874,6 +10055,10 @@ function hideRearIndicator() {
 function exitGame() {
   clearTrafficSignals();
   clearRoadBumps();
+  wiperState = 0;
+  windshieldDrops = [];
+  if (windshieldCanvas) windshieldCanvas.style.display = 'none';
+  updateWiperButton();
   if ('speechSynthesis' in window) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
