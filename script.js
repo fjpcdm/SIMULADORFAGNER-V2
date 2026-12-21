@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 21 - passageiros visíveis + anúncio sonoro da próxima parada com campainha (botão no painel)');
+console.info('[Simulador] script.js versão 22 - passageiros visíveis, anúncio de parada e semáforos nos lugares reais do OpenStreetMap (titular, auxiliares e Modo Livre param no vermelho)');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -4570,6 +4570,304 @@ function tickStopAnnouncements(nowMs) {
 }
 
 
+
+// ============================================================
+// SEMÁFOROS NOS LUGARES REAIS (OpenStreetMap)
+// Busca os semáforos cadastrados ao longo do trajeto, agrupa os
+// nós de cada cruzamento num semáforo só e guarda no aparelho
+// para funcionar offline depois. Vermelho: para antes da faixa;
+// amarelo longe: para; amarelo perto: passa. Verde: segue.
+// ============================================================
+
+let trafficSignals = []; // { routeMeters, coord, heading, offset, marker, el, phase }
+let trafficSignalsKey = '';
+let trafficSignalsLoadingKey = '';
+let trafficSignalTickAt = 0;
+
+const TRAFFIC_SIGNAL_CYCLE_SECONDS = 60;
+const TRAFFIC_SIGNAL_GREEN_SECONDS = 32;
+const TRAFFIC_SIGNAL_YELLOW_SECONDS = 4;
+const TRAFFIC_SIGNAL_STOP_LINE_METERS = 9;
+
+function trafficSignalPhase(signal, nowSeconds) {
+  const t = ((nowSeconds + signal.offset) % TRAFFIC_SIGNAL_CYCLE_SECONDS +
+    TRAFFIC_SIGNAL_CYCLE_SECONDS) % TRAFFIC_SIGNAL_CYCLE_SECONDS;
+  if (t < TRAFFIC_SIGNAL_GREEN_SECONDS) return 'green';
+  if (t < TRAFFIC_SIGNAL_GREEN_SECONDS + TRAFFIC_SIGNAL_YELLOW_SECONDS) return 'yellow';
+  return 'red';
+}
+
+function clearTrafficSignals() {
+  for (const signal of trafficSignals) {
+    if (signal.marker) {
+      try { signal.marker.remove(); } catch (e) {}
+    }
+  }
+  trafficSignals = [];
+  trafficSignalsKey = '';
+}
+
+// Projeta os nós do OSM sobre o trajeto e agrupa por cruzamento.
+function buildTrafficSignalsFromNodes(nodes, path) {
+  if (!Array.isArray(nodes) || !Array.isArray(path) || path.length < 2) return [];
+  const cumulative = [0];
+  for (let i = 1; i < path.length; i++) {
+    cumulative.push(cumulative[i - 1] + getMetersBetween(path[i - 1], path[i]));
+  }
+  // Grade espacial dos vértices do trajeto para achar o trecho perto
+  // de cada semáforo sem varrer o caminho inteiro milhares de vezes.
+  const cell = 0.0012;
+  const grid = new Map();
+  path.forEach((coord, idx) => {
+    const key = Math.floor(coord[0] / cell) + ':' + Math.floor(coord[1] / cell);
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push(idx);
+  });
+
+  const projected = [];
+  for (const node of nodes) {
+    const coord = [Number(node.lon), Number(node.lat)];
+    if (!isValidCoordPair(coord)) continue;
+    const cx = Math.floor(coord[0] / cell);
+    const cy = Math.floor(coord[1] / cell);
+    let bestIdx = -1;
+    let bestDist = Infinity;
+    for (let gx = cx - 1; gx <= cx + 1; gx++) {
+      for (let gy = cy - 1; gy <= cy + 1; gy++) {
+        const bucket = grid.get(gx + ':' + gy);
+        if (!bucket) continue;
+        for (const idx of bucket) {
+          const d = getMetersBetween(coord, path[idx]);
+          if (d < bestDist) { bestDist = d; bestIdx = idx; }
+        }
+      }
+    }
+    if (bestIdx < 0 || bestDist > 90) continue;
+    // Refina projetando nos segmentos vizinhos do vértice mais perto.
+    let best = null;
+    for (let i = Math.max(0, bestIdx - 2); i <= Math.min(path.length - 2, bestIdx + 1); i++) {
+      const a = path[i];
+      const b = path[i + 1];
+      const mLng = 111320 * Math.max(0.1, Math.cos(coord[1] * Math.PI / 180));
+      const ax = (a[0] - coord[0]) * mLng;
+      const ay = (a[1] - coord[1]) * 111320;
+      const bx = (b[0] - coord[0]) * mLng;
+      const by = (b[1] - coord[1]) * 111320;
+      const dx = bx - ax;
+      const dy = by - ay;
+      const len2 = dx * dx + dy * dy;
+      const t = len2 > 1e-9 ? Math.max(0, Math.min(1, (-ax * dx - ay * dy) / len2)) : 0;
+      const px = ax + t * dx;
+      const py = ay + t * dy;
+      const d = Math.sqrt(px * px + py * py);
+      if (!best || d < best.d) {
+        best = {
+          d,
+          routeMeters: cumulative[i] + t * (cumulative[i + 1] - cumulative[i]),
+          heading: calculateBearing(a, b)
+        };
+      }
+    }
+    if (!best || best.d > 42) continue;
+    if (best.routeMeters < 60) continue; // nada de semáforo colado na saída
+    projected.push({
+      routeMeters: best.routeMeters,
+      coord: coordAtPathMeters(path, cumulative, best.routeMeters) || coord,
+      heading: best.heading,
+      offset: Math.abs(Math.sin(coord[0] * 127.1 + coord[1] * 311.7)) * TRAFFIC_SIGNAL_CYCLE_SECONDS,
+      marker: null,
+      el: null,
+      phase: ''
+    });
+  }
+
+  projected.sort((a, b) => a.routeMeters - b.routeMeters);
+  const clustered = [];
+  for (const signal of projected) {
+    const last = clustered[clustered.length - 1];
+    if (last && signal.routeMeters - last.routeMeters < 30) continue;
+    clustered.push(signal);
+    if (clustered.length >= 240) break;
+  }
+  return clustered;
+}
+
+function trafficSignalsCacheKey(path) {
+  if (!path || path.length < 2) return '';
+  const a = path[0];
+  const b = path[path.length - 1];
+  const ends = [`${a[1].toFixed(3)},${a[0].toFixed(3)}`, `${b[1].toFixed(3)},${b[0].toFixed(3)}`].sort();
+  return 'sim-semaforos-' + ends.join('|');
+}
+
+async function fetchTrafficSignalNodes(path) {
+  // Amostra o trajeto a cada ~350 m e pede os semáforos num raio
+  // de 50 m dessa linha (só os do caminho, não a cidade inteira).
+  const cumulative = [0];
+  for (let i = 1; i < path.length; i++) {
+    cumulative.push(cumulative[i - 1] + getMetersBetween(path[i - 1], path[i]));
+  }
+  const total = cumulative[cumulative.length - 1];
+  const step = Math.max(300, total / 130);
+  const points = [];
+  for (let m = 0; m <= total; m += step) {
+    const coord = coordAtPathMeters(path, cumulative, m);
+    if (coord) points.push(coord[1].toFixed(6) + ',' + coord[0].toFixed(6));
+  }
+  const query = `[out:json][timeout:25];node["highway"="traffic_signals"](around:50,${points.join(',')});out body;`;
+  const endpoints = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.nchc.org.tw/api/interpreter'
+  ];
+  for (const endpoint of endpoints) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 22000);
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(query),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      if (!res.ok) continue;
+      const data = await res.json();
+      if (data && Array.isArray(data.elements)) return data.elements;
+    } catch (e) {
+      // Tenta o próximo servidor; sem internet, segue sem semáforo.
+    }
+  }
+  return null;
+}
+
+async function loadTrafficSignalsForRoute(path) {
+  if (!Array.isArray(path) || path.length < 2) return;
+  const key = trafficSignalsCacheKey(path);
+  if (!key || key === trafficSignalsKey || key === trafficSignalsLoadingKey) return;
+  trafficSignalsLoadingKey = key;
+  clearTrafficSignals();
+  trafficSignalsKey = key;
+
+  let nodes = null;
+  try {
+    const cached = localStorage.getItem(key);
+    if (cached) nodes = JSON.parse(cached);
+  } catch (e) {}
+
+  if (!Array.isArray(nodes)) {
+    if (economyModeEnabled()) {
+      // Economia de internet: só usa o que já está guardado.
+      trafficSignalsLoadingKey = '';
+      return;
+    }
+    nodes = await fetchTrafficSignalNodes(path);
+    if (Array.isArray(nodes)) {
+      try {
+        const compact = nodes.slice(0, 1600).map(n => ({
+          lat: Math.round(n.lat * 1e6) / 1e6,
+          lon: Math.round(n.lon * 1e6) / 1e6
+        }));
+        localStorage.setItem(key, JSON.stringify(compact));
+      } catch (e) {}
+    }
+  }
+  trafficSignalsLoadingKey = '';
+  if (trafficSignalsKey !== key) return; // trocou de viagem no meio
+  if (!Array.isArray(nodes)) {
+    console.info('[semáforos] Não foi possível buscar os semáforos reais agora; segue sem eles nesta viagem.');
+    return;
+  }
+  trafficSignals = buildTrafficSignalsFromNodes(nodes, path);
+  console.info('[semáforos]', trafficSignals.length, 'semáforos reais ao longo do trajeto.');
+}
+
+function nextTrafficSignalAhead(progressMeters) {
+  for (const signal of trafficSignals) {
+    if (signal.routeMeters - TRAFFIC_SIGNAL_STOP_LINE_METERS >= progressMeters - 4) {
+      return signal;
+    }
+  }
+  return null;
+}
+
+// Teto de velocidade para parar no semáforo (null = pode seguir).
+function trafficSignalSpeedCapKmh(progressMeters) {
+  const signal = nextTrafficSignalAhead(progressMeters);
+  if (!signal) return null;
+  const remaining = signal.routeMeters - TRAFFIC_SIGNAL_STOP_LINE_METERS - progressMeters;
+  if (remaining > 175 || remaining < -4) return null;
+  const phase = trafficSignalPhase(signal, Date.now() / 1000);
+  const mustStop = phase === 'red' || (phase === 'yellow' && remaining > 28);
+  if (!mustStop) return null;
+  if (remaining <= 0.8) return 0;
+  return getStopApproachSpeedCapKmh(remaining);
+}
+
+// Distância até a faixa de retenção quando precisa parar (para o
+// passo do ônibus não atravessar o semáforo fechado).
+function trafficSignalHoldMeters(progressMeters) {
+  const signal = nextTrafficSignalAhead(progressMeters);
+  if (!signal) return null;
+  const remaining = signal.routeMeters - TRAFFIC_SIGNAL_STOP_LINE_METERS - progressMeters;
+  if (remaining < 0 || remaining > 175) return null;
+  const phase = trafficSignalPhase(signal, Date.now() / 1000);
+  const mustStop = phase === 'red' || (phase === 'yellow' && remaining > 28);
+  return mustStop ? remaining : null;
+}
+
+function createTrafficSignalElement() {
+  const el = document.createElement('div');
+  el.style.cssText = 'width:13px;pointer-events:none;z-index:4;';
+  el.innerHTML = `
+    <div style="background:#111827;border:1.5px solid #f8fafc;border-radius:4px;padding:2.5px 0;display:flex;flex-direction:column;align-items:center;gap:2.5px;box-shadow:0 1px 4px rgba(0,0,0,.55);">
+      <span data-light="red" style="width:7px;height:7px;border-radius:50%;background:#450a0a;display:block;"></span>
+      <span data-light="yellow" style="width:7px;height:7px;border-radius:50%;background:#451a03;display:block;"></span>
+      <span data-light="green" style="width:7px;height:7px;border-radius:50%;background:#052e16;display:block;"></span>
+    </div>
+    <div style="width:3px;height:11px;background:#374151;margin:0 auto;"></div>`;
+  return el;
+}
+
+function paintTrafficSignal(signal, phase) {
+  if (!signal.el || signal.phase === phase) return;
+  signal.phase = phase;
+  const colors = { red: '#ef4444', yellow: '#facc15', green: '#22c55e' };
+  const dim = { red: '#450a0a', yellow: '#451a03', green: '#052e16' };
+  signal.el.querySelectorAll('[data-light]').forEach(dot => {
+    const name = dot.getAttribute('data-light');
+    const on = name === phase;
+    dot.style.background = on ? colors[name] : dim[name];
+    dot.style.boxShadow = on ? `0 0 7px ${colors[name]}` : 'none';
+  });
+}
+
+// Desenha só os semáforos perto do ônibus e atualiza as luzes.
+function tickTrafficSignals(nowMs, progressMeters) {
+  if (!map || !trafficSignals.length) return;
+  if (nowMs - trafficSignalTickAt < 240) return;
+  trafficSignalTickAt = nowMs;
+  const nowSeconds = Date.now() / 1000;
+  for (const signal of trafficSignals) {
+    const ahead = signal.routeMeters - progressMeters;
+    const visible = ahead > -160 && ahead < 650;
+    if (visible && !signal.marker) {
+      signal.el = createTrafficSignalElement();
+      const pos = offsetCoordByHeading(signal.coord, signal.heading, 0, 6.4);
+      signal.marker = new maplibregl.Marker({ element: signal.el, anchor: 'bottom' })
+        .setLngLat(pos).addTo(map);
+      signal.phase = '';
+    } else if (!visible && signal.marker) {
+      try { signal.marker.remove(); } catch (e) {}
+      signal.marker = null;
+      signal.el = null;
+      signal.phase = '';
+    }
+    if (signal.marker) paintTrafficSignal(signal, trafficSignalPhase(signal, nowSeconds));
+  }
+}
+
+
 // ============================================================
 // GPS DE CURVAS (ESQUERDA / DIREITA), SETAS DO TRAJETO E RAIO
 // ============================================================
@@ -7118,6 +7416,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   configureTrafficThresholdsForRoute(activePath, isRodoviarioModel, playerBusPrefix);
   setupRouteCheckpoints(activePath);
   setupRouteStops(lineData, activePath);
+  loadTrafficSignalsForRoute(activePath);
   lineStartPending = currentGameMode === 'line' && activeStops.length > 0;
   initPassengers(String(lineData.tipo || '').toLowerCase() === 'rodoviario');
   speedMultiplier = 1.0;
@@ -8385,6 +8684,7 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
   freeGps.passengerPoints = [];
   freeGps.passengerPointsRequestId++;
   freeGps.active = true;
+  if (!options.preservePassengers) loadTrafficSignalsForRoute(freeGps.coords);
   if (map && options.drawNow) drawFreeGpsRoute();
   updateFreePassengerHud();
 }
@@ -8775,7 +9075,7 @@ function freeGpsCurrentJamCapKmh() {
   if (!freeGps.active || currentGameMode !== 'free') return null;
   if (freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS) return null;
   const jamCap = freeGpsJamCapAt(freeGps.progressMeters, freeGps.jams);
-  let approachCap = null;
+  let approachCap = trafficSignalSpeedCapKmh(freeGps.progressMeters);
   const nextWp = freeGps.waypoints[freeGps.nextWaypointIndex];
   if (nextWp && !freeGps.dwell &&
       freeGps.traveledMeters >= FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) {
@@ -9337,6 +9637,7 @@ function hideRearIndicator() {
 }
 
 function exitGame() {
+  clearTrafficSignals();
   if ('speechSynthesis' in window) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
@@ -10340,7 +10641,11 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       }
     }
 
-    if (holdAtStop) {
+    const auxSignalCap = trafficSignalSpeedCapKmh(v.routeMeters);
+    if (auxSignalCap !== null) targetSpeedKmh = Math.min(targetSpeedKmh, auxSignalCap);
+    const auxSignalHold = trafficSignalHoldMeters(v.routeMeters);
+
+    if (holdAtStop || auxSignalCap === 0) {
       v.speedKmh = 0;
     } else if (v.speedKmh < targetSpeedKmh) {
       v.speedKmh = Math.min(targetSpeedKmh, v.speedKmh + 17 * deltaTime);
@@ -10363,6 +10668,7 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
     if (!holdAtStop && v.speedKmh > 0) {
       let stepM = (v.speedKmh / 3.6) * speedMultiplier * deltaTime;
       if (nextStopDistM < stepM) stepM = Math.max(0, nextStopDistM);
+      if (auxSignalHold !== null && auxSignalHold < stepM) stepM = Math.max(0, auxSignalHold);
       if (leaderGapMeters !== Infinity) {
         stepM = Math.min(stepM, Math.max(0, leaderGapMeters - AUX_MIN_GAP_METERS));
       }
@@ -10611,6 +10917,8 @@ function gameLoop(now) {
         if (upcomingStop) {
           desiredSpeed = Math.min(desiredSpeed, getStopApproachSpeedCapKmh(upcomingStop.routeMeters - playerRouteMeters));
         }
+        const signalCap = trafficSignalSpeedCapKmh(playerRouteMeters);
+        if (signalCap !== null) desiredSpeed = Math.min(desiredSpeed, signalCap);
       }
     }
 
@@ -10638,6 +10946,10 @@ function gameLoop(now) {
       if (approachStop) {
         const remainingToStop = approachStop.routeMeters - progressBeforeStep;
         if (remainingToStop < stepMeters) stepMeters = Math.max(0, remainingToStop);
+      }
+      const signalHold = trafficSignalHoldMeters(progressBeforeStep);
+      if (signalHold !== null && signalHold < stepMeters) {
+        stepMeters = Math.max(0, signalHold);
       }
 
       advanceAlongActivePath(playerPathState, stepMeters);
@@ -10890,6 +11202,9 @@ function gameLoop(now) {
   tickPeopleSpawning(now);
   tickVisiblePeople(deltaTime, now);
   tickStopAnnouncements(now);
+  tickTrafficSignals(now, currentGameMode === 'line'
+    ? getRouteProgressMeters(currentSegIndex, segProgressMeters)
+    : freeGps.progressMeters);
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
