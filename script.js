@@ -4652,7 +4652,8 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 // ROTA GPS NO MODO LIVRE (origem + até 5 paradas + destino)
 // Rota mais rápida por ruas reais via OSRM público gratuito,
 // setas no mapa como no modo linha, recálculo ao sair do
-// trajeto e 3 engarrafamentos aleatórios por viagem.
+// trajeto e no máximo 2 engarrafamentos por viagem, bem espaçados
+// e só em avenida movimentada.
 // Só Modo Livre: o modo linha não usa nada daqui.
 // ============================================================
 
@@ -4660,7 +4661,7 @@ const FREE_GPS_MAX_STOPS = 5;
 const FREE_GPS_OFF_ROUTE_METERS = 60;
 const FREE_GPS_OFF_ROUTE_SECONDS = 3;
 const FREE_GPS_RECALC_MIN_INTERVAL_MS = 8000;
-const FREE_GPS_JAM_COUNT = 3;
+const FREE_GPS_JAM_COUNT = 2;
 // Proteção contra parada disparando logo na saída do terminal: nenhuma
 // parada/P/destino vale nos primeiros metros da viagem nem dentro do
 // raio de exclusão ao redor da origem.
@@ -5472,29 +5473,66 @@ function formatGpsDistance(meters) {
   return `${(meters / 1000).toFixed(1).replace('.', ',')} km`;
 }
 
-// 3 engarrafamentos aleatórios espalhados pelo trajeto (longe da
-// origem e do destino), cada um com teto de 15–25 km/h.
-function generateFreeGpsJams(totalMeters, rand = Math.random) {
+// No máximo 2 engarrafamentos por trajeto, bem espaçados (nunca em
+// sequência) e só em avenida movimentada: trecho urbano principal,
+// com cara de cidade e movimento por perto. Estrada simples e rua
+// quieta não ganham engarrafamento; se o trajeto não tiver avenida
+// movimentada suficiente, fica 1 ou nenhum. Cada um com teto de
+// 15–25 km/h, como antes.
+function freeGpsJamCandidateScore(coords, cumulative, routeMeters, steps) {
+  if (freeRouteIsSimpleHighwayAt(coords, cumulative, routeMeters, steps)) return -1;
+  const urbanScore = freeRouteUrbanScoreAt(coords, cumulative, routeMeters);
+  const step = freeRouteStepAt(steps, routeMeters);
+  const roadName = step ? `${step.ref || ''} ${step.name || ''}` : '';
+  const namedAvenue = /\b(av\.?|avenida)\b/i.test(roadName);
+  // Avenida movimentada: nome de avenida em trecho urbano, ou trecho
+  // urbano bem denso (muitas esquinas/ruas por perto = movimento).
+  if (urbanScore < 14) return -1;
+  if (!namedAvenue && urbanScore < 24) return -1;
+  return urbanScore + (namedAvenue ? 30 : 0);
+}
+
+function generateFreeGpsJams(totalMeters, rand = Math.random,
+    coords = null, cumulative = null, steps = null) {
   if (!Number.isFinite(totalMeters) || totalMeters < 1500) return [];
-  const fractions = [];
-  let guard = 0;
-  while (fractions.length < FREE_GPS_JAM_COUNT && guard < 200) {
-    guard++;
-    const f = 0.12 + rand() * 0.76;
-    if (fractions.every(other => Math.abs(other - f) >= 0.15)) fractions.push(f);
+  // Sem a geometria do trajeto não dá para saber onde é avenida
+  // movimentada: melhor nenhum engarrafamento do que um em rua quieta.
+  if (!Array.isArray(coords) || !Array.isArray(cumulative) ||
+      coords.length !== cumulative.length || coords.length < 3) return [];
+  // Longe da origem e do destino, e os dois bem longe um do outro:
+  // distância mínima grande entre os centros, nunca em sequência.
+  const minCenter = Math.max(600, totalMeters * 0.15);
+  const maxCenter = Math.min(totalMeters - 600, totalMeters * 0.85);
+  if (maxCenter <= minCenter) return [];
+  const minSeparation = Math.max(2500, totalMeters * 0.35);
+  const candidates = [];
+  let nextSample = minCenter;
+  for (let i = 1; i < coords.length; i++) {
+    if (cumulative[i] < nextSample) continue;
+    const routeMeters = Math.min(cumulative[i], maxCenter);
+    nextSample = routeMeters + 250;
+    if (routeMeters < minCenter) continue;
+    const score = freeGpsJamCandidateScore(coords, cumulative, routeMeters, steps);
+    if (score >= 0) candidates.push({ routeMeters, score: score + rand() * 20 });
+    if (routeMeters >= maxCenter) break;
   }
-  fractions.sort((a, b) => a - b);
-  const jamLength = Math.min(900, Math.max(250, totalMeters * 0.02));
-  return fractions.map(f => {
-    const center = totalMeters * f;
-    return {
-      fraction: f,
-      startMeters: Math.max(0, center - jamLength / 2),
-      endMeters: Math.min(totalMeters, center + jamLength / 2),
-      capKmh: Math.round(15 + rand() * 10),
-      warned: false
-    };
-  });
+  candidates.sort((a, b) => b.score - a.score);
+  const centers = [];
+  for (const cand of candidates) {
+    if (centers.length >= FREE_GPS_JAM_COUNT) break;
+    if (centers.every(other => Math.abs(other - cand.routeMeters) >= minSeparation)) {
+      centers.push(cand.routeMeters);
+    }
+  }
+  centers.sort((a, b) => a - b);
+  const jamLength = Math.min(700, Math.max(250, totalMeters * 0.02));
+  return centers.map(center => ({
+    fraction: center / totalMeters,
+    startMeters: Math.max(0, center - jamLength / 2),
+    endMeters: Math.min(totalMeters, center + jamLength / 2),
+    capKmh: Math.round(15 + rand() * 10),
+    warned: false
+  }));
 }
 
 function freeGpsJamCapAt(progressMeters, jams) {
@@ -5813,7 +5851,8 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
   freeGps.destinationNearOrigin = Boolean(finalWp && freeGps.originCoords &&
     getMetersBetween(freeGps.originCoords, finalWp.coords) <
       FREE_GPS_ORIGIN_EXCLUSION_METERS);
-  freeGps.jams = generateFreeGpsJams(freeGps.totalMeters);
+  freeGps.jams = generateFreeGpsJams(freeGps.totalMeters, Math.random,
+    freeGps.coords, freeGps.cumulativeMeters, freeGps.steps);
   freeGps.passengerCapacity = freePassengerCapacityForType(freeGps.passengerType);
   if (!options.preservePassengers) {
     // Já sai do ponto inicial com passageiros; enche no começo da viagem.
@@ -6545,7 +6584,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   activePresetKey = document.getElementById('selectColorFree').value || 'vermelho';
   const chosenTimeMode = 'day';
   const chosenWeather = 'limpo';
-  const chosenEventsOn = false; // sem opção de engarrafamento no menu: na rota GPS são 3 aleatórios
+  const chosenEventsOn = false; // sem opção no menu: na rota GPS são no máximo 2, em avenida movimentada
   const originEntry = readFreePlaceEntry(document.getElementById('inputFreeLocation'));
   const locationQuery = originEntry.name;
   saveUserPreferences({
