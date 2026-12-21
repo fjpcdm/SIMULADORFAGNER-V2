@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 20 - passageiros visíveis esperando/embarcando/descendo (frente/trás no urbano, dianteira no rodoviário), tempo de parada conforme a quantidade de gente');
+console.info('[Simulador] script.js versão 21 - passageiros visíveis + anúncio sonoro da próxima parada com campainha (botão no painel)');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -2842,6 +2842,7 @@ hudContainer.innerHTML = `
   <button class="btn-pace-toggle" id="btnToggleTimeMode" type="button">☀️ Dia</button>
   <button class="btn-pace-toggle" id="btnToggleEconomyMode" type="button">🔋 Economia: desligada</button>
   <button class="btn-pace-toggle" id="btnToggleEngineSound" type="button" title="Motor real: áudio do Gontijo 15080 (Contagem até BH) que o Fagner mandou">🔊 Som do motor: ligado</button>
+  <button class="btn-pace-toggle" id="btnToggleStopAnnounce" type="button">📢 Anúncio de parada: ligado</button>
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
@@ -3976,6 +3977,7 @@ function buildActiveStops(rawPontos, path) {
 }
 
 function setupRouteStops(lineData, path) {
+  finalStopAnnounced = false;
   resetActiveStops();
   if (!ENABLE_ROUTE_STOPS || !lineData) return;
   const sourceStops = Array.isArray(lineData.paradas) && lineData.paradas.length > 0
@@ -4431,6 +4433,140 @@ function tickVisiblePeople(deltaTime, nowMs) {
     person.marker.setLngLat(person.coord);
   }
   void nowMs;
+}
+
+
+
+// ============================================================
+// ANÚNCIO SONORO DA PRÓXIMA PARADA
+// Voz em português igual ônibus de verdade, com a campainha
+// "ding-dong" antes. Botão no painel liga/desliga e fica salvo.
+// ============================================================
+
+const STOP_ANNOUNCE_STORAGE_KEY = 'simulador-anuncio-parada';
+let stopAnnounceEnabled = (() => {
+  try { return localStorage.getItem(STOP_ANNOUNCE_STORAGE_KEY) !== '0'; }
+  catch (e) { return true; }
+})();
+let stopAnnounceCheckAt = 0;
+let finalStopAnnounced = false;
+
+function cleanStopNameForSpeech(name) {
+  let text = String(name || 'Ponto de parada').trim();
+  text = text
+    .replace(/\bAv\.\s*/gi, 'Avenida ')
+    .replace(/\bR\.\s*/gi, 'Rua ')
+    .replace(/\bRod\.\s*/gi, 'Rodovia ')
+    .replace(/\bPç\.\s*/gi, 'Praça ')
+    .replace(/\s*[-–—]\s*ponto de retorno\s*/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return text || 'Ponto de parada';
+}
+
+function playAnnounceChime() {
+  if (!audioCtx || audioCtx.state !== 'running' || !audioMasterGain) return;
+  const now = audioCtx.currentTime;
+  [[880, 0], [659, 0.22]].forEach(([freq, at]) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, now + at);
+    gain.gain.exponentialRampToValueAtTime(0.09, now + at + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + at + 0.34);
+    osc.connect(gain);
+    gain.connect(audioMasterGain);
+    osc.start(now + at);
+    osc.stop(now + at + 0.4);
+  });
+}
+
+function speakStopAnnouncement(text) {
+  if (!stopAnnounceEnabled || document.hidden) return;
+  if (!('speechSynthesis' in window)) return;
+  try {
+    playAnnounceChime();
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'pt-BR';
+    utterance.rate = 0.98;
+    utterance.pitch = 1.05;
+    utterance.volume = 1;
+    const voices = window.speechSynthesis.getVoices() || [];
+    const voice = voices.find(v => /^pt[-_]BR/i.test(v.lang) && /female|maria|luciana|francisca|camila/i.test(v.name))
+      || voices.find(v => /^pt[-_]BR/i.test(v.lang))
+      || voices.find(v => /^pt/i.test(v.lang));
+    if (voice) utterance.voice = voice;
+    setTimeout(() => {
+      if (stopAnnounceEnabled && !document.hidden) window.speechSynthesis.speak(utterance);
+    }, 480);
+  } catch (e) {
+    console.warn('[anúncio] Não foi possível anunciar a parada:', e);
+  }
+}
+
+function updateStopAnnounceButton() {
+  const btn = document.getElementById('btnToggleStopAnnounce');
+  if (!btn) return;
+  btn.classList.toggle('fast', stopAnnounceEnabled);
+  btn.textContent = `📢 Anúncio de parada: ${stopAnnounceEnabled ? 'ligado' : 'desligado'}`;
+}
+
+function setStopAnnounceEnabled(enabled) {
+  stopAnnounceEnabled = Boolean(enabled);
+  try { localStorage.setItem(STOP_ANNOUNCE_STORAGE_KEY, stopAnnounceEnabled ? '1' : '0'); } catch (e) {}
+  if (!stopAnnounceEnabled && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
+  updateStopAnnounceButton();
+  showAlert(stopAnnounceEnabled ? '📢 Anúncio de parada ligado' : '🔇 Anúncio de parada desligado');
+  if (stopAnnounceEnabled) speakStopAnnouncement('Anúncio de parada ligado.');
+}
+
+function tickStopAnnouncements(nowMs) {
+  if (!stopAnnounceEnabled || nowMs - stopAnnounceCheckAt < 500) return;
+  stopAnnounceCheckAt = nowMs;
+
+  if (currentGameMode === 'line' && isTripActive && !isLineFinished && activePath.length > 1) {
+    const progress = getRouteProgressMeters(currentSegIndex, segProgressMeters);
+    const nextStop = activeStops[nextStopIdx] || null;
+    if (nextStop && !nextStop.announced) {
+      const remaining = nextStop.routeMeters - progress;
+      if (remaining <= 220 && remaining > -20) {
+        nextStop.announced = true;
+        const name = cleanStopNameForSpeech(nextStop.nome);
+        speakStopAnnouncement(nextStop.isReturn
+          ? `Próxima parada: ${name}. Ponto de retorno.`
+          : `Próxima parada: ${name}.`);
+        return;
+      }
+    }
+    if (!nextStop && !finalStopAnnounced) {
+      const { totalMeters } = getRouteCumulative();
+      const remaining = totalMeters - progress;
+      if (remaining <= 350 && remaining > 0) {
+        finalStopAnnounced = true;
+        speakStopAnnouncement('Ponto final à frente. Obrigado por viajar conosco.');
+      }
+    }
+    return;
+  }
+
+  if (currentGameMode === 'free' && freeGps.active && !freeGps.arrived) {
+    const wpIndex = freeGps.nextWaypointIndex;
+    const wp = freeGps.waypoints[wpIndex];
+    if (!wp || wp.announced) return;
+    const remaining = (wp.routeMeters || 0) - freeGps.progressMeters;
+    if (remaining > 280 || remaining < -40) return;
+    if (freeGps.traveledMeters < FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) return;
+    wp.announced = true;
+    const name = cleanStopNameForSpeech(wp.name);
+    const isDestination = wpIndex >= freeGps.waypoints.length - 1;
+    speakStopAnnouncement(isDestination
+      ? `Destino à frente: ${name}.`
+      : `Próxima parada: ${name}.`);
+  }
 }
 
 
@@ -6268,6 +6404,11 @@ function setEngineSoundEnabled(enabled, silent = false) {
   engineSoundEnabled = Boolean(enabled);
   try { localStorage.setItem(ENGINE_SOUND_STORAGE_KEY, engineSoundEnabled ? '1' : '0'); } catch (e) {}
   updateEngineSoundButton();
+document.getElementById('btnToggleStopAnnounce')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setStopAnnounceEnabled(!stopAnnounceEnabled);
+});
+updateStopAnnounceButton();
   if (engineSoundEnabled) {
     initAudio();
   } else if (audioCtx) {
@@ -9196,6 +9337,9 @@ function hideRearIndicator() {
 }
 
 function exitGame() {
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
   tryUnlockOrientation();
   stopTripTimer();
   resetActiveStops();
@@ -10745,6 +10889,7 @@ function gameLoop(now) {
     (freeGps.dwell && freeGps.dwell.remainingSeconds < 3.5);
   tickPeopleSpawning(now);
   tickVisiblePeople(deltaTime, now);
+  tickStopAnnouncements(now);
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
