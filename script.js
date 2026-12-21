@@ -995,6 +995,11 @@ const cssStyles = `
     display: flex; align-items: center; justify-content: center; position: relative;
     box-shadow: 0 3px 8px rgba(0,0,0,.65); pointer-events: none;
   }
+  .free-passenger-point.skip {
+    width: 24px; height: 24px; background: rgba(100,116,139,.82);
+    font-size: .82rem; opacity: .72; box-shadow: 0 2px 5px rgba(0,0,0,.5);
+  }
+  .free-passenger-point.skip small { display: none; }
   .free-passenger-point small {
     position: absolute; right: -9px; top: -9px; min-width: 19px; height: 19px;
     padding: 0 4px; border-radius: 999px; background: #f59e0b; color: #111827;
@@ -4745,14 +4750,15 @@ function freePassengerPointCount(totalMeters, type = 'metropolitana') {
     // Rodoviária: pontos estratégicos, um pouco mais em trajeto longo.
     return Math.max(3, Math.min(8, Math.round(totalMeters / 12000)));
   }
-  // Metropolitana/municipal: mais pontos ao longo do trajeto.
-  return Math.max(8, Math.min(20, Math.round(totalMeters / 2200)));
+  // Municipal/metropolitana: muitos pontos possíveis no trajeto urbano,
+  // mais ou menos um a cada 320 m (teto para não pesar no celular).
+  return Math.max(10, Math.min(56, Math.round(totalMeters / 320)));
 }
 
 function freePassengerPointSpacingMeters(totalMeters, type = 'metropolitana') {
   return type === 'rodoviaria'
     ? Math.max(1500, totalMeters * 0.08)
-    : Math.max(280, Math.min(900, totalMeters * 0.03));
+    : 250;
 }
 
 // Parada intermediária (ponto P ou parada cadastrada): 5 s e arranca
@@ -4810,11 +4816,77 @@ function exchangeFreePassengers(state, rand = Math.random) {
   };
 }
 
+// Lugar movimentado tem prioridade máxima e nunca é o ponto pulado
+// do ritmo "para 2, solta 1" quando dá para evitar.
+function freePassengerPointIsPriority(point) {
+  return Boolean(point && (point.strategic || (point.busyWeight || 0) >= 72));
+}
+
+// Ritmo pedido pelo Fagner: para em 2 pontos seguidos, solta/pula o
+// próximo, repetindo. Se o ponto da vez de pular for movimentado
+// (centro, escola, hospital, faculdade, parque, igreja...), ele para
+// mesmo assim e o pulo passa para o próximo ponto comum.
+function assignFreePassengerStopPattern(points) {
+  const sorted = [...(points || [])].sort((a, b) => a.routeMeters - b.routeMeters);
+  let stopsSinceSkip = 0;
+  for (const point of sorted) {
+    if (stopsSinceSkip >= 2 && !freePassengerPointIsPriority(point)) {
+      point.mandatoryStop = false;
+      point.skipStop = true;
+      stopsSinceSkip = 0;
+    } else {
+      point.mandatoryStop = true;
+      point.skipStop = false;
+      stopsSinceSkip++;
+    }
+  }
+  return sorted;
+}
+
+// Trecho urbano ou estrada simples? Geometria com muitas esquinas/
+// vértices indica rua de cidade; reta longa e vazia indica estrada.
+// Nome/ref de rodovia (MG-xxx, BR-xxx, Rodovia...) reforça estrada.
+function freeRouteUrbanScoreAt(coords, cumulative, routeMeters) {
+  if (!Array.isArray(coords) || !Array.isArray(cumulative)) return 99;
+  let vertices = 0;
+  let turns = 0;
+  for (let i = 1; i < coords.length - 1; i++) {
+    if (Math.abs(cumulative[i] - routeMeters) > 500) continue;
+    vertices++;
+    const b1 = calculateBearing(coords[i - 1], coords[i]);
+    const b2 = calculateBearing(coords[i], coords[i + 1]);
+    if (Math.abs(normalizeSignedAngle(b2 - b1)) >= 18) turns++;
+  }
+  return vertices + turns * 3;
+}
+
+function freeRouteStepAt(steps, routeMeters) {
+  if (!Array.isArray(steps)) return null;
+  let acc = 0;
+  for (const step of steps) {
+    const len = Number(step && step.distance) || 0;
+    if (routeMeters <= acc + len) return step;
+    acc += len;
+  }
+  return steps[steps.length - 1] || null;
+}
+
+function freeRouteIsSimpleHighwayAt(coords, cumulative, routeMeters, steps = null) {
+  const step = freeRouteStepAt(steps, routeMeters);
+  const roadName = step ? `${step.ref || ''} ${step.name || ''}` : '';
+  const namedHighway = /\b(MG|BR)[- ]?\d+\b|rodovia|estrada/i.test(roadName);
+  const urbanScore = freeRouteUrbanScoreAt(coords, cumulative, routeMeters);
+  // Estrada simples de MG: rodovia nomeada sem cara de cidade, ou reta
+  // longa e vazia. Avenida urbana movimentada continua valendo.
+  if (namedHighway && urbanScore < 14) return true;
+  return urbanScore < 5;
+}
+
 // Reserva sem lugares do mapa: prefere trechos longos e retos do trajeto
 // (avenidas e vias principais costumam aparecer assim na geometria da
 // rota), completando com posições aleatórias espaçadas se precisar.
 function generateFreePassengerPoints(totalMeters, rand = Math.random,
-    coords = null, cumulative = null, type = 'metropolitana') {
+    coords = null, cumulative = null, type = 'metropolitana', steps = null) {
   // Sem ponto P perto da origem: em rota curta, 6% do trajeto caía logo
   // na saída do terminal e a espera de 60 s disparava de imediato.
   if (!Number.isFinite(totalMeters) ||
@@ -4839,9 +4911,15 @@ function generateFreePassengerPoints(totalMeters, rand = Math.random,
         const b2 = calculateBearing(coords[i], coords[i + 1]);
         turnPenalty = Math.abs(normalizeSignedAngle(b2 - b1));
       }
+      const routeMeters = (cumulative[i - 1] + cumulative[i]) / 2;
+      // Estrada simples sem movimento não ganha ponto obrigatório:
+      // reserva só nasce em trecho com cara de cidade/avenida urbana.
+      if (type !== 'rodoviaria' &&
+          freeRouteIsSimpleHighwayAt(coords, cumulative, routeMeters, steps)) continue;
       candidates.push({
-        routeMeters: (cumulative[i - 1] + cumulative[i]) / 2,
-        score: segLen - turnPenalty * 2 + rand() * 80
+        routeMeters,
+        score: freeRouteUrbanScoreAt(coords, cumulative, routeMeters) * 12 +
+          Math.min(segLen, 220) - turnPenalty + rand() * 60
       });
     }
     candidates.sort((a, b) => b.score - a.score);
@@ -4852,13 +4930,18 @@ function generateFreePassengerPoints(totalMeters, rand = Math.random,
   }
 
   let guard = 0;
-  while (chosenMeters.length < count && guard < 300) {
+  while (chosenMeters.length < count && guard < 2500) {
     guard++;
     const meters = minMeters + rand() * Math.max(0, maxMeters - minMeters);
-    if (fits(meters)) chosenMeters.push(meters);
+    if (!fits(meters)) continue;
+    // Sem geometria para julgar, mantém a reserva; com geometria,
+    // nunca inventa ponto em estrada simples vazia.
+    if (type !== 'rodoviaria' && Array.isArray(coords) &&
+        freeRouteIsSimpleHighwayAt(coords, cumulative, meters, steps)) continue;
+    chosenMeters.push(meters);
   }
   chosenMeters.sort((a, b) => a - b);
-  return chosenMeters.map((routeMeters, idx) => {
+  return assignFreePassengerStopPattern(chosenMeters.map((routeMeters, idx) => {
     const fraction = routeMeters / totalMeters;
     const strategic = type === 'rodoviaria';
     return {
@@ -4870,10 +4953,11 @@ function generateFreePassengerPoints(totalMeters, rand = Math.random,
       name: strategic ? 'Ponto estratégico' : null,
       placeType: strategic ? 'Estratégico' : null,
       strategic,
+      busyWeight: strategic ? 90 : 0,
       dwellSeconds: freeStopDwellSecondsFor(type, strategic),
       warnedApproach: false
     };
-  });
+  }));
 }
 
 // Lugares movimentados reais perto do trajeto (avenidas/comércio,
@@ -4897,15 +4981,22 @@ function freeBusyPlaceInfo(tags) {
       tags.building === 'retail' || tags.building === 'commercial') {
     return { label: 'Centro comercial', weight: 90 };
   }
-  if (amenity === 'school' || amenity === 'university' || amenity === 'college' ||
-      tags.building === 'school' || tags.building === 'university') {
-    return { label: 'Escola/faculdade', weight: 84 };
+  if (amenity === 'university' || amenity === 'college' ||
+      tags.building === 'university') {
+    return { label: 'Faculdade', weight: 92 };
+  }
+  if (amenity === 'school' || tags.building === 'school') {
+    return { label: 'Escola', weight: 88 };
+  }
+  if (tags.leisure === 'park' || tags.leisure === 'garden' ||
+      tags.leisure === 'playground') {
+    return { label: 'Parque', weight: 78 };
   }
   if (tags.office || tags.building === 'office') {
     return { label: 'Empresa', weight: 82 };
   }
   if (amenity === 'townhall') return { label: 'Prefeitura', weight: 80 };
-  if (amenity === 'place_of_worship') return { label: 'Igreja', weight: 72 };
+  if (amenity === 'place_of_worship') return { label: 'Igreja', weight: 80 };
   return null;
 }
 
@@ -4928,10 +5019,10 @@ function parseOverpassBusyPlaces(data) {
   return places;
 }
 
-function sampleFreeRouteCoords(coords, cumulative, totalMeters, maxSamples = 20) {
+function sampleFreeRouteCoords(coords, cumulative, totalMeters, maxSamples = 36) {
   if (!Array.isArray(coords) || coords.length < 2) return [];
   const samples = [];
-  const spacing = Math.max(800, totalMeters / Math.max(1, maxSamples - 1));
+  const spacing = Math.max(450, totalMeters / Math.max(1, maxSamples - 1));
   let seg = 1;
   for (let at = 0; at <= totalMeters && samples.length < maxSamples; at += spacing) {
     while (seg < cumulative.length - 1 && cumulative[seg] < at) seg++;
@@ -4954,12 +5045,13 @@ function buildOverpassBusyPlacesQuery(coords, cumulative, totalMeters) {
   const around = `around:${radius},${samples.map(c => `${c[1]},${c[0]}`).join(',')}`;
   return `[out:json][timeout:10];(` +
     `nwr["amenity"~"^(hospital|clinic|bus_station|marketplace|school|university|college|place_of_worship|townhall)$"](${around});` +
+    `nwr["leisure"~"^(park|garden|playground)$"](${around});` +
     `nwr["shop"~"^(mall|department_store|supermarket)$"](${around});` +
     `nwr["office"](${around});` +
     `nwr["building"~"^(office|commercial|retail|hospital|school|university)$"](${around});` +
     `nwr["public_transport"="station"](${around});` +
     `nwr["railway"="station"](${around});` +
-    `);out center 140;`;
+    `);out center 260;`;
 }
 
 async function fetchOverpassBusyPlaces(coords, cumulative, totalMeters) {
@@ -5024,6 +5116,7 @@ function chooseFreePassengerPointsFromPlaces(places, coords, cumulative,
       name: cand.name,
       placeType: cand.label,
       strategic,
+      busyWeight: cand.weight,
       dwellSeconds: freeStopDwellSecondsFor(type, strategic),
       warnedApproach: false
     });
@@ -5038,6 +5131,7 @@ function chooseFreePassengerPointsFromPlaces(places, coords, cumulative,
     }
   }
   chosen.sort((a, b) => a.routeMeters - b.routeMeters);
+  assignFreePassengerStopPattern(chosen);
   chosen.forEach((point, idx) => { point.id = idx + 1; });
   return chosen;
 }
@@ -5061,6 +5155,7 @@ async function enrichFreePassengerPoints(requestId, coords, cumulative, totalMet
           existing.name = candidate.name;
           existing.placeType = candidate.placeType;
           existing.strategic = candidate.strategic;
+          existing.busyWeight = Math.max(existing.busyWeight || 0, candidate.busyWeight || 0);
           existing.dwellSeconds = candidate.dwellSeconds;
           existing.waiting = Math.max(existing.waiting, candidate.waiting);
           if (existing._markerEl) {
@@ -5081,7 +5176,12 @@ async function enrichFreePassengerPoints(requestId, coords, cumulative, totalMet
       }
     }
     freeGps.passengerPoints.sort((a, b) => a.routeMeters - b.routeMeters);
+    // Lugares movimentados que entraram agora não podem virar o ponto
+    // pulado: refaz o ritmo para-para-pula com as prioridades novas.
+    assignFreePassengerStopPattern(
+      freeGps.passengerPoints.filter(point => !point.served));
     freeGps.passengerPoints.forEach((point, idx) => { point.id = idx + 1; });
+    if (map && typeof drawFreeGpsRoute === 'function') drawFreeGpsRoute();
   } catch (err) {
     // Overpass fora do ar/limite: ficam os pontos de reserva, sem travar.
     console.warn('[gps livre] Lugares movimentados indisponíveis:', err);
@@ -5422,13 +5522,15 @@ function nextFreeStopAhead(progressMeters, waypoints, nextWaypointIndex, passeng
     candidates.push({ kind: 'stop', name: wp.name, routeMeters: wp.routeMeters, ref: wp, mandatory: true });
   }
   for (const point of passengerPoints || []) {
-    if (!point.served && point.routeMeters > progressMeters - 20) {
+    // Ponto pulado do ritmo 2+1 não avisa nem reduz: passa direto.
+    if (!point.served && point.mandatoryStop !== false &&
+        point.routeMeters > progressMeters - 20) {
       candidates.push({
         kind: 'point',
         name: point.name ? `P — ${point.name}` : `Ponto P ${point.id}`,
         routeMeters: point.routeMeters,
         ref: point,
-        mandatory: false
+        mandatory: true
       });
       break;
     }
@@ -5727,7 +5829,7 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
   // consulta de lugares movimentados só nomeia/acrescenta depois.
   freeGps.passengerPoints = generateFreePassengerPoints(
     freeGps.totalMeters, Math.random, freeGps.coords, freeGps.cumulativeMeters,
-    freeGps.passengerType);
+    freeGps.passengerType, freeGps.steps);
   freeGps.active = true;
   if (map && options.drawNow) drawFreeGpsRoute();
   const passengerRequestId = ++freeGps.passengerPointsRequestId;
@@ -5922,11 +6024,13 @@ function createFreePassengerPointMarker(point) {
   const pos = freeStopCoordAtProgress(point.routeMeters);
   if (!pos) return null;
   const el = document.createElement('div');
-  el.className = 'free-passenger-point';
+  el.className = 'free-passenger-point' + (point.skipStop ? ' skip' : '');
   el.innerHTML = `P<small>${point.waiting}</small>`;
-  el.title = point.name
-    ? `P — ${point.name} • ${point.waiting} passageiros aguardando`
-    : `${point.waiting} passageiros aguardando`;
+  el.title = point.skipStop
+    ? `P${point.name ? ` — ${point.name}` : ''} • passa direto neste ponto`
+    : point.name
+      ? `P — ${point.name} • ${point.waiting} passageiros aguardando`
+      : `${point.waiting} passageiros aguardando`;
   point._markerEl = el;
   return new maplibregl.Marker({ element: el, anchor: 'center' })
     .setLngLat(pos.coord).addTo(map);
@@ -6290,7 +6394,16 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
   // Ponto P: se ele parar perto, embarque com espera; passar direto segue.
   // Nunca logo na saída: exige viagem andada e ponto longe da origem.
   if (!freeGps.dwell) {
-    const point = freeGps.passengerPoints.find(pt => !pt.served &&
+    const point = freeGps.passengerPoints.find(pt => !pt.served && (
+      // Ponto obrigatório do ritmo 2+1: para ao chegar nele, mesmo que
+      // a redução automática ainda não tenha zerado a velocidade.
+      (pt.mandatoryStop !== false &&
+        freeGps.traveledMeters >= FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS &&
+        pt.routeMeters >= FREE_GPS_PASSENGER_MIN_ROUTE_METERS &&
+        freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS &&
+        freeGps.progressMeters >= pt.routeMeters - 15 &&
+        freeGps.progressMeters <= pt.routeMeters + 90) ||
+      // Ponto pulado: só para se ele frear manualmente até parar nele.
       shouldTriggerFreePassengerPoint({
         traveledMeters: freeGps.traveledMeters,
         progressMeters: freeGps.progressMeters,
@@ -6298,7 +6411,7 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
         distanceToRouteMeters: freeGps.distanceToRouteMeters,
         speedKmh: currentSpeedKmh,
         dwellActive: false
-      }));
+      })));
     if (point) beginFreeStopDwell(point.name ? `P — ${point.name}` : `Ponto P ${point.id}`, null, point.id, { strategic: point.strategic, dwellSeconds: point.dwellSeconds });
   }
 
