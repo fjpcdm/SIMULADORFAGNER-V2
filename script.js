@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 26 - tela limpa no celular em pé: sem chuva/limpador, sem quebra-molas, sem mensagem de endereço/setas de indicação, sem botão de velocidade; buzina baixa e curta, apito de ré, passageiros no painel de cima, minimapa nos dois modos, volante só nas laterais e ônibus firme na faixa na reta');
+console.info('[Simulador] script.js versão 27 - Modo Livre sempre com volante e pedais (buzina no meio do volante), engarrafamento aleatório no máximo 2 bem separados, ônibus chega vazio e a fila embarca antes de sair nos dois módulos');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -1431,7 +1431,7 @@ const cssStyles = `
       --arm-w: 50px;
       --arm-r: 13px;
     }
-    body.touch-device.free-mode-active .free-mode-controls {
+    body.free-mode-active .free-mode-controls {
       width: 100%;
     }
     .free-touch-controls {
@@ -1591,25 +1591,21 @@ const cssStyles = `
 
   /* Modo Livre: computador mantém as setas; celular/tablet (toque) ganham
      volante + pedais, para dar a sensação de realidade ao dirigir. */
+  /* Modo Livre é volante + pedais sempre (celular e computador):
+     nada de setas em cruz neste modo. */
   .free-desktop-controls {
-    display: flex;
-    align-items: center;
-    gap: 18px;
+    display: none !important;
   }
 
   .free-touch-controls {
     display: none;
   }
 
-  body.touch-device .free-desktop-controls {
-    display: none !important;
-  }
-
-  body.touch-device.free-mode-active .free-mode-controls {
+  body.free-mode-active .free-mode-controls {
     width: min(97vw, 860px);
   }
 
-  body.touch-device .free-touch-controls {
+  body.free-mode-active .free-touch-controls {
     display: flex;
     align-items: flex-end;
     justify-content: space-between;
@@ -1690,9 +1686,21 @@ const cssStyles = `
     pointer-events: none;
   }
 
-  .free-touch-side .btn-horn {
+  /* Buzina no meio do volante, como carro de verdade. */
+  .btn-horn-wheel {
+    position: absolute !important;
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
+    width: 56px !important;
+    height: 56px !important;
+    font-size: 24px !important;
+    z-index: 4 !important;
     pointer-events: auto;
-    margin-bottom: 18px;
+    touch-action: none;
+  }
+  .btn-horn-wheel:active {
+    transform: translate(-50%, -50%) scale(0.92) !important;
   }
 
   .free-pedals-col {
@@ -2005,7 +2013,7 @@ const roadEventsState = {
     titulo: '🚦 Engarrafamento na via',
     detalhe: 'Trecho movimentado com retenção — reduza com suavidade',
     limiteKmh: 24,
-    duracaoMs: 3000
+    duracaoMs: 14000
   }
 };
 
@@ -2178,27 +2186,28 @@ function computeBusyTrafficMetersForRoute(pathCoords) {
     accMeters += segLen;
   }
 
-  if (accMeters < 350) {
-    return [Math.max(120, accMeters * 0.45)];
-  }
+  // Aleatório a cada viagem e só se o trajeto pedir: trajeto curto
+  // não tem engarrafamento; nos longos, no máximo 2, em pontos
+  // movimentados/estratégicos e bem longe um do outro, nunca em
+  // sequência rápida.
+  if (accMeters < 2500) return [];
+  const roll = Math.random();
+  let wanted = roll < 0.25 ? 0 : (roll < 0.65 ? 1 : 2);
+  if (accMeters < 6000) wanted = Math.min(wanted, 1);
+  if (wanted === 0) return [];
 
-  const minSpacingMeters = Math.max(450, accMeters * 0.25);
-  const ranked = [...samples].sort((a, b) => b.score - a.score);
+  const minSpacingMeters = Math.max(3000, accMeters * 0.35);
+  const ranked = samples
+    .map(sample => ({ ...sample, score: sample.score * (0.55 + Math.random() * 0.9) }))
+    .sort((a, b) => b.score - a.score);
   const chosenMeters = [];
 
   for (const cand of ranked) {
-    if (cand.meters < 180 || cand.meters > accMeters - 180) continue;
+    if (cand.meters < accMeters * 0.12 || cand.meters > accMeters * 0.88) continue;
     const tooClose = chosenMeters.some(existing => Math.abs(existing - cand.meters) < minSpacingMeters);
     if (!tooClose) {
       chosenMeters.push(cand.meters);
-      if (chosenMeters.length >= MAX_CONGESTION_PER_ROUTE) break;
-    }
-  }
-
-  if (chosenMeters.length === 0) {
-    chosenMeters.push(accMeters * 0.35);
-    if (accMeters >= 900) {
-      chosenMeters.push(accMeters * 0.72);
+      if (chosenMeters.length >= wanted) break;
     }
   }
 
@@ -2239,7 +2248,7 @@ function updateRoadEvents(nowMs) {
   }
 
   const totalMetersMoved = distanceCoveredKm * 1000;
-  const movingStep = Math.abs(currentSpeedKmh) > 1.5 && (currentGameMode === 'free' || isTripActive);
+  const movingStep = Math.abs(currentSpeedKmh) > 1.5 && currentGameMode === 'line' && isTripActive;
 
   if (
     movingStep &&
@@ -3124,9 +3133,9 @@ bottomCockpitBar.innerHTML = `
         </svg>
         <button class="free-steer-zone free-steer-left" id="btnFreeWheelLeft" type="button" title="Toque ou arraste a lateral esquerda para virar" aria-label="Virar à esquerda"></button>
         <button class="free-steer-zone free-steer-right" id="btnFreeWheelRight" type="button" title="Toque ou arraste a lateral direita para virar" aria-label="Virar à direita"></button>
+        <button class="btn-horn btn-horn-wheel" type="button" aria-label="Buzina" title="Buzina">📯</button>
       </div>
       <div class="free-touch-side">
-        <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
         <div class="free-pedals-col">
           <button class="free-pedal-btn free-pedal-accel" id="btnFreePedalAccel" type="button" title="Acelerar">▲ ACE</button>
           <button class="free-pedal-btn free-pedal-brake" id="btnFreePedalBrake" type="button" title="Freio / Ré">▼ FRE</button>
@@ -3823,11 +3832,15 @@ function hideReturnCountdown() {
 
 function initPassengers(isRodoviario) {
   const cap = isRodoviario ? RODOVIARIO_PASSENGER_CAPACITY : URBAN_PASSENGER_CAPACITY;
+  // Chega vazio no ponto inicial: a fila embarca primeiro e só
+  // depois o ônibus inicia a viagem (vale para os dois módulos).
+  const initialTarget = Math.round(cap * Math.max(0.06, Math.min(0.95,
+    (isRodoviario ? 0.45 : 0.5) * hourDemandMultiplier())));
   passengerState = {
     capacity: cap,
-    occupancy: isRodoviario ? 0
-      : Math.round(cap * Math.max(0.08, Math.min(0.95, 0.5 * hourDemandMultiplier()))),
-    active: currentGameMode === 'line' && activeStops.length > 0,
+    occupancy: 0,
+    initialTarget,
+    active: currentGameMode === 'line',
     rodoviario: isRodoviario
   };
   updatePassengerHud();
@@ -4366,18 +4379,37 @@ function startPeopleExchange(options) {
   boarders.slice(shownBoard).forEach(person => { person.groupKey = groupKey + '-left'; });
 }
 
-// Passageiros do ponto inicial entrando antes da saída.
-function spawnStartBoardingPeople(count, rodoviario) {
-  if (!map || startPeopleSpawnedForTrip) return;
+// Passageiros do ponto inicial: o ônibus chega vazio, a fila
+// embarca um a um (contador subindo) e só no fim a viagem libera.
+function spawnStartBoardingPeople(count, rodoviario, onEachBoarded, onDone) {
+  const finish = () => { if (typeof onDone === 'function') onDone(); };
+  if (!map || startPeopleSpawnedForTrip) { finish(); return; }
   startPeopleSpawnedForTrip = true;
-  const shown = Math.min(PEOPLE_MAX_SHOWN, Math.max(0, Math.round(count || 0)));
-  if (!shown) return;
+  const total = Math.max(0, Math.round(count || 0));
+  const shown = Math.min(PEOPLE_MAX_SHOWN, total);
+  if (!shown) { finish(); return; }
   const base = lastBusRenderCoords || [busLng, busLat];
   spawnWaitingPeople('trip-start', base, lastBusRenderHeading, shown);
   const door = busDoorCoord(true);
+  playDoorSound(true);
+  showAlert('🚏 Embarque no ponto inicial…');
+  let boardedShown = 0;
   visiblePeople
     .filter(p => p.groupKey === 'trip-start' && p.state === 'waiting')
-    .forEach((person, i) => sendPersonWalking(person, door, 0.6 + i * 0.55, true));
+    .forEach((person, i) => {
+      sendPersonWalking(person, door, 0.7 + i * 0.55, true);
+      person.onArrive = () => {
+        boardedShown++;
+        if (typeof onEachBoarded === 'function') {
+          onEachBoarded(Math.round(total * boardedShown / shown), boardedShown >= shown);
+        }
+        if (boardedShown >= shown) {
+          playDoorSound(false);
+          showAlert('✅ Embarque concluído — pode sair!');
+          finish();
+        }
+      };
+    });
   void rodoviario;
 }
 
@@ -4493,6 +4525,11 @@ function tickVisiblePeople(deltaTime, nowMs) {
       person.coord = [...person.target];
       person.marker.setLngLat(person.coord);
       if (person.removeOnArrive) {
+        if (typeof person.onArrive === 'function') {
+          const callback = person.onArrive;
+          person.onArrive = null;
+          callback();
+        }
         person.el.style.opacity = '0';
         const toRemove = person;
         setTimeout(() => removeVisiblePerson(toRemove), 260);
@@ -7607,7 +7644,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   setupRouteCheckpoints(activePath);
   setupRouteStops(lineData, activePath);
   loadTrafficSignalsForRoute(activePath);
-  lineStartPending = currentGameMode === 'line' && activeStops.length > 0;
+  lineStartPending = currentGameMode === 'line'; // espera o embarque inicial
   initPassengers(String(lineData.tipo || '').toLowerCase() === 'rodoviario');
   speedMultiplier = 1.0;
   updatePaceButtonUI();
@@ -8508,7 +8545,7 @@ function generateFreeGpsJams(totalMeters, rand = Math.random,
   const minCenter = Math.max(600, totalMeters * 0.15);
   const maxCenter = Math.min(totalMeters - 600, totalMeters * 0.85);
   if (maxCenter <= minCenter) return [];
-  const minSeparation = Math.max(2500, totalMeters * 0.35);
+  const minSeparation = Math.max(3000, totalMeters * 0.35);
   const candidates = [];
   let nextSample = minCenter;
   for (let i = 1; i < coords.length; i++) {
@@ -8521,9 +8558,13 @@ function generateFreeGpsJams(totalMeters, rand = Math.random,
     if (routeMeters >= maxCenter) break;
   }
   candidates.sort((a, b) => b.score - a.score);
+  const roll = rand();
+  let wantedJams = roll < 0.25 ? 0 : (roll < 0.65 ? 1 : FREE_GPS_JAM_COUNT);
+  if (totalMeters < 6000) wantedJams = Math.min(wantedJams, 1);
+  if (wantedJams === 0) return [];
   const centers = [];
   for (const cand of candidates) {
-    if (centers.length >= FREE_GPS_JAM_COUNT) break;
+    if (centers.length >= wantedJams) break;
     if (centers.every(other => Math.abs(other - cand.routeMeters) >= minSeparation)) {
       centers.push(cand.routeMeters);
     }
@@ -8859,15 +8900,19 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
     freeGps.coords, freeGps.cumulativeMeters, freeGps.steps);
   freeGps.passengerCapacity = freePassengerCapacityForType(freeGps.passengerType);
   if (!options.preservePassengers) {
-    // Já sai do ponto inicial com passageiros; enche no começo da viagem.
-    freeGps.passengersOnboard = freeInitialPassengersOnboard(
+    // Chega vazio: a fila do ponto inicial embarca primeiro e só
+    // depois a viagem começa.
+    freeGps.passengersOnboard = 0;
+    freeGps.initialBoardingTarget = freeInitialPassengersOnboard(
       freeGps.passengerCapacity, freeGps.passengerType);
+    freeGps.initialBoarding = true;
     freeGps.dwell = null;
     freeGps.isReturnTrip = Boolean(options.isReturnTrip);
     freeGps.returnAvailable = false;
     if (typeof freeReturnButton !== 'undefined') freeReturnButton.style.display = 'none';
   }
   freeGps.passengersOnboard = Math.min(freeGps.passengersOnboard, freeGps.passengerCapacity);
+  if (options.preservePassengers) freeGps.initialBoarding = false;
   // Sem pontos automáticos durante o trajeto (pedido do Fagner):
   // no Modo Livre o ônibus só para nas paradas que ele definiu na
   // tela inicial (e no destino). Sem parada definida, segue direto
@@ -9250,8 +9295,14 @@ function startFreeReturnTrip() {
   clearVisiblePeople();
   lastBusRenderCoords = [busLng, busLat];
   lastBusRenderHeading = vehicleHeading;
-  spawnStartBoardingPeople(freeGps.passengersOnboard,
-    freeGps.passengerType === 'rodoviaria');
+  freeGps.initialBoarding = true;
+  spawnStartBoardingPeople(freeGps.initialBoardingTarget,
+    freeGps.passengerType === 'rodoviaria',
+    (boardedSoFar) => {
+      freeGps.passengersOnboard = boardedSoFar;
+      updateFreePassengerHud();
+    },
+    () => { freeGps.initialBoarding = false; });
   showAlert(`↩ Retorno para ${reversedWaypoints[reversedWaypoints.length - 1].name} — saindo em ${FREE_FINAL_DWELL_SECONDS} segundos`);
   return true;
 }
@@ -9787,6 +9838,7 @@ function tryUnlockOrientation() {
 }
 
 function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) {
+  document.body.classList.toggle('touch-device', isTouchDevice());
   tryLockLandscapeMobile();
   setupModal.style.display = 'none';
   updateForceLandscape();
@@ -10076,11 +10128,22 @@ function initMap(startCoords) {
     map.resize();
     setTimeout(() => { if (map) map.resize(); }, 250);
     busMarker.setLngLat(startCoords);
-    spawnStartBoardingPeople(
-      currentGameMode === 'line' ? passengerState.occupancy : freeGps.passengersOnboard,
-      currentGameMode === 'line'
-        ? passengerState.rodoviario
-        : freeGps.passengerType === 'rodoviaria');
+    if (currentGameMode === 'line') {
+      spawnStartBoardingPeople(passengerState.initialTarget, passengerState.rodoviario,
+        (boardedSoFar) => {
+          passengerState.occupancy = boardedSoFar;
+          updatePassengerHud();
+        },
+        () => { lineStartPending = false; });
+    } else {
+      spawnStartBoardingPeople(freeGps.initialBoardingTarget,
+        freeGps.passengerType === 'rodoviaria',
+        (boardedSoFar) => {
+          freeGps.passengersOnboard = boardedSoFar;
+          updateFreePassengerHud();
+        },
+        () => { freeGps.initialBoarding = false; });
+    }
     setTimeout(() => {
       if (map) showAlert(`🕐 ${currentClockText()} — ${hourDemandLabel()}`);
     }, 900);
@@ -11079,7 +11142,6 @@ function gameLoop(now) {
     tickStopDwell(deltaTime);
 
     if (isTripActive && isAutopilotMoving && !isLineFinished) {
-      if (lineStartPending && holdBoostActive) lineStartPending = false;
       if (lineStartPending) {
         desiredSpeed = 0;
         currentSpeedKmh = 0;
@@ -11237,8 +11299,9 @@ function gameLoop(now) {
       }
     }
 
-    if (freeStopLocked) {
+    if (freeStopLocked || freeGps.initialBoarding) {
       currentSpeedKmh = 0;
+      freeCruiseEngaged = false;
     } else if (keysPressed.Up) {
       // Pedal de acelerar pressionado suspende a redução: ele manda.
       freeCurveRecovering = false;
