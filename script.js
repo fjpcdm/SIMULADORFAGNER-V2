@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 25 - passageiros visíveis, anúncio de parada, semáforos reais, lombadas/valetas, chuva com limpador e lotação automática conforme o horário real');
+console.info('[Simulador] script.js versão 26 - tela limpa no celular em pé: sem chuva/limpador, sem quebra-molas, sem mensagem de endereço/setas de indicação, sem botão de velocidade; buzina baixa e curta, apito de ré, passageiros no painel de cima, minimapa nos dois modos, volante só nas laterais e ônibus firme na faixa na reta');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -1387,6 +1387,74 @@ const cssStyles = `
     }
   }
 
+
+  /* Celular em pé (vertical): tela o mais limpa possível.
+     Só painel de cima compacto, minimapa e os comandos embaixo:
+     Modo Linha com as setas de direção; Modo Livre com volante
+     à esquerda e pedais (acelerar/freio/ré) à direita. */
+  @media (orientation: portrait) and (max-width: 640px) {
+    .mobile-top-bar {
+      top: calc(6px + env(safe-area-inset-top, 0px));
+      padding: 5px 9px;
+      gap: 7px;
+      font-size: 0.66rem;
+      max-width: calc(100vw - 10px);
+    }
+    .side-minimap-box {
+      right: 8px !important;
+      top: calc(46px + env(safe-area-inset-top, 0px)) !important;
+      bottom: auto !important;
+      width: 124px;
+      padding: 5px;
+      gap: 3px;
+    }
+    .side-minimap-canvas {
+      width: 96px;
+      height: 96px;
+    }
+    .side-minimap-header { font-size: 0.56rem; }
+    .side-minimap-footer { font-size: 0.56rem; }
+    .btn-route-map {
+      padding: 5px 6px;
+      font-size: 0.62rem;
+    }
+    .bottom-cockpit-bar {
+      left: 0 !important;
+      right: 0 !important;
+      transform: none !important;
+      bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+      padding: 0 10px;
+      justify-content: flex-start;
+    }
+    .cross-dpad {
+      --pad-size: 148px;
+      --arm-w: 50px;
+      --arm-r: 13px;
+    }
+    body.touch-device.free-mode-active .free-mode-controls {
+      width: 100%;
+    }
+    .free-touch-controls {
+      align-items: flex-end;
+    }
+    .free-wheel-stage {
+      --wheel-size: clamp(168px, 47vw, 215px);
+    }
+    .free-pedals-col {
+      gap: 12px;
+    }
+    .free-pedal-btn {
+      width: clamp(78px, 21vw, 96px);
+      height: clamp(86px, 24vw, 112px);
+      font-size: 0.82rem;
+    }
+    .alert-toast {
+      top: calc(118px + env(safe-area-inset-top, 0px));
+      font-size: 0.78rem;
+      padding: 8px 14px;
+    }
+  }
+
   .bottom-cockpit-bar {
     position: fixed !important;
     bottom: calc(12px + env(safe-area-inset-bottom, 0px)) !important;
@@ -1921,7 +1989,7 @@ document.body.appendChild(nightTintOverlay);
 // CLIMA LEVE (<canvas>) E ENGARRAFAMENTO (MÁX 2X POR TRAJETO, TRECHOS MOVIMENTADOS)
 // ============================================================
 
-const WEATHER_MODES = ['limpo', 'chuva', 'neblina'];
+const WEATHER_MODES = ['limpo', 'neblina'];
 const MAX_CONGESTION_PER_ROUTE = 2;
 
 let currentWeatherMode = 'limpo';
@@ -2239,6 +2307,12 @@ async function resolveStopPlaceName(stop) {
 }
 
 function updateNextStopBanner(progressMeters) {
+  // Mensagem com endereço retirada a pedido do Fagner: a tela fica
+  // limpa e quem indica o trajeto são as setas na pista. O anúncio
+  // sonoro continua avisando a próxima parada.
+  void progressMeters;
+  nextStopBanner.style.display = 'none';
+  return;
   if (currentGameMode !== 'line' || !isTripActive || isLineFinished || !ENABLE_ROUTE_STOPS || activeStops.length === 0) {
     nextStopBanner.style.display = 'none';
     return;
@@ -2463,7 +2537,6 @@ for (const key in COLOR_PRESETS) {
 
 const weatherOptionsHtml = `
   <option value="limpo">🌤️ Limpo</option>
-  <option value="chuva">🌧️ Chuva Leve</option>
   <option value="neblina">🌫️ Névoa Leve</option>
 `;
 
@@ -2807,6 +2880,7 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
+  <span>👥 <strong id="miniPassengerDisplay" style="color:#a7f3d0;">0/0</strong></span>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
 document.body.appendChild(mobileTopBar);
@@ -2843,8 +2917,6 @@ hudContainer.innerHTML = `
   <button class="btn-pace-toggle" id="btnToggleEconomyMode" type="button">🔋 Economia: desligada</button>
   <button class="btn-pace-toggle" id="btnToggleEngineSound" type="button" title="Motor real: áudio do Gontijo 15080 (Contagem até BH) que o Fagner mandou">🔊 Som do motor: ligado</button>
   <button class="btn-pace-toggle" id="btnToggleStopAnnounce" type="button">📢 Anúncio de parada: ligado</button>
-  <button class="btn-pace-toggle" id="btnToggleWiper" type="button">🌧️ Chuva/limpador: desligado</button>
-  <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
 `;
@@ -2900,7 +2972,8 @@ function drawRouteMap() {
   const h = canvas.height;
   ctx.clearRect(0, 0, w, h);
 
-  if (!Array.isArray(activePath) || activePath.length < 2) {
+  const routeMapPath = currentGameMode === 'free' ? freeGps.coords : activePath;
+  if (!Array.isArray(routeMapPath) || routeMapPath.length < 2) {
     ctx.fillStyle = '#e2e8f0';
     ctx.font = '700 22px sans-serif';
     ctx.textAlign = 'center';
@@ -2909,7 +2982,7 @@ function drawRouteMap() {
   }
 
   let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
-  for (const p of activePath) {
+  for (const p of routeMapPath) {
     if (p[0] < minLng) minLng = p[0];
     if (p[0] > maxLng) maxLng = p[0];
     if (p[1] < minLat) minLat = p[1];
@@ -2932,7 +3005,7 @@ function drawRouteMap() {
   ctx.lineWidth = 3;
   ctx.lineJoin = 'round';
   ctx.beginPath();
-  activePath.forEach((p, i) => {
+  routeMapPath.forEach((p, i) => {
     const [x, y] = toXY(p[0], p[1]);
     if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
   });
@@ -2959,8 +3032,8 @@ function drawRouteMap() {
     ctx.fillText(text, x, y - 13);
   };
 
-  dot(activePath[0][0], activePath[0][1], '#22c55e', 7);
-  const last = activePath[activePath.length - 1];
+  dot(routeMapPath[0][0], routeMapPath[0][1], '#22c55e', 7);
+  const last = routeMapPath[routeMapPath.length - 1];
   dot(last[0], last[1], '#ef4444', 7);
 
   const auxList = (sameDirTraffic.vehicles || []).filter(v => !v.finished);
@@ -3258,7 +3331,7 @@ function updatePaceButtonUI() {
   btnPace.textContent = `⚡ Ritmo da Viagem: ${speedMultiplier.toFixed(1)}x`;
 }
 
-document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => {
+document.getElementById('btnTogglePace')?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   const currentIdx = PACE_LEVELS.findIndex(p => Math.abs(p - speedMultiplier) < 0.05);
   const nextIdx = (currentIdx + 1) % PACE_LEVELS.length;
@@ -3325,11 +3398,11 @@ function freeSteerRateCapDegPerSec(speedKmh) {
 // restante vem pelo impulso, que decai rápido (exp(-7,6·t) no gameLoop),
 // então o giro total do toque é ~2,6 × teto / 7,6.
 const FREE_TAP_TURN_MULTIPLIER = 2.6;
-const FREE_TAP_INSTANT_FRACTION = 0.55;
+const FREE_TAP_INSTANT_FRACTION = 0.62;
 const FREE_TAP_DECAY_PER_SEC = 7.6;
 // Toques mais rápidos que isso não repetem a parcela instantânea (ela entra
 // no impulso, que tem teto de acúmulo): apertar sem parar não fecha a curva.
-const FREE_TAP_INSTANT_COOLDOWN_MS = 180;
+const FREE_TAP_INSTANT_COOLDOWN_MS = 130;
 let freeTapInstantCooldownUntil = 0;
 
 function freeTapTurnDeg(speedKmh) {
@@ -3348,7 +3421,7 @@ let freeWheelHeldAngleDeg = 0;
 // baixo, comandam a direção. Coordenadas normalizadas de -1 a 1 a partir
 // do centro. Apertar em cima/embaixo retorna 0: não vira o ônibus.
 const FREE_WHEEL_SIDE_ZONE_X = 1 / 3;
-const FREE_WHEEL_TOP_BOTTOM_DEAD_Y = 0.55;
+const FREE_WHEEL_TOP_BOTTOM_DEAD_Y = 0.42;
 
 function freeWheelTouchDirection(xNorm, yNorm) {
   const x = Number(xNorm);
@@ -3713,15 +3786,16 @@ function ensureRouteHudElements() {
 }
 
 function updatePassengerHud() {
+  // Contador de passageiros mora no painel de cima (junto da
+  // velocidade e dos km), sem caixa flutuante na tela.
   ensureRouteHudElements();
-  const show = passengerState.active && currentGameMode === 'line';
-  passengerHudEl.style.display = show ? 'block' : 'none';
-  if (show) {
+  passengerHudEl.style.display = 'none';
+  const mini = document.getElementById('miniPassengerDisplay');
+  if (mini && currentGameMode === 'line') {
     const act = passengerState.lastBoard !== undefined
-      ? `  ↑${passengerState.lastBoard} ↓${passengerState.lastAlight}`
+      ? ` ↑${passengerState.lastBoard} ↓${passengerState.lastAlight}`
       : '';
-    passengerHudEl.textContent = `👥 ${passengerState.occupancy}/${passengerState.capacity}${act} • 🕐 ${currentClockText()}`;
-    positionPassengerHud();
+    mini.textContent = `${passengerState.occupancy}/${passengerState.capacity}${act}`;
   }
 }
 
@@ -4535,11 +4609,6 @@ function setStopAnnounceEnabled(enabled) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
   updateStopAnnounceButton();
-document.getElementById('btnToggleWiper')?.addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  setWiperState(wiperState + 1);
-});
-updateWiperButton();
   showAlert(stopAnnounceEnabled ? '📢 Anúncio de parada ligado' : '🔇 Anúncio de parada desligado');
   if (stopAnnounceEnabled) speakStopAnnouncement('Anúncio de parada ligado.');
 }
@@ -4890,411 +4959,6 @@ function tickTrafficSignals(nowMs, progressMeters) {
 
 
 // ============================================================
-// LOMBADAS E VALETAS (sem reclamação de passageiro)
-// Geradas sempre nos mesmos lugares de cada trajeto, só em
-// trecho de rua de bairro (nunca em rodovia/avenida reta longa).
-// O ônibus balança, faz barulho de suspensão e perde um pouco
-// de velocidade se passar rápido. No Modo Linha o motorista
-// automático reduz antes, como motorista de verdade.
-// ============================================================
-
-let roadBumps = []; // { routeMeters, coord, heading, type, marker }
-let roadBumpLastProgress = 0;
-let roadBumpTickAt = 0;
-
-function seededRandom(seed) {
-  let a = seed >>> 0;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-function clearRoadBumps() {
-  for (const bump of roadBumps) {
-    if (bump.marker) {
-      try { bump.marker.remove(); } catch (e) {}
-    }
-  }
-  roadBumps = [];
-  roadBumpLastProgress = 0;
-}
-
-// Trecho de bairro: pontos do trajeto juntinhos e/ou com curvas.
-// Rodovia e avenida reta longa têm pontos espaçados e sem curva.
-function isUrbanStretchAt(path, cumulative, meters) {
-  let segCount = 0;
-  let segTotal = 0;
-  let headingChange = 0;
-  let lastHeading = null;
-  for (let i = 0; i < path.length - 1; i++) {
-    const mid = (cumulative[i] + cumulative[i + 1]) / 2;
-    if (Math.abs(mid - meters) > 170) continue;
-    segCount++;
-    segTotal += cumulative[i + 1] - cumulative[i];
-    const heading = calculateBearing(path[i], path[i + 1]);
-    if (lastHeading !== null) {
-      let diff = Math.abs(heading - lastHeading) % 360;
-      if (diff > 180) diff = 360 - diff;
-      headingChange += diff;
-    }
-    lastHeading = heading;
-  }
-  if (!segCount) return false;
-  const avgSeg = segTotal / segCount;
-  return avgSeg <= 95 || headingChange >= 24;
-}
-
-function generateRoadBumps(path, avoidMetersList) {
-  clearRoadBumps();
-  if (!Array.isArray(path) || path.length < 2) return;
-  const cumulative = [0];
-  for (let i = 1; i < path.length; i++) {
-    cumulative.push(cumulative[i - 1] + getMetersBetween(path[i - 1], path[i]));
-  }
-  const total = cumulative[cumulative.length - 1];
-  if (total < 1200) return;
-  const seedText = path[0][0].toFixed(4) + path[0][1].toFixed(4) +
-    path[path.length - 1][0].toFixed(4) + path[path.length - 1][1].toFixed(4);
-  let seed = 2166136261;
-  for (let i = 0; i < seedText.length; i++) {
-    seed ^= seedText.charCodeAt(i);
-    seed = Math.imul(seed, 16777619);
-  }
-  const rand = seededRandom(seed);
-  const avoid = Array.isArray(avoidMetersList) ? avoidMetersList : [];
-  let meters = 420 + rand() * 500;
-  let guard = 0;
-  while (meters < total - 320 && guard++ < 400) {
-    const nearAvoid = avoid.some(m => Math.abs(m - meters) < 75);
-    const nearSignal = trafficSignals.some(sig => Math.abs(sig.routeMeters - meters) < 50);
-    if (!nearAvoid && !nearSignal && isUrbanStretchAt(path, cumulative, meters)) {
-      roadBumps.push({
-        routeMeters: meters,
-        coord: coordAtPathMeters(path, cumulative, meters),
-        heading: headingAtPathMeters(path, cumulative, meters),
-        type: rand() < 0.3 ? 'valeta' : 'lombada',
-        marker: null
-      });
-      meters += 620 + rand() * 680;
-    } else {
-      meters += 190;
-    }
-  }
-  console.info('[lombadas]', roadBumps.length, 'lombadas/valetas neste trajeto.');
-}
-
-// Teto suave de aproximação (só para o motorista automático).
-function roadBumpApproachCapKmh(progressMeters) {
-  for (const bump of roadBumps) {
-    const remaining = bump.routeMeters - progressMeters;
-    if (remaining < -5) continue;
-    if (remaining > 95) return null;
-    if (remaining < 0) return null;
-    return Math.max(24, Math.min(46, 24 + remaining * 0.24));
-  }
-  return null;
-}
-
-function ensureBumpStyles() {
-  if (document.getElementById('roadBumpStyles')) return;
-  const style = document.createElement('style');
-  style.id = 'roadBumpStyles';
-  style.textContent = `
-    @keyframes busBumpBounce {
-      0% { transform: translateY(0) scaleY(1); }
-      30% { transform: translateY(calc(var(--bump-amp, 4px) * -1)) scaleY(1.015); }
-      55% { transform: translateY(var(--bump-amp, 4px)) scaleY(.985); }
-      78% { transform: translateY(calc(var(--bump-amp, 4px) * -0.45)); }
-      100% { transform: translateY(0) scaleY(1); }
-    }
-    .bus-bump-bounce { animation: busBumpBounce .62s ease-out; }
-    @keyframes cockpitBumpBounce {
-      0% { transform: translateY(0); }
-      35% { transform: translateY(calc(var(--bump-amp, 4px) * -0.8)); }
-      60% { transform: translateY(var(--bump-amp, 4px)); }
-      100% { transform: translateY(0); }
-    }
-    .cockpit-bump-bounce { animation: cockpitBumpBounce .62s ease-out; }
-  `;
-  document.head.appendChild(style);
-}
-
-function bounceBusMarker(markerEl, speedKmh) {
-  if (!markerEl) return;
-  ensureBumpStyles();
-  const amp = Math.max(1.6, Math.min(7.5, Math.abs(speedKmh) * 0.13));
-  const img = markerEl.querySelector('.bus-marker-img');
-  const target = img || markerEl;
-  target.style.setProperty('--bump-amp', amp.toFixed(1) + 'px');
-  target.classList.remove('bus-bump-bounce');
-  void target.offsetWidth;
-  target.classList.add('bus-bump-bounce');
-  setTimeout(() => target.classList.remove('bus-bump-bounce'), 680);
-}
-
-function playBumpSound(speedKmh, isValeta) {
-  if (!engineSoundAudible()) return;
-  const strength = Math.max(0.25, Math.min(1, Math.abs(speedKmh) / 55));
-  playNoiseBurst({ duration: 0.16, peak: 0.16 * strength, freq: isValeta ? 260 : 340, q: 0.8 });
-  if (audioCtx && audioMasterGain) {
-    const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(isValeta ? 82 : 96, now);
-    osc.frequency.exponentialRampToValueAtTime(52, now + 0.22);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(0.14 * strength, now + 0.03);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
-    osc.connect(gain);
-    gain.connect(audioMasterGain);
-    osc.start(now);
-    osc.stop(now + 0.34);
-  }
-}
-
-function createRoadBumpElement(type) {
-  const el = document.createElement('div');
-  el.style.cssText = 'width:38px;height:10px;pointer-events:none;z-index:3;border-radius:3px;' +
-    (type === 'valeta'
-      ? 'background:linear-gradient(180deg,#475569 0%,#1e293b 45%,#0f172a 55%,#475569 100%);border:1px solid rgba(248,250,252,.55);'
-      : 'background:repeating-linear-gradient(90deg,#facc15 0 7px,#111827 7px 14px);border:1px solid rgba(248,250,252,.65);box-shadow:0 1px 3px rgba(0,0,0,.5);');
-  return el;
-}
-
-// Desenha as lombadas perto e sente a passagem por cima delas.
-function tickRoadBumps(nowMs, progressMeters) {
-  if (!roadBumps.length) {
-    roadBumpLastProgress = progressMeters;
-    return;
-  }
-  const previous = roadBumpLastProgress;
-  roadBumpLastProgress = progressMeters;
-  const moved = progressMeters - previous;
-  if (Math.abs(moved) > 0.01 && Math.abs(moved) < 120 && Math.abs(currentSpeedKmh) > 3) {
-    for (const bump of roadBumps) {
-      const crossed = moved > 0
-        ? (previous < bump.routeMeters && progressMeters >= bump.routeMeters)
-        : (previous > bump.routeMeters && progressMeters <= bump.routeMeters);
-      if (!crossed) continue;
-      bounceBusMarker(busMarker ? busMarker.getElement() : null, currentSpeedKmh);
-      if (typeof cockpitOverlay !== 'undefined' && cockpitOverlay) {
-        ensureBumpStyles();
-        const amp = Math.max(1.6, Math.min(7.5, Math.abs(currentSpeedKmh) * 0.13));
-        cockpitOverlay.style.setProperty('--bump-amp', amp.toFixed(1) + 'px');
-        cockpitOverlay.classList.remove('cockpit-bump-bounce');
-        void cockpitOverlay.offsetWidth;
-        cockpitOverlay.classList.add('cockpit-bump-bounce');
-        setTimeout(() => cockpitOverlay.classList.remove('cockpit-bump-bounce'), 680);
-      }
-      playBumpSound(currentSpeedKmh, bump.type === 'valeta');
-      if (Math.abs(currentSpeedKmh) > 34) {
-        currentSpeedKmh *= bump.type === 'valeta' ? 0.86 : 0.82;
-      }
-      break;
-    }
-  }
-
-  if (!map || nowMs - roadBumpTickAt < 300) return;
-  roadBumpTickAt = nowMs;
-  for (const bump of roadBumps) {
-    const ahead = bump.routeMeters - progressMeters;
-    const visible = ahead > -140 && ahead < 560;
-    if (visible && !bump.marker && bump.coord) {
-      bump.marker = new maplibregl.Marker({
-        element: createRoadBumpElement(bump.type),
-        anchor: 'center',
-        rotationAlignment: 'map',
-        pitchAlignment: 'map'
-      }).setLngLat(bump.coord).setRotation(bump.heading).addTo(map);
-    } else if (!visible && bump.marker) {
-      try { bump.marker.remove(); } catch (e) {}
-      bump.marker = null;
-    }
-  }
-}
-
-
-
-// ============================================================
-// CHUVA NO PARA-BRISA + LIMPADOR (botão no painel)
-// Toque no botão: liga a chuva com limpador lento; toque de
-// novo: limpador rápido; toque de novo: desliga e limpa.
-// As gotas juntam no vidro na visão Motorista e o limpador
-// varre limpando, com o barulhinho da palheta.
-// ============================================================
-
-let wiperState = 0; // 0 desligado, 1 lento, 2 rápido
-let windshieldDrops = [];
-let wiperSweepStartedAt = 0;
-let wiperNextSweepAt = 0;
-let windshieldCanvas = null;
-let windshieldCtx = null;
-let windshieldFrameAt = 0;
-
-function ensureWindshieldCanvas() {
-  if (windshieldCanvas) return;
-  windshieldCanvas = document.createElement('canvas');
-  windshieldCanvas.id = 'windshieldRainCanvas';
-  windshieldCanvas.style.cssText =
-    'position:fixed;inset:0;z-index:999989;pointer-events:none;display:none;';
-  document.body.appendChild(windshieldCanvas);
-  windshieldCtx = windshieldCanvas.getContext('2d');
-  const resize = () => {
-    windshieldCanvas.width = window.innerWidth;
-    windshieldCanvas.height = window.innerHeight;
-  };
-  resize();
-  window.addEventListener('resize', resize);
-}
-
-function updateWiperButton() {
-  const btn = document.getElementById('btnToggleWiper');
-  if (!btn) return;
-  const labels = [
-    '🌧️ Chuva/limpador: desligado',
-    '🌧️ Limpador: lento',
-    '🌧️ Limpador: rápido'
-  ];
-  btn.textContent = labels[wiperState];
-  btn.classList.toggle('fast', wiperState > 0);
-}
-
-function setWiperState(state) {
-  wiperState = ((state % 3) + 3) % 3;
-  ensureWindshieldCanvas();
-  if (wiperState === 0) {
-    windshieldDrops = [];
-    if (currentWeatherMode === 'chuva') applyWeatherMode('limpo', true);
-    if (windshieldCanvas) windshieldCanvas.style.display = 'none';
-    showAlert('☀️ Chuva e limpador desligados');
-  } else {
-    applyWeatherMode('chuva', true);
-    wiperNextSweepAt = performance.now() + 350;
-    showAlert(wiperState === 1
-      ? '🌧️ Chuva com limpador lento — veja na visão Motorista'
-      : '🌧️ Limpador rápido');
-  }
-  updateWiperButton();
-}
-
-function playWiperSound() {
-  if (!engineSoundAudible()) return;
-  playNoiseBurst({ duration: 0.55, peak: 0.045, type: 'bandpass', freq: 1150, q: 1.4 });
-  playNoiseBurst({ at: 0.5, duration: 0.4, peak: 0.03, type: 'bandpass', freq: 850, q: 1.4 });
-}
-
-function renderWindshieldFrame(nowMs) {
-  requestAnimationFrame(renderWindshieldFrame);
-  if (wiperState === 0 || document.hidden) return;
-  if (nowMs - windshieldFrameAt < 1000 / 30) return;
-  windshieldFrameAt = nowMs;
-  ensureWindshieldCanvas();
-  const driverView = typeof currentViewMode !== 'undefined' && currentViewMode === 'driver' && map;
-  windshieldCanvas.style.display = driverView ? 'block' : 'none';
-  if (!driverView) return;
-
-  const w = windshieldCanvas.width;
-  const h = windshieldCanvas.height;
-  const ctx = windshieldCtx;
-  ctx.clearRect(0, 0, w, h);
-
-  // Gotas novas juntando no vidro.
-  const spawn = wiperState === 2 ? 7 : 4;
-  for (let i = 0; i < spawn && windshieldDrops.length < 260; i++) {
-    windshieldDrops.push({
-      x: w * (0.07 + Math.random() * 0.86),
-      y: h * (0.04 + Math.random() * 0.55),
-      r: 0.9 + Math.random() * 2.4,
-      vy: 0
-    });
-  }
-
-  // Limpador: varre de um lado ao outro e limpa as gotas do caminho.
-  const sweepInterval = wiperState === 2 ? 1250 : 2900;
-  const sweepDuration = wiperState === 2 ? 620 : 900;
-  if (nowMs >= wiperNextSweepAt && wiperSweepStartedAt === 0) {
-    wiperSweepStartedAt = nowMs;
-    playWiperSound();
-  }
-  let bladeAngle = 57; // estacionado à direita
-  if (wiperSweepStartedAt > 0) {
-    const t = (nowMs - wiperSweepStartedAt) / sweepDuration;
-    if (t >= 1) {
-      wiperSweepStartedAt = 0;
-      wiperNextSweepAt = nowMs + sweepInterval;
-    } else {
-      // Vai e volta: 57° -> -57° -> 57°
-      const swing = t < 0.5 ? t * 2 : 2 - t * 2;
-      const eased = swing * swing * (3 - 2 * swing);
-      bladeAngle = 57 - eased * 114;
-    }
-  }
-  const pivotX = w * 0.5;
-  const pivotY = h * 0.86;
-  const bladeLength = h * 0.62;
-  const bladeRad = bladeAngle * Math.PI / 180;
-  const tipX = pivotX + Math.sin(bladeRad) * bladeLength;
-  const tipY = pivotY - Math.cos(bladeRad) * bladeLength;
-
-  if (wiperSweepStartedAt > 0) {
-    windshieldDrops = windshieldDrops.filter(drop => {
-      const dx = drop.x - pivotX;
-      const dy = pivotY - drop.y;
-      const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist > bladeLength) return true;
-      const dropAngle = Math.atan2(dx, dy) * 180 / Math.PI;
-      return Math.abs(dropAngle - bladeAngle) > 6.5;
-    });
-  }
-
-  // Desenha as gotas (as grandes escorrem).
-  for (const drop of windshieldDrops) {
-    if (drop.r > 2.7) {
-      drop.vy = Math.min(3.2, drop.vy + 0.08);
-      drop.y += drop.vy;
-      drop.x += Math.sin(drop.y * 0.05) * 0.35;
-    } else {
-      drop.r += 0.004;
-    }
-    ctx.beginPath();
-    ctx.arc(drop.x, drop.y, drop.r, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(191, 219, 254, 0.34)';
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(drop.x - drop.r * 0.35, drop.y - drop.r * 0.35, Math.max(0.5, drop.r * 0.32), 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-    ctx.fill();
-  }
-  windshieldDrops = windshieldDrops.filter(drop => drop.y < h * 0.88);
-
-  // Palheta do limpador.
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
-  ctx.lineWidth = 6;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(pivotX, pivotY);
-  ctx.lineTo(tipX, tipY);
-  ctx.stroke();
-  ctx.strokeStyle = 'rgba(100, 116, 139, 0.9)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(pivotX, pivotY);
-  ctx.lineTo(tipX, tipY);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(pivotX, pivotY, 7, 0, Math.PI * 2);
-  ctx.fillStyle = '#1e293b';
-  ctx.fill();
-}
-requestAnimationFrame(renderWindshieldFrame);
-
-
-
-// ============================================================
 // HORÁRIO E LOTAÇÃO AUTOMÁTICOS
 // Conforme a hora real do aparelho: pico da manhã e da tarde
 // ônibus cheio e ponto movimentado; meio do dia médio; noite
@@ -5342,6 +5006,49 @@ function tickHourDemandHud(nowMs) {
   if (currentGameMode === 'free' && freeGps.active) updateFreePassengerHud();
 }
 
+
+
+// Apito de ré (beep-beep) enquanto o ônibus anda para trás.
+let reverseBeepAtMs = 0;
+function tickReverseBeep(nowMs) {
+  if (currentSpeedKmh > -0.5 || !engineSoundAudible()) return;
+  if (nowMs - reverseBeepAtMs < 950) return;
+  reverseBeepAtMs = nowMs;
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.value = 950;
+  gain.gain.setValueAtTime(0.0001, now);
+  gain.gain.exponentialRampToValueAtTime(0.045, now + 0.02);
+  gain.gain.setValueAtTime(0.045, now + 0.13);
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
+  osc.connect(gain);
+  gain.connect(audioMasterGain);
+  osc.start(now);
+  osc.stop(now + 0.22);
+}
+
+
+// Na reta, sem tocar no volante/setas, o ônibus se mantém sozinho
+// na faixa do trajeto (assistência leve). Só age em trecho reto:
+// em curva de verdade quem manda é a direita/esquerda dele.
+function tickFreeLaneKeeping(deltaTime) {
+  if (currentGameMode !== 'free' || !freeGps.active || freeGps.dwell) return;
+  if (keysPressed.Left || keysPressed.Right || freeWheelHeld) return;
+  if (currentSpeedKmh < 6) return;
+  if (freeGps.distanceToRouteMeters > 28) return;
+  const aheadNear = coordAtFreeGpsProgress(freeGps.progressMeters + 25);
+  const aheadFar = coordAtFreeGpsProgress(freeGps.progressMeters + 110);
+  if (!aheadNear || !aheadFar) return;
+  const routeBend = Math.abs(normalizeSignedAngle(aheadFar.bearing - aheadNear.bearing));
+  if (routeBend > 9) return; // curva à frente: não mexe
+  const diff = normalizeSignedAngle(aheadNear.bearing - vehicleHeading);
+  if (Math.abs(diff) < 0.4 || Math.abs(diff) > 26) return;
+  const maxStep = 7 * deltaTime;
+  vehicleHeading = (vehicleHeading +
+    Math.max(-maxStep, Math.min(maxStep, diff * Math.min(1, 1.6 * deltaTime))) + 360) % 360;
+}
 
 // ============================================================
 // GPS DE CURVAS (ESQUERDA / DIREITA), SETAS DO TRAJETO E RAIO
@@ -5448,6 +5155,11 @@ function detectUpcomingTurn(startSegIdx) {
 }
 
 function updateGpsTurnGuidance(upcomingTurn, outOfRadius) {
+  // Banner com seta de indicação retirado a pedido do Fagner:
+  // as setas na pista já indicam o trajeto.
+  void upcomingTurn; void outOfRadius;
+  if (gpsTurnBanner) gpsTurnBanner.style.display = 'none';
+  return;
   if (!gpsTurnBanner) return;
 
   if (currentGameMode !== 'line' || isLineFinished || !Array.isArray(activePath) || activePath.length < 2) {
@@ -7559,17 +7271,20 @@ function playHornSound() {
     const src = audioCtx.createBufferSource();
     src.buffer = hornBuffer;
     const g = audioCtx.createGain();
-    g.gain.value = 0.9;
+    g.gain.setValueAtTime(0.32, now);
+    g.gain.setValueAtTime(0.32, now + 0.34);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
     src.connect(g);
     g.connect(audioMasterGain);
     src.start();
+    src.stop(now + 0.55);
     return;
   }
   const g = audioCtx.createGain();
   g.gain.setValueAtTime(0.0001, now);
-  g.gain.exponentialRampToValueAtTime(0.07, now + 0.03);
-  g.gain.setValueAtTime(0.07, now + 0.7);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.95);
+  g.gain.exponentialRampToValueAtTime(0.032, now + 0.03);
+  g.gain.setValueAtTime(0.032, now + 0.34);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
   lp.frequency.value = 2200;
@@ -7892,7 +7607,6 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   setupRouteCheckpoints(activePath);
   setupRouteStops(lineData, activePath);
   loadTrafficSignalsForRoute(activePath);
-  generateRoadBumps(activePath, activeStops.map(st => st.routeMeters));
   lineStartPending = currentGameMode === 'line' && activeStops.length > 0;
   initPassengers(String(lineData.tipo || '').toLowerCase() === 'rodoviario');
   speedMultiplier = 1.0;
@@ -8500,10 +8214,10 @@ function alightFreePassengers(onboard, isDestination, rand = Math.random) {
 }
 
 function updateFreePassengerHud() {
-  const show = currentGameMode === 'free' && freeGps.active;
-  freePassengerHud.style.display = show ? 'block' : 'none';
-  if (show) {
-    freePassengerHud.textContent = `🧍 Passageiros: ${freeGps.passengersOnboard}/${freeGps.passengerCapacity} • 🕐 ${currentClockText()}`;
+  freePassengerHud.style.display = 'none';
+  const mini = document.getElementById('miniPassengerDisplay');
+  if (mini && currentGameMode === 'free') {
+    mini.textContent = `${freeGps.passengersOnboard}/${freeGps.passengerCapacity}`;
   }
 }
 
@@ -9161,11 +8875,7 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
   freeGps.passengerPoints = [];
   freeGps.passengerPointsRequestId++;
   freeGps.active = true;
-  if (!options.preservePassengers) {
-    loadTrafficSignalsForRoute(freeGps.coords);
-    generateRoadBumps(freeGps.coords,
-      freeGps.waypoints.filter(wp => wp.isStop).map(wp => wp.routeMeters || 0));
-  }
+  if (!options.preservePassengers) loadTrafficSignalsForRoute(freeGps.coords);
   if (map && options.drawNow) drawFreeGpsRoute();
   updateFreePassengerHud();
 }
@@ -9833,7 +9543,8 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
     const remaining = Math.max(0, currentNext.routeMeters - freeGps.progressMeters);
     distEl.textContent = `${currentNext.isStop ? '🚏' : '🏁'} ${currentNext.name} • ${formatGpsDistance(remaining)}`;
   }
-  freeGpsBanner.style.display = 'flex';
+  // Banner com endereço/seta retirado: só as setas na pista.
+  freeGpsBanner.style.display = 'none';
 }
 
 
@@ -10083,12 +9794,13 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
   setViewMode('far');
   mobileTopBar.style.display = 'flex';
   bottomCockpitBar.style.display = 'flex';
-  speedBox.style.display = 'flex';
+  speedBox.style.display = 'none'; // velocidade já está no painel de cima
   setCabinView(false);
 
   if (currentGameMode === 'free') {
     btnTripToggle.style.display = 'none';
-    sideMinimapBox.style.display = 'none';
+    sideMinimapBox.style.display = 'flex';
+    drawSideMinimap(null, []);
   } else {
     btnTripToggle.style.display = 'block';
     sideMinimapBox.style.display = 'flex';
@@ -10119,11 +9831,6 @@ function hideRearIndicator() {
 
 function exitGame() {
   clearTrafficSignals();
-  clearRoadBumps();
-  wiperState = 0;
-  windshieldDrops = [];
-  if (windshieldCanvas) windshieldCanvas.style.display = 'none';
-  updateWiperButton();
   if ('speechSynthesis' in window) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
@@ -10820,9 +10527,16 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   const infoEl = document.getElementById('minimapNextInfo');
   if (!canvas || !badgeEl || !infoEl) return;
 
-  const routeTotalMeters = getRouteProgressMeters(activePath.length - 1, 0);
+  const minimapPath = currentGameMode === 'free' ? freeGps.coords : activePath;
+  const minimapSegIndex = currentGameMode === 'free' ? freeGps.lastSegIndex : currentSegIndex;
+  const routeTotalMeters = currentGameMode === 'free'
+    ? freeGps.totalMeters
+    : getRouteProgressMeters(activePath.length - 1, 0);
+  const playerProgressMeters = currentGameMode === 'free'
+    ? freeGps.progressMeters
+    : getRouteProgressMeters(currentSegIndex, segProgressMeters);
   const playerPct = routeTotalMeters > 0
-    ? Math.max(0, Math.min(100, Math.round((getRouteProgressMeters(currentSegIndex, segProgressMeters) / routeTotalMeters) * 100)))
+    ? Math.max(0, Math.min(100, Math.round((playerProgressMeters / routeTotalMeters) * 100)))
     : 0;
   if (currentBusEl) {
     currentBusEl.textContent = `${playerBusPrefix || '---'} · ${playerPct}%`;
@@ -10842,7 +10556,7 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   ctx.lineTo(w, h / 2);
   ctx.stroke();
 
-  if (!Array.isArray(activePath) || activePath.length < 2) {
+  if (!Array.isArray(minimapPath) || minimapPath.length < 2) {
     badgeEl.textContent = 'Off';
     infoEl.textContent = 'Sem rota';
     return;
@@ -10869,15 +10583,15 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   ctx.lineWidth = 2.4;
   ctx.beginPath();
   let started = false;
-  const startIdx = Math.max(0, currentSegIndex - 35);
-  const endIdx = Math.min(activePath.length - 1, currentSegIndex + 45);
+  const startIdx = Math.max(0, minimapSegIndex - 35);
+  const endIdx = Math.min(minimapPath.length - 1, minimapSegIndex + 45);
   for (let i = startIdx; i <= endIdx; i++) {
-    const segBear = i < activePath.length - 1
-      ? calculateBearing(activePath[i], activePath[i + 1])
+    const segBear = i < minimapPath.length - 1
+      ? calculateBearing(minimapPath[i], minimapPath[i + 1])
       : smoothHeading;
     const [lLng, lLat] = applyRightLaneOffset(
-      activePath[i][0],
-      activePath[i][1],
+      minimapPath[i][0],
+      minimapPath[i][1],
       segBear,
       BASE_RIGHT_LANE_OFFSET_METERS
     );
@@ -10900,10 +10614,10 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
     ctx.stroke();
   }
 
-  const startBear = calculateBearing(activePath[0], activePath[1]);
+  const startBear = calculateBearing(minimapPath[0], minimapPath[1]);
   const [stLaneLng, stLaneLat] = applyRightLaneOffset(
-    activePath[0][0],
-    activePath[0][1],
+    minimapPath[0][0],
+    minimapPath[0][1],
     startBear,
     BASE_RIGHT_LANE_OFFSET_METERS
   );
@@ -10918,6 +10632,14 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
   ctx.arc(w / 2, h / 2, 4.5, 0, Math.PI * 2);
   ctx.fill();
 
+  if (currentGameMode === 'free') {
+    const nextWp = freeGps.waypoints[freeGps.nextWaypointIndex];
+    badgeEl.textContent = nextWp ? (nextWp.isStop ? 'Parada' : 'Destino') : '—';
+    infoEl.textContent = nextWp
+      ? `${nextWp.name} • ${Math.max(0, Math.round((nextWp.routeMeters || 0) - freeGps.progressMeters))} m`
+      : 'Trajeto livre';
+    return;
+  }
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
   // Quadro "Próximo(s) carro(s):" lista os números dos carros
   // que já saíram do ponto inicial e estão na rota, na ordem
@@ -11005,14 +10727,6 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       v.routeMeters = Math.max(0, Math.min(totalMeters, playerRouteMeters));
     }
     v.routeMeters = Math.max(0, Math.min(totalMeters, v.routeMeters));
-    if (v.marker && v.speedKmh > 3) {
-      for (const bump of roadBumps) {
-        if (auxPrevRouteMeters < bump.routeMeters && v.routeMeters >= bump.routeMeters) {
-          bounceBusMarker(v.marker.getElement(), v.speedKmh);
-          break;
-        }
-      }
-    }
 
     const deltaAlongRouteMeters = playerRouteMeters - v.routeMeters;
     const directDistMeters = getMetersBetween([v.lng, v.lat], [busLng, busLat]);
@@ -11140,8 +10854,6 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
 
     const auxSignalCap = trafficSignalSpeedCapKmh(v.routeMeters);
     if (auxSignalCap !== null) targetSpeedKmh = Math.min(targetSpeedKmh, auxSignalCap);
-    const auxBumpCap = roadBumpApproachCapKmh(v.routeMeters);
-    if (auxBumpCap !== null) targetSpeedKmh = Math.min(targetSpeedKmh, auxBumpCap);
     const auxPrevRouteMeters = v.routeMeters;
     const auxSignalHold = trafficSignalHoldMeters(v.routeMeters);
 
@@ -11419,8 +11131,6 @@ function gameLoop(now) {
         }
         const signalCap = trafficSignalSpeedCapKmh(playerRouteMeters);
         if (signalCap !== null) desiredSpeed = Math.min(desiredSpeed, signalCap);
-        const bumpCap = roadBumpApproachCapKmh(playerRouteMeters);
-        if (bumpCap !== null) desiredSpeed = Math.min(desiredSpeed, bumpCap);
       }
     }
 
@@ -11708,8 +11418,13 @@ function gameLoop(now) {
     ? getRouteProgressMeters(currentSegIndex, segProgressMeters)
     : freeGps.progressMeters;
   tickTrafficSignals(now, peopleProgressMeters);
-  tickRoadBumps(now, peopleProgressMeters);
   tickHourDemandHud(now);
+  tickReverseBeep(now);
+  tickFreeLaneKeeping(deltaTime);
+  if (currentGameMode === 'free' && (!tickHourDemandHud._miniAt || now - tickHourDemandHud._miniAt > 300)) {
+    tickHourDemandHud._miniAt = now;
+    drawSideMinimap(null, []);
+  }
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
