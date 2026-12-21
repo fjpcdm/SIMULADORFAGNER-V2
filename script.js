@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 24 - passageiros visíveis, anúncio de parada, semáforos reais, lombadas/valetas e chuva no para-brisa com limpador no painel');
+console.info('[Simulador] script.js versão 25 - passageiros visíveis, anúncio de parada, semáforos reais, lombadas/valetas, chuva com limpador e lotação automática conforme o horário real');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -3720,7 +3720,7 @@ function updatePassengerHud() {
     const act = passengerState.lastBoard !== undefined
       ? `  ↑${passengerState.lastBoard} ↓${passengerState.lastAlight}`
       : '';
-    passengerHudEl.textContent = `👥 ${passengerState.occupancy}/${passengerState.capacity}${act}`;
+    passengerHudEl.textContent = `👥 ${passengerState.occupancy}/${passengerState.capacity}${act} • 🕐 ${currentClockText()}`;
     positionPassengerHud();
   }
 }
@@ -3751,7 +3751,8 @@ function initPassengers(isRodoviario) {
   const cap = isRodoviario ? RODOVIARIO_PASSENGER_CAPACITY : URBAN_PASSENGER_CAPACITY;
   passengerState = {
     capacity: cap,
-    occupancy: isRodoviario ? 0 : Math.round(cap * 0.5),
+    occupancy: isRodoviario ? 0
+      : Math.round(cap * Math.max(0.08, Math.min(0.95, 0.5 * hourDemandMultiplier()))),
     active: currentGameMode === 'line' && activeStops.length > 0,
     rodoviario: isRodoviario
   };
@@ -3824,6 +3825,19 @@ function computeStopExchange(stop) {
     }
   }
 
+  const rIdx = activeStops.findIndex(st => st.isReturn);
+  const emptyingZone = (ps.rodoviario && i >= n - 2) ||
+    (!ps.rodoviario && ((rIdx >= 0 && i < rIdx && i >= rIdx - 5) || i >= n - 5));
+  if (!emptyingZone) {
+    const factor = 0.55 + 0.45 * hourDemandMultiplier();
+    const desiredOcc = Math.max(0, Math.min(cap, Math.round(res.occ * factor)));
+    if (desiredOcc !== res.occ) {
+      const churn = Math.min(res.board, res.alight);
+      const net = desiredOcc - occ;
+      const board = Math.max(0, net + churn);
+      res = { board, alight: board - net, occ: desiredOcc };
+    }
+  }
   return res;
 }
 
@@ -5277,6 +5291,56 @@ function renderWindshieldFrame(nowMs) {
   ctx.fill();
 }
 requestAnimationFrame(renderWindshieldFrame);
+
+
+
+// ============================================================
+// HORÁRIO E LOTAÇÃO AUTOMÁTICOS
+// Conforme a hora real do aparelho: pico da manhã e da tarde
+// ônibus cheio e ponto movimentado; meio do dia médio; noite
+// esvaziando; madrugada quase vazio. Fim de semana mais leve.
+// ============================================================
+
+function hourDemandMultiplier(date = new Date()) {
+  const hour = date.getHours() + date.getMinutes() / 60;
+  let multiplier;
+  if (hour < 4) multiplier = 0.25;
+  else if (hour < 5) multiplier = 0.45;
+  else if (hour < 6) multiplier = 0.8;
+  else if (hour < 8.5) multiplier = 1.6;
+  else if (hour < 11) multiplier = 0.95;
+  else if (hour < 13.5) multiplier = 1.15;
+  else if (hour < 16.5) multiplier = 0.9;
+  else if (hour < 19.5) multiplier = 1.6;
+  else if (hour < 21.5) multiplier = 1.0;
+  else if (hour < 23) multiplier = 0.6;
+  else multiplier = 0.35;
+  const day = date.getDay();
+  if (day === 0 || day === 6) multiplier *= 0.75;
+  return multiplier;
+}
+
+function hourDemandLabel(date = new Date()) {
+  const multiplier = hourDemandMultiplier(date);
+  if (multiplier >= 1.35) return 'horário de pico — ônibus cheio';
+  if (multiplier >= 1.05) return 'movimento forte';
+  if (multiplier >= 0.75) return 'movimento normal';
+  if (multiplier >= 0.45) return 'movimento fraco';
+  return 'madrugada — ônibus quase vazio';
+}
+
+function currentClockText(date = new Date()) {
+  return String(date.getHours()).padStart(2, '0') + ':' +
+    String(date.getMinutes()).padStart(2, '0');
+}
+
+let hourHudTickAt = 0;
+function tickHourDemandHud(nowMs) {
+  if (nowMs - hourHudTickAt < 15000) return;
+  hourHudTickAt = nowMs;
+  if (passengerState.active && currentGameMode === 'line') updatePassengerHud();
+  if (currentGameMode === 'free' && freeGps.active) updateFreePassengerHud();
+}
 
 
 // ============================================================
@@ -7999,10 +8063,11 @@ function freeStopDwellSecondsFor(type = 'metropolitana', strategic = false) {
 function freeInitialPassengersOnboard(capacity, type = 'metropolitana', rand = Math.random) {
   const cap = Math.max(0, capacity || 0);
   if (!cap) return 0;
-  const fraction = type === 'rodoviaria'
+  const baseFraction = type === 'rodoviaria'
     ? 0.35 + rand() * 0.3
     : 0.22 + rand() * 0.28;
-  return Math.max(1, Math.min(cap, Math.round(cap * fraction)));
+  const fraction = Math.max(0.04, Math.min(0.96, baseFraction * hourDemandMultiplier()));
+  return Math.max(0, Math.min(cap, Math.round(cap * fraction)));
 }
 
 function freeWaitingPassengersAt(fraction, type = 'metropolitana', weight = 0, rand = Math.random) {
@@ -8438,7 +8503,7 @@ function updateFreePassengerHud() {
   const show = currentGameMode === 'free' && freeGps.active;
   freePassengerHud.style.display = show ? 'block' : 'none';
   if (show) {
-    freePassengerHud.textContent = `🧍 Passageiros: ${freeGps.passengersOnboard}/${freeGps.passengerCapacity}`;
+    freePassengerHud.textContent = `🧍 Passageiros: ${freeGps.passengersOnboard}/${freeGps.passengerCapacity} • 🕐 ${currentClockText()}`;
   }
 }
 
@@ -10309,6 +10374,9 @@ function initMap(startCoords) {
       currentGameMode === 'line'
         ? passengerState.rodoviario
         : freeGps.passengerType === 'rodoviaria');
+    setTimeout(() => {
+      if (map) showAlert(`🕐 ${currentClockText()} — ${hourDemandLabel()}`);
+    }, 900);
     if (currentGameMode === 'line') addStopMarkersToMap();
     if (currentGameMode === 'free' && freeGps.active) drawFreeGpsRoute();
     const closest = findClosestPointOnRoute(busLng, busLat);
@@ -11641,6 +11709,7 @@ function gameLoop(now) {
     : freeGps.progressMeters;
   tickTrafficSignals(now, peopleProgressMeters);
   tickRoadBumps(now, peopleProgressMeters);
+  tickHourDemandHud(now);
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
