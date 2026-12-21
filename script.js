@@ -1759,6 +1759,30 @@ const cssStyles = `
     box-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
   }
 
+  .bus-turn-signal {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #f59e0b;
+    border: 2px solid #fff7ed;
+    box-shadow: 0 0 12px 4px rgba(245, 158, 11, 0.85);
+    opacity: 0;
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  .bus-turn-signal.right {
+    left: auto;
+    right: 8px;
+  }
+
+  .bus-turn-signal.on {
+    opacity: 1;
+  }
+
   .bus-headlight-beam {
     position: absolute;
     top: -118px;
@@ -3001,8 +3025,8 @@ let lineLateralCorrectionMeters = 0;
 let lineLateralVelocity = 0;
 let busVisualYawOffset = 0;
 const MAX_LINE_LATERAL_ADJUST_METERS = 1.4; // quanto pode se deslocar para cada lado
-const LINE_LATERAL_SPEED_MPS = 1.6;         // velocidade lateral ao segurar A/D
-const LINE_LATERAL_RESPONSE = 6.0;          // quanto maior, mais firme a resposta
+const LINE_LATERAL_SPEED_MPS = 0.72;        // desvio lateral cauteloso ao segurar A/D
+const LINE_LATERAL_RESPONSE = 2.4;          // resposta macia: nada de desvio brusco
 
 let isLineFinished = false;
 let isTripActive = false;
@@ -4355,12 +4379,14 @@ function ensureLetreiroMarker() {
 }
 
 // ============================================================
-// ÁUDIO: MOTOR DIESEL DE ÔNIBUS, FREIO DE AR, PORTA E BUZINA
+// ÁUDIO: MOTOR DIESEL DE ÔNIBUS MERCEDES-BENZ, FREIO DE AR, PORTA E BUZINA
 // Tudo gerado no próprio aparelho (WebAudio), sem baixar arquivo:
-// leve para internet e bateria. O motor imita um diesel de 6 cilindros:
-// ronco grave em marcha lenta, giro subindo ao acelerar, queda de giro
-// perceptível a cada troca de marcha e redução ao frear/soltar o pedal.
-// Na visão do motorista o som é mais presente; na vista Longe, distante.
+// leve para internet e bateria. É uma imitação gerada do ronco grave e
+// encorpado de um diesel Mercedes-Benz de ônibus (não é gravação real):
+// marcha lenta característica, escapamento presente sob carga, giro
+// subindo ao acelerar, queda perceptível a cada troca de marcha e
+// redução ao frear/soltar o pedal. Na visão do motorista o som é bem
+// presente; na vista Longe, mais distante, mas ainda encorpado.
 // ============================================================
 const ENGINE_AUDIO_URL = '';
 const HORN_AUDIO_URL = '';
@@ -4385,7 +4411,7 @@ let whiteNoiseBuffer = null;
 
 // Velocidade máxima de cada marcha (km/h): 6 marchas de ônibus urbano.
 const ENGINE_GEAR_TOPS_KMH = [16, 30, 46, 64, 86, 120];
-const ENGINE_IDLE_RPM = 650;
+const ENGINE_IDLE_RPM = 600; // lenta grave característica do diesel Mercedes-Benz
 
 function engineGearForSpeed(speedKmh) {
   const v = Math.abs(Number(speedKmh) || 0);
@@ -4416,23 +4442,27 @@ function engineSoundState(options = {}) {
   // cai na troca (a faixa da marcha seguinte começa bem mais baixa).
   let rpm;
   if (v < 0.5) {
-    rpm = ENGINE_IDLE_RPM + (throttle ? 320 : 0); // arrancando, o giro sobe
+    rpm = ENGINE_IDLE_RPM + (throttle ? 430 : 0); // arrancando, o giro sobe com carga
   } else if (gear === 1) {
-    rpm = 780 + frac * 1320;
+    rpm = 820 + frac * 1280;
   } else {
-    rpm = 1050 + frac * 1050;
+    rpm = 980 + frac * 1120;
   }
-  const load = braking ? 0.15 : (throttle ? 1 : (v > 0.5 ? 0.45 : 0.25));
-  if (throttle && v >= 0.5) rpm += 140;
-  if (braking) rpm = Math.max(ENGINE_IDLE_RPM, rpm - 260);
-  rpm = Math.min(2250, Math.round(rpm));
+  const load = braking ? 0.12 : (throttle ? 1 : (v > 0.5 ? 0.5 : 0.3));
+  if (throttle && v >= 0.5) rpm += 170;
+  if (braking) rpm = Math.max(ENGINE_IDLE_RPM, rpm - 300);
+  rpm = Math.min(2200, Math.round(rpm));
 
   // Diesel 6 cilindros 4 tempos: 3 explosões por volta do virabrequim.
   const firingHz = (rpm / 60) * 3;
-  const viewLevel = driverView ? 0.17 : 0.095;
-  const level = viewLevel * (0.55 + load * 0.45) * (economy ? 0.85 : 1);
-  const filterHz = (driverView ? 320 : 220) + load * (driverView ? 720 : 420) + frac * 160;
-  return { on: true, rpm, gear, firingHz, level, filterHz, load };
+  // Mais forte e encorpado que a versão anterior, sem estourar: o
+  // compressor no canal principal segura os picos.
+  const viewLevel = driverView ? 0.27 : 0.155;
+  const level = viewLevel * (0.62 + load * 0.38) * (economy ? 0.88 : 1);
+  const filterHz = (driverView ? 280 : 200) + load * (driverView ? 760 : 460) + frac * 140;
+  const exhaustGain = economy ? 0.38 : 0.55 + load * 0.35;
+  const subGain = economy ? 0.8 : 1.0 + load * 0.25;
+  return { on: true, rpm, gear, firingHz, level, filterHz, load, exhaustGain, subGain };
 }
 
 function updateEngineSoundButton() {
@@ -4487,30 +4517,30 @@ function startSynthEngine() {
   osc1.type = 'sawtooth';
   osc1.frequency.value = 32.5;
   const osc1Gain = audioCtx.createGain();
-  osc1Gain.gain.value = 0.55;
+  osc1Gain.gain.value = 0.74;
   const osc2 = audioCtx.createOscillator();
   osc2.type = 'square';
   osc2.frequency.value = 65;
   osc2.detune.value = 4;
   const osc2Gain = audioCtx.createGain();
-  osc2Gain.gain.value = 0.16;
+  osc2Gain.gain.value = 0.22;
   const sub = audioCtx.createOscillator();
   sub.type = 'sine';
   sub.frequency.value = 10.8;
   const subGain = audioCtx.createGain();
-  subGain.gain.value = 0.9;
+  subGain.gain.value = 1.15;
 
   const lp = audioCtx.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.value = 340;
-  lp.Q.value = 1.1;
+  lp.frequency.value = 300;
+  lp.Q.value = 1.35;
 
   // Saturação leve: o "grão" do escapamento diesel sem estourar.
   const shaper = audioCtx.createWaveShaper();
   const curve = new Float32Array(256);
   for (let i = 0; i < 256; i++) {
     const x = (i / 128) - 1;
-    curve[i] = Math.tanh(1.6 * x);
+    curve[i] = Math.tanh(2.15 * x);
   }
   shaper.curve = curve;
 
@@ -4522,10 +4552,10 @@ function startSynthEngine() {
   rumble.loop = true;
   const rumbleFilter = audioCtx.createBiquadFilter();
   rumbleFilter.type = 'bandpass';
-  rumbleFilter.frequency.value = 95;
+  rumbleFilter.frequency.value = 82;
   rumbleFilter.Q.value = 0.6;
   const rumbleGain = audioCtx.createGain();
-  rumbleGain.gain.value = 0.5;
+  rumbleGain.gain.value = 0.78;
 
   osc1.connect(osc1Gain); osc1Gain.connect(lp);
   osc2.connect(osc2Gain); osc2Gain.connect(lp);
@@ -4538,7 +4568,7 @@ function startSynthEngine() {
   osc2.start();
   sub.start();
   rumble.start();
-  engineSynth = { osc1, osc2, sub, osc2Gain, rumbleGain, lp, gain };
+  engineSynth = { osc1, osc2, sub, osc1Gain, osc2Gain, subGain, rumbleGain, lp, gain };
 }
 
 function startRealEngineLoop(buffer) {
@@ -4559,8 +4589,16 @@ async function initAudio() {
     if (!AC) return;
     audioCtx = new AC();
     audioMasterGain = audioCtx.createGain();
-    audioMasterGain.gain.value = 0.9;
-    audioMasterGain.connect(audioCtx.destination);
+    audioMasterGain.gain.value = 0.98;
+    // Compressor: motor forte e presente sem estourar/clipar.
+    const compressor = audioCtx.createDynamicsCompressor();
+    compressor.threshold.value = -18;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 8;
+    compressor.attack.value = 0.004;
+    compressor.release.value = 0.22;
+    audioMasterGain.connect(compressor);
+    compressor.connect(audioCtx.destination);
     startSynthEngine();
     loadOptionalAudioBuffer(ENGINE_AUDIO_URL).then((buf) => { if (buf) startRealEngineLoop(buf); });
     loadOptionalAudioBuffer(HORN_AUDIO_URL).then((buf) => { hornBuffer = buf; });
@@ -4684,8 +4722,10 @@ function updateEngineSound(speedKmh, throttle, active, braking = false) {
     engineSynth.sub.frequency.setTargetAtTime(state.rpm / 60, now, 0.06);
     engineSynth.lp.frequency.setTargetAtTime(state.filterHz, now, 0.09);
     // Em economia, menos harmônico e menos ronco: qualidade menor, leve.
-    engineSynth.osc2Gain.gain.setTargetAtTime(economy ? 0.07 : 0.16, now, 0.2);
-    engineSynth.rumbleGain.gain.setTargetAtTime(economy ? 0.25 : 0.5, now, 0.2);
+    engineSynth.osc1Gain.gain.setTargetAtTime(economy ? 0.55 : 0.68 + state.load * 0.18, now, 0.2);
+    engineSynth.osc2Gain.gain.setTargetAtTime(economy ? 0.09 : 0.16 + state.load * 0.1, now, 0.2);
+    engineSynth.subGain.gain.setTargetAtTime(state.subGain, now, 0.2);
+    engineSynth.rumbleGain.gain.setTargetAtTime(state.exhaustGain, now, 0.2);
   }
 
   if (useReal) {
@@ -4831,8 +4871,12 @@ function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroTex
   img.src = getBusSvg(bodyColor, stripeColor, categoryKey, letreiroText);
   img.dataset.real = '1';
 
+  const turnSignal = document.createElement('div');
+  turnSignal.className = 'bus-turn-signal';
+
   wrap.appendChild(beam);
   wrap.appendChild(img);
+  wrap.appendChild(turnSignal);
 
   if (prefixCode) {
     const tag = document.createElement('div');
@@ -7550,99 +7594,175 @@ function initMap(startCoords) {
 
 // ============================================================
 // CARROS AUXILIARES DA MESMA LINHA (SÓ MODO LINHA)
-// Um carro a cada 5% do trajeto nas linhas municipal/metropolitana
-// e a cada 15% nas rodoviárias, nos DOIS sentidos: indo e voltando
-// pelo mesmo trajeto, cada um na faixa da direita do sentido dele,
-// sem invadir a contramão. A posição de cada auxiliar é derivada
-// dos metros percorridos no trajeto (routeMeters), recalculada do
-// zero a cada quadro sobre a polilinha da rota — por isso ele nunca
-// sai do trajeto nem fica vagando: o único desvio do eixo é o
-// deslocamento de faixa. Ultrapassagem do titular: muda para a
-// faixa da esquerda por instantes e volta, sem sair da via e sem
-// cruzar com quem vem no sentido contrário. Não é corrida:
-// velocidades variadas e naturais, parando nos pontos.
+// Cada auxiliar SAI de um extremo do trajeto: do ponto inicial no
+// mesmo sentido do titular, ou do ponto final/retorno no sentido
+// contrário, e encontra o titular no meio do caminho. Um a cada
+// 4 km ao longo do trajeto, nos dois sentidos. No começo da viagem
+// os primeiros já vêm pré-posicionados a partir dos extremos (como
+// se tivessem saído antes), mantendo o espaçamento de 4 km; a
+// reposição sempre nasce no ponto inicial ou no retorno. A posição
+// é derivada dos metros percorridos (routeMeters), recalculada do
+// zero a cada quadro sobre a polilinha da rota, na faixa da direita
+// do sentido dele — nunca nasce perdido nem vaga fora do trajeto.
+// Ultrapassagem (do auxiliar ou do titular) é cautelosa: seta
+// ligada, desvio lateral lento e suave, só com espaço livre à
+// frente e sem carro vindo de frente perto, distância segura e
+// volta calma para a faixa. Não é corrida: velocidades naturais,
+// parando nos pontos.
 // ============================================================
 
-// Proporção do trajeto entre um auxiliar e outro, por tipo de linha.
-const AUX_SPACING_FRACTION_URBAN = 0.05;  // municipal/metropolitana: a cada 5%
-const AUX_SPACING_FRACTION_ROAD = 0.15;   // rodoviária: a cada 15%
-// Teto por sentido (o que a própria proporção gera): 20 urbanos
-// (100/5) e 7 rodoviários (100/15 ≈ 6,7). Marcadores longe do
-// titular ficam escondidos e sem atualização, para não pesar.
-const AUX_MAX_PER_DIRECTION_URBAN = 20;
-const AUX_MAX_PER_DIRECTION_ROAD = 7;
+const AUX_SPACING_METERS = 4000; // um auxiliar a cada 4 km, nos dois sentidos
+const AUX_MAX_PER_DIRECTION = 40; // teto de segurança p/ linhas muito longas
+const AUX_ENTRY_CLEAR_METERS = 3900; // só sai outro do extremo com ~4 km livres
 // Faixa da esquerda só durante a ultrapassagem do titular:
-// deslocamento de -3,0 m a partir da faixa da rota.
-const OVERTAKE_LANE_SHIFT_METERS = -3.0;
-const AUX_MIN_GAP_METERS = 30;
+// deslocamento de -2,6 m a partir da faixa da rota.
+const OVERTAKE_LANE_SHIFT_METERS = -2.6;
+// Ao ser ultrapassado, o auxiliar encosta um pouquinho para a
+// direita da faixa dele, abrindo espaço com cuidado.
+const AUX_YIELD_RIGHT_SHIFT_METERS = 0.35;
+const AUX_MIN_GAP_METERS = 42; // distância segura atrás do carro da frente
+const AUX_LATERAL_SPEED_MPS = 0.55; // desvio lateral lento e cauteloso
+const AUX_OVERTAKE_OPPOSITE_CLEAR_METERS = 650; // frente livre p/ começar
+const AUX_OVERTAKE_ABORT_OPPOSITE_METERS = 380; // desiste se frente apertar
 
-function auxiliarySpacingFraction(isRoadLine) {
-  return isRoadLine ? AUX_SPACING_FRACTION_ROAD : AUX_SPACING_FRACTION_URBAN;
+function auxiliarySpacingMeters() {
+  return AUX_SPACING_METERS;
 }
 
-function auxiliaryTargetPerDirection(isRoadLine) {
-  const cap = isRoadLine ? AUX_MAX_PER_DIRECTION_ROAD : AUX_MAX_PER_DIRECTION_URBAN;
-  return Math.min(cap, Math.round(1 / auxiliarySpacingFraction(isRoadLine)));
+// Quantos auxiliares cabem por sentido num trajeto desse tamanho,
+// um a cada 4 km (contando o que sai do extremo).
+function auxiliaryTargetPerDirection(totalRouteMeters) {
+  const total = Math.max(0, Number(totalRouteMeters) || 0);
+  if (total < 200) return 0;
+  return Math.min(AUX_MAX_PER_DIRECTION,
+    Math.max(1, Math.ceil(total / AUX_SPACING_METERS)));
 }
 
-// Posições iniciais (frações do trajeto) de cada sentido, já na
-// proporção pedida. O sentido contrário nasce deslocado de meia
-// proporção, para os encontros ficarem bem distribuídos.
-function auxiliarySlotFractions(isRoadLine, direction) {
-  const fraction = auxiliarySpacingFraction(isRoadLine);
-  const count = auxiliaryTargetPerDirection(isRoadLine);
+// Posições pré-posicionadas no começo da viagem, medidas a partir
+// dos extremos: quem vai já saiu do ponto inicial e está a 4 km,
+// 8 km, 12 km...; quem volta já saiu do retorno e está a 4 km,
+// 8 km, 12 km... do ponto final. Assim o titular encontra
+// movimento no meio do caminho sem esperar, e o espaçamento de
+// 4 km já nasce certo. A reposição nasce nos extremos (0 / total).
+function auxiliaryInitialRouteMeters(totalRouteMeters, direction) {
+  const total = Math.max(0, Number(totalRouteMeters) || 0);
   const slots = [];
-  for (let i = 0; i < count; i++) {
-    const f = direction >= 0
-      ? i * fraction
-      : 1 - (i + 0.5) * fraction;
-    if (f >= 0 && f <= 1) slots.push(f);
+  if (total < 200) return slots;
+  for (let d = AUX_SPACING_METERS; d < total - 30; d += AUX_SPACING_METERS) {
+    slots.push(direction >= 0 ? d : total - d);
+    if (slots.length >= AUX_MAX_PER_DIRECTION) break;
   }
   return slots;
+}
+
+// Distância do extremo de saída até o auxiliar mais próximo dele
+// naquele sentido: outro só sai quando houver ~4 km livres, o que
+// mantém um a cada 4 km ao longo de toda a viagem.
+function auxiliaryEntryGapMeters(vehicles, totalRouteMeters, direction) {
+  const total = Math.max(0, Number(totalRouteMeters) || 0);
+  let gap = Infinity;
+  for (const v of vehicles || []) {
+    if (!v || v.finished || v.direction !== direction) continue;
+    const fromEntry = direction > 0 ? v.routeMeters : total - v.routeMeters;
+    if (Number.isFinite(fromEntry)) gap = Math.min(gap, Math.max(0, fromEntry));
+  }
+  return gap;
+}
+
+function auxiliaryCanDepartFromEntry(vehicles, totalRouteMeters, direction) {
+  const active = (vehicles || []).filter(v => v && !v.finished && v.direction === direction);
+  if (active.length >= AUX_MAX_PER_DIRECTION) return false;
+  return auxiliaryEntryGapMeters(vehicles, totalRouteMeters, direction) >= AUX_ENTRY_CLEAR_METERS;
 }
 
 // Deslocamento lateral assinado em relação ao eixo do trajeto
 // (positivo = direita do sentido do titular). Quem volta fica
 // sempre do lado dele (-0,85 m): nunca invade a contramão. Quem
-// vai só sai da faixa da direita (+0,85 m) durante a ultrapassagem.
+// vai só sai da faixa da direita (+0,85 m) durante a ultrapassagem
+// cautelosa, ou encosta +0,35 m para a direita ao ser ultrapassado.
 function auxiliarySignedLaneOffsetMeters(direction, lateralShift) {
   if (direction < 0) return -BASE_RIGHT_LANE_OFFSET_METERS;
   return BASE_RIGHT_LANE_OFFSET_METERS +
-    Math.max(OVERTAKE_LANE_SHIFT_METERS, Math.min(0, lateralShift || 0));
+    Math.max(OVERTAKE_LANE_SHIFT_METERS,
+      Math.min(AUX_YIELD_RIGHT_SHIFT_METERS, lateralShift || 0));
 }
 
-// Plano de velocidade/faixa de um carro auxiliar no sentido do titular.
-// deltaAlongMeters = posição do titular - posição do auxiliar ao longo
-// da rota (positivo: auxiliar atrás; negativo: auxiliar à frente).
-// oppositeNearMeters = distância ao carro contrário mais próximo
-// (Infinity se nenhum): não começa nem mantém ultrapassagem com
-// carro vindo de frente perto, para não cruzar na contramão.
-function auxiliaryOvertakePlan(deltaAlongMeters, baseSpeedKmh, playerSpeedKmh, maxSpeedKmh, isOvertaker, wasOvertaking, oppositeNearMeters = Infinity) {
+// Plano cauteloso de velocidade/faixa de um auxiliar no sentido do
+// titular. deltaAlongMeters = titular - auxiliar ao longo da rota
+// (positivo: auxiliar atrás; negativo: auxiliar à frente).
+// oppositeNearMeters = distância ao carro contrário mais próximo;
+// clearAheadMeters = espaço livre à frente do auxiliar no sentido
+// dele; playerLateralShift = desvio lateral atual do titular
+// (negativo = titular saindo para a esquerda para ultrapassar).
+// Regras de cautela: seta antes de desviar, desvio só com frente
+// bem livre e espaço à frente, velocidade de ultrapassagem só um
+// pouco acima da do titular, distância segura atrás, desiste e
+// volta para a faixa se vier carro de frente, e ao ser
+// ultrapassado mantém o ritmo encostando para a direita.
+function auxiliaryOvertakePlan(deltaAlongMeters, baseSpeedKmh, playerSpeedKmh, maxSpeedKmh, isOvertaker, wasOvertaking, oppositeNearMeters = Infinity, clearAheadMeters = Infinity, playerLateralShift = 0) {
   const behind = deltaAlongMeters;
   let overtaking = Boolean(wasOvertaking);
-  if (!overtaking && behind > -5 && behind < 320 &&
-      (isOvertaker || playerSpeedKmh < 3) &&
-      oppositeNearMeters > 260) {
+  const playerStopped = playerSpeedKmh < 3;
+  const alongside = behind <= 30 && behind >= -30;
+
+  if (!overtaking && behind > 18 && behind < 190 &&
+      (isOvertaker || playerStopped) &&
+      oppositeNearMeters > AUX_OVERTAKE_OPPOSITE_CLEAR_METERS &&
+      clearAheadMeters > 150) {
     overtaking = true;
   }
-  if (overtaking && behind < -48) overtaking = false;
-  // Carro de frente chegando antes de emparelhar: desiste e volta
-  // para a faixa dele, atrás do titular.
-  if (overtaking && behind > 35 && oppositeNearMeters < 160) overtaking = false;
+  if (overtaking && behind < -55) overtaking = false; // já passou: volta com calma
+  // Carro de frente apertando antes de emparelhar: desiste, volta
+  // para a faixa dele e mantém distância segura atrás do titular.
+  if (overtaking && behind > 32 &&
+      oppositeNearMeters < AUX_OVERTAKE_ABORT_OPPOSITE_METERS) {
+    overtaking = false;
+  }
+  // Sem espaço livre à frente, não força a ultrapassagem.
+  if (overtaking && behind > 32 && clearAheadMeters < 70) overtaking = false;
 
   let targetSpeedKmh = baseSpeedKmh;
   let desiredLateralShift = 0;
+  let turnSignal = null;
+
   if (overtaking) {
-    if (playerSpeedKmh < 3) {
-      targetSpeedKmh = Math.max(24, Math.min(baseSpeedKmh, 42));
+    turnSignal = behind < -30 ? 'right' : 'left';
+    if (playerStopped) {
+      // Contornando o titular parado no ponto: bem devagar.
+      targetSpeedKmh = Math.max(16, Math.min(baseSpeedKmh, 30));
     } else {
-      targetSpeedKmh = Math.min(maxSpeedKmh, Math.max(baseSpeedKmh, playerSpeedKmh + 13));
+      // Só um pouco mais rápido que o titular: nada de corrida.
+      targetSpeedKmh = Math.min(maxSpeedKmh, playerSpeedKmh + 8);
     }
-    if (behind < 95) desiredLateralShift = OVERTAKE_LANE_SHIFT_METERS;
-  } else if (behind > 0 && behind < 48) {
-    targetSpeedKmh = Math.min(baseSpeedKmh, Math.max(0, playerSpeedKmh - (behind < 26 ? 6 : 0)));
+    // Aproximação com distância segura: enquanto ainda está atrás
+    // e na mesma faixa, não cola no titular.
+    if (behind > 55 && behind < 190) {
+      targetSpeedKmh = Math.min(targetSpeedKmh, playerSpeedKmh + 10);
+    }
+    // O desvio lateral em si é lento (AUX_LATERAL_SPEED_MPS) e só
+    // começa quando já está perto o bastante para passar.
+    if (behind < 85) desiredLateralShift = OVERTAKE_LANE_SHIFT_METERS;
+  } else if (behind > 0 && behind < 90) {
+    // Atrás do titular sem ultrapassar: acompanha com distância
+    // segura, sem colar.
+    targetSpeedKmh = Math.min(baseSpeedKmh,
+      Math.max(0, playerSpeedKmh + (behind < AUX_MIN_GAP_METERS ? -8 : 0)));
   }
-  return { targetSpeedKmh, desiredLateralShift, overtaking };
+
+  // Sendo ultrapassado pelo titular: ele vem atrás mais rápido ou
+  // já saindo para a esquerda. O auxiliar mantém o ritmo (não
+  // acelera para bloquear), encosta para a direita e sinaliza.
+  const playerOvertakingMe = !overtaking && behind < 25 && behind > -90 &&
+    (playerLateralShift < -0.35 ||
+      (behind < -18 && playerSpeedKmh > baseSpeedKmh + 4));
+  if (playerOvertakingMe) {
+    desiredLateralShift = AUX_YIELD_RIGHT_SHIFT_METERS;
+    turnSignal = 'right';
+    targetSpeedKmh = Math.min(targetSpeedKmh, baseSpeedKmh);
+    if (alongside) targetSpeedKmh = Math.min(targetSpeedKmh, Math.max(0, playerSpeedKmh - 2));
+  }
+
+  return { targetSpeedKmh, desiredLateralShift, overtaking, turnSignal };
 }
 
 // Velocidades naturais e variadas dos auxiliares (não é corrida).
@@ -7812,6 +7932,8 @@ function spawnSupportCarAt(routeMeters, seqNumber, direction = 1) {
     isOvertaker: seqNumber % 2 === 0,
     overtaking: false,
     lateralShift: 0,
+    turnSignal: null,
+    originEntry: routeMeters <= 1 ? 'inicio' : (routeMeters >= (sameDirTraffic.totalRouteMeters || 0) - 1 ? 'retorno' : 'pre-posicionado'),
     stopIdx: auxiliaryInitialStopIndex(state.routeMeters, direction),
     stopDwellRemaining: 0,
     finished: false,
@@ -7819,9 +7941,10 @@ function spawnSupportCarAt(routeMeters, seqNumber, direction = 1) {
   };
 }
 
-// Logo no começo da viagem os auxiliares já estão distribuídos pelo
-// trajeto inteiro, a cada 5% (urbano) ou 15% (rodoviário), nos dois
-// sentidos — sem esperar sair do terminal.
+// Logo no começo da viagem os primeiros auxiliares já vêm a
+// caminho a partir dos extremos (ponto inicial e retorno), um a
+// cada 4 km — como se tivessem saído antes — para o titular
+// encontrar movimento no meio do caminho sem esperar.
 function seedInitialAuxiliaries() {
   if (sameDirTraffic.initialSeeded) return;
   sameDirTraffic.initialSeeded = true;
@@ -7830,11 +7953,9 @@ function seedInitialAuxiliaries() {
   if (totalMeters < 200) return;
   const playerMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
   for (const direction of [1, -1]) {
-    for (const fraction of auxiliarySlotFractions(sameDirTraffic.isRoadLine, direction)) {
-      const routeMeters = fraction * totalMeters;
+    for (const routeMeters of auxiliaryInitialRouteMeters(totalMeters, direction)) {
       // Não nasce em cima do titular no ponto inicial.
       if (direction > 0 && Math.abs(routeMeters - playerMeters) < 80) continue;
-      if (routeMeters < 30 || routeMeters > totalMeters - 30) continue;
       sameDirTraffic.spawnedCount++;
       const car = spawnSupportCarAt(routeMeters, sameDirTraffic.spawnedCount, direction);
       if (car) sameDirTraffic.vehicles.push(car);
@@ -7842,9 +7963,10 @@ function seedInitialAuxiliaries() {
   }
 }
 
-// Reposição: quando um auxiliar termina o trajeto, outro sai do
-// ponto inicial (indo) ou do ponto final (voltando), mantendo a
-// proporção ao longo da viagem.
+// Reposição: cada novo auxiliar SAI de um extremo — do ponto
+// inicial (mesmo sentido do titular) ou do ponto final/retorno
+// (sentido contrário) — e só sai quando o anterior já andou
+// ~4 km, mantendo um a cada 4 km nos dois sentidos.
 function maybeSpawnSameDirTraffic(deltaTime) {
   if (currentGameMode !== 'line') return;
   if (!Array.isArray(activePath) || activePath.length < 2) return;
@@ -7857,20 +7979,14 @@ function maybeSpawnSameDirTraffic(deltaTime) {
   const totalMeters = sameDirTraffic.totalRouteMeters ||
     getRouteCumulative().totalMeters;
   if (totalMeters < 200) return;
-  const target = auxiliaryTargetPerDirection(sameDirTraffic.isRoadLine);
   const playerMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
 
   for (const direction of [1, -1]) {
-    const active = sameDirTraffic.vehicles.filter(
-      v => !v.finished && v.direction === direction);
-    if (active.length >= target) continue;
+    if (!auxiliaryCanDepartFromEntry(sameDirTraffic.vehicles, totalMeters, direction)) continue;
     const entryMeters = direction > 0 ? 0 : totalMeters;
-    // Entrada livre: nenhum carro do mesmo sentido pertinho dela e,
-    // no sentido do titular, ele já saiu do ponto inicial.
-    const entryBlocked = active.some(
-      v => Math.abs(v.routeMeters - entryMeters) < 80);
-    if (entryBlocked) continue;
-    if (direction > 0 && playerMeters < 90 && !isLineFinished) continue;
+    // No sentido do titular, ele precisa já ter saído do ponto
+    // inicial para o auxiliar sair atrás dele com segurança.
+    if (direction > 0 && playerMeters < 350 && !isLineFinished) continue;
     sameDirTraffic.spawnedCount++;
     const car = spawnSupportCarAt(entryMeters, sameDirTraffic.spawnedCount, direction);
     if (car) sameDirTraffic.vehicles.push(car);
@@ -8017,9 +8133,8 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
 
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
   if (activeList.length === 0) {
-    const pct = Math.round(auxiliarySpacingFraction(sameDirTraffic.isRoadLine) * 100);
-    badgeEl.textContent = `A cada ${pct}%`;
-    infoEl.textContent = `Auxiliares a cada ${pct}% do trajeto, nos dois sentidos`;
+    badgeEl.textContent = 'A cada 4 km';
+    infoEl.textContent = 'Auxiliares saindo do início e do retorno, a cada 4 km';
     return;
   }
 
@@ -8143,6 +8258,14 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       for (const m of oppositeMetersList) {
         oppositeNearMeters = Math.min(oppositeNearMeters, Math.abs(m - v.routeMeters));
       }
+      // Espaço livre à frente no sentido dele (qualquer faixa):
+      // ultrapassagem cautelosa só começa com caminho livre.
+      let clearAheadMeters = Infinity;
+      for (const other of sameDirTraffic.vehicles) {
+        if (other === v || other.finished || other.direction !== direction) continue;
+        const gapAhead = other.routeMeters - v.routeMeters;
+        if (gapAhead > 0) clearAheadMeters = Math.min(clearAheadMeters, gapAhead);
+      }
       const plan = auxiliaryOvertakePlan(
         deltaAlongRouteMeters,
         v.baseSpeedKmh,
@@ -8150,14 +8273,18 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
         132,
         Boolean(v.isOvertaker),
         Boolean(v.overtaking),
-        oppositeNearMeters
+        oppositeNearMeters,
+        clearAheadMeters,
+        lineLateralCorrectionMeters
       );
       v.overtaking = plan.overtaking;
+      v.turnSignal = plan.turnSignal;
       targetSpeedKmh = plan.targetSpeedKmh;
       desiredLateralShift = plan.desiredLateralShift;
     } else {
       // Sentido contrário: sempre na faixa dele, sem ultrapassar.
       v.overtaking = false;
+      v.turnSignal = null;
       desiredLateralShift = 0;
     }
 
@@ -8167,13 +8294,13 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
     for (const other of sameDirTraffic.vehicles) {
       if (other === v || other.finished || other.direction !== direction) continue;
       const gapAhead = (other.routeMeters - v.routeMeters) * direction;
-      if (gapAhead <= 0 || gapAhead > 70) continue;
+      if (gapAhead <= 0 || gapAhead > 160) continue;
       const sameLane = Math.abs((other.lateralShift || 0) - (v.lateralShift || 0)) < 1.6;
       if (!sameLane) continue;
       leaderGapMeters = Math.min(leaderGapMeters, gapAhead);
-      if (gapAhead < 55) {
+      if (gapAhead < 120) {
         targetSpeedKmh = Math.min(targetSpeedKmh,
-          Math.max(0, other.speedKmh + Math.max(0, (gapAhead - AUX_MIN_GAP_METERS) * 0.9)));
+          Math.max(0, other.speedKmh + Math.max(0, (gapAhead - AUX_MIN_GAP_METERS) * 0.55)));
       }
     }
 
@@ -8210,18 +8337,20 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
     if (holdAtStop) {
       v.speedKmh = 0;
     } else if (v.speedKmh < targetSpeedKmh) {
-      v.speedKmh = Math.min(targetSpeedKmh, v.speedKmh + 26 * deltaTime);
+      v.speedKmh = Math.min(targetSpeedKmh, v.speedKmh + 17 * deltaTime);
     } else if (v.speedKmh > targetSpeedKmh) {
-      v.speedKmh = Math.max(targetSpeedKmh, v.speedKmh - 30 * deltaTime);
+      v.speedKmh = Math.max(targetSpeedKmh, v.speedKmh - 24 * deltaTime);
     }
 
-    // Mudança de faixa suave, só no sentido do titular e só para
-    // ultrapassar; quem volta nunca sai da faixa dele.
+    // Mudança de faixa LENTA e cautelosa, só no sentido do titular:
+    // ultrapassando vai para a esquerda devagar; sendo ultrapassado
+    // encosta para a direita; quem volta nunca sai da faixa dele.
     if (direction > 0) {
-      const lateralStep = Math.max(-1.7 * deltaTime,
-        Math.min(1.7 * deltaTime, desiredLateralShift - (v.lateralShift || 0)));
+      const lateralStep = Math.max(-AUX_LATERAL_SPEED_MPS * deltaTime,
+        Math.min(AUX_LATERAL_SPEED_MPS * deltaTime,
+          desiredLateralShift - (v.lateralShift || 0)));
       v.lateralShift = Math.max(OVERTAKE_LANE_SHIFT_METERS,
-        Math.min(0, (v.lateralShift || 0) + lateralStep));
+        Math.min(AUX_YIELD_RIGHT_SHIFT_METERS, (v.lateralShift || 0) + lateralStep));
     } else {
       v.lateralShift = 0;
     }
@@ -8272,6 +8401,14 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       continue;
     }
     if (markerEl.style.display === 'none') markerEl.style.display = '';
+
+    // Seta piscando no desenho durante a manobra cautelosa.
+    const signalEl = markerEl.querySelector('.bus-turn-signal');
+    if (signalEl) {
+      const blinkOn = v.turnSignal && (Math.floor(frameNow / 420) % 2 === 0);
+      signalEl.className = 'bus-turn-signal' +
+        (v.turnSignal === 'right' ? ' right' : '') + (blinkOn ? ' on' : '');
+    }
 
     const laneOffset = BASE_RIGHT_LANE_OFFSET_METERS +
       (direction > 0 ? (v.lateralShift || 0) : 0);
@@ -8354,8 +8491,19 @@ function updateLineLateral(deltaTime) {
   }
 
   // Inclinação visual do ônibus acompanha a manobra
-  const targetYaw = (lineLateralVelocity / LINE_LATERAL_SPEED_MPS) * 12;
+  const targetYaw = (lineLateralVelocity / LINE_LATERAL_SPEED_MPS) * 6;
   busVisualYawOffset += (targetYaw - busVisualYawOffset) * Math.min(1, 10 * deltaTime);
+
+  // Seta do titular piscando enquanto desvia com cautela.
+  if (busMarker) {
+    const signalEl = busMarker.getElement().querySelector('.bus-turn-signal');
+    if (signalEl) {
+      const side = dir < 0 ? 'left' : (dir > 0 ? 'right' : null);
+      const blinkOn = side && (Math.floor(performance.now() / 420) % 2 === 0);
+      signalEl.className = 'bus-turn-signal' +
+        (side === 'right' ? ' right' : '') + (blinkOn ? ' on' : '');
+    }
+  }
 }
 
 let lastFrameTime = performance.now();
@@ -8435,12 +8583,21 @@ function gameLoop(now) {
 
       const playerRouteMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
       for (const v of sameDirTraffic.vehicles) {
-        if (v.finished) continue;
-        const vRouteMeters = getRouteProgressMeters(v.segIndex, v.segProgress);
+        if (v.finished || v.direction < 0) continue;
+        const vRouteMeters = v.routeMeters;
         const gapAhead = vRouteMeters - playerRouteMeters;
-        const sameLaneGap = Math.abs((v.lateralShift || 0) - lineLateralCorrectionMeters) < 1.6;
-        if (gapAhead > 0 && gapAhead < 24 && sameLaneGap && v.speedKmh < currentSpeedKmh) {
-          desiredSpeed = Math.min(desiredSpeed, Math.max(28, v.speedKmh - 6));
+        const lateralGap = Math.abs((v.lateralShift || 0) - lineLateralCorrectionMeters);
+        const sameLaneGap = lateralGap < 1.6;
+        // Distância segura atrás do auxiliar: aproxima devagar,
+        // sem colar, antes de qualquer ultrapassagem.
+        if (gapAhead > 0 && gapAhead < 110 && sameLaneGap) {
+          const safeCap = v.speedKmh + Math.max(0, (gapAhead - AUX_MIN_GAP_METERS) * 0.55);
+          desiredSpeed = Math.min(desiredSpeed, Math.max(0, safeCap));
+        }
+        // Emparelhado ultrapassando ou sendo ultrapassado: sem
+        // arrancada brusca ao lado do outro carro.
+        if (gapAhead > -32 && gapAhead < 32 && lateralGap < 3.2) {
+          desiredSpeed = Math.min(desiredSpeed, v.speedKmh + 14);
         }
       }
 
