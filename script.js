@@ -954,7 +954,7 @@ const cssStyles = `
   }
   .free-gps-arrow-svg { width: 26px; height: 26px; display: block; }
   body.touch-device.free-mode-active .bus-marker-img {
-    width: 38px !important; height: 128px !important;
+    width: 34px !important; height: 159px !important;
   }
   .free-gps-stop-row { display: flex; gap: 6px; margin-bottom: 6px; }
   .free-gps-stop-row input { flex: 1; }
@@ -1780,7 +1780,7 @@ const cssStyles = `
 
   .bus-marker-img {
     width: 26px !important;
-    height: 88px !important;
+    height: 122px !important;
     display: block !important;
     position: relative;
     z-index: 2;
@@ -4051,89 +4051,242 @@ document.getElementById('btnToggleHud').addEventListener('pointerdown', (e) => {
 // ============================================================
 const BUS_WIDTH_M = 2.55;      // largura real do ônibus urbano
 const BUS_LENGTH_M = 12.0;     // comprimento real do ônibus urbano
-const BUS_MIN_PX = 12;         // largura mínima na tela (para continuar visível em zoom baixo)
+const BUS_MIN_PX = 26;         // largura mínima na tela: modelo legível na vista Longe (na do motorista o ônibus fica escondido)
 
-function getTremLiverySvg() {
+// ============================================================
+// MODELO DO ÔNIBUS VISTO DE CIMA (desenho vetorial leve)
+// Um único modelo reconhecível para todos os tipos: carroceria
+// alongada de ônibus de verdade (nada de forma oval genérica),
+// frente com letreiro eletrônico, para-brisa, faróis e grade,
+// laterais com janelas em sequência e portas do lado direito,
+// rodas nos eixos, teto com ar-condicionado/claraboias,
+// espelhos na frente e traseira com tampa do motor e lanternas.
+// Só muda a pintura: municipal Ibirité (azul em cima/branco
+// embaixo, como a foto), metropolitana Trem, BH BHTRANS e a cor
+// escolhida no Modo Livre. Frente = topo do desenho (y pequeno),
+// lado direito da via = lado direito do desenho (x maior).
+// ============================================================
+function escapeBusSvgText(value) {
+  return String(value || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function safeBusColor(value, fallback) {
+  const color = String(value || '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(color) ? color : fallback;
+}
+
+// Mistura uma cor com branco (amount 0..1) para o teto claro.
+function lightenBusColor(hex, amount) {
+  const safe = safeBusColor(hex, '#334155');
+  const channel = (start) => {
+    const base = parseInt(safe.slice(start, start + 2), 16);
+    return Math.round(base + (255 - base) * amount)
+      .toString(16).padStart(2, '0');
+  };
+  return '#' + channel(1) + channel(3) + channel(5);
+}
+
+function getDetailedBusSvg(options) {
+  const upper = safeBusColor(options.upper, '#1976c9');   // parte de cima da lateral
+  const lower = safeBusColor(options.lower, '#f8fafc');   // parte de baixo (saia)
+  const roof = safeBusColor(options.roof, '#eef4fa');     // teto claro
+  const accent = safeBusColor(options.accent, '#f5c518'); // faixa/detalhe
+  const signColor = safeBusColor(options.signColor, '#ff7a1a');
+  const brand = escapeBusSvgText(options.brand || '');
+  const brandColor = safeBusColor(options.brandColor, '#64748b');
+  const variant = options.variant || 'urbano';
+  // Letreiro eletrônico: texto curto em uma linha; linha comprida em
+  // duas (número em cima, destino embaixo), sem cortar as pontas.
+  const rawSignText = String(options.signText || 'ÔNIBUS').trim().slice(0, 26) || 'ÔNIBUS';
+  let signLines = [rawSignText];
+  if (rawSignText.length > 11 && rawSignText.includes(' ')) {
+    const firstSpace = rawSignText.indexOf(' ');
+    signLines = [rawSignText.slice(0, firstSpace), rawSignText.slice(firstSpace + 1)];
+  }
+  const signLineSvg = signLines.map((line, index) => {
+    const cap = signLines.length > 1 ? 5.6 : (line.length <= 5 ? 10 : 8.2);
+    const fontSize = Math.max(3.4, Math.min(cap, 31 / (line.length * 0.66)));
+    const y = signLines.length > 1 ? 16.4 + index * 6.4 : 20.6;
+    return `<text class="bus-destination-text" x="32" y="${y}" font-size="${fontSize.toFixed(2)}" font-weight="800" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(line)}</text>`;
+  }).join('');
+
+  // Janelas laterais em sequência (lado esquerdo inteiro; no direito
+  // elas param onde ficam as portas).
+  const windowYsLeft = [56, 80, 104, 128, 152, 176, 200, 224];
+  const windowYsRight = variant === 'rodoviario'
+    ? [100, 124, 148, 172, 196, 220]
+    : [98, 122, 146, 170];
+  const sideWindows = [
+    ...windowYsLeft.map((y) =>
+      `<rect class="bus-side-window" x="12.7" y="${y}" width="4.8" height="19" rx="1.6" fill="#17263b" />` +
+      `<rect x="13.5" y="${y + 2}" width="1.8" height="15" rx="0.9" fill="#3d5a7a" opacity="0.75" />`),
+    ...windowYsRight.map((y) =>
+      `<rect class="bus-side-window" x="46.5" y="${y}" width="4.8" height="19" rx="1.6" fill="#17263b" />` +
+      `<rect x="47.3" y="${y + 2}" width="1.8" height="15" rx="0.9" fill="#3d5a7a" opacity="0.75" />`)
+  ].join('');
+
+  // Portas do lado direito: dianteira (antes do eixo da frente) e
+  // traseira (antes do eixo de trás). Rodoviário: só a dianteira,
+  // com bagageiros na lateral.
+  const doorSvg = (y, height) => `
+      <g class="bus-door-right">
+        <rect x="46" y="${y}" width="10" height="${height}" fill="${upper}" stroke="#0f172a" stroke-width="0.9" />
+        <rect x="52" y="${y}" width="4" height="${height}" fill="${lower}" />
+        <rect x="47.2" y="${y + 3}" width="4.6" height="${height - 6}" rx="1.2" fill="#17263b" />
+        <line x1="46" y1="${y + height / 2}" x2="56" y2="${y + height / 2}" stroke="#0f172a" stroke-width="0.9" />
+        <line x1="51.8" y1="${y}" x2="51.8" y2="${y + height}" stroke="#0f172a" stroke-width="0.7" opacity="0.65" />
+      </g>`;
+  const doorsSvg = variant === 'rodoviario'
+    ? doorSvg(52, 40) + `
+      <g class="bus-luggage-doors" fill="none" stroke="#0f172a" stroke-width="0.8" opacity="0.55">
+        <rect x="46.6" y="104" width="8.6" height="34" />
+        <rect x="46.6" y="144" width="8.6" height="34" />
+        <rect x="46.6" y="184" width="8.6" height="34" />
+      </g>`
+    : doorSvg(52, 40) + doorSvg(194, 40);
+
+  const diagonalAccents = options.diagonalAccents ? `
+      <polygon points="8,72 18,62 18,69 8,79" fill="${accent}" />
+      <polygon points="56,72 46,62 46,69 56,79" fill="${accent}" />
+      <polygon points="8,222 18,232 18,239 8,229" fill="${accent}" />
+      <polygon points="56,222 46,232 46,239 56,229" fill="${accent}" />` : '';
+
+  const bodyPath = 'M15,6 L49,6 Q56,6 56,14 L56,286 Q56,294 48,294 L16,294 Q8,294 8,286 L8,14 Q8,6 15,6 Z';
+
   const svgContent = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 160" width="34" height="160">
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
-            fill="rgba(15,23,42,0.45)" transform="translate(1.2,1.4)" />
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
-            fill="#0b2f6b" stroke="#06183d" stroke-width="0.8" />
-      <rect x="6" y="14" width="22" height="132" rx="2" fill="#f8fafc" />
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,14 L 2,14 Z" fill="#0b2f6b" />
-      <rect x="5" y="10" width="24" height="3.5" rx="1" fill="#1e293b" />
-      <text x="17" y="7" font-size="3.6" font-weight="800" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif">TREM</text>
-      <polygon points="2,40 6,36 6,39.5 2,43.5" fill="#f97316" />
-      <polygon points="32,40 28,36 28,39.5 32,43.5" fill="#f97316" />
-      <polygon points="2,126 6,132 6,135 2,129" fill="#f97316" />
-      <polygon points="32,126 28,132 28,135 32,129" fill="#f97316" />
-      <rect x="28.5" y="22" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="28.5" y="70" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="28.5" y="110" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="2" y="146" width="30" height="1.6" fill="#f97316" />
-      <rect x="4" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
-      <rect x="25" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 300" width="64" height="300">
+      <defs>
+        <clipPath id="busBodyClip"><path d="${bodyPath}" /></clipPath>
+      </defs>
+      <g transform="translate(32 150) scale(1.12 0.94) translate(-32 -150)">
+
+      <!-- sombra suave -->
+      <path class="bus-shadow" d="${bodyPath}" fill="rgba(15,23,42,0.30)" transform="translate(2.2,3)" />
+
+      <!-- rodas pretas nos eixos (atrás da carroceria, pontinhas para fora) -->
+      <g class="bus-wheels" fill="#111827">
+        <rect x="6" y="98" width="7" height="30" rx="3" />
+        <rect x="51" y="98" width="7" height="30" rx="3" />
+        <rect x="6" y="238" width="7" height="32" rx="3" />
+        <rect x="51" y="238" width="7" height="32" rx="3" />
+      </g>
+      <g fill="#9ca3af">
+        <rect x="7.2" y="110" width="2.4" height="6" rx="1.2" />
+        <rect x="54.4" y="110" width="2.4" height="6" rx="1.2" />
+        <rect x="7.2" y="251" width="2.4" height="6" rx="1.2" />
+        <rect x="54.4" y="251" width="2.4" height="6" rx="1.2" />
+      </g>
+
+      <!-- espelhos retrovisores na frente -->
+      <g class="bus-mirrors">
+        <path d="M9,34 L6,27" stroke="#111827" stroke-width="1.8" stroke-linecap="round" />
+        <path d="M55,34 L58,27" stroke="#111827" stroke-width="1.8" stroke-linecap="round" />
+        <rect x="3.5" y="20" width="5" height="14" rx="2" fill="#111827" />
+        <rect x="55.5" y="20" width="5" height="14" rx="2" fill="#111827" />
+        <rect x="4.5" y="22" width="3" height="10" rx="1.4" fill="#47617f" />
+        <rect x="56.5" y="22" width="3" height="10" rx="1.4" fill="#47617f" />
+      </g>
+
+      <!-- carroceria alongada: laterais pintadas, teto claro no meio -->
+      <path class="bus-body" d="${bodyPath}" fill="${lower}" />
+      <g clip-path="url(#busBodyClip)">
+        <rect x="12" y="0" width="6" height="300" fill="${upper}" />
+        <rect x="46" y="0" width="6" height="300" fill="${upper}" />
+        <rect x="18" y="0" width="28" height="300" fill="${roof}" />
+        <rect x="16.6" y="0" width="1.5" height="300" fill="${accent}" />
+        <rect x="45.9" y="0" width="1.5" height="300" fill="${accent}" />
+        ${diagonalAccents}
+        ${sideWindows}
+        ${doorsSvg}
+
+        <!-- frente: letreiro eletrônico, para-brisa, faróis e grade -->
+        <rect class="bus-front-face" x="8" y="6" width="48" height="46" fill="${upper}" />
+        <rect x="8" y="6" width="48" height="5" fill="${lower}" />
+        <rect class="bus-headlight" x="9.5" y="12.5" width="5.5" height="7" rx="2" fill="#fef3c7" stroke="#92400e" stroke-width="0.7" />
+        <rect class="bus-headlight" x="49" y="12.5" width="5.5" height="7" rx="2" fill="#fef3c7" stroke="#92400e" stroke-width="0.7" />
+        <rect class="bus-destination-sign" x="15.5" y="10" width="33" height="15" rx="2" fill="#0b0f16" stroke="#334155" stroke-width="0.8" />
+        ${signLineSvg}
+        <path class="bus-windshield" d="M13,28 L51,28 L49,47 L15,47 Z" fill="#17263b" />
+        <path d="M17,30 L27,30 L24,45 L16.5,45 Z" fill="#3d5a7a" opacity="0.8" />
+        <line x1="32" y1="28" x2="32" y2="47" stroke="${upper}" stroke-width="2" />
+        <rect x="8" y="47" width="48" height="5" fill="${lower}" />
+        <g class="bus-front-grille" stroke="#475569" stroke-width="1.1">
+          <line x1="25" y1="49.5" x2="39" y2="49.5" />
+        </g>
+        <rect x="10" y="48" width="4" height="3" rx="1" fill="#f59e0b" />
+        <rect x="50" y="48" width="4" height="3" rx="1" fill="#f59e0b" />
+
+        <!-- teto: ar-condicionado e claraboias discretos -->
+        <g class="bus-roof-equipment">
+          <rect x="23" y="84" width="18" height="58" rx="5" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
+          <g stroke="#b6c2cf" stroke-width="1.6" stroke-linecap="round">
+            <line x1="27" y1="96" x2="37" y2="96" />
+            <line x1="27" y1="103" x2="37" y2="103" />
+            <line x1="27" y1="110" x2="37" y2="110" />
+            <line x1="27" y1="122" x2="37" y2="122" />
+            <line x1="27" y1="129" x2="37" y2="129" />
+            <line x1="27" y1="136" x2="37" y2="136" />
+          </g>
+          <rect x="25" y="156" width="14" height="30" rx="3" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
+          <rect x="27.5" y="160" width="9" height="22" rx="2" fill="#e8eef4" />
+          <rect x="25" y="202" width="14" height="30" rx="3" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
+          <rect x="27.5" y="206" width="9" height="22" rx="2" fill="#e8eef4" />
+        </g>
+        ${brand ? `<text class="bus-brand" x="21.5" y="160" font-size="7.5" font-weight="800" letter-spacing="1.6" text-anchor="middle" fill="${brandColor}" font-family="Arial, sans-serif" transform="rotate(-90 21.5 160)">${brand}</text>` : ''}
+
+        <!-- traseira: vidro, tampa do motor, lanternas e para-choque -->
+        <rect class="bus-rear-window" x="15" y="256" width="34" height="9" rx="2" fill="#17263b" />
+        <rect class="bus-engine-cover" x="14" y="267" width="36" height="19" rx="2" fill="${upper}" stroke="#0f172a" stroke-width="0.8" opacity="0.96" />
+        <g stroke="#0f172a" stroke-width="1" opacity="0.45">
+          <line x1="19" y1="272" x2="45" y2="272" />
+          <line x1="19" y1="277" x2="45" y2="277" />
+          <line x1="19" y1="282" x2="45" y2="282" />
+        </g>
+        <rect x="8" y="288" width="48" height="6" fill="${lower}" />
+        <rect class="bus-taillight" x="9.5" y="286" width="6" height="6.5" rx="1.6" fill="#dc2626" />
+        <rect class="bus-taillight" x="48.5" y="286" width="6" height="6.5" rx="1.6" fill="#dc2626" />
+      </g>
+      <path d="${bodyPath}" fill="none" stroke="#0f172a" stroke-width="1.5" />
+      </g>
     </svg>
   `;
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
+}
+
+function getTremLiverySvg(letreiroText) {
+  // Carro Trem das metropolitanas: azul-marinho, detalhes laranja.
+  return getDetailedBusSvg({
+    upper: '#0b2f6b', lower: '#f8fafc', roof: '#eef2f7', accent: '#f97316',
+    signText: letreiroText || 'TREM', signColor: '#ff7a1a',
+    brand: 'TREM', brandColor: '#0b2f6b', diagonalAccents: true
+  });
 }
 
 // Municipal de Ibirité (foto do Fagner): azul na parte de cima e branco
-// na parte de baixo, letreiro laranja com a linha.
+// na parte de baixo, faixa discreta e letreiro laranja com a linha.
 function getMunicipalIbiriteLiverySvg(letreiroText) {
-  const letreiro = String(letreiroText || 'IBIRITÉ').slice(0, 18)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const svgContent = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 160" width="34" height="160">
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
-            fill="rgba(15,23,42,0.45)" transform="translate(1.2,1.4)" />
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
-            fill="#f8fafc" stroke="#94a3b8" stroke-width="0.8" />
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,86 L 2,86 Z" fill="#1976c9" />
-      <rect x="6" y="22" width="22" height="58" rx="2" fill="#eaf4fd" />
-      <rect x="6" y="92" width="22" height="54" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.6" />
-      <rect x="2" y="84" width="30" height="3" fill="#f5c518" />
-      <rect x="4" y="8" width="26" height="9" rx="1" fill="#111827" />
-      <text x="17" y="14.5" font-size="4.4" font-weight="800" text-anchor="middle" fill="#ff7a1a" font-family="Arial, sans-serif">${letreiro}</text>
-      <rect x="28.5" y="30" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="28.5" y="70" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="28.5" y="110" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="4" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
-      <rect x="25" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
-    </svg>
-  `;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
+  return getDetailedBusSvg({
+    upper: '#1976c9', lower: '#ffffff', roof: '#eaf4fd', accent: '#f5c518',
+    signText: letreiroText || 'IBIRITÉ', signColor: '#ff7a1a',
+    brand: 'IBIRITÉ', brandColor: '#1976c9'
+  });
 }
 
 // Belo Horizonte (BHTRANS): azul BHTrans já existente no código, com
-// faixa clara e letreiro da linha.
+// faixa clara/amarela e letreiro da linha.
 function getBhtransLiverySvg(letreiroText) {
-  const letreiro = String(letreiroText || 'BHTRANS').slice(0, 18)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;');
-  const svgContent = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 160" width="34" height="160">
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
-            fill="rgba(15,23,42,0.45)" transform="translate(1.2,1.4)" />
-      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
-            fill="#1d5fa7" stroke="#123c6b" stroke-width="0.8" />
-      <rect x="6" y="22" width="22" height="124" rx="2" fill="#e2e8f0" />
-      <rect x="2" y="78" width="30" height="5" fill="#f5c518" />
-      <rect x="4" y="8" width="26" height="9" rx="1" fill="#111827" />
-      <text x="17" y="14.5" font-size="4.4" font-weight="800" text-anchor="middle" fill="#ffb020" font-family="Arial, sans-serif">${letreiro}</text>
-      <rect x="28.5" y="30" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="28.5" y="70" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="28.5" y="110" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
-      <rect x="4" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
-      <rect x="25" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
-    </svg>
-  `;
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
+  return getDetailedBusSvg({
+    upper: '#1d5fa7', lower: '#f8fafc', roof: '#e8eff7', accent: '#f5c518',
+    signText: letreiroText || 'BHTRANS', signColor: '#ffb020',
+    brand: 'BHTRANS', brandColor: '#1d5fa7'
+  });
 }
 
 // Ônibus do jogador maior no celular/tablet (só Modo Livre); no
 // computador e no modo linha, tamanho atual sem alteração.
-const PLAYER_BUS_TOUCH_SIZE_MULTIPLIER = 1.45;
+const PLAYER_BUS_TOUCH_SIZE_MULTIPLIER = 1.3;
 function playerBusSizeMultiplier() {
   return (currentGameMode === 'free' && isTouchDevice())
     ? PLAYER_BUS_TOUCH_SIZE_MULTIPLIER : 1;
@@ -4419,7 +4572,7 @@ function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroTex
   const img = document.createElement('img');
   img.className = 'bus-marker-img';
   img.src = getBusSvg(bodyColor, stripeColor, categoryKey, letreiroText);
-  img.dataset.real = (getModelMeta(categoryKey).id === 'urbano' || categoryKey === 'metropolitano_trem') ? '1' : '';
+  img.dataset.real = '1';
 
   wrap.appendChild(beam);
   wrap.appendChild(img);
@@ -4443,7 +4596,7 @@ function updateBusMarkerIcon(modelOverride = null, colorKeyOverride = null) {
   const imgEl = el.querySelector('.bus-marker-img');
   if (imgEl) {
     imgEl.src = getBusSvg(preset.bodyColor, preset.stripeColor, chosenModel, activeLetreiroText);
-    imgEl.dataset.real = (getModelMeta(chosenModel).id === 'urbano' || chosenModel === 'metropolitano_trem') ? '1' : '';
+    imgEl.dataset.real = '1';
   }
   const tagEl = el.querySelector('.bus-prefix-tag');
   if (currentGameMode === 'line') {
@@ -7013,76 +7166,39 @@ function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText 
   const meta = getModelMeta(categoryKey);
   if (categoryKey === 'municipal_ibirite') return getMunicipalIbiriteLiverySvg(letreiroText);
   if (categoryKey === 'bhtrans') return getBhtransLiverySvg(letreiroText);
-  if (categoryKey === 'metropolitano_trem') return getTremLiverySvg();
-  if (meta.id === 'urbano') return getTremLiverySvg();
-  const isCustomTone = bodyColor && bodyColor.toLowerCase() !== '#ffffff';
-  const roofFill = isCustomTone ? bodyColor : '#f4f6f8';
-  const roofAccent = stripeColor || '#1e293b';
+  if (categoryKey === 'metropolitano_trem') return getTremLiverySvg(letreiroText);
 
-  const isRodoviario = meta.roofType === 'rodoviario';
-  const isMoveOrBrt = meta.roofType === 'move' || meta.roofType === 'millennium';
+  // Presets especiais escolhidos no Modo Livre abrem com a pintura deles.
+  const body = safeBusColor(bodyColor, '#dc2626');
+  const stripe = safeBusColor(stripeColor, '#ffffff');
+  if (body.toLowerCase() === '#1976c9' && stripe.toLowerCase() === '#ffffff') {
+    return getMunicipalIbiriteLiverySvg(letreiroText);
+  }
+  if (body.toLowerCase() === '#1d5fa7' && stripe.toLowerCase() === '#e2e8f0') {
+    return getBhtransLiverySvg(letreiroText);
+  }
+  if (body.toLowerCase() === '#2a1974' && stripe.toLowerCase() === '#ea7302') {
+    return getTremLiverySvg(letreiroText);
+  }
 
-  const hatchStroke = isRodoviario ? '#94a3b8' : '#b8c0c8';
-  const hatchFill = isRodoviario ? '#e2e8f0' : '#f8fafc';
-
-  const extraHatchesSvg = meta.hatchCount >= 2
-    ? `
-      <rect x="32" y="64" width="14" height="22" rx="2"
-            fill="${hatchFill}" stroke="${hatchStroke}" stroke-width="1.1" />
-    `
-    : '';
-
-  const movePodsSvg = isMoveOrBrt
-    ? `
-      <rect x="27" y="46" width="8" height="10" rx="1.5" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9" />
-      <rect x="43" y="46" width="8" height="10" rx="1.5" fill="#cbd5e1" stroke="#64748b" stroke-width="0.9" />
-    `
-    : '';
-
-  const svgContent = `
-    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 260" width="80" height="260">
-      <defs>
-        <linearGradient id="busShadowGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="rgba(15, 23, 42, 0.42)" />
-          <stop offset="100%" stop-color="rgba(15, 23, 42, 0.06)" />
-        </linearGradient>
-      </defs>
-
-      <path d="M 24,58 L 58,58 L 63,234 C 63,240 58,244 41,244 C 24,244 21,239 21,232 Z" fill="url(#busShadowGrad)" />
-      <rect x="20" y="24" width="3" height="176" rx="1.5" fill="${roofAccent}" opacity="0.85" />
-      <rect x="55" y="24" width="3" height="176" rx="1.5" fill="${roofAccent}" opacity="0.85" />
-
-      <path d="M 22,26 C 22,18 28,16 39,16 C 50,16 56,18 56,26 L 56,192 C 56,201 50,204 39,204 C 28,204 22,201 22,192 Z"
-            fill="${roofFill}" stroke="#334155" stroke-width="1.4" />
-
-      <circle cx="39" cy="28" r="1.3" fill="#475569" opacity="0.7" />
-      <rect x="37.5" y="36" width="3" height="3" rx="0.6" fill="#64748b" opacity="0.55" />
-
-      ${movePodsSvg}
-      ${extraHatchesSvg}
-
-      <rect x="31" y="102" width="16" height="34" rx="2.2"
-            fill="${hatchFill}" stroke="${hatchStroke}" stroke-width="1.3" />
-      <rect x="33" y="105" width="12" height="28" rx="1.2"
-            fill="none" stroke="#cbd5e1" stroke-width="0.8" />
-
-      <circle cx="48" cy="148" r="1.4" fill="#475569" opacity="0.7" />
-
-      <path d="M 25,168 L 53,168 L 54,193 C 54,197 49,200 39,200 C 29,200 24,197 24,193 Z"
-            fill="#1f2933" stroke="#0f172a" stroke-width="1.2" />
-
-      <rect x="28" y="171" width="22" height="7" rx="1" fill="#111827" />
-      <line x1="33" y1="171" x2="33" y2="178" stroke="#374151" stroke-width="0.9" />
-      <line x1="39" y1="171" x2="39" y2="178" stroke="#374151" stroke-width="0.9" />
-      <line x1="45" y1="171" x2="45" y2="178" stroke="#374151" stroke-width="0.9" />
-
-      <rect x="25" y="185" width="28" height="3" rx="1" fill="${roofAccent}" opacity="0.9" />
-      <rect x="25" y="191" width="6" height="4.5" rx="1" fill="#dc2626" />
-      <rect x="47" y="191" width="6" height="4.5" rx="1" fill="#f8fafc" />
-    </svg>
-  `;
-
-  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
+  // Mesmo modelo bonito, na cor escolhida: lateral na cor do ônibus,
+  // saia branca embaixo, teto claro e faixa na cor do detalhe.
+  const isWhiteBody = body.toLowerCase() === '#ffffff';
+  const isBlackBody = body.toLowerCase() === '#000000';
+  const brandByCategory = {
+    move: 'MOVE', metropolitano: 'METROPOLITANO', rodoviario: 'RODOVIÁRIO'
+  };
+  return getDetailedBusSvg({
+    upper: body,
+    lower: isWhiteBody ? '#e2e8f0' : '#f8fafc',
+    roof: isBlackBody ? '#2b3440' : lightenBusColor(body, 0.82),
+    accent: stripe.toLowerCase() === body.toLowerCase() ? '#f8fafc' : stripe,
+    signText: String(letreiroText || '').startsWith('Urbano') ? 'URBANO' : letreiroText,
+    signColor: '#ffb020',
+    brand: brandByCategory[meta.id] || '',
+    brandColor: isWhiteBody ? '#64748b' : body,
+    variant: meta.id === 'rodoviario' ? 'rodoviario' : 'urbano'
+  });
 }
 
 // ============================================================
