@@ -2189,6 +2189,7 @@ const COLOR_PRESETS = {
   'trem_laranja': { name: 'Trem Laranja', bodyColor: '#2A1974', stripeColor: '#EA7302' },
   'bhtrans_azul': { name: 'Azul BHTrans', bodyColor: '#1d5fa7', stripeColor: '#e2e8f0' },
   'metro_laranja_azul': { name: 'Metropolitano (Laranja/Azul)', bodyColor: '#f97316', stripeColor: '#1e3a8a' },
+  'municipal_ibirite': { name: 'Municipal Ibirité (Azul/Branco)', bodyColor: '#1976c9', stripeColor: '#ffffff' },
   'vermelho_vivo': { name: 'Vermelho Rodoviário', bodyColor: '#dc2626', stripeColor: '#0f172a' }
 };
 
@@ -2206,6 +2207,7 @@ const CATEGORY_MODEL_MAP = CATEGORY_MODEL_CATALOG.reduce((acc, m) => {
 
 function getModelMeta(categoryOrId) {
   const key = String(categoryOrId || '').toLowerCase();
+  if (key === 'municipal_ibirite' || key === 'bhtrans') return CATEGORY_MODEL_MAP['urbano'];
   if (CATEGORY_MODEL_MAP[key]) return CATEGORY_MODEL_MAP[key];
   if (key.includes('rodov')) return CATEGORY_MODEL_MAP['rodoviario'];
   if (key.includes('metro')) return CATEGORY_MODEL_MAP['metropolitano'];
@@ -2570,6 +2572,35 @@ function inferCategoryFromLine(lineData) {
   if (tipo === 'metropolitano' || nome.includes('metropolitano') || nome.includes('terminal')) return 'metropolitano';
   if (nome.includes('move') || nome.includes('brt')) return 'move';
   return 'urbano';
+}
+
+// Cor do ônibus automática no modo linha (sem ele precisar escolher):
+// municipal de Ibirité = azul em cima e branco embaixo (foto dele);
+// metropolitana = o carro "Trem" que já existe no código;
+// Belo Horizonte = carro da BHTRANS (preset Azul BHTrans já existente).
+function normalizeLineText(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function classifyLineLivery(lineKey, lineData) {
+  if (!lineData) return null;
+  const tipo = normalizeLineText(lineData.tipo);
+  const nome = normalizeLineText(lineData.nome);
+  const municipios = getLineMunicipioList(lineData).map(normalizeLineText);
+  const codigo = String(lineKey || '').toUpperCase();
+  if (tipo === 'rodoviario' || nome.includes('rodovi')) return null;
+  if (tipo === 'metropolitano' || nome.includes('metropolitano') ||
+      /^[0-9]{3}[MCR]$/.test(codigo)) {
+    return { id: 'metropolitano', presetKey: 'trem_laranja', vehicleType: 'metropolitano_trem', label: 'Metropolitana (carro Trem)' };
+  }
+  if (municipios.includes('belo horizonte') || nome.includes('bhtrans')) {
+    return { id: 'bhtrans', presetKey: 'bhtrans_azul', vehicleType: 'bhtrans', label: 'Belo Horizonte (BHTRANS)' };
+  }
+  if (municipios.includes('ibirite') &&
+      (tipo === 'municipal' || tipo === 'urbano' || tipo === 'convencional' || tipo === '')) {
+    return { id: 'municipal_ibirite', presetKey: 'municipal_ibirite', vehicleType: 'municipal_ibirite', label: 'Municipal de Ibirité (azul/branco)' };
+  }
+  return null;
 }
 
 function applySavedPreferencesToUI() {
@@ -4048,6 +4079,58 @@ function getTremLiverySvg() {
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
 }
 
+// Municipal de Ibirité (foto do Fagner): azul na parte de cima e branco
+// na parte de baixo, letreiro laranja com a linha.
+function getMunicipalIbiriteLiverySvg(letreiroText) {
+  const letreiro = String(letreiroText || 'IBIRITÉ').slice(0, 18)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const svgContent = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 160" width="34" height="160">
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
+            fill="rgba(15,23,42,0.45)" transform="translate(1.2,1.4)" />
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
+            fill="#f8fafc" stroke="#94a3b8" stroke-width="0.8" />
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,86 L 2,86 Z" fill="#1976c9" />
+      <rect x="6" y="22" width="22" height="58" rx="2" fill="#eaf4fd" />
+      <rect x="6" y="92" width="22" height="54" rx="2" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.6" />
+      <rect x="2" y="84" width="30" height="3" fill="#f5c518" />
+      <rect x="4" y="8" width="26" height="9" rx="1" fill="#111827" />
+      <text x="17" y="14.5" font-size="4.4" font-weight="800" text-anchor="middle" fill="#ff7a1a" font-family="Arial, sans-serif">${letreiro}</text>
+      <rect x="28.5" y="30" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="28.5" y="70" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="28.5" y="110" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="4" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
+      <rect x="25" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
+    </svg>
+  `;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
+}
+
+// Belo Horizonte (BHTRANS): azul BHTrans já existente no código, com
+// faixa clara e letreiro da linha.
+function getBhtransLiverySvg(letreiroText) {
+  const letreiro = String(letreiroText || 'BHTRANS').slice(0, 18)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const svgContent = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 34 160" width="34" height="160">
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
+            fill="rgba(15,23,42,0.45)" transform="translate(1.2,1.4)" />
+      <path d="M 2,2 C 2,1 3,0.5 5,0.5 L 29,0.5 C 31,0.5 32,1 32,2 L 32,157 C 32,159 31,159.5 29,159.5 L 5,159.5 C 3,159.5 2,159 2,157 Z"
+            fill="#1d5fa7" stroke="#123c6b" stroke-width="0.8" />
+      <rect x="6" y="22" width="22" height="124" rx="2" fill="#e2e8f0" />
+      <rect x="2" y="78" width="30" height="5" fill="#f5c518" />
+      <rect x="4" y="8" width="26" height="9" rx="1" fill="#111827" />
+      <text x="17" y="14.5" font-size="4.4" font-weight="800" text-anchor="middle" fill="#ffb020" font-family="Arial, sans-serif">${letreiro}</text>
+      <rect x="28.5" y="30" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="28.5" y="70" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="28.5" y="110" width="3.5" height="13" rx="0.5" fill="#1e293b" stroke="#cbd5e1" stroke-width="0.5" />
+      <rect x="4" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
+      <rect x="25" y="152" width="5" height="3" rx="0.8" fill="#dc2626" />
+    </svg>
+  `;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
+}
+
 // Ônibus do jogador maior no celular/tablet (só Modo Livre); no
 // computador e no modo linha, tamanho atual sem alteração.
 const PLAYER_BUS_TOUCH_SIZE_MULTIPLIER = 1.45;
@@ -4336,7 +4419,7 @@ function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroTex
   const img = document.createElement('img');
   img.className = 'bus-marker-img';
   img.src = getBusSvg(bodyColor, stripeColor, categoryKey, letreiroText);
-  img.dataset.real = getModelMeta(categoryKey).id === 'urbano' ? '1' : '';
+  img.dataset.real = (getModelMeta(categoryKey).id === 'urbano' || categoryKey === 'metropolitano_trem') ? '1' : '';
 
   wrap.appendChild(beam);
   wrap.appendChild(img);
@@ -4360,7 +4443,7 @@ function updateBusMarkerIcon(modelOverride = null, colorKeyOverride = null) {
   const imgEl = el.querySelector('.bus-marker-img');
   if (imgEl) {
     imgEl.src = getBusSvg(preset.bodyColor, preset.stripeColor, chosenModel, activeLetreiroText);
-    imgEl.dataset.real = getModelMeta(chosenModel).id === 'urbano' ? '1' : '';
+    imgEl.dataset.real = (getModelMeta(chosenModel).id === 'urbano' || chosenModel === 'metropolitano_trem') ? '1' : '';
   }
   const tagEl = el.querySelector('.bus-prefix-tag');
   if (currentGameMode === 'line') {
@@ -4588,7 +4671,14 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
 
   const chosenCategory = inferCategoryFromLine(lineData);
   const modelMeta = getModelMeta(chosenCategory);
-  currentVehicleType = chosenCategory;
+  // Cor automática pela linha, sem ele precisar escolher.
+  const lineLivery = classifyLineLivery(selectedKey, lineData);
+  if (lineLivery) {
+    activePresetKey = lineLivery.presetKey;
+    currentVehicleType = lineLivery.vehicleType;
+  } else {
+    currentVehicleType = chosenCategory;
+  }
   activeLetreiroText = (lineData.nome || modelMeta.name).slice(0, 22);
 
   const isRodoviarioModel = modelMeta.category === 'rodoviario' || (lineData.tipo || '').toLowerCase() === 'rodoviario';
@@ -6921,6 +7011,9 @@ function mostrarRelatorioFinal() {
 
 function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText = 'EXECUTIVO') {
   const meta = getModelMeta(categoryKey);
+  if (categoryKey === 'municipal_ibirite') return getMunicipalIbiriteLiverySvg(letreiroText);
+  if (categoryKey === 'bhtrans') return getBhtransLiverySvg(letreiroText);
+  if (categoryKey === 'metropolitano_trem') return getTremLiverySvg();
   if (meta.id === 'urbano') return getTremLiverySvg();
   const isCustomTone = bodyColor && bodyColor.toLowerCase() !== '#ffffff';
   const roofFill = isCustomTone ? bodyColor : '#f4f6f8';
