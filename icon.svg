@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#0f172a"/>
+  <!-- espelhos -->
+  <rect x="52" y="196" width="34" height="76" rx="14" fill="#1d5fa7"/>
+  <rect x="426" y="196" width="34" height="76" rx="14" fill="#1d5fa7"/>
+  <!-- carroceria -->
+  <rect x="92" y="104" width="328" height="308" rx="52" fill="#f8fafc"/>
+  <!-- faixa superior azul -->
+  <path d="M92 156 a52 52 0 0 1 52-52 h224 a52 52 0 0 1 52 52 v22 H92 z" fill="#1d5fa7"/>
+  <!-- letreiro -->
+  <rect x="166" y="122" width="180" height="40" rx="10" fill="#f59e0b"/>
+  <circle cx="196" cy="142" r="7" fill="#78350f"/>
+  <circle cx="232" cy="142" r="7" fill="#78350f"/>
+  <circle cx="268" cy="142" r="7" fill="#78350f"/>
+  <circle cx="304" cy="142" r="7" fill="#78350f"/>
+  <!-- para-brisa -->
+  <rect x="122" y="196" width="268" height="92" rx="22" fill="#0f172a"/>
+  <rect x="248" y="196" width="16" height="92" fill="#f8fafc"/>
+  <!-- faixa azul lateral -->
+  <rect x="92" y="308" width="328" height="30" fill="#1d5fa7"/>
+  <!-- farois -->
+  <circle cx="152" cy="372" r="27" fill="#facc15"/>
+  <circle cx="360" cy="372" r="27" fill="#facc15"/>
+  <circle cx="152" cy="372" r="27" fill="none" stroke="#94a3b8" stroke-width="6"/>
+  <circle cx="360" cy="372" r="27" fill="none" stroke="#94a3b8" stroke-width="6"/>
+  <!-- grade -->
+  <rect x="206" y="356" width="100" height="34" rx="10" fill="#334155"/>
+  <!-- rodas -->
+  <rect x="122" y="404" width="64" height="48" rx="16" fill="#111827"/>
+  <rect x="326" y="404" width="64" height="48" rx="16" fill="#111827"/>
+</svg>

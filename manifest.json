@@ -2,6 +2,8 @@
   "id": "./",
   "name": "Simulador de Ônibus Urbano e Rodoviário",
   "short_name": "SimuladorBus",
+  "description": "Simulador de ônibus com linhas reais de Ibirité, Sarzedo e Belo Horizonte. Funciona offline depois de instalado.",
+  "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
@@ -10,9 +12,10 @@
   "theme_color": "#0f172a",
   "icons": [
     {
-      "src": "favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }
