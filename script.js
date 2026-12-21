@@ -1140,15 +1140,16 @@ const cssStyles = `
   .btn-route-map {
     pointer-events: auto;
     width: 100%;
-    padding: 6px 8px;
-    border-radius: 9px;
-    border: 1px solid rgba(56, 189, 248, 0.65);
-    background: rgba(2, 132, 199, 0.9);
+    padding: 11px 8px;
+    border-radius: 10px;
+    border: 2px solid #7dd3fc;
+    background: #0284c7;
     color: #ffffff;
-    font-size: 0.72rem;
-    font-weight: 700;
+    font-size: 0.88rem;
+    font-weight: 800;
     cursor: pointer;
     touch-action: manipulation;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
   }
 
   .btn-route-map:active {
