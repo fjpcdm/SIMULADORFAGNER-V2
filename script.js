@@ -1786,55 +1786,6 @@ const cssStyles = `
     z-index: 2;
   }
 
-  /* Visão 360 (2.5D): painel do carro + botões de face */
-  .orbit360-panel {
-    position: fixed; left: 50%; bottom: calc(150px + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%); z-index: 999995; display: none;
-    width: min(520px, 94vw); background: rgba(15,23,42,0.82);
-    border: 1.5px solid rgba(56,189,248,0.65); border-radius: 16px;
-    padding: 6px 10px 8px; box-shadow: 0 10px 28px rgba(0,0,0,0.6);
-    color: #e2e8f0; text-align: center; touch-action: none; user-select: none;
-  }
-  .orbit360-panel.active { display: block; }
-  .orbit360-stage { cursor: grab; }
-  .orbit360-stage:active { cursor: grabbing; }
-  .orbit360-stage svg { width: 100%; height: auto; max-height: 30vh; display: block; }
-  .orbit360-label { font-weight: 800; font-size: 0.82rem; }
-  .orbit360-hint { font-size: 0.68rem; color: #94a3b8; margin-bottom: 5px; }
-  .orbit360-faces { display: flex; gap: 6px; }
-  .orbit360-faces button {
-    flex: 1; padding: 6px 2px; border-radius: 8px; border: 1px solid #60a5fa;
-    background: rgba(59,130,246,0.8); color: #fff; font-weight: 700; font-size: 0.72rem; cursor: pointer;
-  }
-  .orbit360-faces button.active { background: #f59e0b; border-color: #fbbf24; color: #0f172a; }
-  @media (max-height: 540px) and (orientation: landscape) {
-    .orbit360-panel { bottom: calc(92px + env(safe-area-inset-bottom, 0px)); width: min(430px, 72vw); }
-    .orbit360-stage svg { max-height: 34vh; }
-  }
-
-  /* Retrovisores funcionais na visão do motorista */
-  .driver-mirrors { position: fixed; inset: 0; z-index: 999991; pointer-events: none; display: none; }
-  .driver-mirrors.active { display: block; }
-  .driver-mirror {
-    position: absolute; top: 9%; width: min(168px, 24vw);
-    background: #0b1220; border: 3px solid #111827; border-radius: 14px;
-    box-shadow: 0 8px 22px rgba(0,0,0,0.75), inset 0 0 0 2px #475569;
-    padding: 3px;
-  }
-  .driver-mirror.left { left: 7.5%; border-radius: 14px 20px 20px 14px; }
-  .driver-mirror.right { right: 7.5%; border-radius: 20px 14px 14px 20px; }
-  .driver-mirror canvas { width: 100%; height: auto; display: block; border-radius: 10px; background: #1c2b1e; }
-  .driver-mirror-tag {
-    position: absolute; bottom: 5px; left: 50%; transform: translateX(-50%);
-    background: rgba(15,23,42,0.85); color: #e2e8f0; font-size: 0.6rem; font-weight: 800;
-    padding: 1px 7px; border-radius: 7px; white-space: nowrap;
-  }
-  @media (max-width: 640px) {
-    .driver-mirror { top: 11%; width: 27vw; }
-    .driver-mirror.left { left: 6%; }
-    .driver-mirror.right { right: 6%; }
-  }
-
   @media (max-width: 768px) {
     .speedometer-container {
       display: none !important;
@@ -2771,12 +2722,10 @@ hudContainer.innerHTML = `
   <div class="zoom-controls">
     <button id="btnZoomNear" class="btn-zoom">🚌 Motorista</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
-    <button id="btnView360" class="btn-zoom">🔄 360</button>
   </div>
 
   <button class="btn-pace-toggle" id="btnToggleTimeMode" type="button">☀️ Dia</button>
   <button class="btn-pace-toggle" id="btnToggleEconomyMode" type="button">🔋 Economia: desligada</button>
-  <button class="btn-pace-toggle" id="btnToggleMirrors" type="button">🪞 Retrovisores: ligados</button>
   <button class="btn-pace-toggle" id="btnTogglePace">⚡ Ritmo da Viagem: 1.0x</button>
 
   <button class="btn-exit-game" id="btnExitGame">🚪 Sair do Jogo</button>
@@ -2787,398 +2736,6 @@ speedBox.className = 'speedometer-container';
 speedBox.style.display = 'none';
 speedBox.innerHTML = '<span id="speedValue">0</span><span class="speed-unit">km/h</span>';
 document.body.appendChild(speedBox);
-
-// ============================================================
-// VISÃO 360 (2.5D) + RETROVISORES
-// O mapa é 2D visto de cima, então a visão 360 é uma aproximação:
-// a câmera do mapa gira inclinada ao redor do carro e um painel
-// mostra o ônibus desenhado de frente, lateral e traseira com a
-// pintura do tipo da linha, girando junto com o arrastar do dedo.
-// ============================================================
-
-// Pintura atual do carro do jogador (mesma regra das cores automáticas).
-function currentBusPaint() {
-  if (currentVehicleType === 'municipal_ibirite') {
-    return { upper: '#1976c9', lower: '#ffffff', accent: '#f5c518', brand: 'IBIRITÉ', signColor: '#ff7a1a' };
-  }
-  if (currentVehicleType === 'bhtrans') {
-    return { upper: '#1d5fa7', lower: '#f8fafc', accent: '#f5c518', brand: 'BHTRANS', signColor: '#ffb020' };
-  }
-  if (currentVehicleType === 'metropolitano_trem') {
-    return { upper: '#0b2f6b', lower: '#f8fafc', accent: '#f97316', brand: 'TREM', signColor: '#ff7a1a' };
-  }
-  const preset = COLOR_PRESETS[activePresetKey] || COLOR_PRESETS['vermelho'];
-  const body = safeBusColor(preset.bodyColor, '#dc2626');
-  const stripe = safeBusColor(preset.stripeColor, '#ffffff');
-  if (body.toLowerCase() === '#1976c9') return currentBusPaintForced('municipal_ibirite');
-  if (body.toLowerCase() === '#1d5fa7') return currentBusPaintForced('bhtrans');
-  if (body.toLowerCase() === '#2a1974') return currentBusPaintForced('metropolitano_trem');
-  return {
-    upper: body,
-    lower: body.toLowerCase() === '#ffffff' ? '#e2e8f0' : '#f8fafc',
-    accent: stripe.toLowerCase() === body.toLowerCase() ? '#f8fafc' : stripe,
-    brand: '',
-    signColor: '#ffb020'
-  };
-}
-function currentBusPaintForced(type) {
-  const saved = currentVehicleType;
-  currentVehicleType = type;
-  const paint = currentBusPaint();
-  currentVehicleType = saved;
-  return paint;
-}
-
-// Desenho do ônibus para a visão 360 conforme a face (frente, lateral
-// direita com portas, lateral esquerda, traseira). Entre uma face e
-// outra, a lateral encurta e a ponta (frente/traseira) aparece de
-// escorço, para o giro parecer contínuo.
-function getOrbit360BusSvg(azimuthDeg) {
-  const paint = currentBusPaint();
-  const az = ((Number(azimuthDeg) || 0) % 360 + 360) % 360;
-  const face = orbit360FaceForAzimuth(az);
-  const sign = escapeBusSvgText(String(activeLetreiroText || 'ÔNIBUS').slice(0, 24));
-  const prefix = escapeBusSvgText(playerBusPrefix || '');
-  const upper = paint.upper, lower = paint.lower, accent = paint.accent;
-
-  const wheel = (cx) => `
-    <circle cx="${cx}" cy="128" r="17" fill="#111827" />
-    <circle cx="${cx}" cy="128" r="8" fill="#9ca3af" />
-    <circle cx="${cx}" cy="128" r="3.2" fill="#374151" />`;
-
-  // Lateral comprida (perfil). flip=true mostra a lateral esquerda
-  // (frente do ônibus apontando para a esquerda, sem portas).
-  const sideSvg = (flip, showDoors, squeeze) => {
-    const windows = [86, 118, 150, 182, 214, 246].map((x) =>
-      `<rect x="${x}" y="42" width="27" height="30" rx="4" fill="#17263b" />
-       <rect x="${x + 3}" y="45" width="9" height="24" rx="3" fill="#3d5a7a" opacity="0.8" />`).join('');
-    const doors = showDoors ? `
-      <g fill="none" stroke="#0f172a" stroke-width="2">
-        <rect x="34" y="40" width="30" height="82" fill="${upper}" />
-        <rect x="232" y="40" width="30" height="82" fill="${upper}" />
-      </g>
-      <rect x="37" y="44" width="24" height="34" rx="3" fill="#17263b" />
-      <rect x="235" y="44" width="24" height="34" rx="3" fill="#17263b" />
-      <line x1="49" y1="40" x2="49" y2="122" stroke="#0f172a" stroke-width="2" />
-      <line x1="247" y1="40" x2="247" y2="122" stroke="#0f172a" stroke-width="2" />` : '';
-    const inner = `
-      <ellipse cx="160" cy="146" rx="150" ry="7" fill="rgba(2,6,23,0.35)" />
-      <path d="M18,34 Q18,24 30,23 L292,23 Q304,23 304,36 L304,116 Q304,126 294,126 L28,126 Q18,126 18,116 Z" fill="${lower}" stroke="#0f172a" stroke-width="2" />
-      <path d="M18,34 Q18,24 30,23 L292,23 Q304,23 304,36 L304,84 L18,84 Z" fill="${upper}" />
-      <rect x="18" y="84" width="286" height="6" fill="${accent}" />
-      <path d="M24,40 L58,40 L54,74 L24,74 Z" fill="#17263b" />
-      <rect x="282" y="42" width="18" height="30" rx="3" fill="#17263b" />
-      ${windows}
-      ${doors}
-      ${paint.brand ? `<text x="160" y="112" font-size="15" font-weight="800" letter-spacing="3" text-anchor="middle" fill="${upper}" font-family="Arial, sans-serif">${escapeBusSvgText(paint.brand)}</text>` : ''}
-      <rect x="20" y="96" width="10" height="9" rx="3" fill="#fef3c7" stroke="#92400e" />
-      <rect x="292" y="96" width="10" height="9" rx="3" fill="#dc2626" />
-      ${wheel(74)}${wheel(252)}
-      <path d="M26,38 L14,28" stroke="#111827" stroke-width="3" stroke-linecap="round" />
-      <rect x="8" y="18" width="9" height="20" rx="3" fill="#111827" />`;
-    const sx = Math.max(0.18, squeeze);
-    const transform = flip
-      ? `translate(${160 + 160 * sx} 0) scale(${-sx} 1)`
-      : `translate(${160 - 160 * sx} 0) scale(${sx} 1)`;
-    return `<g transform="${transform}">${inner}</g>`;
-  };
-
-  // Frente: letreiro, para-brisa, faróis, grade, espelhos e prefixo.
-  const frontSvg = (squeeze) => {
-    const sx = Math.max(0.22, squeeze);
-    return `<g transform="translate(${160 - 160 * sx} 0) scale(${sx} 1)">
-      <ellipse cx="160" cy="146" rx="92" ry="7" fill="rgba(2,6,23,0.35)" />
-      <path d="M78,30 Q78,20 92,19 L228,19 Q242,20 242,30 L242,118 Q242,128 232,128 L88,128 Q78,128 78,118 Z" fill="${lower}" stroke="#0f172a" stroke-width="2" />
-      <path d="M78,30 Q78,20 92,19 L228,19 Q242,20 242,30 L242,92 L78,92 Z" fill="${upper}" />
-      <rect x="78" y="92" width="164" height="6" fill="${accent}" />
-      <rect x="96" y="25" width="128" height="20" rx="3" fill="#0b0f16" stroke="#334155" />
-      <text x="160" y="40" font-size="${sign.length > 14 ? 10.5 : 13}" font-weight="800" text-anchor="middle" fill="${paint.signColor}" font-family="Arial, sans-serif">${sign}</text>
-      <path d="M90,50 L230,50 L226,88 L94,88 Z" fill="#17263b" />
-      <path d="M100,53 L132,53 L126,85 L98,85 Z" fill="#3d5a7a" opacity="0.8" />
-      <line x1="160" y1="50" x2="160" y2="88" stroke="${upper}" stroke-width="4" />
-      <rect x="86" y="102" width="30" height="14" rx="5" fill="#fef3c7" stroke="#92400e" />
-      <rect x="204" y="102" width="30" height="14" rx="5" fill="#fef3c7" stroke="#92400e" />
-      <g stroke="#475569" stroke-width="2.4"><line x1="132" y1="104" x2="188" y2="104" /><line x1="132" y1="110" x2="188" y2="110" /></g>
-      ${prefix ? `<text x="160" y="126" font-size="13" font-weight="800" text-anchor="middle" fill="#0f172a" font-family="Arial, sans-serif">${prefix}</text>` : ''}
-      <path d="M80,44 L62,34" stroke="#111827" stroke-width="4" stroke-linecap="round" />
-      <path d="M240,44 L258,34" stroke="#111827" stroke-width="4" stroke-linecap="round" />
-      <rect x="52" y="24" width="13" height="30" rx="4" fill="#111827" />
-      <rect x="255" y="24" width="13" height="30" rx="4" fill="#111827" />
-      <rect x="92" y="126" width="26" height="18" rx="5" fill="#111827" />
-      <rect x="202" y="126" width="26" height="18" rx="5" fill="#111827" />
-    </g>`;
-  };
-
-  // Traseira: vidro, tampa do motor, lanternas e prefixo.
-  const rearSvg = (squeeze) => {
-    const sx = Math.max(0.22, squeeze);
-    return `<g transform="translate(${160 - 160 * sx} 0) scale(${sx} 1)">
-      <ellipse cx="160" cy="146" rx="92" ry="7" fill="rgba(2,6,23,0.35)" />
-      <path d="M78,30 Q78,20 92,19 L228,19 Q242,20 242,30 L242,118 Q242,128 232,128 L88,128 Q78,128 78,118 Z" fill="${lower}" stroke="#0f172a" stroke-width="2" />
-      <path d="M78,30 Q78,20 92,19 L228,19 Q242,20 242,30 L242,92 L78,92 Z" fill="${upper}" />
-      <rect x="78" y="92" width="164" height="6" fill="${accent}" />
-      <rect x="98" y="30" width="124" height="34" rx="5" fill="#17263b" />
-      <rect x="104" y="34" width="34" height="26" rx="4" fill="#3d5a7a" opacity="0.8" />
-      <rect x="104" y="72" width="112" height="34" rx="4" fill="${upper}" stroke="#0f172a" stroke-width="2" />
-      <g stroke="#0f172a" stroke-width="2" opacity="0.5">
-        <line x1="114" y1="81" x2="206" y2="81" /><line x1="114" y1="89" x2="206" y2="89" /><line x1="114" y1="97" x2="206" y2="97" />
-      </g>
-      <rect x="84" y="98" width="16" height="24" rx="4" fill="#dc2626" />
-      <rect x="220" y="98" width="16" height="24" rx="4" fill="#dc2626" />
-      ${prefix ? `<text x="160" y="124" font-size="14" font-weight="800" text-anchor="middle" fill="#0f172a" font-family="Arial, sans-serif">${prefix}</text>` : ''}
-      ${paint.brand ? `<text x="160" y="26" font-size="0" fill="none">${escapeBusSvgText(paint.brand)}</text>` : ''}
-      <rect x="92" y="126" width="26" height="18" rx="5" fill="#111827" />
-      <rect x="202" y="126" width="26" height="18" rx="5" fill="#111827" />
-    </g>`;
-  };
-
-  // Mistura contínua: quanto mais de lado, mais a lateral domina;
-  // quanto mais de frente/trás, mais a ponta domina.
-  const sideAmount = Math.abs(Math.sin(az * Math.PI / 180));
-  const endAmount = Math.abs(Math.cos(az * Math.PI / 180));
-  let body = '';
-  if (sideAmount >= endAmount) {
-    const rightSide = az > 0 && az < 180;
-    body = sideSvg(!rightSide, rightSide, 0.45 + 0.55 * sideAmount);
-  } else if (face === 'frente' || az < 90 || az > 270) {
-    body = frontSvg(0.45 + 0.55 * endAmount);
-  } else {
-    body = rearSvg(0.45 + 0.55 * endAmount);
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 155" role="img" aria-label="${orbit360FaceLabel(face)}">${body}</svg>`;
-}
-
-const orbit360Panel = document.createElement('div');
-orbit360Panel.className = 'orbit360-panel';
-orbit360Panel.id = 'orbit360Panel';
-orbit360Panel.innerHTML = `
-  <div class="orbit360-stage" id="orbit360Stage" title="Arraste para girar ao redor do ônibus"></div>
-  <div class="orbit360-label" id="orbit360Label">Frente do ônibus</div>
-  <div class="orbit360-hint">Arraste com o dedo ou o mouse para girar ao redor do carro</div>
-  <div class="orbit360-faces">
-    <button type="button" data-orbit-face="0">Frente</button>
-    <button type="button" data-orbit-face="90">Lateral dir.</button>
-    <button type="button" data-orbit-face="180">Traseira</button>
-    <button type="button" data-orbit-face="270">Lateral esq.</button>
-  </div>`;
-document.body.appendChild(orbit360Panel);
-
-function refreshOrbit360Panel() {
-  const stage = document.getElementById('orbit360Stage');
-  const label = document.getElementById('orbit360Label');
-  if (!stage || !label) return;
-  stage.innerHTML = getOrbit360BusSvg(orbit360AzimuthDeg);
-  const face = orbit360FaceForAzimuth(orbit360AzimuthDeg);
-  label.textContent = '🔄 ' + orbit360FaceLabel(face);
-  orbit360Panel.querySelectorAll('[data-orbit-face]').forEach((btn) => {
-    const target = Number(btn.dataset.orbitFace);
-    btn.classList.toggle('active', orbit360FaceForAzimuth(target) === face);
-  });
-}
-
-function setOrbit360Azimuth(deg) {
-  orbit360AzimuthDeg = ((Number(deg) || 0) % 360 + 360) % 360;
-  refreshOrbit360Panel();
-}
-
-(function bindOrbit360Drag() {
-  const stage = document.getElementById('orbit360Stage');
-  if (!stage) return;
-  let dragging = false;
-  let lastX = 0;
-  stage.addEventListener('pointerdown', (e) => {
-    dragging = true;
-    lastX = e.clientX;
-    stage.setPointerCapture && e.pointerId !== undefined && stage.setPointerCapture(e.pointerId);
-    e.preventDefault();
-  });
-  stage.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
-    const dx = e.clientX - lastX;
-    lastX = e.clientX;
-    // Arrastar ~240 px dá a volta completa ao redor do carro.
-    setOrbit360Azimuth(orbit360AzimuthDeg + dx * 1.5);
-  });
-  const end = () => { dragging = false; };
-  stage.addEventListener('pointerup', end);
-  stage.addEventListener('pointercancel', end);
-  orbit360Panel.querySelectorAll('[data-orbit-face]').forEach((btn) => {
-    btn.addEventListener('pointerdown', (e) => {
-      e.stopPropagation();
-      setOrbit360Azimuth(Number(btn.dataset.orbitFace));
-    });
-  });
-})();
-
-// Retrovisores: mini-vistas do que está atrás/lateral, desenhadas como
-// espelho (imagem invertida esquerda-direita), leves (canvas pequeno,
-// atualização limitada). Mostram a rua do trajeto, os carros
-// auxiliares se aproximando/ultrapassando e o ponto atrás.
-const driverMirrorsEl = document.createElement('div');
-driverMirrorsEl.className = 'driver-mirrors';
-driverMirrorsEl.id = 'driverMirrors';
-driverMirrorsEl.innerHTML = `
-  <div class="driver-mirror left"><canvas id="mirrorLeftCanvas" width="168" height="104"></canvas><span class="driver-mirror-tag">◀ esquerdo</span></div>
-  <div class="driver-mirror right"><canvas id="mirrorRightCanvas" width="168" height="104"></canvas><span class="driver-mirror-tag">direito ▶</span></div>`;
-document.body.appendChild(driverMirrorsEl);
-
-// Posição de um ponto em relação ao ônibus: forward = metros à frente,
-// right = metros para a direita do sentido da viagem.
-function relativeToBusMeters(lng, lat, headingDeg) {
-  const metersPerDegreeLat = 111320;
-  const metersPerDegreeLng = 111320 * Math.max(0.1, Math.cos(busLat * Math.PI / 180));
-  const east = (lng - busLng) * metersPerDegreeLng;
-  const north = (lat - busLat) * metersPerDegreeLat;
-  const rad = headingDeg * Math.PI / 180;
-  return {
-    forward: east * Math.sin(rad) + north * Math.cos(rad),
-    right: east * Math.cos(rad) - north * Math.sin(rad)
-  };
-}
-
-// Um retrovisor: sideSign -1 = esquerdo, +1 = direito. O desenho é
-// espelhado (scale(-1,1)): o que está à esquerda do ônibus aparece do
-// lado certo do espelho, como no retrovisor de verdade.
-function drawDriverMirror(canvas, sideSign, headingDeg) {
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  const w = canvas.width, h = canvas.height;
-  // Fundo: céu/asfalto de fim de tarde; à noite escurece.
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  if (typeof isNightMode !== 'undefined' && isNightMode) {
-    grad.addColorStop(0, '#0b1526'); grad.addColorStop(0.45, '#16233a'); grad.addColorStop(1, '#23272e');
-  } else {
-    grad.addColorStop(0, '#9fc7e8'); grad.addColorStop(0.42, '#cfd8c9'); grad.addColorStop(1, '#3c4148');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  const rangeBehind = 130;              // metros enxergados para trás
-  const centerRight = sideSign * 7;     // campo voltado para o seu lado
-  const scaleX = w / 44;                // 44 m de largura de campo
-  const scaleY = h / rangeBehind;
-  // Converte (atrás, direita) em pixel, já espelhado.
-  const toPx = (behind, right) => [
-    w - (w / 2 + (right - centerRight) * scaleX),
-    h - behind * scaleY
-  ];
-
-  ctx.save();
-  // Rua do trajeto atrás do ônibus (linha) ou da rota GPS (livre).
-  const routeCoords = currentGameMode === 'line'
-    ? activePath
-    : (typeof freeGps !== 'undefined' && freeGps.coords ? freeGps.coords : []);
-  if (Array.isArray(routeCoords) && routeCoords.length > 1) {
-    ctx.strokeStyle = 'rgba(30,34,40,0.95)';
-    ctx.lineWidth = Math.max(7, 7.5 * scaleX);
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    let started = false;
-    for (const coord of routeCoords) {
-      const rel = relativeToBusMeters(coord[0], coord[1], headingDeg);
-      const behind = -rel.forward;
-      if (behind < -15 || behind > rangeBehind + 20) { started = false; continue; }
-      const [x, y] = toPx(behind, rel.right);
-      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-    // Faixa central tracejada da rua no espelho.
-    ctx.strokeStyle = 'rgba(250,204,21,0.75)';
-    ctx.lineWidth = 1.6;
-    ctx.setLineDash([5, 6]);
-    ctx.stroke();
-    ctx.setLineDash([]);
-  } else {
-    // Sem trajeto (livre sem rota): rua reta atrás.
-    const [x0, y0] = toPx(0, 0.85);
-    const [x1, y1] = toPx(rangeBehind, 0.85);
-    ctx.strokeStyle = 'rgba(30,34,40,0.95)';
-    ctx.lineWidth = Math.max(7, 7.5 * scaleX);
-    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
-  }
-
-  // Pontos/paradas atrás (modo linha).
-  if (currentGameMode === 'line' && Array.isArray(activeStops)) {
-    ctx.fillStyle = '#f59e0b';
-    for (const stop of activeStops) {
-      if (!stop.coord) continue;
-      const rel = relativeToBusMeters(stop.coord[0], stop.coord[1], headingDeg);
-      const behind = -rel.forward;
-      if (behind < 2 || behind > rangeBehind) continue;
-      const [x, y] = toPx(behind, rel.right + 4);
-      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#0f172a';
-      ctx.font = '800 6px Arial';
-      ctx.textAlign = 'center';
-      ctx.fillText('P', x, y + 2);
-      ctx.fillStyle = '#f59e0b';
-    }
-  }
-
-  // Carros auxiliares atrás/lateral: ônibus pequenininho no espelho,
-  // maior conforme se aproxima, com o prefixo.
-  if (currentGameMode === 'line' && sameDirTraffic && Array.isArray(sameDirTraffic.vehicles)) {
-    for (const v of sameDirTraffic.vehicles) {
-      if (v.finished) continue;
-      const lanePos = applyRightLaneOffset(v.lng, v.lat, v.smoothHeading ?? v.heading,
-        BASE_RIGHT_LANE_OFFSET_METERS + (v.lateralShift || 0));
-      const rel = relativeToBusMeters(lanePos[0], lanePos[1], headingDeg);
-      const behind = -rel.forward;
-      if (behind < -4 || behind > rangeBehind) continue;
-      if (Math.abs(rel.right - centerRight) > 24) continue;
-      const [x, y] = toPx(Math.max(0, behind), rel.right);
-      const size = Math.max(8, Math.min(34, 620 / (behind + 15)));
-      const bw = size * 0.62, bh = size;
-      ctx.fillStyle = 'rgba(2,6,23,0.4)';
-      ctx.fillRect(x - bw / 2 + 1.5, y - bh / 2 + 2, bw, bh);
-      ctx.fillStyle = v.paintUpper || '#1d5fa7';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.roundRect(x - bw / 2, y - bh / 2, bw, bh, 3);
-      ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#17263b';
-      ctx.fillRect(x - bw / 2 + 2, y + bh / 2 - size * 0.22, bw - 4, size * 0.16);
-      ctx.fillStyle = '#dc2626';
-      ctx.fillRect(x - bw / 2 + 1, y + bh / 2 - 3, 3.5, 3);
-      ctx.fillRect(x + bw / 2 - 4.5, y + bh / 2 - 3, 3.5, 3);
-      if (size >= 10 && v.prefix) {
-        ctx.fillStyle = '#ffffff';
-        ctx.font = '800 7px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(String(v.prefix), x, y + 2);
-      }
-    }
-  }
-
-  // Lateral do próprio ônibus na borda de baixo do espelho.
-  const paint = currentBusPaint();
-  ctx.fillStyle = paint.upper;
-  const ownX = sideSign < 0 ? w - 13 : 0;
-  ctx.fillRect(ownX, h - 26, 13, 26);
-  ctx.fillStyle = paint.lower;
-  ctx.fillRect(ownX, h - 9, 13, 9);
-  ctx.restore();
-
-  // Brilho de vidro do espelho.
-  const shine = ctx.createLinearGradient(0, 0, w, h);
-  shine.addColorStop(0, 'rgba(255,255,255,0.16)');
-  shine.addColorStop(0.5, 'rgba(255,255,255,0)');
-  ctx.fillStyle = shine;
-  ctx.fillRect(0, 0, w, h);
-}
-
-function updateDriverMirrors(nowMs, headingDeg) {
-  const show = mirrorsEnabled && currentViewMode === 'driver' &&
-    bottomCockpitBar.style.display !== 'none';
-  driverMirrorsEl.classList.toggle('active', show);
-  if (!show) return;
-  const interval = (typeof economyModeEnabled === 'function' && economyModeEnabled()) ? 200 : 100;
-  if (nowMs - lastMirrorDrawAtMs < interval) return;
-  lastMirrorDrawAtMs = nowMs;
-  drawDriverMirror(document.getElementById('mirrorLeftCanvas'), -1, headingDeg);
-  drawDriverMirror(document.getElementById('mirrorRightCanvas'), 1, headingDeg);
-}
 
 const sideMinimapBox = document.createElement('div');
 sideMinimapBox.className = 'side-minimap-box';
@@ -3478,17 +3035,8 @@ const ZOOM_NEAR_LEVEL = 19.95;  // visão do motorista: um pouco mais afastada q
 const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
 const DRIVER_LOOKAHEAD_METERS = 15; // centro da câmera do motorista à frente do ônibus: a curva aparece antes de chegar nela
 let currentZoomLevel = ZOOM_FAR_LEVEL;
-// Visões: 'far' (Longe), 'driver' (Motorista) e 'orbit360' (giro ao redor
-// do carro). currentZoomLevel continua existindo por compatibilidade.
+// Visões: 'far' (Longe) e 'driver' (Motorista).
 let currentViewMode = 'far';
-const ZOOM_ORBIT360_LEVEL = 19.45;
-const ORBIT360_PITCH = 55;
-// Azimute da câmera 360 ao redor do ônibus: 0 = frente, 90 = lateral
-// direita, 180 = traseira, 270 = lateral esquerda.
-let orbit360AzimuthDeg = 35;
-let orbit360AzimuthCurrentDeg = 35;
-let mirrorsEnabled = true;
-let lastMirrorDrawAtMs = 0;
 let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (afasta um pouquinho em curva fechada, suave)
 
 // Vista Longe por módulo: no Modo Livre um pouco mais próxima; no modo
@@ -3498,32 +3046,7 @@ function farZoomLevelForMode(mode = currentGameMode) {
 }
 function effectiveCurrentZoomLevel() {
   if (currentViewMode === 'driver') return ZOOM_NEAR_LEVEL;
-  if (currentViewMode === 'orbit360') return ZOOM_ORBIT360_LEVEL;
   return farZoomLevelForMode();
-}
-
-// Qual face do ônibus a câmera 360 está vendo, pelo azimute.
-function orbit360FaceForAzimuth(azimuthDeg) {
-  const az = ((Number(azimuthDeg) || 0) % 360 + 360) % 360;
-  if (az < 45 || az >= 315) return 'frente';
-  if (az < 135) return 'lateral-direita';
-  if (az < 225) return 'traseira';
-  return 'lateral-esquerda';
-}
-
-function orbit360FaceLabel(face) {
-  return {
-    'frente': 'Frente do ônibus',
-    'lateral-direita': 'Lateral direita (portas)',
-    'traseira': 'Traseira do ônibus',
-    'lateral-esquerda': 'Lateral esquerda'
-  }[face] || 'Ônibus';
-}
-
-// Rumo da câmera do mapa na visão 360: a câmera fica no azimute ao redor
-// do carro e olha para ele (frente: câmera à frente olhando para trás).
-function orbit360CameraBearing(headingDeg, azimuthDeg) {
-  return ((headingDeg + azimuthDeg + 180) % 360 + 360) % 360;
 }
 
 // Antecipação de curva: a câmera aponta alguns graus além do rumo atual do
@@ -3744,14 +3267,33 @@ function applyRightLaneOffset(lng, lat, headingDeg, lateralMeters) {
   ];
 }
 
+// Distâncias acumuladas do trajeto ativo, calculadas uma vez por rota
+// (a posição dos auxiliares é derivada daqui, sempre sobre o trajeto).
+let routeCumulativeCache = { path: null, cumulative: [], totalMeters: 0 };
+function getRouteCumulative() {
+  if (!Array.isArray(activePath) || activePath.length < 2) {
+    return { cumulative: [], totalMeters: 0 };
+  }
+  if (routeCumulativeCache.path !== activePath ||
+      routeCumulativeCache.cumulative.length !== activePath.length) {
+    const cumulative = [0];
+    for (let i = 1; i < activePath.length; i++) {
+      cumulative.push(cumulative[i - 1] + getMetersBetween(activePath[i - 1], activePath[i]));
+    }
+    routeCumulativeCache = {
+      path: activePath,
+      cumulative,
+      totalMeters: cumulative[cumulative.length - 1]
+    };
+  }
+  return routeCumulativeCache;
+}
+
 function getRouteProgressMeters(segIndex, segProgress) {
   if (!Array.isArray(activePath) || activePath.length < 2) return 0;
-  let meters = 0;
-  const maxSeg = Math.min(segIndex, activePath.length - 1);
-  for (let i = 0; i < maxSeg; i++) {
-    meters += getMetersBetween(activePath[i], activePath[i + 1]);
-  }
-  return meters + Math.max(0, segProgress);
+  const { cumulative } = getRouteCumulative();
+  const idx = Math.max(0, Math.min(segIndex, cumulative.length - 1));
+  return (cumulative[idx] || 0) + Math.max(0, segProgress);
 }
 
 function findClosestPointOnRoute(lng, lat) {
@@ -4780,12 +4322,9 @@ function updateRealBusScale(lat, sizeMultiplier = 1) {
   const metersPerPixel = (156543.03392 * Math.cos((lat * Math.PI) / 180)) / Math.pow(2, effectiveCurrentZoomLevel());
   const widthPx = Math.max(BUS_MIN_PX, BUS_WIDTH_M / metersPerPixel) * sizeMultiplier;
   const heightPx = widthPx * (BUS_LENGTH_M / BUS_WIDTH_M);
-  const playerImg = (typeof busMarker !== 'undefined' && busMarker)
-    ? busMarker.getElement().querySelector('.bus-marker-img') : null;
   imgs.forEach((img) => {
-    const boost = (currentViewMode === 'orbit360' && img === playerImg) ? 1.7 : 1;
-    img.style.setProperty('width', (widthPx * boost).toFixed(2) + 'px', 'important');
-    img.style.setProperty('height', (heightPx * boost).toFixed(2) + 'px', 'important');
+    img.style.setProperty('width', (widthPx).toFixed(2) + 'px', 'important');
+    img.style.setProperty('height', (heightPx).toFixed(2) + 'px', 'important');
   });
   return heightPx;
 }
@@ -5094,7 +4633,6 @@ function updateBusMarkerIcon(modelOverride = null, colorKeyOverride = null) {
   } else if (tagEl) {
     tagEl.remove();
   }
-  if (currentViewMode === 'orbit360') refreshOrbit360Panel();
 }
 
 function bindControlTouch(elementId, keyName) {
@@ -7775,45 +7313,85 @@ function initMap(startCoords) {
 
 // ============================================================
 // CARROS AUXILIARES DA MESMA LINHA (SÓ MODO LINHA)
-// Frequência maior: já nascem carros no trajeto à frente e novos
-// saem do ponto inicial em intervalos curtos. Todos seguem fielmente
-// o trajeto do carro titular (mesma rota, sem cortar caminho).
-// Ultrapassagem limpa: quem ultrapassa muda para a faixa da esquerda
-// (deslocamento lateral pequeno, dentro da via) e volta para a faixa
-// da rota ao terminar — nunca sai do trajeto. Não é corrida:
-// velocidades variadas e naturais, com distância de segurança.
+// Um carro a cada 5% do trajeto nas linhas municipal/metropolitana
+// e a cada 15% nas rodoviárias, nos DOIS sentidos: indo e voltando
+// pelo mesmo trajeto, cada um na faixa da direita do sentido dele,
+// sem invadir a contramão. A posição de cada auxiliar é derivada
+// dos metros percorridos no trajeto (routeMeters), recalculada do
+// zero a cada quadro sobre a polilinha da rota — por isso ele nunca
+// sai do trajeto nem fica vagando: o único desvio do eixo é o
+// deslocamento de faixa. Ultrapassagem do titular: muda para a
+// faixa da esquerda por instantes e volta, sem sair da via e sem
+// cruzar com quem vem no sentido contrário. Não é corrida:
+// velocidades variadas e naturais, parando nos pontos.
 // ============================================================
 
-const SUPPORT_CAR_COLORS = [
-  { bodyColor: '#1d5fa7', stripeColor: '#e2e8f0' },
-  { bodyColor: '#ea580c', stripeColor: '#ffff00' },
-  { bodyColor: '#16a34a', stripeColor: '#ffffff' },
-  { bodyColor: '#e2e8f0', stripeColor: '#334155' }
-];
-
-const MUNICIPAL_METROPOLITAN_INTERVAL_KM = 3.0;
-const HIGHWAY_INTERVAL_KM = 12.0;
-// Faixa da esquerda só durante a ultrapassagem: deslocamento lateral
-// de -3,0 m a partir da faixa da rota (total entre -2,15 m e +0,85 m
-// do eixo do trajeto — sempre dentro da via, nunca fora da rota).
+// Proporção do trajeto entre um auxiliar e outro, por tipo de linha.
+const AUX_SPACING_FRACTION_URBAN = 0.05;  // municipal/metropolitana: a cada 5%
+const AUX_SPACING_FRACTION_ROAD = 0.15;   // rodoviária: a cada 15%
+// Teto por sentido (o que a própria proporção gera): 20 urbanos
+// (100/5) e 7 rodoviários (100/15 ≈ 6,7). Marcadores longe do
+// titular ficam escondidos e sem atualização, para não pesar.
+const AUX_MAX_PER_DIRECTION_URBAN = 20;
+const AUX_MAX_PER_DIRECTION_ROAD = 7;
+// Faixa da esquerda só durante a ultrapassagem do titular:
+// deslocamento de -3,0 m a partir da faixa da rota.
 const OVERTAKE_LANE_SHIFT_METERS = -3.0;
-const AUX_MAX_CONCURRENT_URBAN = 6;
-const AUX_MAX_CONCURRENT_ROAD = 4;
+const AUX_MIN_GAP_METERS = 30;
 
-// Plano de velocidade/faixa de um carro auxiliar.
+function auxiliarySpacingFraction(isRoadLine) {
+  return isRoadLine ? AUX_SPACING_FRACTION_ROAD : AUX_SPACING_FRACTION_URBAN;
+}
+
+function auxiliaryTargetPerDirection(isRoadLine) {
+  const cap = isRoadLine ? AUX_MAX_PER_DIRECTION_ROAD : AUX_MAX_PER_DIRECTION_URBAN;
+  return Math.min(cap, Math.round(1 / auxiliarySpacingFraction(isRoadLine)));
+}
+
+// Posições iniciais (frações do trajeto) de cada sentido, já na
+// proporção pedida. O sentido contrário nasce deslocado de meia
+// proporção, para os encontros ficarem bem distribuídos.
+function auxiliarySlotFractions(isRoadLine, direction) {
+  const fraction = auxiliarySpacingFraction(isRoadLine);
+  const count = auxiliaryTargetPerDirection(isRoadLine);
+  const slots = [];
+  for (let i = 0; i < count; i++) {
+    const f = direction >= 0
+      ? i * fraction
+      : 1 - (i + 0.5) * fraction;
+    if (f >= 0 && f <= 1) slots.push(f);
+  }
+  return slots;
+}
+
+// Deslocamento lateral assinado em relação ao eixo do trajeto
+// (positivo = direita do sentido do titular). Quem volta fica
+// sempre do lado dele (-0,85 m): nunca invade a contramão. Quem
+// vai só sai da faixa da direita (+0,85 m) durante a ultrapassagem.
+function auxiliarySignedLaneOffsetMeters(direction, lateralShift) {
+  if (direction < 0) return -BASE_RIGHT_LANE_OFFSET_METERS;
+  return BASE_RIGHT_LANE_OFFSET_METERS +
+    Math.max(OVERTAKE_LANE_SHIFT_METERS, Math.min(0, lateralShift || 0));
+}
+
+// Plano de velocidade/faixa de um carro auxiliar no sentido do titular.
 // deltaAlongMeters = posição do titular - posição do auxiliar ao longo
 // da rota (positivo: auxiliar atrás; negativo: auxiliar à frente).
-function auxiliaryOvertakePlan(deltaAlongMeters, baseSpeedKmh, playerSpeedKmh, maxSpeedKmh, isOvertaker, wasOvertaking) {
+// oppositeNearMeters = distância ao carro contrário mais próximo
+// (Infinity se nenhum): não começa nem mantém ultrapassagem com
+// carro vindo de frente perto, para não cruzar na contramão.
+function auxiliaryOvertakePlan(deltaAlongMeters, baseSpeedKmh, playerSpeedKmh, maxSpeedKmh, isOvertaker, wasOvertaking, oppositeNearMeters = Infinity) {
   const behind = deltaAlongMeters;
   let overtaking = Boolean(wasOvertaking);
-  // Começa a ultrapassar: atrás, perto, e com fôlego para passar
-  // (ou o titular parado no ponto, que ele contorna devagar).
   if (!overtaking && behind > -5 && behind < 320 &&
-      (isOvertaker || playerSpeedKmh < 3)) {
+      (isOvertaker || playerSpeedKmh < 3) &&
+      oppositeNearMeters > 260) {
     overtaking = true;
   }
-  // Terminou: já está bem à frente, volta para a faixa da rota.
   if (overtaking && behind < -48) overtaking = false;
+  // Carro de frente chegando antes de emparelhar: desiste e volta
+  // para a faixa dele, atrás do titular.
+  if (overtaking && behind > 35 && oppositeNearMeters < 160) overtaking = false;
 
   let targetSpeedKmh = baseSpeedKmh;
   let desiredLateralShift = 0;
@@ -7823,14 +7401,10 @@ function auxiliaryOvertakePlan(deltaAlongMeters, baseSpeedKmh, playerSpeedKmh, m
     } else {
       targetSpeedKmh = Math.min(maxSpeedKmh, Math.max(baseSpeedKmh, playerSpeedKmh + 13));
     }
-    // Muda de faixa com antecedência e só volta depois de passar.
     if (behind < 95) desiredLateralShift = OVERTAKE_LANE_SHIFT_METERS;
   } else if (behind > 0 && behind < 48) {
-    // Atrás sem ultrapassar: acompanha sem colar no titular.
     targetSpeedKmh = Math.min(baseSpeedKmh, Math.max(0, playerSpeedKmh - (behind < 26 ? 6 : 0)));
   }
-  // À frente, anda no ritmo dele: se for mais lento, o titular
-  // ultrapassa; se for mais rápido, segue viagem sem frear à toa.
   return { targetSpeedKmh, desiredLateralShift, overtaking };
 }
 
@@ -7847,17 +7421,11 @@ const sameDirTraffic = {
   vehicles: [],
   usedPrefixes: new Set(),
   totalRouteKm: 0,
+  totalRouteMeters: 0,
   isRoadLine: false,
-  spawnIntervalKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
-  nextSpawnKm: MUNICIPAL_METROPOLITAN_INTERVAL_KM,
-  shortRouteDispatchDelayMs: 24000,
-  elapsedActiveMs: 0,
-  nextTimeDispatchMs: 24000,
   spawnedCount: 0,
-  heldSpawnPending: false,
-  postGoalWaveSpawned: false,
   initialSeeded: false,
-  lastToastMessage: '',
+  replenishTimerMs: 0,
   lastCloseAlertTime: 0
 };
 
@@ -7878,40 +7446,14 @@ function computeRouteTotalKm(pathCoords) {
   return totalMeters / 1000;
 }
 
-function getAuxiliaryIntervalMs(totalKm, isRoadLine) {
-  // Frequência bem maior que antes: carro novo da mesma linha saindo
-  // do ponto inicial a cada ~1,5-2 min no urbano/metropolitano.
-  if (isRoadLine) {
-    return 4 * 60 * 1000;  // Rodoviárias: 4 min
-  }
-  if (totalKm <= 12) {
-    return 90 * 1000;      // Até 12 km: 90 s
-  }
-  if (totalKm <= 30) {
-    return 110 * 1000;     // > 12 km até 30 km: 110 s
-  }
-  return 2 * 60 * 1000;    // Acima de 30 km: 2 min
-}
-
 function configureTrafficThresholdsForRoute(pathCoords, isRoad = false, mainPrefix = '38185') {
   const totalKm = computeRouteTotalKm(pathCoords);
-  const intervalKm = isRoad ? HIGHWAY_INTERVAL_KM : MUNICIPAL_METROPOLITAN_INTERVAL_KM;
-  const delayMs = getAuxiliaryIntervalMs(totalKm, Boolean(isRoad));
-
   sameDirTraffic.totalRouteKm = totalKm;
+  sameDirTraffic.totalRouteMeters = totalKm * 1000;
   sameDirTraffic.isRoadLine = Boolean(isRoad);
-  sameDirTraffic.spawnIntervalKm = intervalKm;
-  sameDirTraffic.nextSpawnKm = intervalKm;
-  sameDirTraffic.shortRouteDispatchDelayMs = delayMs;
-  sameDirTraffic.elapsedActiveMs = 0;
-  // Primeiro carro de trás sai logo (25 s urbano / 60 s rodoviária),
-  // depois segue o intervalo normal.
-  sameDirTraffic.nextTimeDispatchMs = isRoad ? 60000 : 25000;
   sameDirTraffic.spawnedCount = 0;
-  sameDirTraffic.heldSpawnPending = false;
-  sameDirTraffic.postGoalWaveSpawned = false;
   sameDirTraffic.initialSeeded = false;
-  sameDirTraffic.lastToastMessage = '';
+  sameDirTraffic.replenishTimerMs = 0;
   sameDirTraffic.lastCloseAlertTime = 0;
   sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(mainPrefix, '38185')]);
 }
@@ -7925,67 +7467,59 @@ function clearSameDirTraffic() {
   stopAllTrafficEngineAudio();
   sameDirTraffic.vehicles = [];
   sameDirTraffic.usedPrefixes = new Set([sanitizeBusPrefix(playerBusPrefix, '38185')]);
-  sameDirTraffic.elapsedActiveMs = 0;
   sameDirTraffic.spawnedCount = 0;
-  sameDirTraffic.spawnIntervalKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
-  sameDirTraffic.nextSpawnKm = MUNICIPAL_METROPOLITAN_INTERVAL_KM;
-  sameDirTraffic.heldSpawnPending = false;
-  sameDirTraffic.postGoalWaveSpawned = false;
   sameDirTraffic.initialSeeded = false;
-  sameDirTraffic.lastToastMessage = '';
+  sameDirTraffic.replenishTimerMs = 0;
   sameDirTraffic.lastCloseAlertTime = 0;
   hideRearIndicator();
   drawSideMinimap(null, [], null);
 }
 
-function isStartPointClearForSpawn() {
-  const maxConcurrent = sameDirTraffic.isRoadLine
-    ? AUX_MAX_CONCURRENT_ROAD : AUX_MAX_CONCURRENT_URBAN;
-  const activeCount = sameDirTraffic.vehicles.filter(v => !v.finished).length;
-  if (activeCount >= maxConcurrent) return false;
-
-  const startCoord = activePath[0];
-  if (getMetersBetween([busLng, busLat], startCoord) < 75) {
-    return false;
-  }
-
-  for (const v of sameDirTraffic.vehicles) {
-    if (v.finished) continue;
-    const vMeters = getRouteProgressMeters(v.segIndex, v.segProgress);
-    if (vMeters < 65) {
-      return false;
-    }
-  }
-  return true;
-}
-
-// Estado (segmento/progresso/posição) num ponto do trajeto, a tantos
-// metros do início — para o auxiliar já nascer andando na linha.
-function routeStateAtMeters(routeMeters) {
+// Estado exato sobre o trajeto a tantos metros do início, no sentido
+// pedido (direction +1 indo, -1 voltando). É a fonte da verdade da
+// posição do auxiliar: sempre sobre a polilinha da rota.
+function routeStateAtMeters(routeMeters, direction = 1) {
   if (!Array.isArray(activePath) || activePath.length < 2) return null;
-  let remaining = Math.max(0, routeMeters);
-  for (let i = 0; i < activePath.length - 1; i++) {
-    const segLen = getMetersBetween(activePath[i], activePath[i + 1]);
-    if (remaining <= segLen || i === activePath.length - 2) {
-      const progress = Math.min(remaining, segLen);
-      const ratio = segLen > 0 ? progress / segLen : 0;
-      return {
-        lng: activePath[i][0] + (activePath[i + 1][0] - activePath[i][0]) * ratio,
-        lat: activePath[i][1] + (activePath[i + 1][1] - activePath[i][1]) * ratio,
-        segIndex: i,
-        segProgress: progress,
-        segLength: segLen,
-        heading: calculateBearing(activePath[i], activePath[i + 1])
-      };
-    }
-    remaining -= segLen;
+  const { cumulative, totalMeters } = getRouteCumulative();
+  const clamped = Math.max(0, Math.min(totalMeters, Number(routeMeters) || 0));
+  let lo = 0;
+  let hi = cumulative.length - 2;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (cumulative[mid] <= clamped) lo = mid; else hi = mid - 1;
   }
-  return null;
+  const segLen = cumulative[lo + 1] - cumulative[lo];
+  const progress = clamped - cumulative[lo];
+  const ratio = segLen > 0 ? progress / segLen : 0;
+  const segHeading = calculateBearing(activePath[lo], activePath[lo + 1]);
+  return {
+    lng: activePath[lo][0] + (activePath[lo + 1][0] - activePath[lo][0]) * ratio,
+    lat: activePath[lo][1] + (activePath[lo + 1][1] - activePath[lo][1]) * ratio,
+    segIndex: lo,
+    segProgress: progress,
+    segLength: segLen,
+    routeMeters: clamped,
+    heading: direction < 0 ? (segHeading + 180) % 360 : segHeading
+  };
 }
 
-function spawnSupportCarAt(routeMeters, seqNumber) {
+// Próximo ponto cadastrado no sentido do auxiliar (índice em
+// activeStops, que está em ordem crescente de routeMeters).
+function auxiliaryInitialStopIndex(routeMeters, direction) {
+  if (!Array.isArray(activeStops) || activeStops.length === 0) return direction < 0 ? -1 : 0;
+  if (direction >= 0) {
+    let idx = 0;
+    while (idx < activeStops.length && activeStops[idx].routeMeters <= routeMeters + 1.5) idx++;
+    return idx;
+  }
+  let idx = activeStops.length - 1;
+  while (idx >= 0 && activeStops[idx].routeMeters >= routeMeters - 1.5) idx--;
+  return idx;
+}
+
+function spawnSupportCarAt(routeMeters, seqNumber, direction = 1) {
   if (!map || !Array.isArray(activePath) || activePath.length < 2) return null;
-  const state = routeStateAtMeters(routeMeters);
+  const state = routeStateAtMeters(routeMeters, direction);
   if (!state) return null;
 
   const prefixCode = generateSupportPrefix(playerBusPrefix, sameDirTraffic.usedPrefixes);
@@ -7995,6 +7529,9 @@ function spawnSupportCarAt(routeMeters, seqNumber) {
     ? 'rodoviario'
     : (getModelMeta(currentVehicleType).category === 'rodoviario' ? 'move' : currentVehicleType);
 
+  // Faixa da direita do sentido dele: o deslocamento é aplicado com
+  // o rumo do próprio carro, então quem volta fica do outro lado
+  // da via, na mão dele.
   const initialLanePos = applyRightLaneOffset(
     state.lng, state.lat, state.heading, BASE_RIGHT_LANE_OFFSET_METERS
   );
@@ -8022,6 +7559,8 @@ function spawnSupportCarAt(routeMeters, seqNumber) {
   return {
     id: seqNumber,
     prefix: prefixCode,
+    direction: direction < 0 ? -1 : 1,
+    routeMeters: state.routeMeters,
     lng: state.lng,
     lat: state.lat,
     segIndex: state.segIndex,
@@ -8036,89 +7575,68 @@ function spawnSupportCarAt(routeMeters, seqNumber) {
     isOvertaker: seqNumber % 2 === 0,
     overtaking: false,
     lateralShift: 0,
-    paintUpper: currentBusPaint().upper,
+    stopIdx: auxiliaryInitialStopIndex(state.routeMeters, direction),
+    stopDwellRemaining: 0,
     finished: false,
     marker: marker
   };
 }
 
-function spawnSupportCarFromStart(seqNumber) {
-  return spawnSupportCarAt(0, seqNumber);
-}
-
-// Logo no começo da viagem já há carros da linha andando no trajeto
-// à frente (mais frequência de encontros, sem esperar sair do terminal).
+// Logo no começo da viagem os auxiliares já estão distribuídos pelo
+// trajeto inteiro, a cada 5% (urbano) ou 15% (rodoviário), nos dois
+// sentidos — sem esperar sair do terminal.
 function seedInitialAuxiliaries() {
   if (sameDirTraffic.initialSeeded) return;
   sameDirTraffic.initialSeeded = true;
-  const totalMeters = (sameDirTraffic.totalRouteKm || computeRouteTotalKm(activePath)) * 1000;
-  const positions = sameDirTraffic.isRoadLine
-    ? [900, 2200, 4200]
-    : [420, 1050, 1900, 2900];
-  for (const pos of positions) {
-    if (pos > totalMeters - 350) break;
-    sameDirTraffic.spawnedCount++;
-    const car = spawnSupportCarAt(pos, sameDirTraffic.spawnedCount);
-    if (car) sameDirTraffic.vehicles.push(car);
+  const totalMeters = sameDirTraffic.totalRouteMeters ||
+    getRouteCumulative().totalMeters;
+  if (totalMeters < 200) return;
+  const playerMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
+  for (const direction of [1, -1]) {
+    for (const fraction of auxiliarySlotFractions(sameDirTraffic.isRoadLine, direction)) {
+      const routeMeters = fraction * totalMeters;
+      // Não nasce em cima do titular no ponto inicial.
+      if (direction > 0 && Math.abs(routeMeters - playerMeters) < 80) continue;
+      if (routeMeters < 30 || routeMeters > totalMeters - 30) continue;
+      sameDirTraffic.spawnedCount++;
+      const car = spawnSupportCarAt(routeMeters, sameDirTraffic.spawnedCount, direction);
+      if (car) sameDirTraffic.vehicles.push(car);
+    }
   }
 }
 
-function spawnPostGoalWaveFromStart() {
-  if (sameDirTraffic.postGoalWaveSpawned || !Array.isArray(activePath) || activePath.length < 2) return;
-  sameDirTraffic.postGoalWaveSpawned = true;
-  sameDirTraffic.spawnedCount++;
-  const car = spawnSupportCarFromStart(sameDirTraffic.spawnedCount);
-  if (car) {
-    sameDirTraffic.vehicles.push(car);
-  }
-}
-
+// Reposição: quando um auxiliar termina o trajeto, outro sai do
+// ponto inicial (indo) ou do ponto final (voltando), mantendo a
+// proporção ao longo da viagem.
 function maybeSpawnSameDirTraffic(deltaTime) {
   if (currentGameMode !== 'line') return;
   if (!Array.isArray(activePath) || activePath.length < 2) return;
   seedInitialAuxiliaries();
 
-  if (isLineFinished) {
-    spawnPostGoalWaveFromStart();
-    return;
-  }
+  sameDirTraffic.replenishTimerMs += deltaTime * 1000;
+  if (sameDirTraffic.replenishTimerMs < 600) return;
+  sameDirTraffic.replenishTimerMs = 0;
 
-  const totalKm = sameDirTraffic.totalRouteKm || computeRouteTotalKm(activePath);
-  const remainingKm = Math.max(0, totalKm - distanceCoveredKm);
-  if (remainingKm < 0.25) return;
+  const totalMeters = sameDirTraffic.totalRouteMeters ||
+    getRouteCumulative().totalMeters;
+  if (totalMeters < 200) return;
+  const target = auxiliaryTargetPerDirection(sameDirTraffic.isRoadLine);
+  const playerMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
 
-  if (isTripActive || Math.abs(currentSpeedKmh) > 0.2) {
-    sameDirTraffic.elapsedActiveMs += deltaTime * 1000 * speedMultiplier;
-  }
-
-  const totalSecs = Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000);
-  const kmLabel = totalSecs < 120 ? `${totalSecs}s` : `${Math.round(totalSecs / 60)} min`;
-  if (sameDirTraffic.elapsedActiveMs >= sameDirTraffic.nextTimeDispatchMs) {
-    sameDirTraffic.heldSpawnPending = true;
-    sameDirTraffic.nextTimeDispatchMs += sameDirTraffic.shortRouteDispatchDelayMs;
-  }
-
-  if (sameDirTraffic.heldSpawnPending) {
-    if (!isStartPointClearForSpawn()) {
-      return;
-    }
-
+  for (const direction of [1, -1]) {
+    const active = sameDirTraffic.vehicles.filter(
+      v => !v.finished && v.direction === direction);
+    if (active.length >= target) continue;
+    const entryMeters = direction > 0 ? 0 : totalMeters;
+    // Entrada livre: nenhum carro do mesmo sentido pertinho dela e,
+    // no sentido do titular, ele já saiu do ponto inicial.
+    const entryBlocked = active.some(
+      v => Math.abs(v.routeMeters - entryMeters) < 80);
+    if (entryBlocked) continue;
+    if (direction > 0 && playerMeters < 90 && !isLineFinished) continue;
     sameDirTraffic.spawnedCount++;
-    const newVeh = spawnSupportCarFromStart(sameDirTraffic.spawnedCount);
-    if (newVeh) {
-      sameDirTraffic.vehicles.push(newVeh);
-      sameDirTraffic.heldSpawnPending = false;
-
-      const isShortRouteActive = totalKm > 0 && totalKm < sameDirTraffic.spawnIntervalKm;
-      const detalhe = isShortRouteActive
-        ? ` • linha curta (${Math.round(sameDirTraffic.shortRouteDispatchDelayMs / 1000)}s)`
-        : ` (${kmLabel})`;
-      const msg = `🚌 Carro ${newVeh.prefix} saiu do ponto inicial${detalhe}`;
-      if (distanceCoveredKm < 2.5 && sameDirTraffic.lastToastMessage !== msg) {
-        sameDirTraffic.lastToastMessage = msg;
-        showAlert(msg);
-      }
-    }
+    const car = spawnSupportCarAt(entryMeters, sameDirTraffic.spawnedCount, direction);
+    if (car) sameDirTraffic.vehicles.push(car);
   }
 }
 
@@ -8262,11 +7780,9 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
 
   const activeList = sameDirTraffic.vehicles.filter(v => !v.finished);
   if (activeList.length === 0) {
-    const faltaKm = Math.max(0, sameDirTraffic.nextSpawnKm - distanceCoveredKm);
-    const faltaSeg = Math.max(0, Math.round((sameDirTraffic.nextTimeDispatchMs - sameDirTraffic.elapsedActiveMs) / 1000));
-    const isShortRoute = sameDirTraffic.totalRouteKm > 0 && sameDirTraffic.totalRouteKm < sameDirTraffic.spawnIntervalKm;
-    badgeEl.textContent = isShortRoute ? `Em ${faltaSeg}s` : `Em ${faltaKm.toFixed(1)}km`;
-    infoEl.textContent = isShortRoute ? `Saída em ${faltaSeg}s (rota curta)` : `Próximo em ${faltaKm.toFixed(1)} km`;
+    const pct = Math.round(auxiliarySpacingFraction(sameDirTraffic.isRoadLine) * 100);
+    badgeEl.textContent = `A cada ${pct}%`;
+    infoEl.textContent = `Auxiliares a cada ${pct}% do trajeto, nos dois sentidos`;
     return;
   }
 
@@ -8274,8 +7790,8 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
     const [vLaneLng, vLaneLat] = applyRightLaneOffset(
       v.lng,
       v.lat,
-      v.smoothHeading ?? v.heading,
-      BASE_RIGHT_LANE_OFFSET_METERS + (v.lateralShift || 0)
+      v.heading,
+      BASE_RIGHT_LANE_OFFSET_METERS + (v.direction > 0 ? (v.lateralShift || 0) : 0)
     );
     const [vx, vy] = toRadarXY(vLaneLng, vLaneLat);
     const clampedX = Math.max(8, Math.min(w - 8, vx));
@@ -8290,7 +7806,7 @@ function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = nul
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#f59e0b';
+    ctx.fillStyle = v.direction < 0 ? '#38bdf8' : '#f59e0b';
     ctx.beginPath();
     ctx.arc(clampedX, clampedY, isNext ? 5.5 : 3.8, 0, Math.PI * 2);
     ctx.fill();
@@ -8329,103 +7845,127 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
     return;
   }
 
+  const totalMeters = sameDirTraffic.totalRouteMeters ||
+    getRouteCumulative().totalMeters;
   const playerRouteMeters = getRouteProgressMeters(currentSegIndex, segProgressMeters);
   const trailingCandidates = [];
   let nextVehicleSummary = null;
-  const routeMetersById = new Map();
-  for (const other of sameDirTraffic.vehicles) {
-    if (!other.finished) {
-      routeMetersById.set(other.id, getRouteProgressMeters(other.segIndex, other.segProgress));
-    }
-  }
+
+  // Distância (ao longo do trajeto) ao carro contrário mais próximo,
+  // para não ultrapassar cruzando com quem vem de frente.
+  const oppositeMetersList = sameDirTraffic.vehicles
+    .filter(v => !v.finished && v.direction < 0)
+    .map(v => v.routeMeters);
 
   for (const v of sameDirTraffic.vehicles) {
     if (v.finished || !v.marker) continue;
+    const direction = v.direction < 0 ? -1 : 1;
 
-    const vRouteMeters = getRouteProgressMeters(v.segIndex, v.segProgress);
-    const deltaAlongRouteMeters = playerRouteMeters - vRouteMeters;
-    const absDeltaMeters = Math.abs(deltaAlongRouteMeters);
+    // Posição autoritativa: se algo corromper os metros do trajeto,
+    // recoloca no trajeto em vez de deixar vagando fora da rota.
+    if (!Number.isFinite(v.routeMeters)) {
+      v.routeMeters = Math.max(0, Math.min(totalMeters, playerRouteMeters));
+    }
+    v.routeMeters = Math.max(0, Math.min(totalMeters, v.routeMeters));
+
+    const deltaAlongRouteMeters = playerRouteMeters - v.routeMeters;
     const directDistMeters = getMetersBetween([v.lng, v.lat], [busLng, busLat]);
 
-    const statusLabel = deltaAlongRouteMeters > 10
-      ? 'Ultrapassando'
-      : (deltaAlongRouteMeters > -22 ? 'Alinhado' : 'À frente');
-
-    if (!nextVehicleSummary || directDistMeters < nextVehicleSummary.distMeters) {
-      nextVehicleSummary = {
-        id: v.id,
-        prefix: v.prefix,
-        routeMeters: vRouteMeters,
-        distMeters: directDistMeters,
-        speedKmh: v.speedKmh,
-        statusLabel: statusLabel
-      };
-    }
-
-    if (deltaAlongRouteMeters > 4) {
-      trailingCandidates.push({
-        prefix: v.prefix,
-        tag: v.baseSpeedKmh > currentSpeedKmh ? 'ultrapassando' : 'alcançando',
-        distMeters: directDistMeters,
-        arrow: getRelativeBearingArrow([busLng, busLat], [v.lng, v.lat], smoothHeading)
-      });
-
-      if (directDistMeters <= 95 && (frameNow - sameDirTraffic.lastCloseAlertTime > 9000)) {
-        sameDirTraffic.lastCloseAlertTime = frameNow;
-        showAlert(`🚌 Carro auxiliar ${v.prefix} próximo para ultrapassagem`);
+    if (direction > 0) {
+      const statusLabel = deltaAlongRouteMeters > 10
+        ? 'Ultrapassando'
+        : (deltaAlongRouteMeters > -22 ? 'Alinhado' : 'À frente');
+      if (!nextVehicleSummary || directDistMeters < nextVehicleSummary.distMeters) {
+        nextVehicleSummary = {
+          id: v.id,
+          prefix: v.prefix,
+          routeMeters: v.routeMeters,
+          distMeters: directDistMeters,
+          speedKmh: v.speedKmh,
+          statusLabel: statusLabel
+        };
+      }
+      if (deltaAlongRouteMeters > 4 && deltaAlongRouteMeters < 1600) {
+        trailingCandidates.push({
+          prefix: v.prefix,
+          tag: v.baseSpeedKmh > currentSpeedKmh ? 'ultrapassando' : 'alcançando',
+          distMeters: directDistMeters,
+          arrow: getRelativeBearingArrow([busLng, busLat], [v.lng, v.lat], smoothHeading)
+        });
+        if (directDistMeters <= 95 && (frameNow - sameDirTraffic.lastCloseAlertTime > 9000)) {
+          sameDirTraffic.lastCloseAlertTime = frameNow;
+          showAlert(`🚌 Carro auxiliar ${v.prefix} próximo para ultrapassagem`);
+        }
       }
     }
 
-    const maxTrafficSpeed = sameDirTraffic.isRoadLine ? 132 : 132;
-    const plan = auxiliaryOvertakePlan(
-      deltaAlongRouteMeters,
-      v.baseSpeedKmh,
-      currentSpeedKmh,
-      maxTrafficSpeed,
-      Boolean(v.isOvertaker),
-      Boolean(v.overtaking)
-    );
-    v.overtaking = plan.overtaking;
-    let targetSpeedKmh = plan.targetSpeedKmh;
-    let desiredLateralShift = plan.desiredLateralShift;
+    let targetSpeedKmh = v.baseSpeedKmh;
+    let desiredLateralShift = 0;
+    if (direction > 0) {
+      let oppositeNearMeters = Infinity;
+      for (const m of oppositeMetersList) {
+        oppositeNearMeters = Math.min(oppositeNearMeters, Math.abs(m - v.routeMeters));
+      }
+      const plan = auxiliaryOvertakePlan(
+        deltaAlongRouteMeters,
+        v.baseSpeedKmh,
+        currentSpeedKmh,
+        132,
+        Boolean(v.isOvertaker),
+        Boolean(v.overtaking),
+        oppositeNearMeters
+      );
+      v.overtaking = plan.overtaking;
+      targetSpeedKmh = plan.targetSpeedKmh;
+      desiredLateralShift = plan.desiredLateralShift;
+    } else {
+      // Sentido contrário: sempre na faixa dele, sem ultrapassar.
+      v.overtaking = false;
+      desiredLateralShift = 0;
+    }
 
-    // Não cola no auxiliar da frente: acompanha com distância, ou
-    // contorna devagar se o da frente estiver parado no ponto.
+    // Não cola no auxiliar da frente (mesmo sentido, mesma faixa):
+    // acompanha com distância de segurança.
+    let leaderGapMeters = Infinity;
     for (const other of sameDirTraffic.vehicles) {
-      if (other === v || other.finished) continue;
-      const gapAhead = (routeMetersById.get(other.id) ?? Infinity) - vRouteMeters;
-      if (gapAhead <= 0 || gapAhead > 42) continue;
+      if (other === v || other.finished || other.direction !== direction) continue;
+      const gapAhead = (other.routeMeters - v.routeMeters) * direction;
+      if (gapAhead <= 0 || gapAhead > 70) continue;
       const sameLane = Math.abs((other.lateralShift || 0) - (v.lateralShift || 0)) < 1.6;
       if (!sameLane) continue;
-      if (other.speedKmh < 1 && gapAhead < 40 && !v.overtaking) {
-        desiredLateralShift = OVERTAKE_LANE_SHIFT_METERS;
-        targetSpeedKmh = Math.max(22, Math.min(v.baseSpeedKmh, 40));
-      } else if (gapAhead < 30) {
-        targetSpeedKmh = Math.min(targetSpeedKmh, Math.max(0, other.speedKmh - 2));
+      leaderGapMeters = Math.min(leaderGapMeters, gapAhead);
+      if (gapAhead < 55) {
+        targetSpeedKmh = Math.min(targetSpeedKmh,
+          Math.max(0, other.speedKmh + Math.max(0, (gapAhead - AUX_MIN_GAP_METERS) * 0.9)));
       }
     }
 
+    // Paradas nos pontos cadastrados, no sentido de cada um.
     let holdAtStop = false;
     let nextStopDistM = Infinity;
-    if (activeStops.length > 0) {
-      if (v.stopIdx === undefined) v.stopIdx = 0;
-      if (v.stopDwellRemaining === undefined) v.stopDwellRemaining = 0;
+    if (Array.isArray(activeStops) && activeStops.length > 0) {
       if (v.stopDwellRemaining > 0) {
-        v.stopDwellRemaining = Math.max(0, v.stopDwellRemaining - deltaTime * Math.max(1, speedMultiplier));
+        v.stopDwellRemaining = Math.max(0,
+          v.stopDwellRemaining - deltaTime * Math.max(1, speedMultiplier));
         holdAtStop = true;
       } else {
-        while (v.stopIdx < activeStops.length && activeStops[v.stopIdx].routeMeters < vRouteMeters - 1.5) v.stopIdx++;
-        const nextS = activeStops[v.stopIdx];
-        if (nextS) {
-          nextStopDistM = nextS.routeMeters - vRouteMeters;
-          if (nextStopDistM <= 0.5) {
-            v.stopDwellRemaining = nextS.dwellSeconds;
-            v.stopIdx++;
+        // Pula pontos já passados e acha o próximo do sentido dele.
+        let guard = 0;
+        while (guard++ < activeStops.length + 2) {
+          const s = activeStops[v.stopIdx];
+          if (!s) break;
+          const dist = (s.routeMeters - v.routeMeters) * direction;
+          if (dist < -2) { v.stopIdx += direction; continue; }
+          nextStopDistM = dist;
+          if (dist <= 0.5) {
+            v.stopDwellRemaining = Math.max(0.5, Number(s.dwellSeconds) || 3);
+            v.stopIdx += direction;
             holdAtStop = true;
             nextStopDistM = Infinity;
           } else {
-            targetSpeedKmh = Math.min(targetSpeedKmh, getStopApproachSpeedCapKmh(nextStopDistM));
+            targetSpeedKmh = Math.min(targetSpeedKmh, getStopApproachSpeedCapKmh(dist));
           }
+          break;
         }
       }
     }
@@ -8438,43 +7978,74 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       v.speedKmh = Math.max(targetSpeedKmh, v.speedKmh - 30 * deltaTime);
     }
 
-    // Mudança de faixa suave (no máximo 1,7 m/s de lado) e sempre
-    // dentro da via: entre a faixa da esquerda da ultrapassagem e a
-    // faixa da rota, sem nunca sair do trajeto.
-    const lateralStep = Math.max(-1.7 * deltaTime,
-      Math.min(1.7 * deltaTime, desiredLateralShift - (v.lateralShift || 0)));
-    v.lateralShift = Math.max(OVERTAKE_LANE_SHIFT_METERS,
-      Math.min(0, (v.lateralShift || 0) + lateralStep));
-
-    if (!holdAtStop) {
-      const speedMps = (v.speedKmh / 3.6) * speedMultiplier;
-      let stepM = speedMps * deltaTime;
-      if (nextStopDistM < stepM) stepM = Math.max(0, nextStopDistM);
-      advanceAlongActivePath(v, stepM);
+    // Mudança de faixa suave, só no sentido do titular e só para
+    // ultrapassar; quem volta nunca sai da faixa dele.
+    if (direction > 0) {
+      const lateralStep = Math.max(-1.7 * deltaTime,
+        Math.min(1.7 * deltaTime, desiredLateralShift - (v.lateralShift || 0)));
+      v.lateralShift = Math.max(OVERTAKE_LANE_SHIFT_METERS,
+        Math.min(0, (v.lateralShift || 0) + lateralStep));
+    } else {
+      v.lateralShift = 0;
     }
 
-    if (v.finished) {
+    if (!holdAtStop && v.speedKmh > 0) {
+      let stepM = (v.speedKmh / 3.6) * speedMultiplier * deltaTime;
+      if (nextStopDistM < stepM) stepM = Math.max(0, nextStopDistM);
+      if (leaderGapMeters !== Infinity) {
+        stepM = Math.min(stepM, Math.max(0, leaderGapMeters - AUX_MIN_GAP_METERS));
+      }
+      v.routeMeters += direction * stepM;
+    }
+
+    if ((v.routeMeters <= 0 && direction < 0) || (v.routeMeters >= totalMeters && direction > 0)) {
+      v.finished = true;
       try { v.marker.remove(); } catch (e) {}
       v.marker = null;
       stopVehicleEngineAudio(v);
       continue;
     }
+    v.routeMeters = Math.max(0, Math.min(totalMeters, v.routeMeters));
+
+    // Posição recalculada do zero sobre o trajeto: o marcador fica
+    // sempre na via, com o deslocamento só da faixa dele. O rumo
+    // exato do trecho posiciona; o rumo suavizado só gira o desenho.
+    const state = routeStateAtMeters(v.routeMeters, direction);
+    if (!state) continue;
+    v.lng = state.lng;
+    v.lat = state.lat;
+    v.segIndex = state.segIndex;
+    v.segProgress = state.segProgress;
+    v.segLength = state.segLength;
+    v.heading = state.heading;
 
     const prevSmooth = v.smoothHeading ?? v.heading;
     const desiredSmooth = lerpHeading(prevSmooth, v.heading, Math.min(1, 18.0 * deltaTime));
-    let deltaAngle = normalizeSignedAngle(desiredSmooth - prevSmooth);
+    const deltaAngle = normalizeSignedAngle(desiredSmooth - prevSmooth);
     const maxTurnPerFrame = Math.max(8.0, 260 * speedMultiplier * deltaTime);
     const clampedDelta = Math.max(-maxTurnPerFrame, Math.min(maxTurnPerFrame, deltaAngle));
     v.smoothHeading = (prevSmooth + clampedDelta + 360) % 360;
 
-    let curveDiff = Math.abs(normalizeSignedAngle(v.heading - v.smoothHeading));
-    const curveFactor = Math.max(0.15, 1 - Math.min(1, curveDiff / 45));
-    const effectiveOffset = BASE_RIGHT_LANE_OFFSET_METERS * curveFactor + (v.lateralShift || 0);
+    // Longe do titular: esconde e não atualiza o marcador (economia);
+    // a posição continua sendo calculada e volta exata ao aproximar.
+    const markerEl = v.marker.getElement();
+    if (directDistMeters > 3500) {
+      if (markerEl.style.display !== 'none') markerEl.style.display = 'none';
+      if (v.engineAudio) stopVehicleEngineAudio(v);
+      continue;
+    }
+    if (markerEl.style.display === 'none') markerEl.style.display = '';
 
-    const lanePos = applyRightLaneOffset(v.lng, v.lat, v.smoothHeading, effectiveOffset);
+    const laneOffset = BASE_RIGHT_LANE_OFFSET_METERS +
+      (direction > 0 ? (v.lateralShift || 0) : 0);
+    const lanePos = applyRightLaneOffset(v.lng, v.lat, v.heading, laneOffset);
     v.marker.setLngLat(lanePos);
     v.marker.setRotation(v.smoothHeading);
-    updateVehicleEngineAudio(v, v.speedKmh);
+    if (directDistMeters < 320) {
+      updateVehicleEngineAudio(v, v.speedKmh);
+    } else if (v.engineAudio) {
+      stopVehicleEngineAudio(v);
+    }
   }
 
   sameDirTraffic.vehicles = sameDirTraffic.vehicles.filter(v => !v.finished && v.marker);
@@ -8874,7 +8445,6 @@ function gameLoop(now) {
   // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
   // (a mesma câmera serve aos dois módulos: linha e livre)
   const isDriverView = currentViewMode === 'driver';
-  const isOrbit360View = currentViewMode === 'orbit360';
 
   const rawTargetBearing = currentGameMode === 'line' ? smoothHeading : vehicleHeading;
   const cameraDiffDeg = normalizeSignedAngle(rawTargetBearing - currentCameraBearing);
@@ -8940,24 +8510,14 @@ function gameLoop(now) {
 
   // O centro da câmera do motorista fica 15 m à frente, olhando para a rua:
   // a curva entra na tela antes de o ônibus chegar nela
-  // Visão 360: azimute suavizado e câmera inclinada girando ao redor
-  // do carro, acompanhando o rumo dele.
-  if (isOrbit360View) {
-    const azDiff = normalizeSignedAngle(orbit360AzimuthDeg - orbit360AzimuthCurrentDeg);
-    orbit360AzimuthCurrentDeg = ((orbit360AzimuthCurrentDeg +
-      azDiff * Math.min(1, 7 * deltaTime)) % 360 + 360) % 360;
-  }
-  const orbitBearing = orbit360CameraBearing(busWorldHeading, orbit360AzimuthCurrentDeg);
   const desiredCamera = {
     center: isDriverView
       ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, DRIVER_LOOKAHEAD_METERS)
       : currentCoords,
-    bearing: isOrbit360View ? orbitBearing : currentCameraBearing,
-    pitch: isDriverView ? DRIVER_EYE_PITCH : (isOrbit360View ? ORBIT360_PITCH : 25),
-    zoom: isDriverView ? driverZoomCurrent
-      : (isOrbit360View ? ZOOM_ORBIT360_LEVEL : farZoomLevelForMode())
+    bearing: currentCameraBearing,
+    pitch: isDriverView ? DRIVER_EYE_PITCH : 25,
+    zoom: isDriverView ? driverZoomCurrent : farZoomLevelForMode()
   };
-  updateDriverMirrors(now, busWorldHeading);
   updateRealBusScale(renderLat, playerBusSizeMultiplier());
   if (shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
     map.jumpTo(desiredCamera);
@@ -8977,16 +8537,12 @@ function offsetLngLatAhead(lng, lat, bearingDeg, meters) {
 }
 
 function setViewMode(mode) {
-  currentViewMode = ['driver', 'orbit360'].includes(mode) ? mode : 'far';
+  currentViewMode = mode === 'driver' ? 'driver' : 'far';
   currentZoomLevel = currentViewMode === 'driver'
     ? ZOOM_NEAR_LEVEL
-    : (currentViewMode === 'orbit360' ? ZOOM_ORBIT360_LEVEL : farZoomLevelForMode());
+    : farZoomLevelForMode();
   document.getElementById('btnZoomNear')?.classList.toggle('active', currentViewMode === 'driver');
   document.getElementById('btnZoomFar')?.classList.toggle('active', currentViewMode === 'far');
-  document.getElementById('btnView360')?.classList.toggle('active', currentViewMode === 'orbit360');
-  orbit360Panel.classList.toggle('active', currentViewMode === 'orbit360');
-  if (currentViewMode === 'orbit360') refreshOrbit360Panel();
-  if (currentViewMode !== 'driver') driverMirrorsEl.classList.remove('active');
 }
 
 document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
@@ -8997,23 +8553,6 @@ document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
 document.getElementById('btnZoomFar').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   setViewMode('far');
-});
-
-document.getElementById('btnView360').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  setViewMode('orbit360');
-  showAlert('🔄 Visão 360: arraste no painel para girar ao redor do ônibus');
-});
-
-document.getElementById('btnToggleMirrors').addEventListener('pointerdown', (e) => {
-  e.stopPropagation();
-  mirrorsEnabled = !mirrorsEnabled;
-  e.currentTarget.textContent = mirrorsEnabled
-    ? '🪞 Retrovisores: ligados' : '🪞 Retrovisores: desligados';
-  if (!mirrorsEnabled) driverMirrorsEl.classList.remove('active');
-  showAlert(mirrorsEnabled
-    ? '🪞 Retrovisores ligados (visão do motorista)'
-    : '🪞 Retrovisores desligados');
 });
 
 window.addEventListener('keydown', (e) => {
