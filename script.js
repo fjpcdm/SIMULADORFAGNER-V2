@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 22 - passageiros visíveis, anúncio de parada e semáforos nos lugares reais do OpenStreetMap (titular, auxiliares e Modo Livre param no vermelho)');
+console.info('[Simulador] script.js versão 23 - passageiros visíveis, anúncio de parada, semáforos reais e lombadas/valetas com balanço e som de suspensão');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -4868,6 +4868,236 @@ function tickTrafficSignals(nowMs, progressMeters) {
 }
 
 
+
+// ============================================================
+// LOMBADAS E VALETAS (sem reclamação de passageiro)
+// Geradas sempre nos mesmos lugares de cada trajeto, só em
+// trecho de rua de bairro (nunca em rodovia/avenida reta longa).
+// O ônibus balança, faz barulho de suspensão e perde um pouco
+// de velocidade se passar rápido. No Modo Linha o motorista
+// automático reduz antes, como motorista de verdade.
+// ============================================================
+
+let roadBumps = []; // { routeMeters, coord, heading, type, marker }
+let roadBumpLastProgress = 0;
+let roadBumpTickAt = 0;
+
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function clearRoadBumps() {
+  for (const bump of roadBumps) {
+    if (bump.marker) {
+      try { bump.marker.remove(); } catch (e) {}
+    }
+  }
+  roadBumps = [];
+  roadBumpLastProgress = 0;
+}
+
+// Trecho de bairro: pontos do trajeto juntinhos e/ou com curvas.
+// Rodovia e avenida reta longa têm pontos espaçados e sem curva.
+function isUrbanStretchAt(path, cumulative, meters) {
+  let segCount = 0;
+  let segTotal = 0;
+  let headingChange = 0;
+  let lastHeading = null;
+  for (let i = 0; i < path.length - 1; i++) {
+    const mid = (cumulative[i] + cumulative[i + 1]) / 2;
+    if (Math.abs(mid - meters) > 170) continue;
+    segCount++;
+    segTotal += cumulative[i + 1] - cumulative[i];
+    const heading = calculateBearing(path[i], path[i + 1]);
+    if (lastHeading !== null) {
+      let diff = Math.abs(heading - lastHeading) % 360;
+      if (diff > 180) diff = 360 - diff;
+      headingChange += diff;
+    }
+    lastHeading = heading;
+  }
+  if (!segCount) return false;
+  const avgSeg = segTotal / segCount;
+  return avgSeg <= 95 || headingChange >= 24;
+}
+
+function generateRoadBumps(path, avoidMetersList) {
+  clearRoadBumps();
+  if (!Array.isArray(path) || path.length < 2) return;
+  const cumulative = [0];
+  for (let i = 1; i < path.length; i++) {
+    cumulative.push(cumulative[i - 1] + getMetersBetween(path[i - 1], path[i]));
+  }
+  const total = cumulative[cumulative.length - 1];
+  if (total < 1200) return;
+  const seedText = path[0][0].toFixed(4) + path[0][1].toFixed(4) +
+    path[path.length - 1][0].toFixed(4) + path[path.length - 1][1].toFixed(4);
+  let seed = 2166136261;
+  for (let i = 0; i < seedText.length; i++) {
+    seed ^= seedText.charCodeAt(i);
+    seed = Math.imul(seed, 16777619);
+  }
+  const rand = seededRandom(seed);
+  const avoid = Array.isArray(avoidMetersList) ? avoidMetersList : [];
+  let meters = 420 + rand() * 500;
+  let guard = 0;
+  while (meters < total - 320 && guard++ < 400) {
+    const nearAvoid = avoid.some(m => Math.abs(m - meters) < 75);
+    const nearSignal = trafficSignals.some(sig => Math.abs(sig.routeMeters - meters) < 50);
+    if (!nearAvoid && !nearSignal && isUrbanStretchAt(path, cumulative, meters)) {
+      roadBumps.push({
+        routeMeters: meters,
+        coord: coordAtPathMeters(path, cumulative, meters),
+        heading: headingAtPathMeters(path, cumulative, meters),
+        type: rand() < 0.3 ? 'valeta' : 'lombada',
+        marker: null
+      });
+      meters += 620 + rand() * 680;
+    } else {
+      meters += 190;
+    }
+  }
+  console.info('[lombadas]', roadBumps.length, 'lombadas/valetas neste trajeto.');
+}
+
+// Teto suave de aproximação (só para o motorista automático).
+function roadBumpApproachCapKmh(progressMeters) {
+  for (const bump of roadBumps) {
+    const remaining = bump.routeMeters - progressMeters;
+    if (remaining < -5) continue;
+    if (remaining > 95) return null;
+    if (remaining < 0) return null;
+    return Math.max(24, Math.min(46, 24 + remaining * 0.24));
+  }
+  return null;
+}
+
+function ensureBumpStyles() {
+  if (document.getElementById('roadBumpStyles')) return;
+  const style = document.createElement('style');
+  style.id = 'roadBumpStyles';
+  style.textContent = `
+    @keyframes busBumpBounce {
+      0% { transform: translateY(0) scaleY(1); }
+      30% { transform: translateY(calc(var(--bump-amp, 4px) * -1)) scaleY(1.015); }
+      55% { transform: translateY(var(--bump-amp, 4px)) scaleY(.985); }
+      78% { transform: translateY(calc(var(--bump-amp, 4px) * -0.45)); }
+      100% { transform: translateY(0) scaleY(1); }
+    }
+    .bus-bump-bounce { animation: busBumpBounce .62s ease-out; }
+    @keyframes cockpitBumpBounce {
+      0% { transform: translateY(0); }
+      35% { transform: translateY(calc(var(--bump-amp, 4px) * -0.8)); }
+      60% { transform: translateY(var(--bump-amp, 4px)); }
+      100% { transform: translateY(0); }
+    }
+    .cockpit-bump-bounce { animation: cockpitBumpBounce .62s ease-out; }
+  `;
+  document.head.appendChild(style);
+}
+
+function bounceBusMarker(markerEl, speedKmh) {
+  if (!markerEl) return;
+  ensureBumpStyles();
+  const amp = Math.max(1.6, Math.min(7.5, Math.abs(speedKmh) * 0.13));
+  const img = markerEl.querySelector('.bus-marker-img');
+  const target = img || markerEl;
+  target.style.setProperty('--bump-amp', amp.toFixed(1) + 'px');
+  target.classList.remove('bus-bump-bounce');
+  void target.offsetWidth;
+  target.classList.add('bus-bump-bounce');
+  setTimeout(() => target.classList.remove('bus-bump-bounce'), 680);
+}
+
+function playBumpSound(speedKmh, isValeta) {
+  if (!engineSoundAudible()) return;
+  const strength = Math.max(0.25, Math.min(1, Math.abs(speedKmh) / 55));
+  playNoiseBurst({ duration: 0.16, peak: 0.16 * strength, freq: isValeta ? 260 : 340, q: 0.8 });
+  if (audioCtx && audioMasterGain) {
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(isValeta ? 82 : 96, now);
+    osc.frequency.exponentialRampToValueAtTime(52, now + 0.22);
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.14 * strength, now + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.3);
+    osc.connect(gain);
+    gain.connect(audioMasterGain);
+    osc.start(now);
+    osc.stop(now + 0.34);
+  }
+}
+
+function createRoadBumpElement(type) {
+  const el = document.createElement('div');
+  el.style.cssText = 'width:38px;height:10px;pointer-events:none;z-index:3;border-radius:3px;' +
+    (type === 'valeta'
+      ? 'background:linear-gradient(180deg,#475569 0%,#1e293b 45%,#0f172a 55%,#475569 100%);border:1px solid rgba(248,250,252,.55);'
+      : 'background:repeating-linear-gradient(90deg,#facc15 0 7px,#111827 7px 14px);border:1px solid rgba(248,250,252,.65);box-shadow:0 1px 3px rgba(0,0,0,.5);');
+  return el;
+}
+
+// Desenha as lombadas perto e sente a passagem por cima delas.
+function tickRoadBumps(nowMs, progressMeters) {
+  if (!roadBumps.length) {
+    roadBumpLastProgress = progressMeters;
+    return;
+  }
+  const previous = roadBumpLastProgress;
+  roadBumpLastProgress = progressMeters;
+  const moved = progressMeters - previous;
+  if (Math.abs(moved) > 0.01 && Math.abs(moved) < 120 && Math.abs(currentSpeedKmh) > 3) {
+    for (const bump of roadBumps) {
+      const crossed = moved > 0
+        ? (previous < bump.routeMeters && progressMeters >= bump.routeMeters)
+        : (previous > bump.routeMeters && progressMeters <= bump.routeMeters);
+      if (!crossed) continue;
+      bounceBusMarker(busMarker ? busMarker.getElement() : null, currentSpeedKmh);
+      if (typeof cockpitOverlay !== 'undefined' && cockpitOverlay) {
+        ensureBumpStyles();
+        const amp = Math.max(1.6, Math.min(7.5, Math.abs(currentSpeedKmh) * 0.13));
+        cockpitOverlay.style.setProperty('--bump-amp', amp.toFixed(1) + 'px');
+        cockpitOverlay.classList.remove('cockpit-bump-bounce');
+        void cockpitOverlay.offsetWidth;
+        cockpitOverlay.classList.add('cockpit-bump-bounce');
+        setTimeout(() => cockpitOverlay.classList.remove('cockpit-bump-bounce'), 680);
+      }
+      playBumpSound(currentSpeedKmh, bump.type === 'valeta');
+      if (Math.abs(currentSpeedKmh) > 34) {
+        currentSpeedKmh *= bump.type === 'valeta' ? 0.86 : 0.82;
+      }
+      break;
+    }
+  }
+
+  if (!map || nowMs - roadBumpTickAt < 300) return;
+  roadBumpTickAt = nowMs;
+  for (const bump of roadBumps) {
+    const ahead = bump.routeMeters - progressMeters;
+    const visible = ahead > -140 && ahead < 560;
+    if (visible && !bump.marker && bump.coord) {
+      bump.marker = new maplibregl.Marker({
+        element: createRoadBumpElement(bump.type),
+        anchor: 'center',
+        rotationAlignment: 'map',
+        pitchAlignment: 'map'
+      }).setLngLat(bump.coord).setRotation(bump.heading).addTo(map);
+    } else if (!visible && bump.marker) {
+      try { bump.marker.remove(); } catch (e) {}
+      bump.marker = null;
+    }
+  }
+}
+
+
 // ============================================================
 // GPS DE CURVAS (ESQUERDA / DIREITA), SETAS DO TRAJETO E RAIO
 // ============================================================
@@ -7417,6 +7647,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   setupRouteCheckpoints(activePath);
   setupRouteStops(lineData, activePath);
   loadTrafficSignalsForRoute(activePath);
+  generateRoadBumps(activePath, activeStops.map(st => st.routeMeters));
   lineStartPending = currentGameMode === 'line' && activeStops.length > 0;
   initPassengers(String(lineData.tipo || '').toLowerCase() === 'rodoviario');
   speedMultiplier = 1.0;
@@ -8684,7 +8915,11 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
   freeGps.passengerPoints = [];
   freeGps.passengerPointsRequestId++;
   freeGps.active = true;
-  if (!options.preservePassengers) loadTrafficSignalsForRoute(freeGps.coords);
+  if (!options.preservePassengers) {
+    loadTrafficSignalsForRoute(freeGps.coords);
+    generateRoadBumps(freeGps.coords,
+      freeGps.waypoints.filter(wp => wp.isStop).map(wp => wp.routeMeters || 0));
+  }
   if (map && options.drawNow) drawFreeGpsRoute();
   updateFreePassengerHud();
 }
@@ -9638,6 +9873,7 @@ function hideRearIndicator() {
 
 function exitGame() {
   clearTrafficSignals();
+  clearRoadBumps();
   if ('speechSynthesis' in window) {
     try { window.speechSynthesis.cancel(); } catch (e) {}
   }
@@ -10516,6 +10752,14 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
       v.routeMeters = Math.max(0, Math.min(totalMeters, playerRouteMeters));
     }
     v.routeMeters = Math.max(0, Math.min(totalMeters, v.routeMeters));
+    if (v.marker && v.speedKmh > 3) {
+      for (const bump of roadBumps) {
+        if (auxPrevRouteMeters < bump.routeMeters && v.routeMeters >= bump.routeMeters) {
+          bounceBusMarker(v.marker.getElement(), v.speedKmh);
+          break;
+        }
+      }
+    }
 
     const deltaAlongRouteMeters = playerRouteMeters - v.routeMeters;
     const directDistMeters = getMetersBetween([v.lng, v.lat], [busLng, busLat]);
@@ -10643,6 +10887,9 @@ function updateSameDirTraffic(deltaTime, frameNow = performance.now(), upcomingT
 
     const auxSignalCap = trafficSignalSpeedCapKmh(v.routeMeters);
     if (auxSignalCap !== null) targetSpeedKmh = Math.min(targetSpeedKmh, auxSignalCap);
+    const auxBumpCap = roadBumpApproachCapKmh(v.routeMeters);
+    if (auxBumpCap !== null) targetSpeedKmh = Math.min(targetSpeedKmh, auxBumpCap);
+    const auxPrevRouteMeters = v.routeMeters;
     const auxSignalHold = trafficSignalHoldMeters(v.routeMeters);
 
     if (holdAtStop || auxSignalCap === 0) {
@@ -10919,6 +11166,8 @@ function gameLoop(now) {
         }
         const signalCap = trafficSignalSpeedCapKmh(playerRouteMeters);
         if (signalCap !== null) desiredSpeed = Math.min(desiredSpeed, signalCap);
+        const bumpCap = roadBumpApproachCapKmh(playerRouteMeters);
+        if (bumpCap !== null) desiredSpeed = Math.min(desiredSpeed, bumpCap);
       }
     }
 
@@ -11202,9 +11451,11 @@ function gameLoop(now) {
   tickPeopleSpawning(now);
   tickVisiblePeople(deltaTime, now);
   tickStopAnnouncements(now);
-  tickTrafficSignals(now, currentGameMode === 'line'
+  const peopleProgressMeters = currentGameMode === 'line'
     ? getRouteProgressMeters(currentSegIndex, segProgressMeters)
-    : freeGps.progressMeters);
+    : freeGps.progressMeters;
+  tickTrafficSignals(now, peopleProgressMeters);
+  tickRoadBumps(now, peopleProgressMeters);
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
     busMarker.setLngLat(currentCoords);
     busMarker.setRotation(busWorldHeading);
