@@ -101,7 +101,7 @@
   <div class="card">
     <div class="busemoji">🚌</div>
     <h1>Ônibus do Fagner</h1>
-    <p>Estilo Proton Bus — dirija pela cidade, pare nos pontos e leve os passageiros.</p>
+    <p>Estilo Proton Bus — agora com <b>trajeto real</b> da linha e cenário ao longo do caminho.</p>
     <div id="lines"></div>
     <button id="play">▶ Jogar</button>
     <div class="dica">Celular: volante/setas + pedais na tela. Computador: WASD ou setas, Espaço freio, E porta, C câmera.</div>
@@ -1621,11 +1621,11 @@ const ENGINE_B64 =
   "VVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVU=";
 
 const LINES = [
-  {id:"ibirite", nome:"1025 — Sol Nascente", tipo:"Municipal de Ibirité", sign:"1025 SOL NASCENTE",
+  {id:"ibirite", dataKey:null, nome:"1025 — Sol Nascente", tipo:"Municipal de Ibirité • cenário real entra quando cadastrarmos o trajeto", sign:"1025 SOL NASCENTE",
    upper:0x1976c9, lower:0xf4f7f9, stripe:0xffc107, cap:42},
-  {id:"trem", nome:"303M — Eldorado", tipo:"Metropolitana (carro Trem)", sign:"303M ELDORADO",
+  {id:"trem", dataKey:"303M", nome:"303M — Eldorado", tipo:"Metropolitana (carro Trem) • trajeto real + cidade do OpenStreetMap", sign:"303M ELDORADO",
    upper:0x14335e, lower:0xe8edf2, stripe:0xf2762e, cap:42},
-  {id:"bhtrans", nome:"33 — Centro / Hospitais", tipo:"Belo Horizonte (BHTRANS)", sign:"33 CENTRO",
+  {id:"bhtrans", dataKey:"33", nome:"33 — Centro / Hospitais", tipo:"Belo Horizonte (BHTRANS) • trajeto real", sign:"33 CENTRO",
    upper:0x1d5fa7, lower:0xf4f7f9, stripe:0xffd23f, cap:42},
 ];
 let line = LINES[0];
@@ -1650,8 +1650,8 @@ renderer.shadowMap.enabled = false;
 document.getElementById("game").appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc3e8);
-scene.fog = new THREE.Fog(0x8fc3e8, 220, 620);
-const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 900);
+scene.fog = new THREE.Fog(0x8fc3e8, 320, 1150);
+const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 1800);
 addEventListener("resize",()=>{
   camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
   renderer.setSize(innerWidth, innerHeight);
@@ -1663,117 +1663,283 @@ const sunBall = new THREE.Mesh(new THREE.SphereGeometry(16,16,16),
   new THREE.MeshBasicMaterial({color:0xfff3b0, fog:false}));
 sunBall.position.set(420,300,-520); scene.add(sunBall);
 
-/* chão */
-const ground = new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),
+/* chão (segue o ônibus, cobre qualquer trajeto) */
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(2600,2600),
   new THREE.MeshLambertMaterial({color:0x79a85e}));
 ground.rotation.x = -Math.PI/2; ground.position.y = -0.05; scene.add(ground);
 
-/* ---------- trajeto (circuito urbano) ---------- */
-const routePts = [
-  [-150,-110],[-40,-118],[80,-112],[152,-96],[168,-20],[158,66],[96,112],
-  [-10,120],[-104,112],[-162,58],[-170,-28]
-].map(p=>new THREE.Vector3(p[0],0,p[1]));
-const curve = new THREE.CatmullRomCurve3(routePts, true, "catmullrom", 0.55);
-const SAMPLES = 900;
-const samples = curve.getSpacedPoints(SAMPLES);
-const routeLen = curve.getLength();
+/* ============================================================
+   CENÁRIO A PARTIR DO TRAJETO REAL DA LINHA
+   - dados_rotas.js e cidade_303m.json são buscados do mesmo site
+     onde o jogo está publicado (arquivos do simulador atual);
+     se falhar, o jogo usa um circuito de reserva e continua.
+   - 303M: rua seguindo o trajeto real + prédios/ruas reais do
+     OpenStreetMap (cidade_303m.json). Onde o mapa não tem prédio
+     desenhado, entram casas geradas ao longo das ruas reais —
+     preenchimento plausível, não são as casas de verdade.
+   - 33: trajeto real + cenário gerado ao longo das ruas do caminho.
+   - 1025: trajeto ainda não cadastrado; circuito de reserva.
+   - Desempenho: o mundo é dividido em trechos; só o que está
+     perto do ônibus fica visível.
+   ============================================================ */
+const DATA_BASES=["", "https://fjpcdm.github.io/SIMULADORFAGNER-V2/"];
+let worldGroup=null, chunkList=[], stops=[];
+let route={pts:[],cum:[],length:0,real:false,label:""};
+let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
+const CITY_PALETTE=[0xd9c7a7,0xc9b8a3,0xb7c3cc,0xd6b8a6,0xc4cdb4,0xe3dcc8,0xbfae9d,0xaebfc9]
+  .map(c=>new THREE.Color(c));
 
-function ribbon(width, y, color){
-  const pos=[], idx=[];
-  for(let i=0;i<=SAMPLES;i++){
-    const p=samples[i%SAMPLES], q=samples[(i+1)%SAMPLES];
-    const dx=q.x-p.x, dz=q.z-p.z, len=Math.hypot(dx,dz)||1;
-    const nx=-dz/len, nz=dx/len;
-    pos.push(p.x+nx*width/2, y, p.z+nz*width/2, p.x-nx*width/2, y, p.z-nz*width/2);
-    if(i<SAMPLES){ const a=i*2; idx.push(a,a+1,a+2, a+1,a+3,a+2); }
+function loadScriptOnce(src){
+  return new Promise((resolve,reject)=>{
+    const el=document.createElement("script"); el.src=src;
+    el.onload=resolve; el.onerror=reject; document.head.appendChild(el);
+  });
+}
+async function loadRouteData(){
+  if(window.linesDatabase && window.linesDatabase["303M"]) return true;
+  for(const base of DATA_BASES){
+    try{ await loadScriptOnce(base+"dados_rotas.js");
+      if(window.linesDatabase && window.linesDatabase["303M"]) return true;
+    }catch(e){}
+  }
+  return false;
+}
+async function loadCityData(){
+  for(const base of DATA_BASES){
+    try{
+      const r=await fetch(base+"cidade_303m.json");
+      if(r.ok) return await r.json();
+    }catch(e){}
+  }
+  return null;
+}
+/* [lon,lat] -> metros: x p/ leste, z p/ sul (norte = -z) */
+function lonLatToMeters(trajeto){
+  const lon0=trajeto[0][0], lat0=trajeto[0][1];
+  const mx=111320*Math.cos(lat0*Math.PI/180), mz=111320;
+  return trajeto.map(([lon,lat])=>new THREE.Vector3((lon-lon0)*mx,0,-(lat-lat0)*mz));
+}
+function makeRoute(pts,real,label){
+  const cum=[0];
+  for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+pts[i].distanceTo(pts[i-1]));
+  return {pts,cum,length:cum[cum.length-1]||0,real,label};
+}
+function routePointAt(dist){
+  const d=Math.max(0,Math.min(route.length,dist));
+  let lo=0,hi=route.cum.length-1;
+  while(lo<hi){ const mid=(lo+hi)>>1; if(route.cum[mid]<d)lo=mid+1; else hi=mid; }
+  const i=Math.max(1,lo), segLen=route.cum[i]-route.cum[i-1]||1;
+  const t=(d-route.cum[i-1])/segLen;
+  const pos=route.pts[i-1].clone().lerp(route.pts[i],t);
+  const tan=route.pts[i].clone().sub(route.pts[i-1]).normalize();
+  return {pos,tan};
+}
+function nearestRouteDist(x,z){
+  let best=1e18,bestD=0;
+  for(let i=0;i<route.pts.length;i++){
+    const dx=route.pts[i].x-x,dz=route.pts[i].z-z,d=dx*dx+dz*dz;
+    if(d<best){best=d;bestD=route.cum[i];}
+  }
+  return {dist:Math.sqrt(best),along:bestD};
+}
+function registerChunk(obj,x,z){ obj.userData.cx=x; obj.userData.cz=z; chunkList.push(obj); worldGroup.add(obj); }
+function updateChunks(){
+  for(const o of chunkList){
+    const dx=o.userData.cx-S.pos.x,dz=o.userData.cz-S.pos.z;
+    o.visible=(dx*dx+dz*dz)<1050*1050;
+  }
+}
+/* fita (rua/calçada) ao longo de pontos, mesclada */
+function ribbonGeometry(pts,width,y,offset){
+  const pos=[],nor=[];
+  for(let i=0;i+1<pts.length;i++){
+    const a=pts[i],b=pts[i+1];
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz); if(len<0.01)continue;
+    const rx=dz/len,rz=-dx/len; /* direita do sentido */
+    const cx1=a.x+rx*(offset||0),cz1=a.z+rz*(offset||0);
+    const cx2=b.x+rx*(offset||0),cz2=b.z+rz*(offset||0);
+    const hw=width/2;
+    const quad=[[cx1+rx*hw,cz1+rz*hw],[cx2+rx*hw,cz2+rz*hw],[cx2-rx*hw,cz2-rz*hw],
+                [cx1+rx*hw,cz1+rz*hw],[cx2-rx*hw,cz2-rz*hw],[cx1-rx*hw,cz1-rz*hw]];
+    quad.forEach(v=>{pos.push(v[0],y,v[1]);nor.push(0,1,0);});
   }
   const g=new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos,3));
-  g.setIndex(idx); g.computeVertexNormals();
-  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({color}));
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+  return g;
 }
-scene.add(ribbon(19, 0.01, 0xb9bec2));   /* calçada */
-scene.add(ribbon(14, 0.03, 0x3c4147));   /* asfalto */
+const MAT_SIDEWALK=new THREE.MeshLambertMaterial({color:0xb9bec2,side:THREE.DoubleSide});
+const MAT_ASPHALT=new THREE.MeshLambertMaterial({color:0x3c4147,side:THREE.DoubleSide});
+const MAT_GUIDE=new THREE.MeshBasicMaterial({color:0x2ecc71,transparent:true,opacity:0.5,side:THREE.DoubleSide});
+const MAT_DASH=new THREE.MeshBasicMaterial({color:0xf5f5f5,side:THREE.DoubleSide});
 
-/* faixas centrais + guia discreta do caminho */
-(function(){
-  const dashGeo=new THREE.PlaneGeometry(0.32,3.2);
-  const dashMat=new THREE.MeshBasicMaterial({color:0xf5f5f5});
-  const guideGeo=new THREE.CircleGeometry(0.85,14);
-  const guideMat=new THREE.MeshBasicMaterial({color:0x2ecc71, transparent:true, opacity:0.55});
-  for(let i=0;i<SAMPLES;i+=9){
-    const p=samples[i], q=samples[(i+3)%SAMPLES];
-    const ang=Math.atan2(q.x-p.x, q.z-p.z);
-    const d=new THREE.Mesh(dashGeo,dashMat);
-    d.rotation.x=-Math.PI/2; d.rotation.z=-ang; d.position.set(p.x,0.06,p.z); scene.add(d);
+function buildRoadChunks(){
+  const CH=500;
+  for(let d0=0;d0<route.length;d0+=CH){
+    const pts=[];
+    for(let d=d0;d<=Math.min(route.length,d0+CH);d+=14) pts.push(routePointAt(d).pos);
+    if(pts.length<2) continue;
+    const grp=new THREE.Group();
+    grp.add(new THREE.Mesh(ribbonGeometry(pts,18,0.01),MAT_SIDEWALK));
+    grp.add(new THREE.Mesh(ribbonGeometry(pts,13,0.03),MAT_ASPHALT));
+    /* guia discreta na faixa da direita + faixa central tracejada */
+    const guide=[],dash=[];
+    for(let d=d0;d<d0+CH&&d<route.length;d+=26){
+      const a=routePointAt(d),b=routePointAt(Math.min(route.length,d+7));
+      guide.push([a.pos,b.pos]);
+    }
+    for(let d=d0;d<d0+CH&&d<route.length;d+=18){
+      const a=routePointAt(d),b=routePointAt(Math.min(route.length,d+4));
+      dash.push([a.pos,b.pos]);
+    }
+    const flat=(segs,width,y,offset)=>{
+      const pos=[],nor=[];
+      segs.forEach(([a,b])=>{
+        const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
+        const rx=dz/len,rz=-dx/len,hw=width/2;
+        const q=[[a.x+rx*(offset+hw),a.z+rz*(offset+hw)],[b.x+rx*(offset+hw),b.z+rz*(offset+hw)],
+                 [b.x+rx*(offset-hw),b.z+rz*(offset-hw)],[a.x+rx*(offset+hw),a.z+rz*(offset+hw)],
+                 [b.x+rx*(offset-hw),b.z+rz*(offset-hw)],[a.x+rx*(offset-hw),a.z+rz*(offset-hw)]];
+        q.forEach(v=>{pos.push(v[0],y,v[1]);nor.push(0,1,0);});
+      });
+      const g=new THREE.BufferGeometry();
+      g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+      g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+      return g;
+    };
+    grp.add(new THREE.Mesh(flat(guide,1.5,0.06,3.0),MAT_GUIDE));
+    grp.add(new THREE.Mesh(flat(dash,0.32,0.055,0),MAT_DASH));
+    const mid=routePointAt(Math.min(route.length,d0+CH/2)).pos;
+    registerChunk(grp,mid.x,mid.z);
   }
-  for(let i=0;i<SAMPLES;i+=16){
-    const p=samples[i], q=samples[(i+3)%SAMPLES];
-    const dx=q.x-p.x, dz=q.z-p.z, len=Math.hypot(dx,dz)||1;
-    const g=new THREE.Mesh(guideGeo,guideMat);
-    g.rotation.x=-Math.PI/2;
-    /* guia na faixa da direita do sentido */
-    g.position.set(p.x+(-dz/len)*-3.1, 0.07, p.z+(dx/len)*-3.1);
-    scene.add(g);
-  }
-})();
-
-function distToRoute(x,z){
-  let best=1e9;
-  for(let i=0;i<SAMPLES;i+=6){
-    const dx=samples[i].x-x, dz=samples[i].z-z, d=dx*dx+dz*dz;
-    if(d<best)best=d;
-  }
-  return Math.sqrt(best);
 }
-let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
-
-/* prédios e casas (geometria simples, cores variadas) */
-(function(){
-  const cores=[0xe8dcc8,0xd9c6a5,0xc7d3dd,0xe6b8a2,0xbcc9b8,0xf0e6d2,0xd8b4b4,0xaebfd0];
-  const box=new THREE.BoxGeometry(1,1,1);
-  for(let gx=-300;gx<=300;gx+=26) for(let gz=-240;gz<=240;gz+=26){
-    const x=gx+(rnd()-0.5)*10, z=gz+(rnd()-0.5)*10;
-    if(distToRoute(x,z)<24) continue;
-    if(rnd()<0.22) continue;
-    const w=10+rnd()*10, d=10+rnd()*10, h=7+rnd()*rnd()*34;
-    const m=new THREE.Mesh(box,new THREE.MeshLambertMaterial({color:cores[(rnd()*cores.length)|0]}));
-    m.scale.set(w,h,d); m.position.set(x,h/2,z); m.rotation.y=(rnd()-0.5)*0.25;
-    scene.add(m);
-    const roof=new THREE.Mesh(box,new THREE.MeshLambertMaterial({color:0x8a5a44}));
-    roof.scale.set(w*1.04,0.7,d*1.04); roof.position.set(x,h+0.35,z); roof.rotation.y=m.rotation.y;
-    scene.add(roof);
-  }
-  /* árvores */
+/* prédios do cidade_303m.json: [altura, cor, x,z, x,z...] */
+function buildingsGeometry(itens){
+  const pos=[],nor=[],cor=[];
+  itens.forEach(item=>{
+    const h=item[0]; if(!isFinite(h)||h<=0)return;
+    const base=CITY_PALETTE[Math.abs(item[1]|0)%CITY_PALETTE.length];
+    const roof=base.clone().multiplyScalar(0.68);
+    const pts=[];
+    for(let i=2;i+1<item.length;i+=2) if(isFinite(item[i])&&isFinite(item[i+1]))pts.push([item[i],item[i+1]]);
+    if(pts.length<3)return;
+    let area=0; for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];area+=a[0]*b[1]-b[0]*a[1];}
+    if(area<0)pts.reverse();
+    for(let i=0;i<pts.length;i++){
+      const a=pts[i],b=pts[(i+1)%pts.length];
+      const dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz); if(len<0.01)continue;
+      const nx=dz/len,nz=-dx/len;
+      [[a[0],0,a[1]],[b[0],h,b[1]],[b[0],0,b[1]],[a[0],0,a[1]],[a[0],h,a[1]],[b[0],h,b[1]]]
+        .forEach(v=>{pos.push(v[0],v[1],v[2]);nor.push(nx,0,nz);cor.push(base.r,base.g,base.b);});
+    }
+    for(let i=1;i+1<pts.length;i++)
+      [pts[0],pts[i],pts[i+1]].forEach(p=>{pos.push(p[0],h,p[1]);nor.push(0,1,0);cor.push(roof.r,roof.g,roof.b);});
+  });
+  const g=new THREE.BufferGeometry();
+  g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute("color",new THREE.Float32BufferAttribute(cor,3));
+  return g;
+}
+function buildRealCity(city){
+  const CELL=600, cells=new Map();
+  const cellOf=(x,z)=>{const k=Math.floor(x/CELL)+","+Math.floor(z/CELL);
+    if(!cells.has(k))cells.set(k,{b:[],r:[],x:Math.floor(x/CELL)*CELL+CELL/2,z:Math.floor(z/CELL)*CELL+CELL/2});
+    return cells.get(k);};
+  (city.predios||[]).concat(city.casas||[]).forEach(it=>{ if(it.length>=4)cellOf(it[2],it[3]).b.push(it); });
+  (city.ruas||[]).forEach(rua=>{ if(rua.length>=3)cellOf(rua[1],rua[2]).r.push(rua); });
+  const matB=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  cells.forEach(cell=>{
+    const grp=new THREE.Group();
+    if(cell.r.length){
+      const toPts=rua=>{const pts=[];for(let i=1;i+1<rua.length;i+=2)pts.push(new THREE.Vector3(rua[i],0,rua[i+1]));return pts;};
+      /* ruas do trecho mescladas: 2 desenhos por trecho, leve no celular */
+      const mergeRibbons=(extra,y)=>{
+        const pos=[],nor=[];
+        cell.r.forEach(rua=>{
+          const pts=toPts(rua); if(pts.length<2)return;
+          const g=ribbonGeometry(pts,rua[0]+extra,y);
+          const pa=g.getAttribute("position"),na=g.getAttribute("normal");
+          for(let i=0;i<pa.count;i++){pos.push(pa.getX(i),pa.getY(i),pa.getZ(i));nor.push(na.getX(i),na.getY(i),na.getZ(i));}
+          g.dispose();
+        });
+        const g=new THREE.BufferGeometry();
+        g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+        g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+        return g;
+      };
+      grp.add(new THREE.Mesh(mergeRibbons(3,0.012),MAT_SIDEWALK));
+      grp.add(new THREE.Mesh(mergeRibbons(0,0.024),MAT_ASPHALT));
+    }
+    if(cell.b.length) grp.add(new THREE.Mesh(buildingsGeometry(cell.b),matB));
+    if(grp.children.length) registerChunk(grp,cell.x,cell.z);
+  });
+}
+/* cenário gerado ao longo do trajeto (linhas sem cidade mapeada) */
+function buildGeneratedScenery(){
+  const CH=500;
   const trunkG=new THREE.CylinderGeometry(0.22,0.3,2.4,6);
   const trunkM=new THREE.MeshLambertMaterial({color:0x6b4a2f});
   const leafG=new THREE.SphereGeometry(2.1,8,7);
   const leafM=new THREE.MeshLambertMaterial({color:0x3e7d32});
-  for(let i=0;i<SAMPLES;i+=22){
-    const p=samples[i], q=samples[(i+3)%SAMPLES];
-    const dx=q.x-p.x, dz=q.z-p.z, len=Math.hypot(dx,dz)||1;
-    const side=(i/22)%2?1:-1;
-    const x=p.x+(-dz/len)*12.5*side, z=p.z+(dx/len)*12.5*side;
-    const t=new THREE.Mesh(trunkG,trunkM); t.position.set(x,1.2,z); scene.add(t);
-    const l=new THREE.Mesh(leafG,leafM); l.position.set(x,4.4,z); l.scale.y=1.15; scene.add(l);
-  }
-  /* postes */
   const poleG=new THREE.CylinderGeometry(0.12,0.12,7,6);
   const poleM=new THREE.MeshLambertMaterial({color:0x555c63});
   const lampM=new THREE.MeshBasicMaterial({color:0xfff6c9});
-  for(let i=11;i<SAMPLES;i+=44){
-    const p=samples[i], q=samples[(i+3)%SAMPLES];
-    const dx=q.x-p.x, dz=q.z-p.z, len=Math.hypot(dx,dz)||1;
-    const x=p.x+(-dz/len)*8.6, z=p.z+(dx/len)*8.6;
-    const pole=new THREE.Mesh(poleG,poleM); pole.position.set(x,3.5,z); scene.add(pole);
-    const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.34,8,8),lampM);
-    lamp.position.set(x,7.1,z); scene.add(lamp);
+  const lampG=new THREE.SphereGeometry(0.34,8,8);
+  const matB=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  for(let d0=0;d0<route.length;d0+=CH){
+    const grp=new THREE.Group(); const boxes=[];
+    for(let d=d0;d<d0+CH&&d<route.length;d+=52){
+      const {pos,tan}=routePointAt(d);
+      const rx=tan.z,rz=-tan.x;
+      [-1,1].forEach(side=>{
+        if(rnd()<0.18)return;
+        const off=side*(21+rnd()*26);
+        const x=pos.x+rx*off+(rnd()-0.5)*8, z=pos.z+rz*off+(rnd()-0.5)*8;
+        if(nearestRouteDist(x,z).dist<17)return; /* não invadir a rua em outra curva */
+        const w=9+rnd()*11,dep=9+rnd()*11,h=6+rnd()*rnd()*30;
+        const ang=Math.atan2(tan.x,tan.z)+(rnd()-0.5)*0.2;
+        const c=CITY_PALETTE[(rnd()*CITY_PALETTE.length)|0];
+        boxes.push({x,z,w,dep,h,ang,c});
+      });
+      /* árvore / poste alternando */
+      const side=((d/52)|0)%2?1:-1;
+      const tx=pos.x+rx*11.5*side,tz=pos.z+rz*11.5*side;
+      const trunk=new THREE.Mesh(trunkG,trunkM);trunk.position.set(tx,1.2,tz);grp.add(trunk);
+      const leaf=new THREE.Mesh(leafG,leafM);leaf.position.set(tx,4.4,tz);leaf.scale.y=1.15;grp.add(leaf);
+      if(((d/52)|0)%2===0){
+        const px=pos.x-rx*9.5*side,pz=pos.z-rz*9.5*side;
+        const pole=new THREE.Mesh(poleG,poleM);pole.position.set(px,3.5,pz);grp.add(pole);
+        const lamp=new THREE.Mesh(lampG,lampM);lamp.position.set(px,7.1,pz);grp.add(lamp);
+      }
+    }
+    if(boxes.length){
+      const pos=[],nor=[],cor=[];
+      boxes.forEach(b=>{
+        const ca=Math.cos(b.ang),sa=Math.sin(b.ang);
+        const corners=[[-b.w/2,-b.dep/2],[b.w/2,-b.dep/2],[b.w/2,b.dep/2],[-b.w/2,b.dep/2]]
+          .map(([lx,lz])=>[b.x+lx*ca+lz*sa,b.z-lx*sa+lz*ca]);
+        const roof=b.c.clone().multiplyScalar(0.68);
+        for(let i=0;i<4;i++){
+          const a=corners[i],bb=corners[(i+1)%4];
+          const dx=bb[0]-a[0],dz=bb[1]-a[1],len=Math.hypot(dx,dz)||1;
+          const nx=dz/len,nz=-dx/len;
+          [[a[0],0,a[1]],[bb[0],b.h,bb[1]],[bb[0],0,bb[1]],[a[0],0,a[1]],[a[0],b.h,a[1]],[bb[0],b.h,bb[1]]]
+            .forEach(v=>{pos.push(v[0],v[1],v[2]);nor.push(nx,0,nz);cor.push(b.c.r,b.c.g,b.c.b);});
+        }
+        [0,1,2,0,2,3].forEach(i=>{const p=corners[i];pos.push(p[0],b.h,p[1]);nor.push(0,1,0);cor.push(roof.r,roof.g,roof.b);});
+      });
+      const g=new THREE.BufferGeometry();
+      g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+      g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+      g.setAttribute("color",new THREE.Float32BufferAttribute(cor,3));
+      grp.add(new THREE.Mesh(g,matB));
+    }
+    const mid=routePointAt(Math.min(route.length,d0+CH/2)).pos;
+    registerChunk(grp,mid.x,mid.z);
   }
-})();
-
+}
 /* ---------- paradas ---------- */
-const STOP_NAMES=["Terminal","Centro","Hospital","Escola","Praça","Mercado","Faculdade","Igreja"];
-const stops=[];
 function makeSignTexture(text,bg,fg){
   const c=document.createElement("canvas"); c.width=256; c.height=128;
   const x=c.getContext("2d"); x.fillStyle=bg; x.fillRect(0,0,256,128);
@@ -1781,6 +1947,7 @@ function makeSignTexture(text,bg,fg){
   x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,128,68);
   return new THREE.CanvasTexture(c);
 }
+const P_TEXTURE=()=>makeSignTexture("P","#0b7fd4","#ffffff");
 function person(color){
   const g=new THREE.Group();
   const body=new THREE.Mesh(new THREE.CylinderGeometry(0.21,0.26,0.95,8),
@@ -1795,45 +1962,106 @@ function person(color){
   return g;
 }
 const PEOPLE_COLORS=[0xd84a4a,0x3a7bd5,0x37a35c,0xf2b134,0x8e5bb5,0xe7e7e7,0x2bb3a3,0xf2762e];
-STOP_NAMES.forEach((name,i)=>{
-  const u=i/STOP_NAMES.length;
-  const p=curve.getPointAt(u), tan=curve.getTangentAt(u);
-  const nx=-tan.z, nz=tan.x;              /* esquerda do sentido */
-  const rx=-nx, rz=-nz;                    /* direita do sentido */
-  const sx=p.x+rx*10.5, sz=p.z+rz*10.5;
-  const grp=new THREE.Group(); grp.position.set(sx,0,sz);
-  grp.rotation.y=Math.atan2(tan.x,tan.z);
-  /* abrigo simples */
-  const roof=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.18,2.2),
-    new THREE.MeshLambertMaterial({color:0x0b7fd4}));
-  roof.position.y=2.7; grp.add(roof);
-  [-2.6,2.6].forEach(x=>{
-    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.7,6),
+function buildStops(stopDefs){
+  stops=[];
+  const pTex=P_TEXTURE();
+  stopDefs.forEach((def,i)=>{
+    const {pos,tan}=routePointAt(def.along);
+    const rx=tan.z,rz=-tan.x; /* direita do sentido */
+    const sx=pos.x+rx*10.5,sz=pos.z+rz*10.5;
+    const grp=new THREE.Group(); grp.position.set(sx,0,sz);
+    grp.rotation.y=Math.atan2(tan.x,tan.z);
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.18,2.2),
+      new THREE.MeshLambertMaterial({color:0x0b7fd4}));
+    roof.position.y=2.7; grp.add(roof);
+    [-2.6,2.6].forEach(x=>{
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,2.7,6),
+        new THREE.MeshLambertMaterial({color:0x444c54}));
+      post.position.set(x,1.35,0.8); grp.add(post);
+    });
+    const bench=new THREE.Mesh(new THREE.BoxGeometry(4.6,0.12,0.55),
+      new THREE.MeshLambertMaterial({color:0x9a6a44}));
+    bench.position.set(0,0.62,0.65); grp.add(bench);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
+      new THREE.MeshBasicMaterial({map:pTex,side:THREE.DoubleSide}));
+    sign.position.set(-3.6,2.6,-0.4); grp.add(sign);
+    const sp=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,6),
       new THREE.MeshLambertMaterial({color:0x444c54}));
-    post.position.set(x,1.35,0.8); grp.add(post);
+    sp.position.set(-3.6,1.3,-0.4); grp.add(sp);
+    registerChunk(grp,sx,sz);
+    const waiting=[];
+    const n=i===0?0:2+((rnd()*5)|0);
+    for(let k=0;k<n;k++){
+      const pm=person(PEOPLE_COLORS[(rnd()*PEOPLE_COLORS.length)|0]);
+      pm.position.set(sx+(rnd()-0.5)*4.4,0,sz+(rnd()-0.5)*1.4);
+      pm.rotation.y=Math.atan2(-rx,-rz);
+      pm.userData.home=pm.position.clone(); pm.userData.homeRot=pm.rotation.y;
+      registerChunk(pm,pm.position.x,pm.position.z);
+      waiting.push(pm);
+    }
+    stops.push({name:def.name,along:def.along,pos:pos.clone(),
+      side:new THREE.Vector3(sx,0,sz),waiting,board:waiting.length,alight:0,served:i===0});
   });
-  const bench=new THREE.Mesh(new THREE.BoxGeometry(4.6,0.12,0.55),
-    new THREE.MeshLambertMaterial({color:0x9a6a44}));
-  bench.position.set(0,0.62,0.65); grp.add(bench);
-  /* placa P */
-  const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
-    new THREE.MeshBasicMaterial({map:makeSignTexture("P","#0b7fd4","#ffffff"),side:THREE.DoubleSide}));
-  sign.position.set(-3.6,2.6,-0.4); grp.add(sign);
-  const sp=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,6),
-    new THREE.MeshLambertMaterial({color:0x444c54}));
-  sp.position.set(-3.6,1.3,-0.4); grp.add(sp);
-  scene.add(grp);
-  const waiting=[];
-  const n = i===0?0:2+((rnd()*5)|0);
-  for(let k=0;k<n;k++){
-    const personMesh=person(PEOPLE_COLORS[(rnd()*PEOPLE_COLORS.length)|0]);
-    personMesh.position.set(sx+(rnd()-0.5)*4.4, 0, sz+(rnd()-0.5)*1.4);
-    personMesh.rotation.y=Math.atan2(-rx,-rz);
-    scene.add(personMesh); waiting.push(personMesh);
+}
+function stopDefsFor(data){
+  const defs=[{name:"Ponto inicial",along:0}];
+  if(data&&Array.isArray(data.paradas)&&data.paradas.length){
+    const origin=data.trajeto[0];
+    const mx=111320*Math.cos(origin[1]*Math.PI/180);
+    const named=data.paradas.map(p=>{
+      const x=(p.coordenadas[0]-origin[0])*mx,z=-(p.coordenadas[1]-origin[1])*111320;
+      return {name:p.nome,along:nearestRouteDist(x,z).along};
+    }).sort((a,b)=>a.along-b.along);
+    let last=0;
+    named.forEach(p=>{
+      if(p.along-last>1100&&p.along<route.length-700){defs.push(p);last=p.along;}
+    });
+  }else{
+    const names=["Centro","Hospital","Escola","Praça","Mercado","Faculdade","Igreja","Terminal","Bairro","Avenida"];
+    let k=0;
+    for(let d=1600;d<route.length-900;d+=1600) defs.push({name:names[k++%names.length],along:d});
   }
-  stops.push({name,u,pos:new THREE.Vector3(p.x,0,p.z),side:new THREE.Vector3(sx,0,sz),
-              waiting, board:waiting.length, alight:0, served:i===0});
-});
+  defs.push({name:"Ponto final",along:Math.max(0,route.length-30)});
+  return defs;
+}
+function disposeWorld(){
+  if(!worldGroup)return;
+  scene.remove(worldGroup);
+  worldGroup.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    if(o.material&&![MAT_SIDEWALK,MAT_ASPHALT,MAT_GUIDE,MAT_DASH].includes(o.material)){
+      if(o.material.map)o.material.map.dispose();
+      o.material.dispose();
+    }
+  });
+  worldGroup=null; chunkList=[]; stops=[];
+}
+const FALLBACK_PTS=[[-150,-110],[-40,-118],[80,-112],[152,-96],[168,-20],[158,66],[96,112],
+  [-10,120],[-104,112],[-162,58],[-170,-28],[-150,-110]]
+  .map(p=>new THREE.Vector3(p[0],0,p[1]));
+async function buildWorld(){
+  disposeWorld(); seed=7;
+  worldGroup=new THREE.Group(); scene.add(worldGroup);
+  let data=null,city=null,note="";
+  if(line.dataKey){
+    const ok=await loadRouteData();
+    if(ok&&window.linesDatabase[line.dataKey]) data=window.linesDatabase[line.dataKey];
+    if(data&&line.dataKey==="303M") city=await loadCityData();
+  }
+  if(data){
+    route=makeRoute(lonLatToMeters(data.trajeto),true,data.nome);
+    note=city?"🏙️ Trajeto real + cidade real do OpenStreetMap carregados!"
+             :"🛣️ Trajeto real carregado — cenário ao longo do caminho.";
+  }else{
+    route=makeRoute(FALLBACK_PTS,false,line.nome);
+    note=line.dataKey?"⚠️ Não consegui baixar o trajeto real — circuito de reserva."
+                     :"🚌 1025: cenário real entra quando cadastrarmos o trajeto dela.";
+  }
+  buildRoadChunks();
+  if(city) buildRealCity(city); else buildGeneratedScenery();
+  buildStops(stopDefsFor(data));
+  return note;
+}
 
 /* ---------- ônibus 3D ---------- */
 const bus=new THREE.Group(); scene.add(bus);
@@ -1927,15 +2155,18 @@ function showMsg(t,sec){
   msgTimer=sec||3;
 }
 function placeAtStart(){
-  const p=curve.getPointAt(0), tan=curve.getTangentAt(0);
-  const nx=-tan.z, nz=tan.x;
-  S.pos.set(p.x-nx*3.1, 0, p.z-nz*3.1);   /* faixa da direita */
+  const {pos,tan}=routePointAt(0);
+  const rx=tan.z, rz=-tan.x;               /* direita do sentido */
+  S.pos.set(pos.x+rx*3.0, 0, pos.z+rz*3.0); /* faixa da direita, no ponto inicial real */
   S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0;
+  ground.position.set(S.pos.x,-0.05,S.pos.z);
+  updateChunks();
 }
 function resetTrip(){
   stops.forEach((st,i)=>{
     st.served = i===0;
-    st.waiting.forEach(w=>{ w.visible=true; });
+    st.waiting.forEach(w=>{ w.visible=true;
+      if(w.userData.home){w.position.copy(w.userData.home);w.rotation.y=w.userData.homeRot;} });
     st.board = st.waiting.length;
     st.alight = 0;
   });
@@ -1953,8 +2184,9 @@ function updateHUD(){
   const st=stops[S.nextStop];
   if(S.finished){ $("hudNext").textContent="🏁 Fim da linha"; }
   else if(st){
-    const d=Math.round(S.pos.distanceTo(st.pos));
-    $("hudNext").textContent=`🚏 Próxima: ${st.name} — ${d} m`;
+    const d=S.pos.distanceTo(st.pos);
+    const dtxt=d>=1000?(d/1000).toFixed(1).replace(".",",")+" km":Math.round(d)+" m";
+    $("hudNext").textContent=`🚏 Próxima: ${st.name} — ${dtxt}`;
   }
   $("hudSub").textContent=`🧍 ${S.passengers}/${line.cap} passageiros • Parada ${Math.min(S.nextStop,stops.length-1)} de ${stops.length-1}`;
 }
@@ -2011,7 +2243,7 @@ function toggleDoor(){
   noiseBurst(0.35,0.14,1400); /* porta pneumática */
   if(S.doorOpen){
     const st=stops[S.nextStop];
-    if(st && !st.served && S.pos.distanceTo(st.pos)<22){
+    if(st && !st.served && S.pos.distanceTo(st.pos)<30){
       /* embarque/desembarque nesta parada */
       const isLast = S.nextStop===stops.length-1;
       st.alight = isLast? S.passengers : Math.min(S.passengers, (Math.random()*5)|0);
@@ -2107,21 +2339,24 @@ addEventListener("keyup",e=>{
 });
 
 /* ---------- iniciar ---------- */
-$("play").onclick=()=>{
+$("play").onclick=async()=>{
+  const btn=$("play"); btn.disabled=true; btn.textContent="⏳ Carregando o trajeto real…";
+  const note=await buildWorld();
+  btn.disabled=false; btn.textContent="▶ Jogar";
   applyLine(); resetTrip();
   $("menu").classList.add("hidden");
   $("hud").classList.remove("hidden");
   $("topbtns").classList.remove("hidden");
   $("touch").classList.remove("hidden");
   S.playing=true; setCam(0); initAudio();
-  showMsg(`🚌 Linha ${line.nome} — aperte ACELERAR para sair do Terminal`,5);
+  showMsg(note+" Aperte ACELERAR para sair do ponto inicial",6);
 };
 $("play2").onclick=()=>{
   $("finish").classList.add("hidden");
   resetTrip();
   showMsg("↩ Retorno: passageiros esperando nos pontos!",4);
 };
-applyLine(); placeAtStart();
+applyLine();
 
 /* ---------- laço principal ---------- */
 let last=performance.now(), hudTick=0;
@@ -2157,9 +2392,6 @@ function animate(now){
     S.heading += yaw*dt;
     S.pos.x += Math.sin(S.heading)*S.speed*dt;
     S.pos.z += Math.cos(S.heading)*S.speed*dt;
-    /* limite do mundo */
-    S.pos.x=Math.max(-330,Math.min(330,S.pos.x));
-    S.pos.z=Math.max(-280,Math.min(280,S.pos.z));
 
     if(S.servicing>0){
       S.servicing-=dt;
@@ -2179,11 +2411,14 @@ function animate(now){
     const st=stops[S.nextStop];
     if(st && !st.served){
       const d=S.pos.distanceTo(st.pos);
-      if(d<45 && d>20 && Math.abs(S.speed)>3) showMsg(`🚏 ${st.name} à frente — reduza e pare no P`,2);
+      if(d<90 && d>25 && Math.abs(S.speed)>3) showMsg(`🚏 ${st.name} à frente — reduza e pare no P`,2);
     }
   }
 
-  /* ônibus no mundo */
+  /* ônibus no mundo; chão, sol e trechos visíveis acompanham */
+  ground.position.set(S.pos.x,-0.05,S.pos.z);
+  sun.position.set(S.pos.x+160,240,S.pos.z+90);
+  sunBall.position.set(S.pos.x+420,300,S.pos.z-520);
   bus.position.copy(S.pos);
   bus.rotation.y=S.heading;
   const spin=S.speed*dt/0.52;
@@ -2228,7 +2463,7 @@ function animate(now){
 
   if(msgTimer>0){ msgTimer-=dt; if(msgTimer<=0)$("msg").classList.add("hidden"); }
   hudTick+=dt;
-  if(S.playing&&hudTick>0.25){ hudTick=0; updateHUD(); }
+  if(S.playing&&hudTick>0.25){ hudTick=0; updateHUD(); updateChunks(); }
 
   renderer.render(scene,camera);
 }
