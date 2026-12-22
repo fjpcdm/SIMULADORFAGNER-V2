@@ -771,6 +771,7 @@ const cssStyles = `
 
   .zoom-controls {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 4px;
   }
@@ -2953,6 +2954,7 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
+  <button class="btn-toggle-hud" id="btnRouteOverviewTop" type="button">🗺️ Rota inteira</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
 document.body.appendChild(mobileTopBar);
@@ -2987,6 +2989,7 @@ hudContainer.innerHTML = `
   <div class="zoom-controls">
     <button id="btnZoomNear" class="btn-zoom">🚌 Motorista</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
+    <button id="btnZoomRoute" class="btn-zoom" type="button">🗺️ Rota inteira</button>
   </div>
 
   <button class="btn-pace-toggle" id="btnToggleTimeMode" type="button">☀️ Dia</button>
@@ -3301,7 +3304,7 @@ const ZOOM_NEAR_LEVEL = 19.95;  // visão do motorista: um pouco mais afastada q
 const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
 const DRIVER_LOOKAHEAD_METERS = 15; // centro da câmera do motorista à frente do ônibus: a curva aparece antes de chegar nela
 let currentZoomLevel = ZOOM_FAR_LEVEL;
-// Visões: 'far' (Longe) e 'driver' (Motorista).
+// Visões: 'far' (Longe), 'driver' (Motorista) e 'overview' (Rota inteira).
 let currentViewMode = 'far';
 let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (afasta um pouquinho em curva fechada, suave)
 
@@ -10644,7 +10647,7 @@ function gameLoop(now) {
     zoom: isDriverView ? driverZoomCurrent : farZoomLevelForMode()
   };
   updateRealBusScale(renderLat, playerBusSizeMultiplier());
-  if (shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
+  if (currentViewMode !== 'overview' && shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
     map.jumpTo(desiredCamera);
     lastAppliedCamera = { ...desiredCamera, center: [...desiredCamera.center] };
   }
@@ -10661,13 +10664,41 @@ function offsetLngLatAhead(lng, lat, bearingDeg, meters) {
   return [lng + dLng, lat + dLat];
 }
 
+// Enquadra a rota inteira no mapa (Modo Linha: trajeto da linha;
+// Modo Livre: rota GPS quando houver). Não pausa a viagem.
+function fitWholeRouteOnMap() {
+  const coords = (currentGameMode === 'line' && Array.isArray(activePath) && activePath.length > 1)
+    ? activePath
+    : (typeof freeGps !== 'undefined' && freeGps && Array.isArray(freeGps.coords) && freeGps.coords.length > 1
+        ? freeGps.coords : null);
+  if (!map || !coords) return false;
+  let minLng = Infinity, minLat = Infinity, maxLng = -Infinity, maxLat = -Infinity;
+  for (const c of coords) {
+    if (!Array.isArray(c) || !Number.isFinite(c[0]) || !Number.isFinite(c[1])) continue;
+    if (c[0] < minLng) minLng = c[0];
+    if (c[0] > maxLng) maxLng = c[0];
+    if (c[1] < minLat) minLat = c[1];
+    if (c[1] > maxLat) maxLat = c[1];
+  }
+  if (!Number.isFinite(minLng)) return false;
+  try {
+    map.fitBounds([[minLng, minLat], [maxLng, maxLat]], {
+      padding: 48, bearing: 0, pitch: 0, duration: 700
+    });
+    lastAppliedCamera = null; // ao voltar p/ Motorista/Longe, a câmera retoma o ônibus
+    return true;
+  } catch (e) { return false; }
+}
+
 function setViewMode(mode) {
-  currentViewMode = mode === 'driver' ? 'driver' : 'far';
+  currentViewMode = (mode === 'driver' || mode === 'overview') ? mode : 'far';
   currentZoomLevel = currentViewMode === 'driver'
     ? ZOOM_NEAR_LEVEL
     : farZoomLevelForMode();
   document.getElementById('btnZoomNear')?.classList.toggle('active', currentViewMode === 'driver');
   document.getElementById('btnZoomFar')?.classList.toggle('active', currentViewMode === 'far');
+  document.getElementById('btnZoomRoute')?.classList.toggle('active', currentViewMode === 'overview');
+  if (currentViewMode === 'overview') fitWholeRouteOnMap();
 }
 
 document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
@@ -10678,6 +10709,16 @@ document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
 document.getElementById('btnZoomFar').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   setViewMode('far');
+});
+
+document.getElementById('btnZoomRoute')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('overview');
+});
+
+document.getElementById('btnRouteOverviewTop')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('overview');
 });
 
 window.addEventListener('keydown', (e) => {
