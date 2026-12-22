@@ -27,8 +27,9 @@
   .swatch i{position:absolute;left:0;right:0;bottom:0;height:42%}
   .linha b{display:block;font-size:17px}
   .linha span{color:#567;font-size:13px}
-  #play{margin-top:14px;width:100%;border:0;border-radius:14px;padding:16px;font-size:21px;font-weight:800;
+  #play{position:sticky;bottom:0;z-index:2;margin-top:14px;width:100%;border:0;border-radius:14px;padding:16px;font-size:21px;font-weight:800;
     color:#fff;background:linear-gradient(180deg,#1da34a,#12803a);box-shadow:0 6px 0 #0b5c29;cursor:pointer}
+  #play:disabled{opacity:.75;cursor:wait}
   #play:active{transform:translateY(3px);box-shadow:0 3px 0 #0b5c29}
   .dica{margin-top:12px;font-size:13px;color:#678}
   /* ---------- HUD ---------- */
@@ -77,7 +78,7 @@
   .pbtn.on{background:#12803a;border-color:#1da34a}
   .pbtn.warn.on{background:#b8860b;border-color:#ffc107}
   /* ---------- controles touch ---------- */
-  #touch{position:fixed;inset:auto 0 0 0;z-index:15;pointer-events:none}
+  #touch{position:fixed;inset:auto 0 0 0;z-index:30;pointer-events:none}
   .pedals{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:clamp(8px,2vw,14px);align-items:flex-end;pointer-events:auto}
   .pedal{border:0;border-radius:18px;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none;line-height:1.15}
   .pedal:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
@@ -2057,7 +2058,10 @@ function updateMinimap(force){
 function loadScriptOnce(src){
   return new Promise((resolve,reject)=>{
     const el=document.createElement("script"); el.src=src;
-    el.onload=resolve; el.onerror=reject; document.head.appendChild(el);
+    const timer=setTimeout(()=>{ el.remove(); reject(new Error("timeout")); },7000);
+    el.onload=()=>{clearTimeout(timer);resolve();};
+    el.onerror=()=>{clearTimeout(timer);reject(new Error("load"));};
+    document.head.appendChild(el);
   });
 }
 async function loadRouteData(){
@@ -2071,10 +2075,13 @@ async function loadRouteData(){
 }
 async function loadCityData(){
   for(const base of DATA_BASES){
+    const ctrl=("AbortController" in window)?new AbortController():null;
+    const timer=ctrl?setTimeout(()=>ctrl.abort(),8000):0;
     try{
-      const r=await fetch(base+"cidade_303m.json");
+      const r=await fetch(base+"cidade_303m.json",{signal:ctrl?ctrl.signal:undefined});
       if(r.ok) return await r.json();
     }catch(e){}
+    finally{ if(timer)clearTimeout(timer); }
   }
   return null;
 }
@@ -3263,26 +3270,39 @@ async function buildWorld(){
   document.getElementById("osmAttr").classList.add("hidden");
   worldGroup=new THREE.Group(); scene.add(worldGroup);
   let data=null,city=null,note="";
-  if(line.dataKey){
-    const ok=await loadRouteData();
-    if(ok&&window.linesDatabase[line.dataKey]) data=window.linesDatabase[line.dataKey];
-    if(data&&line.dataKey==="303M") city=await loadCityData();
-  }
-  if(data){
-    routeGeo={lon0:data.trajeto[0][0],lat0:data.trajeto[0][1],trajeto:data.trajeto};
-    route=makeRoute(lonLatToMeters(data.trajeto),true,data.nome);
-    note=city?"🏙️ Trajeto real + mapa e cidade do OpenStreetMap carregados!"
-             :"🛣️ Trajeto real carregado — cenário ao longo do caminho.";
-  }else{
+  try{
+    if(line.dataKey){
+      const ok=await loadRouteData();
+      if(ok&&window.linesDatabase[line.dataKey]) data=window.linesDatabase[line.dataKey];
+      if(data&&line.dataKey==="303M") city=await loadCityData();
+    }
+    if(data&&Array.isArray(data.trajeto)&&data.trajeto.length>1){
+      routeGeo={lon0:data.trajeto[0][0],lat0:data.trajeto[0][1],trajeto:data.trajeto};
+      route=makeRoute(lonLatToMeters(data.trajeto),true,data.nome);
+      note=city?"🏙️ Trajeto real + mapa e cidade do OpenStreetMap carregados!"
+               :"🛣️ Trajeto real carregado — cenário ao longo do caminho.";
+    }else{
+      data=null; routeGeo=null;
+      route=makeRoute(FALLBACK_PTS,false,line.nome);
+      note=line.dataKey?"⚠️ Não consegui baixar o arquivo de rotas — circuito de reserva só desta vez."
+                       :"🚌 1025: cenário real entra quando cadastrarmos o trajeto dela.";
+    }
+    buildRoadChunks();
+    try{ if(city) buildRealCity(city); else buildGeneratedScenery(); }
+    catch(e){ console.warn("Cenário principal falhou; usando reserva",e); buildGeneratedScenery(); }
+    buildStops(stopDefsFor(data));
+    try{ buildTraffic(); }catch(e){ console.warn("Trânsito falhou; jogo segue sem ele",e); traffic=[]; crossTraffic=[]; }
+    if(routeGeo) loadOsmScenery(myToken,!!city).catch(e=>console.warn("OSM falhou",e));
+  }catch(e){
+    /* Nunca deixar o Fagner sem mapa para dirigir: reserva jogável. */
+    console.warn("Falha ao montar o mundo; usando circuito de reserva",e);
+    try{ disposeWorld(); }catch(_){}
+    routeGeo=null; worldGroup=new THREE.Group(); scene.add(worldGroup);
     route=makeRoute(FALLBACK_PTS,false,line.nome);
-    note=line.dataKey?"⚠️ Não consegui baixar o arquivo de rotas — circuito de reserva só desta vez."
-                     :"🚌 1025: cenário real entra quando cadastrarmos o trajeto dela.";
+    buildRoadChunks(); buildGeneratedScenery(); buildStops(stopDefsFor(null));
+    try{ buildTraffic(); }catch(_){ traffic=[]; crossTraffic=[]; }
+    note="⚠️ O mapa real não carregou agora — circuito de reserva liberado para dirigir.";
   }
-  buildRoadChunks();
-  if(city) buildRealCity(city); else buildGeneratedScenery();
-  buildStops(stopDefsFor(data));
-  buildTraffic(); /* carros e outros ônibus em circulação */
-  if(routeGeo) loadOsmScenery(myToken,!!city); /* casas/comércio/mata/ruas reais, sem travar o jogo */
   return note;
 }
 
@@ -3907,7 +3927,7 @@ function updateTraffic(dt,now){
   if(!trafficGroup||!route.pts.length)return;
   const player=playerRouteInfo();
   for(const v of traffic){
-    const normalLane=v.trafficNormalLane(dir);
+    const normalLane=trafficNormalLane(v.dir);
     v.cooldown=Math.max(0,v.cooldown-dt);
     v.indicator=0;
     let target=v.desired;
@@ -4387,12 +4407,13 @@ function setCam(c){
 
 /* ---------- controles ---------- */
 function hold(el,on,off){
-  const start=e=>{e.preventDefault();on();};
+  const start=e=>{e.preventDefault();try{el.setPointerCapture(e.pointerId);}catch(_){}on();};
   const end=e=>{e.preventDefault();off();};
   el.addEventListener("pointerdown",start);
   el.addEventListener("pointerup",end);
-  el.addEventListener("pointerleave",end);
   el.addEventListener("pointercancel",end);
+  el.addEventListener("lostpointercapture",()=>off());
+  el.addEventListener("contextmenu",e=>e.preventDefault());
 }
 hold($("btnGas"),()=>input.gas=true,()=>input.gas=false);
 hold($("btnBrake"),()=>input.brake=true,()=>input.brake=false);
@@ -4473,19 +4494,32 @@ function exitGame(){
 }
 $("btnExit").onclick=exitGame;
 $("play").onclick=async()=>{
-  const btn=$("play"); btn.disabled=true; btn.textContent="⏳ Carregando o trajeto real…";
-  const note=await buildWorld();
-  btn.disabled=false; btn.textContent="▶ Jogar";
-  applyLine(); resetTrip();
-  $("menu").classList.add("hidden");
-  $("hud").classList.remove("hidden");
-  $("topbtns").classList.remove("hidden");
-  $("touch").classList.remove("hidden");
-  $("btnExit").classList.remove("hidden");
-  S.playing=true; setCam(0); initAudio();
-  if(routeGeo){ setupMinimap(); updateGroundTiles(true); }
-  else if(!window.L){ /* sem Leaflet: chão de tiles segue, minimapa não */ }
-  showMsg(note+" Aperte ACELERAR: cruzeiro de 60 km/h, acelerando até 120",6);
+  const btn=$("play"); if(btn.disabled)return;
+  btn.disabled=true; btn.textContent="⏳ Carregando o trajeto real…";
+  let note="🚌 Mapa pronto!";
+  try{
+    note=await buildWorld();
+    applyLine(); resetTrip();
+  }catch(e){
+    console.warn("Início falhou; liberando reserva",e);
+    note="⚠️ O mapa real não carregou agora — circuito de reserva liberado.";
+    try{ applyLine(); resetTrip(); }catch(_){}
+  }finally{
+    btn.disabled=false; btn.textContent="▶ Jogar";
+    $("menu").classList.add("hidden");
+    $("hud").classList.remove("hidden");
+    $("topbtns").classList.remove("hidden");
+    $("touch").classList.remove("hidden");
+    $("btnExit").classList.remove("hidden");
+    S.playing=true; S.finished=false;
+    try{ setCam(0); }catch(e){ console.warn(e); }
+    try{ initAudio(); }catch(e){ console.warn(e); }
+    if(routeGeo){
+      try{ setupMinimap(); }catch(e){ console.warn("GPS falhou; jogo segue",e); }
+      try{ updateGroundTiles(true); }catch(e){ console.warn("Tiles falharam; jogo segue",e); }
+    }
+    showMsg(note+" Aperte ACELERAR: cruzeiro de 60 km/h, acelerando até 120",6);
+  }
 };
 $("play2").onclick=()=>{
   $("finish").classList.add("hidden");
@@ -4576,8 +4610,8 @@ function animate(now){
       }
       if(S.servicing<=0)finishService();
     }
-    updatePeople(dt,now); /* pessoas andando, entrando e saindo pelas portas */
-    updateTraffic(dt,now); /* circulação: carros e outros ônibus nas regras */
+    try{ updatePeople(dt,now); }catch(e){ if(!S.peopleErr){S.peopleErr=true;console.warn(e);} }
+    try{ updateTraffic(dt,now); }catch(e){ if(!S.trafficErr){S.trafficErr=true;console.warn(e);} }
     S.routeAlong=nearestRouteDist(S.pos.x,S.pos.z).along;
     const turnAhead=upcomingTurn();
     if(turnAhead && Math.abs(S.speed)>4 && S.routeAlong-S.turnWarnAt>260){
@@ -4647,7 +4681,10 @@ function animate(now){
 
   if(msgTimer>0){ msgTimer-=dt; if(msgTimer<=0)$("msg").classList.add("hidden"); }
   hudTick+=dt;
-  if(S.playing&&hudTick>0.25){ hudTick=0; updateHUD(); updateChunks(); updateGroundTiles(false); updateMinimap(false); }
+  if(S.playing&&hudTick>0.25){ hudTick=0;
+    try{ updateHUD(); updateChunks(); updateGroundTiles(false); updateMinimap(false); }
+    catch(e){ if(!S.hudErr){S.hudErr=true;console.warn(e);} }
+  }
 
   renderer.render(scene,camera);
 }
