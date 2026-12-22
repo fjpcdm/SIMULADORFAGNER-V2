@@ -94,14 +94,20 @@
   @media (max-height:520px){#dash{height:34vh}.mirror{height:76px;width:52px}#hud .prox{font-size:15px}}
   /* ---------- minimapa Leaflet + atribuição OSM ---------- */
   #minimap{position:fixed;top:calc(78px + env(safe-area-inset-top));left:8px;z-index:24;
-    width:clamp(112px,26vw,168px);height:clamp(112px,26vw,168px);border-radius:14px;overflow:hidden;
-    border:3px solid rgba(8,32,56,.85);box-shadow:0 4px 16px rgba(0,0,0,.4);background:#dcead8}
+    width:clamp(132px,30vw,190px);height:clamp(132px,30vw,190px);border-radius:14px;overflow:hidden;
+    border:3px solid rgba(8,32,56,.85);box-shadow:0 4px 16px rgba(0,0,0,.4);background:#dcead8;cursor:pointer;
+    transition:width .25s,height .25s}
+  #minimap.expanded{width:min(78vw,430px);height:min(62vh,430px)}
+  #gpsInfo{position:fixed;top:calc(274px + env(safe-area-inset-top));left:8px;z-index:24;max-width:190px;
+    background:rgba(8,32,56,.88);color:#fff;border-radius:10px;padding:6px 9px;font-size:12px;font-weight:700;
+    line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
+  #minimap.expanded + #gpsInfo{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(78vw,430px)}
   #minimap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75);padding:0 3px}
   .bus-marker{font-size:24px;line-height:28px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   .stop-marker{font-size:19px;line-height:24px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   #osmAttr{position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:26;
     background:rgba(255,255,255,.78);color:#345;font-size:10px;padding:2px 6px;border-radius:6px;pointer-events:none}
-  @media (max-width:560px){#minimap{top:calc(92px + env(safe-area-inset-top))}}
+  @media (max-width:560px){#minimap{top:calc(92px + env(safe-area-inset-top))}#gpsInfo{top:calc(232px + env(safe-area-inset-top))}}
   /* ---------- fim ---------- */
   #finish{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,30,52,.55);padding:16px}
 </style>
@@ -125,7 +131,8 @@
   <div class="sub" id="hudSub">🧍 0/42 passageiros</div>
 </div>
 <div id="msg" class="hidden"></div>
-<div id="minimap" class="hidden" aria-label="Minimapa da linha"></div>
+<div id="minimap" class="hidden" aria-label="Mapa GPS da linha (toque para ampliar)"></div>
+<div id="gpsInfo" class="hidden">🧭 GPS: rota da linha</div>
 <div id="osmAttr" class="hidden">Mapa: © OpenStreetMap</div>
 <div id="topbtns" class="hidden">
   <button class="tbtn" id="btnCam">📷 Cabine</button>
@@ -1640,10 +1647,12 @@ const ENGINE_B64 =
 const LINES = [
   {id:"ibirite", dataKey:null, nome:"1025 — Sol Nascente", tipo:"Municipal de Ibirité • cenário real entra quando cadastrarmos o trajeto", sign:"1025 SOL NASCENTE",
    upper:0x1976c9, lower:0xf4f7f9, stripe:0xffc107, cap:42},
-  {id:"trem", dataKey:"303M", nome:"303M — Eldorado", tipo:"Metropolitana (carro Trem) • trajeto real + mapa e cidade do OpenStreetMap", sign:"303M ELDORADO",
-   upper:0x14335e, lower:0xe8edf2, stripe:0xf2762e, cap:42},
-  {id:"bhtrans", dataKey:"33", nome:"33 — Centro / Hospitais", tipo:"Belo Horizonte (BHTRANS) • trajeto real + mapa do OpenStreetMap", sign:"33 CENTRO",
-   upper:0x1d5fa7, lower:0xf4f7f9, stripe:0xffd23f, cap:42},
+  {id:"trem", dataKey:"303M", nome:"303M — Eldorado", tipo:"Metropolitana Trem (foto 1) • trajeto real + mapa e cidade do OpenStreetMap", sign:"303M ELDORADO",
+   upper:0xf7f8f8, lower:0x1b2a6b, stripe:0xf2762e, cap:42},
+  {id:"bhtrans", dataKey:"33", nome:"33 — Centro / Hospitais", tipo:"Belo Horizonte BHTRANS (foto 2) • trajeto real + mapa do OpenStreetMap", sign:"33 CENTRO",
+   upper:0xf7f8f8, lower:0xf1f4f4, stripe:0x0f5b6b, cap:42},
+  {id:"gontijo", dataKey:null, nome:"Rodoviária — Conselheiro Lafaiete", tipo:"Rodoviária Gontijo (foto 3) • cenário real entra quando cadastrarmos o trajeto", sign:"CONSELHEIRO LAFAIETE",
+   upper:0xffc400, lower:0xf7f8f8, stripe:0x0a7a43, cap:42},
 ];
 let line = LINES[0];
 
@@ -1700,7 +1709,7 @@ ground.rotation.x = -Math.PI/2; ground.position.y = -0.05; scene.add(ground);
      perto do ônibus fica visível.
    ============================================================ */
 const DATA_BASES=["", "https://fjpcdm.github.io/SIMULADORFAGNER-V2/"];
-let worldGroup=null, chunkList=[], stops=[];
+let worldGroup=null, chunkList=[], stops=[], worldToken=0;
 let route={pts:[],cum:[],length:0,real:false,label:""};
 let routeGeo=null; /* {lon0,lat0,trajeto} quando o trajeto é real */
 let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
@@ -1723,7 +1732,7 @@ const TILE_Z=17, TILE_RADIUS=700, TILE_CACHE_MAX=72, TILE_LOAD_MAX=4;
 const tileGroup=new THREE.Group(); scene.add(tileGroup);
 const tilePlanes=new Map(), tileTexCache=new Map(), tilePending=new Set();
 let tileQueue=[], tileLoading=0, tileFailures=0, tilesOff=false, mapNoticeShown=false;
-let minimapOn=true, leafletMap=null, leafletBus=null, leafletStop=null, leafletRoute=null;
+let minimapOn=true, leafletMap=null, leafletBus=null, leafletStop=null, leafletRoute=null, leafletCasing=null, leafletRemaining=null;
 let lastTileCheck={x:1e12,z:1e12};
 function lonLatToGame(lon,lat){
   const mx=111320*Math.cos(routeGeo.lat0*Math.PI/180);
@@ -1839,16 +1848,26 @@ function setupMinimap(){
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {maxZoom:19,attribution:"© OpenStreetMap"}).addTo(leafletMap);
   }
-  if(leafletRoute)leafletMap.removeLayer(leafletRoute);
-  if(leafletBus)leafletMap.removeLayer(leafletBus);
-  if(leafletStop)leafletMap.removeLayer(leafletStop);
-  leafletRoute=L.polyline(routeGeo.trajeto.map(p=>[p[1],p[0]]),
-    {color:"#12803a",weight:4,opacity:0.85}).addTo(leafletMap);
+  [leafletRoute,leafletCasing,leafletRemaining,leafletBus,leafletStop].forEach(l=>{
+    if(l)leafletMap.removeLayer(l);
+  });
+  const latLngs=routeGeo.trajeto.map(p=>[p[1],p[0]]);
+  /* estilo GPS: contorno branco, rota completa clara e trecho restante forte */
+  leafletCasing=L.polyline(latLngs,{color:"#ffffff",weight:9,opacity:0.95}).addTo(leafletMap);
+  leafletRoute=L.polyline(latLngs,{color:"#8fc7e8",weight:5,opacity:0.9}).addTo(leafletMap);
+  leafletRemaining=L.polyline(latLngs,{color:"#0b63ce",weight:5,opacity:1}).addTo(leafletMap);
   leafletBus=L.marker([routeGeo.lat0,routeGeo.lon0],{icon:L.divIcon(
     {className:"",html:'<div class="bus-marker">🚌</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(leafletMap);
   leafletStop=L.marker([routeGeo.lat0,routeGeo.lon0],{icon:L.divIcon(
     {className:"",html:'<div class="stop-marker">🚏</div>',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(leafletMap);
   leafletMap.setView([routeGeo.lat0,routeGeo.lon0],16);
+  if(!el.dataset.gpsClick){
+    el.dataset.gpsClick="1";
+    el.addEventListener("click",()=>{
+      el.classList.toggle("expanded");
+      setTimeout(()=>{ if(leafletMap){leafletMap.invalidateSize(); updateMinimap(true);} },280);
+    });
+  }
   setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
   updateMinimap(true);
   return true;
@@ -1857,6 +1876,13 @@ function updateMinimap(force){
   if(!minimapOn||!routeGeo||!leafletMap||!leafletBus) return;
   const c=gameToLonLat(S.pos.x,S.pos.z);
   leafletBus.setLatLng([c.lat,c.lon]);
+  if(leafletRemaining&&route.length>0){
+    const frac=Math.max(0,Math.min(1,S.routeAlong/route.length));
+    const start=Math.floor(frac*(routeGeo.trajeto.length-1));
+    const rest=[[c.lat,c.lon]].concat(
+      routeGeo.trajeto.slice(start+1).map(p=>[p[1],p[0]]));
+    leafletRemaining.setLatLngs(rest);
+  }
   const st=stops[S.nextStop];
   if(st&&leafletStop){
     const sc=gameToLonLat(st.pos.x,st.pos.z);
@@ -1932,7 +1958,7 @@ function ribbonGeometry(pts,width,y,offset){
   for(let i=0;i+1<pts.length;i++){
     const a=pts[i],b=pts[i+1];
     const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz); if(len<0.01)continue;
-    const rx=dz/len,rz=-dx/len; /* direita do sentido */
+    const rx=-dz/len,rz=dx/len; /* direita verdadeira do sentido */
     const cx1=a.x+rx*(offset||0),cz1=a.z+rz*(offset||0);
     const cx2=b.x+rx*(offset||0),cz2=b.z+rz*(offset||0);
     const hw=width/2;
@@ -1949,6 +1975,7 @@ const MAT_SIDEWALK=new THREE.MeshLambertMaterial({color:0xb9bec2,side:THREE.Doub
 const MAT_ASPHALT=new THREE.MeshLambertMaterial({color:0x3c4147,side:THREE.DoubleSide});
 const MAT_GUIDE=new THREE.MeshBasicMaterial({color:0x2ecc71,transparent:true,opacity:0.5,side:THREE.DoubleSide});
 const MAT_DASH=new THREE.MeshBasicMaterial({color:0xf5f5f5,side:THREE.DoubleSide});
+const MAT_ARROW=new THREE.MeshBasicMaterial({color:0xffd23f,side:THREE.DoubleSide});
 
 function buildRoadChunks(){
   const CH=500;
@@ -1973,7 +2000,7 @@ function buildRoadChunks(){
       const pos=[],nor=[];
       segs.forEach(([a,b])=>{
         const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
-        const rx=dz/len,rz=-dx/len,hw=width/2;
+        const rx=-dz/len,rz=dx/len,hw=width/2;
         const q=[[a.x+rx*(offset+hw),a.z+rz*(offset+hw)],[b.x+rx*(offset+hw),b.z+rz*(offset+hw)],
                  [b.x+rx*(offset-hw),b.z+rz*(offset-hw)],[a.x+rx*(offset+hw),a.z+rz*(offset+hw)],
                  [b.x+rx*(offset-hw),b.z+rz*(offset-hw)],[a.x+rx*(offset-hw),a.z+rz*(offset-hw)]];
@@ -1986,6 +2013,27 @@ function buildRoadChunks(){
     };
     grp.add(new THREE.Mesh(flat(guide,1.5,0.06,3.0),MAT_GUIDE));
     grp.add(new THREE.Mesh(flat(dash,0.32,0.055,0),MAT_DASH));
+    /* setas amarelas pintadas na faixa da direita, indicando onde passar */
+    const arrowPos=[],arrowNor=[];
+    for(let d=d0+24;d<d0+CH&&d<route.length-8;d+=55){
+      const {pos,tan}=routePointAt(d);
+      const rx=-tan.z,rz=tan.x; /* direita verdadeira */
+      const cx=pos.x+rx*3.0,cz=pos.z+rz*3.0;
+      const P=(along,side)=>[cx+tan.x*along+rx*side,0.075,cz+tan.z*along+rz*side];
+      const tip=P(3.4,0), tail=P(-3.2,0);
+      const quads=[
+        [tip,P(0.4,1.55),P(0.4,-1.55)],                    /* cabeça da seta */
+        [P(0.4,0.55),P(-3.2,0.55),P(-3.2,-0.55)],
+        [P(0.4,0.55),P(-3.2,-0.55),P(0.4,-0.55)]          /* corpo da seta */
+      ];
+      quads.forEach(tri=>tri.forEach(v=>{arrowPos.push(v[0],v[1],v[2]);arrowNor.push(0,1,0);}));
+    }
+    if(arrowPos.length){
+      const ag=new THREE.BufferGeometry();
+      ag.setAttribute("position",new THREE.Float32BufferAttribute(arrowPos,3));
+      ag.setAttribute("normal",new THREE.Float32BufferAttribute(arrowNor,3));
+      grp.add(new THREE.Mesh(ag,MAT_ARROW));
+    }
     const mid=routePointAt(Math.min(route.length,d0+CH/2)).pos;
     registerChunk(grp,mid.x,mid.z);
   }
@@ -2064,27 +2112,48 @@ function buildGeneratedScenery(){
   const lampM=new THREE.MeshBasicMaterial({color:0xfff6c9});
   const lampG=new THREE.SphereGeometry(0.34,8,8);
   const matB=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+  const shopNames=["PADARIA","MERCADO","FARMÁCIA","LANCHONETE","OFICINA","PAPELARIA","BAR","LOJA"];
+  const shopTex=shopNames.map(n=>makeSignTexture(n,"#0b4f8a","#ffffff"));
+  const awningM=[0xd84a4a,0x12803a,0xf2762e,0x0b7fd4].map(c=>new THREE.MeshLambertMaterial({color:c}));
   for(let d0=0;d0<route.length;d0+=CH){
     const grp=new THREE.Group(); const boxes=[];
-    for(let d=d0;d<d0+CH&&d<route.length;d+=52){
+    for(let d=d0;d<d0+CH&&d<route.length;d+=36){
       const {pos,tan}=routePointAt(d);
-      const rx=tan.z,rz=-tan.x;
+      const rx=-tan.z,rz=tan.x;
       [-1,1].forEach(side=>{
-        if(rnd()<0.18)return;
-        const off=side*(21+rnd()*26);
-        const x=pos.x+rx*off+(rnd()-0.5)*8, z=pos.z+rz*off+(rnd()-0.5)*8;
-        if(nearestRouteDist(x,z).dist<17)return; /* não invadir a rua em outra curva */
-        const w=9+rnd()*11,dep=9+rnd()*11,h=6+rnd()*rnd()*30;
-        const ang=Math.atan2(tan.x,tan.z)+(rnd()-0.5)*0.2;
+        if(rnd()<0.07)return;
+        const off=side*(19+rnd()*24);
+        const x=pos.x+rx*off+(rnd()-0.5)*7, z=pos.z+rz*off+(rnd()-0.5)*7;
+        if(nearestRouteDist(x,z).dist<16)return; /* não invadir a rua em outra curva */
+        const kind=rnd(); /* casa / comércio / prédio */
+        const w=8+rnd()*10,dep=8+rnd()*10;
+        const h=kind<0.45?3.2+rnd()*2.6:kind<0.72?4+rnd()*2.5:9+rnd()*rnd()*34;
+        const ang=Math.atan2(tan.x,tan.z)+(rnd()-0.5)*0.16;
         const c=CITY_PALETTE[(rnd()*CITY_PALETTE.length)|0];
-        boxes.push({x,z,w,dep,h,ang,c});
+        const roof=kind<0.45?new THREE.Color(0x9a4a32):c.clone().multiplyScalar(0.62);
+        boxes.push({x,z,w,dep,h,ang,c,roof});
+        if(kind>=0.45&&kind<0.72){ /* comércio: toldo + letreiro p/ a rua */
+          const fx=x-rx*side*(dep/2+0.7),fz=z-rz*side*(dep/2+0.7);
+          const aw=new THREE.Mesh(new THREE.BoxGeometry(w*0.82,0.18,1.7),
+            awningM[(rnd()*awningM.length)|0]);
+          aw.position.set(fx,3.05,fz); aw.rotation.y=ang; grp.add(aw);
+          const sign=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(7,w*0.8),1.05),
+            new THREE.MeshBasicMaterial({map:shopTex[(rnd()*shopTex.length)|0],side:THREE.DoubleSide}));
+          sign.position.set(x-rx*side*(dep/2+0.25),h+0.55,z-rz*side*(dep/2+0.25));
+          sign.rotation.y=Math.atan2(-rx*side,-rz*side); grp.add(sign);
+        }
       });
-      /* árvore / poste alternando */
-      const side=((d/52)|0)%2?1:-1;
-      const tx=pos.x+rx*11.5*side,tz=pos.z+rz*11.5*side;
-      const trunk=new THREE.Mesh(trunkG,trunkM);trunk.position.set(tx,1.2,tz);grp.add(trunk);
-      const leaf=new THREE.Mesh(leafG,leafM);leaf.position.set(tx,4.4,tz);leaf.scale.y=1.15;grp.add(leaf);
-      if(((d/52)|0)%2===0){
+      /* árvores dos dois lados + poste alternando */
+      const side=((d/36)|0)%2?1:-1;
+      [-1,1].forEach(ts=>{
+        if(rnd()<0.22)return;
+        const tx=pos.x+rx*11.5*ts+(rnd()-0.5)*3,tz=pos.z+rz*11.5*ts+(rnd()-0.5)*3;
+        if(nearestRouteDist(tx,tz).dist<9.5)return;
+        const trunk=new THREE.Mesh(trunkG,trunkM);trunk.position.set(tx,1.2,tz);grp.add(trunk);
+        const leaf=new THREE.Mesh(leafG,leafM);leaf.position.set(tx,4.4,tz);
+        leaf.scale.set(0.9+rnd()*0.5,1.05+rnd()*0.45,0.9+rnd()*0.5); grp.add(leaf);
+      });
+      if(((d/36)|0)%2===0){
         const px=pos.x-rx*9.5*side,pz=pos.z-rz*9.5*side;
         const pole=new THREE.Mesh(poleG,poleM);pole.position.set(px,3.5,pz);grp.add(pole);
         const lamp=new THREE.Mesh(lampG,lampM);lamp.position.set(px,7.1,pz);grp.add(lamp);
@@ -2096,7 +2165,7 @@ function buildGeneratedScenery(){
         const ca=Math.cos(b.ang),sa=Math.sin(b.ang);
         const corners=[[-b.w/2,-b.dep/2],[b.w/2,-b.dep/2],[b.w/2,b.dep/2],[-b.w/2,b.dep/2]]
           .map(([lx,lz])=>[b.x+lx*ca+lz*sa,b.z-lx*sa+lz*ca]);
-        const roof=b.c.clone().multiplyScalar(0.68);
+        const roof=b.roof||b.c.clone().multiplyScalar(0.68);
         for(let i=0;i<4;i++){
           const a=corners[i],bb=corners[(i+1)%4];
           const dx=bb[0]-a[0],dz=bb[1]-a[1],len=Math.hypot(dx,dz)||1;
@@ -2139,12 +2208,200 @@ function person(color){
   return g;
 }
 const PEOPLE_COLORS=[0xd84a4a,0x3a7bd5,0x37a35c,0xf2b134,0x8e5bb5,0xe7e7e7,0x2bb3a3,0xf2762e];
+
+/* ============================================================
+   CENÁRIO REAL DO OPENSTREETMAP (Overpass, com cache)
+   Tenta copiar o máximo: casa x prédio x comércio x escola/
+   hospital/igreja x mata/parque, com letreiros de nome quando
+   o mapa tem, e placas com o nome real das ruas do trajeto.
+   Busca leve ao redor do trajeto; sem internet, o cenário
+   atual continua e o jogo não trava.
+   ============================================================ */
+function classifyOsm(tags){
+  tags=tags||{};
+  const amenity=tags.amenity||"", building=tags.building||"";
+  if(tags.leisure||tags.natural==="wood"||tags.natural==="scrub"||tags.landuse==="forest")
+    return "mata";
+  if(["school","college","university","hospital","clinic","place_of_worship"].includes(amenity)||
+     ["school","hospital","church","chapel","university","college"].includes(building))
+    return "instituicao";
+  if(tags.shop||["pharmacy","restaurant","cafe","fast_food","bank","marketplace","fuel"].includes(amenity)||
+     ["commercial","retail","office","industrial","warehouse","supermarket"].includes(building))
+    return "comercio";
+  const levels=parseFloat(tags["building:levels"]||"0")||0;
+  if(levels>=4||building==="apartments"||building==="residential"&&levels>=3) return "predio";
+  return "casa";
+}
+function osmHeight(tags,kind){
+  const h=parseFloat(String(tags.height||"").replace(",","."));
+  if(isFinite(h)&&h>2) return Math.min(70,h);
+  const levels=parseFloat(tags["building:levels"]||"0")||0;
+  if(levels>0) return Math.min(70,levels*3.1);
+  return kind==="predio"?18:kind==="instituicao"?8:kind==="comercio"?5:4.2;
+}
+function makeTextTexture(text,bg,fg){
+  const c=document.createElement("canvas"); c.width=512; c.height=96;
+  const x=c.getContext("2d"); x.fillStyle=bg; x.fillRect(0,0,512,96);
+  x.strokeStyle="rgba(255,255,255,.85)"; x.lineWidth=5; x.strokeRect(4,4,504,88);
+  x.fillStyle=fg; x.textAlign="center"; x.textBaseline="middle";
+  let size=42; x.font="800 "+size+"px system-ui,sans-serif";
+  while(x.measureText(text).width>478&&size>17){ size-=3; x.font="800 "+size+"px system-ui,sans-serif"; }
+  x.fillText(text,256,52);
+  const tex=new THREE.CanvasTexture(c); tex.anisotropy=4; return tex;
+}
+async function fetchOsmElements(){
+  const cacheKey="osmSceneryV1:"+line.id;
+  try{
+    const raw=localStorage.getItem(cacheKey);
+    if(raw){ const saved=JSON.parse(raw);
+      if(Date.now()-saved.at<7*24*3600*1000&&Array.isArray(saved.elements)) return saved.elements; }
+  }catch(e){}
+  const pts=routeGeo.trajeto, step=Math.max(1,Math.floor(pts.length/42)), coords=[];
+  for(let i=0;i<pts.length;i+=step) coords.push(pts[i][1].toFixed(5)+","+pts[i][0].toFixed(5));
+  const around=r=>"around:"+r+","+coords.join(",");
+  const query="[out:json][timeout:25];("+
+    "way[building]("+around(260)+");"+
+    "node[shop]("+around(260)+");way[shop]("+around(260)+");"+
+    "nwr[amenity~\"^(school|college|university|hospital|clinic|place_of_worship|pharmacy|restaurant|cafe|fast_food|bank|marketplace|fuel)$\"]("+around(260)+");"+
+    "way[leisure~\"^(park|garden|pitch)$\"]("+around(320)+");"+
+    "way[natural~\"^(wood|scrub)$\"]("+around(320)+");"+
+    "way[landuse=forest]("+around(320)+");"+
+    "way[highway][name]("+around(190)+");"+
+    ");out center tags 1600;";
+  const ctrl=("AbortController" in window)?new AbortController():null;
+  const timer=ctrl?setTimeout(()=>ctrl.abort(),20000):0;
+  try{
+    const r=await fetch("https://overpass-api.de/api/interpreter",{
+      method:"POST",
+      headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},
+      body:"data="+encodeURIComponent(query),
+      signal:ctrl?ctrl.signal:undefined
+    });
+    if(!r.ok) return null;
+    const data=await r.json();
+    const elements=(data.elements||[]).map(el=>({
+      type:el.type,id:el.id,lat:el.lat,lon:el.lon,
+      center:el.center,tags:el.tags||{}
+    }));
+    try{ localStorage.setItem(cacheKey,JSON.stringify({at:Date.now(),elements})); }catch(e){}
+    return elements;
+  }catch(e){ return null; }
+  finally{ if(timer)clearTimeout(timer); }
+}
+async function loadOsmScenery(token,hasRealCity){
+  const elements=await fetchOsmElements();
+  if(!elements||token!==worldToken||!worldGroup||!routeGeo) return;
+  const feats=[], streets=[];
+  elements.forEach(el=>{
+    const lat=el.center?el.center.lat:el.lat, lon=el.center?el.center.lon:el.lon;
+    if(!isFinite(lat)||!isFinite(lon))return;
+    const g=lonLatToGame(lon,lat), near=nearestRouteDist(g.x,g.z);
+    if(el.tags.highway&&el.tags.name){ streets.push({name:el.tags.name,x:g.x,z:g.z,dist:near.dist,along:near.along}); return; }
+    const kind=classifyOsm(el.tags);
+    if(near.dist>(kind==="mata"?340:250))return;
+    feats.push({kind,name:el.tags.name||"",x:g.x,z:g.z,dist:near.dist,along:near.along,
+      h:osmHeight(el.tags,kind),tags:el.tags});
+  });
+  feats.sort((a,b)=>a.dist-b.dist);
+  const unitBox=new THREE.BoxGeometry(1,1,1);
+  const mats={
+    casa:new THREE.MeshLambertMaterial({color:0xe6d3ae}),
+    predio:new THREE.MeshLambertMaterial({color:0xb9c7d4}),
+    comercio:new THREE.MeshLambertMaterial({color:0xf2c48d}),
+    instituicao:new THREE.MeshLambertMaterial({color:0xdfe9f2}),
+    mata:new THREE.MeshLambertMaterial({color:0x4d8a3d})
+  };
+  const trunkM=new THREE.MeshLambertMaterial({color:0x6b4a2f});
+  const leafM=new THREE.MeshLambertMaterial({color:0x2f7031});
+  const trunkG=new THREE.CylinderGeometry(0.22,0.32,2.6,6);
+  const leafG=new THREE.SphereGeometry(2.3,8,7);
+  const cells=new Map();
+  const cellGroup=(x,z)=>{
+    const k=Math.floor(x/600)+","+Math.floor(z/600);
+    if(!cells.has(k)){ const grp=new THREE.Group(); cells.set(k,grp);
+      registerChunk(grp,Math.floor(x/600)*600+300,Math.floor(z/600)*600+300); }
+    return cells.get(k);
+  };
+  let rendered=0, signs=0;
+  const seen=new Set();
+  for(const f of feats){
+    if(rendered>=750)break;
+    const key=Math.round(f.x/14)+":"+Math.round(f.z/14)+":"+f.kind;
+    if(seen.has(key)&&!f.name)continue; seen.add(key);
+    const grp=cellGroup(f.x,f.z);
+    if(f.kind==="mata"){
+      const disc=new THREE.Mesh(new THREE.CircleGeometry(30,20),mats.mata);
+      disc.rotation.x=-Math.PI/2; disc.position.set(f.x,0.045,f.z); grp.add(disc);
+      let placed=0;
+      for(let i=0;i<26&&placed<16;i++){
+        const a=rnd()*Math.PI*2, rr=6+rnd()*25;
+        const tx=f.x+Math.cos(a)*rr, tz=f.z+Math.sin(a)*rr;
+        if(nearestRouteDist(tx,tz).dist<11)continue;
+        const trunk=new THREE.Mesh(trunkG,trunkM); trunk.position.set(tx,1.3,tz); grp.add(trunk);
+        const leaf=new THREE.Mesh(leafG,leafM); leaf.position.set(tx,4.8,tz);
+        leaf.scale.set(1+rnd()*0.7,1.15+rnd()*0.6,1+rnd()*0.7); grp.add(leaf);
+        placed++;
+      }
+      rendered++; continue;
+    }
+    /* na 303M os prédios reais já vêm da cidade mapeada: aqui só
+       entram comércio/instituição/nomeados, p/ não duplicar volume */
+    if(hasRealCity&&f.kind!=="comercio"&&f.kind!=="instituicao"&&!f.name)continue;
+    if(f.dist<13)continue;
+    const w=f.kind==="predio"?17:f.kind==="instituicao"?20:f.kind==="comercio"?15:10;
+    const dep=f.kind==="casa"?9:14;
+    const rp=routePointAt(f.along);
+    const mesh=new THREE.Mesh(unitBox,mats[f.kind]);
+    mesh.scale.set(w,f.h,dep); mesh.position.set(f.x,f.h/2,f.z);
+    mesh.rotation.y=Math.atan2(rp.tan.x,rp.tan.z); grp.add(mesh);
+    if(f.kind==="casa"){ /* telhado de casa */
+      const roof=new THREE.Mesh(unitBox,new THREE.MeshLambertMaterial({color:0x9a4a32}));
+      roof.scale.set(w*0.92,0.7,dep*0.92); roof.position.set(f.x,f.h+0.3,f.z);
+      roof.rotation.y=mesh.rotation.y; grp.add(roof);
+    }
+    rendered++;
+    if(f.name&&signs<90&&(f.kind==="comercio"||f.kind==="instituicao")){
+      const dx=rp.pos.x-f.x,dz=rp.pos.z-f.z,len=Math.hypot(dx,dz)||1;
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(9,1.7),
+        new THREE.MeshBasicMaterial({map:makeTextTexture(f.name.toUpperCase().slice(0,34),"#0b4f8a","#ffffff"),
+          side:THREE.DoubleSide}));
+      sign.position.set(f.x+dx/len*8,Math.min(f.h+1.2,9),f.z+dz/len*8);
+      sign.rotation.y=Math.atan2(dx,dz); grp.add(sign); signs++;
+    }
+  }
+  /* placas com o nome real das ruas, do lado direito do trajeto */
+  streets.sort((a,b)=>a.along-b.along||a.dist-b.dist);
+  const poleM=new THREE.MeshLambertMaterial({color:0x444c54});
+  let lastAlong=-9999; const usedNames=new Map(); let streetSigns=0;
+  for(const st of streets){
+    if(streetSigns>=70)break;
+    if(st.dist>170||st.along-lastAlong<420)continue;
+    if((usedNames.get(st.name)||0)>=3)continue;
+    const rp=routePointAt(st.along), rx=-rp.tan.z,rz=rp.tan.x;
+    const x=rp.pos.x+rx*10.8,z=rp.pos.z+rz*10.8;
+    const grp=cellGroup(x,z);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.4,6),poleM);
+    pole.position.set(x,1.7,z); grp.add(pole);
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(7.6,1.35),
+      new THREE.MeshBasicMaterial({map:makeTextTexture(st.name.toUpperCase().slice(0,36),"#0b6e3f","#ffffff"),
+        side:THREE.DoubleSide}));
+    sign.position.set(x,3.55,z);
+    sign.rotation.y=Math.atan2(-rp.tan.x,-rp.tan.z); /* de frente p/ quem vem dirigindo */
+    grp.add(sign);
+    lastAlong=st.along; streetSigns++;
+    usedNames.set(st.name,(usedNames.get(st.name)||0)+1);
+  }
+  updateChunks();
+  if(rendered||streetSigns)
+    showMsg("🏘️ Cenário real carregado: casas, comércios, mata e nomes das ruas",4.5);
+}
+
 function buildStops(stopDefs){
   stops=[];
   const pTex=P_TEXTURE();
   stopDefs.forEach((def,i)=>{
     const {pos,tan}=routePointAt(def.along);
-    const rx=tan.z,rz=-tan.x; /* direita do sentido */
+    const rx=-tan.z,rz=tan.x; /* direita verdadeira do sentido */
     const sx=pos.x+rx*10.5,sz=pos.z+rz*10.5;
     const grp=new THREE.Group(); grp.position.set(sx,0,sz);
     grp.rotation.y=Math.atan2(tan.x,tan.z);
@@ -2217,10 +2474,11 @@ const FALLBACK_PTS=[[-150,-110],[-40,-118],[80,-112],[152,-96],[168,-20],[158,66
   [-10,120],[-104,112],[-162,58],[-170,-28],[-150,-110]]
   .map(p=>new THREE.Vector3(p[0],0,p[1]));
 async function buildWorld(){
-  disposeWorld(); seed=7;
+  disposeWorld(); seed=7; const myToken=++worldToken;
   routeGeo=null; tilesOff=false; tileFailures=0; mapNoticeShown=false;
   clearTilePlanes();
   document.getElementById("minimap").classList.add("hidden");
+  document.getElementById("gpsInfo").classList.add("hidden");
   document.getElementById("osmAttr").classList.add("hidden");
   worldGroup=new THREE.Group(); scene.add(worldGroup);
   let data=null,city=null,note="";
@@ -2242,6 +2500,7 @@ async function buildWorld(){
   buildRoadChunks();
   if(city) buildRealCity(city); else buildGeneratedScenery();
   buildStops(stopDefsFor(data));
+  if(routeGeo) loadOsmScenery(myToken,!!city); /* casas/comércio/mata/ruas reais, sem travar o jogo */
   return note;
 }
 
@@ -2269,11 +2528,12 @@ box(1.5,0.22,3.4,new THREE.MeshLambertMaterial({color:0xc9d2d9}),0,3.34,-0.4); /
 /* para-brisa + letreiro */
 const shield=box(2.3,1.35,0.06,matGlass,0,2.42,5.52); shield.rotation.x=-0.1;
 const signCanvas=document.createElement("canvas"); signCanvas.width=512; signCanvas.height=96;
-const signTex=new THREE.CanvasTexture(signCanvas);
+const signTex=new THREE.CanvasTexture(signCanvas); signTex.wrapS=THREE.RepeatWrapping; signTex.repeat.x=-1;
 function drawSign(){
   const x=signCanvas.getContext("2d");
   x.fillStyle="#0a0a0a"; x.fillRect(0,0,512,96);
-  x.fillStyle="#ff8c1a"; x.font="bold 56px system-ui,sans-serif";
+  x.fillStyle="#ff8c1a";
+  x.font="bold "+(line.sign.length>16?38:56)+"px system-ui,sans-serif";
   x.textAlign="center"; x.textBaseline="middle";
   x.fillText(line.sign,256,52); signTex.needsUpdate=true;
 }
@@ -2290,9 +2550,17 @@ box(2.3,0.5,0.08,matDark,0,0.78,5.52);               /* grade/para-choque */
   lanterna.position.set(x*1.25,1.45,-5.53); bus.add(lanterna);
 });
 box(2.2,1.1,0.06,matGlass,0,2.5,-5.52);              /* vidro traseiro */
-/* portas à direita (deslizam ao abrir) */
-const doorF=box(0.06,2.15,1.15,matGlass,1.3,1.55,4.35);
-const doorR=box(0.06,2.15,1.25,matGlass,1.3,1.55,-2.4);
+/* Portas SEMPRE do lado direito do ônibus (passageiro/calçada),
+   motorista à esquerda como no Brasil. Neste modelo a frente é +Z,
+   logo o lado direito local é -X — em todas as pinturas/câmeras.
+   Ficam um fio para fora da pintura p/ nunca sumirem atrás dela. */
+const doorF=box(0.07,2.15,1.15,matGlass,-1.345,1.55,4.35);
+const doorR=box(0.07,2.15,1.25,matGlass,-1.345,1.55,-2.4);
+[4.35,-2.4].forEach(z=>{ /* batentes das portas, só à direita */
+  box(0.05,2.25,0.09,matDark,-1.35,1.55,z-0.62);
+  box(0.05,2.25,0.09,matDark,-1.35,1.55,z+0.62);
+  box(0.05,0.09,1.32,matDark,-1.35,2.68,z);
+});
 /* espelhos */
 [-1,1].forEach(s=>{
   box(0.5,0.07,0.07,matDark,s*1.45,2.95,5.35);
@@ -2319,14 +2587,80 @@ headlight.target.position.set(0,0,34); bus.add(headlight.target);
 /* setas (pisca) */
 const blinkMatL=new THREE.MeshBasicMaterial({color:0x553a00});
 const blinkMatR=new THREE.MeshBasicMaterial({color:0x553a00});
-const blinkL=box(0.3,0.22,0.06,blinkMatL,-1.05,0.82,5.56);
-const blinkR=box(0.3,0.22,0.06,blinkMatR, 1.05,0.82,5.56);
+const blinkL=box(0.3,0.22,0.06,blinkMatL,1.05,0.82,5.56);
+const blinkR=box(0.3,0.22,0.06,blinkMatR,-1.05,0.82,5.56);
+
+/* ---------- pintura personalizada pelas fotos do Fagner ---------- */
+const paintGroup=new THREE.Group(); bus.add(paintGroup);
+function sideLabel(text,color,w,h,y,z){
+  const c=document.createElement("canvas"); c.width=512; c.height=96;
+  const x=c.getContext("2d"); x.clearRect(0,0,512,96);
+  x.fillStyle=color; x.font="800 54px system-ui,sans-serif";
+  x.textAlign="center"; x.textBaseline="middle"; x.fillText(text,256,52);
+  const tex=new THREE.CanvasTexture(c);
+  [-1,1].forEach(side=>{
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
+      new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide}));
+    m.position.set(side*1.295,y,z);
+    m.rotation.y=side<0?-Math.PI/2:Math.PI/2; /* direita=-X, esquerda=+X */
+    paintGroup.add(m);
+  });
+}
+function paintBox(w,h,d,color,x,y,z,rotX){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+    new THREE.MeshLambertMaterial({color}));
+  m.position.set(x,y,z); if(rotX)m.rotation.x=rotX; paintGroup.add(m); return m;
+}
+function rebuildPaint(){
+  while(paintGroup.children.length){
+    const o=paintGroup.children.pop(); paintGroup.remove(o);
+    if(o.geometry)o.geometry.dispose();
+    if(o.material){ if(o.material.map)o.material.map.dispose(); o.material.dispose(); }
+  }
+  if(line.id==="trem"){
+    /* Foto 1 — Trem Metropolitano: branco, faixa laranja, azul-marinho embaixo */
+    paintBox(2.62,0.34,11.06,0xf2762e,0,3.02,0);          /* faixa laranja do teto */
+    paintBox(2.58,0.62,0.08,0xf2762e,0,1.28,5.56);       /* frente laranja */
+    paintBox(2.58,0.5,0.08,0x1b2a6b,0,0.72,5.56);
+    [-1.295,1.295].forEach(x=>{
+      paintBox(0.04,0.28,10.9,0xf2762e,x,1.72,0);
+      for(let i=0;i<4;i++) paintBox(0.045,0.34,0.16,0xf2762e,x,1.08,3.6-i*2.2,0.5);
+    });
+    sideLabel("TREM  •  METROPOLITANO","#ffffff",4.6,0.62,1.18,-0.4);
+  } else if(line.id==="bhtrans"){
+    /* Foto 2 — BHTRANS: branco com azul-petróleo e faixa diagonal */
+    paintBox(2.58,0.95,0.08,0x0f5b6b,0,1.05,5.56);       /* frente teal */
+    [-1.295,1.295].forEach(x=>{
+      paintBox(0.04,0.95,6.4,0x0f5b6b,x,1.35,1.7,0.42); /* diagonal */
+      paintBox(0.04,0.22,10.9,0x0f5b6b,x,0.62,0);
+      paintBox(0.04,0.5,1.7,0x1593a6,x,1.25,-4.2);
+    });
+    sideLabel("PREFEITURA DE BELO HORIZONTE","#0f5b6b",5.4,0.55,1.92,-0.6);
+  } else if(line.id==="gontijo"){
+    /* Foto 3 — Gontijo rodoviário: alto, amarelo/verde/branco, bagageiros */
+    paintBox(2.5,0.72,10.8,0xffc400,0,3.42,0);           /* teto alto amarelo */
+    paintBox(2.58,0.55,0.08,0xffc400,0,1.2,5.56);
+    [-1.295,1.295].forEach(x=>{
+      paintBox(0.04,1.05,6.8,0x0a7a43,x,1.45,0.8,0.38); /* onda verde */
+      paintBox(0.04,0.8,3.4,0xffc400,x,1.05,-3.4);
+      for(let i=0;i<3;i++)                                /* bagageiros */
+        paintBox(0.045,0.72,1.55,0xd9dee2,x,0.78,2.2-i*2.0);
+      for(let i=0;i<6;i++)                                /* cortinas */
+        paintBox(0.045,0.72,1.05,0x274b73,x,2.52,3.4-i*1.52);
+    });
+    sideLabel("GONTIJO","#20242a",4.8,0.85,2.0,-1.4);
+  } else {
+    /* Municipal Ibirité: azul em cima, branco embaixo (foto anterior) */
+    [-1.295,1.295].forEach(x=>paintBox(0.04,0.24,10.9,0xffc107,x,1.66,0));
+    sideLabel("PREFEITURA DE IBIRITÉ","#ffffff",4.8,0.55,2.0,-0.4);
+  }
+}
 
 /* ---------- estado do jogo ---------- */
 const S={
   playing:false, pos:new THREE.Vector3(), heading:0, speed:0, steer:0,
   cam:0, passengers:6, nextStop:1, doorOpen:false, servicing:0, finished:false,
-  light:false, blink:0, sound:true, servedCount:0
+  light:false, blink:0, sound:true, servedCount:0, routeAlong:0, turnWarnAt:-9999
 };
 const input={gas:false,brake:false,left:false,right:false,wheelSteer:0};
 const CAM_NAMES=["📷 Cabine","📷 Atrás","📷 Lateral"];
@@ -2338,9 +2672,9 @@ function showMsg(t,sec){
 }
 function placeAtStart(){
   const {pos,tan}=routePointAt(0);
-  const rx=tan.z, rz=-tan.x;               /* direita do sentido */
+  const rx=-tan.z, rz=tan.x;               /* direita verdadeira do sentido */
   S.pos.set(pos.x+rx*3.0, 0, pos.z+rz*3.0); /* faixa da direita, no ponto inicial real */
-  S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0;
+  S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0; S.routeAlong=0; S.turnWarnAt=-9999;
   ground.position.set(S.pos.x,-0.05,S.pos.z);
   updateChunks(); updateGroundTiles(true); updateMinimap(true);
 }
@@ -2360,7 +2694,21 @@ function applyLine(){
   matUpper.color.setHex(line.upper);
   matLower.color.setHex(line.lower);
   matStripe.color.setHex(line.stripe);
-  drawSign();
+  drawSign(); rebuildPaint();
+  doorR.visible = line.id!=="gontijo"; /* rodoviário: porta dianteira à direita, bagageiros atrás */
+}
+function fmtDist(d){ return d>=1000?(d/1000).toFixed(1).replace(".",",")+" km":Math.max(0,Math.round(d))+" m"; }
+function upcomingTurn(){
+  if(!route.pts.length||route.length<200) return null;
+  const a=routePointAt(Math.min(route.length,S.routeAlong+35)).tan;
+  const b=routePointAt(Math.min(route.length,S.routeAlong+175)).tan;
+  let delta=Math.atan2(b.x,b.z)-Math.atan2(a.x,a.z);
+  while(delta>Math.PI)delta-=2*Math.PI;
+  while(delta<-Math.PI)delta+=2*Math.PI;
+  /* heading diminui ao virar p/ direita neste sistema de coordenadas */
+  if(delta<-0.34) return {dir:"direita",icon:"↱"};
+  if(delta>0.34) return {dir:"esquerda",icon:"↰"};
+  return null;
 }
 function updateHUD(){
   const st=stops[S.nextStop];
@@ -2370,7 +2718,16 @@ function updateHUD(){
     const dtxt=d>=1000?(d/1000).toFixed(1).replace(".",",")+" km":Math.round(d)+" m";
     $("hudNext").textContent=`🚏 Próxima: ${st.name} — ${dtxt}`;
   }
-  $("hudSub").textContent=`🧍 ${S.passengers}/${line.cap} passageiros • Parada ${Math.min(S.nextStop,stops.length-1)} de ${stops.length-1}`;
+  const turn=upcomingTurn();
+  $("hudSub").textContent=`🧍 ${S.passengers}/${line.cap} passageiros • Parada ${Math.min(S.nextStop,stops.length-1)} de ${stops.length-1}`+
+    (turn?` • ${turn.icon} curva p/ ${turn.dir} adiante`:"");
+  const gps=$("gpsInfo");
+  if(gps&&routeGeo&&minimapOn){
+    gps.classList.remove("hidden");
+    gps.textContent=`🧭 GPS • faltam ${fmtDist(route.length-S.routeAlong)}`+
+      (st&&!S.finished?` • próxima parada ${fmtDist(S.pos.distanceTo(st.pos))}`:"")+
+      (turn?` • ${turn.icon} ${turn.dir}`:"");
+  } else if(gps) gps.classList.add("hidden");
 }
 function updateDoorVisual(){
   doorF.position.z = 4.35 + (S.doorOpen?0.85:0);
@@ -2487,11 +2844,12 @@ $("btnMap").onclick=()=>{
   minimapOn=!minimapOn;
   $("btnMap").textContent=minimapOn?"🗺️ Mapa":"🚫 Mapa";
   if(minimapOn){
-    if(!routeGeo) showMsg("🗺️ Minimapa entra nas linhas com trajeto real (303M e 33)",3.5);
+    if(!routeGeo) showMsg("🗺️ GPS entra nas linhas com trajeto real (303M e 33)",3.5);
     else if(!window.L) showMsg("🗺️ Minimapa não carregou — o mapa no chão continua",3.5);
     else setupMinimap();
   } else {
     $("minimap").classList.add("hidden");
+    $("gpsInfo").classList.add("hidden");
   }
 };
 $("pLight").onclick=()=>{
@@ -2584,7 +2942,7 @@ function animate(now){
     /* firme na reta, vira mais devagar em velocidade */
     const maxSteer=0.62/(1+Math.abs(S.speed)*0.055);
     const yaw=(S.speed/7.2)*Math.tan(S.steer*maxSteer);
-    S.heading += yaw*dt;
+    S.heading -= yaw*dt; /* direita (+) vira p/ direita; esquerda (-) p/ esquerda */
     S.pos.x += Math.sin(S.heading)*S.speed*dt;
     S.pos.z += Math.cos(S.heading)*S.speed*dt;
 
@@ -2592,8 +2950,8 @@ function animate(now){
       S.servicing-=dt;
       const st=stops[S.nextStop];
       if(st){ /* bonequinhos caminham até a porta */
-        const door=new THREE.Vector3(S.pos.x+Math.cos(S.heading)*1.6,0,
-                                     S.pos.z-Math.sin(S.heading)*1.6);
+        const door=new THREE.Vector3(S.pos.x-Math.cos(S.heading)*1.6,0,
+                                     S.pos.z+Math.sin(S.heading)*1.6); /* lado direito */
         st.waiting.forEach(w=>{
           if(!w.visible)return;
           w.position.lerp(door,Math.min(1,dt*0.9));
@@ -2601,6 +2959,12 @@ function animate(now){
         });
       }
       if(S.servicing<=0)finishService();
+    }
+    S.routeAlong=nearestRouteDist(S.pos.x,S.pos.z).along;
+    const turnAhead=upcomingTurn();
+    if(turnAhead && Math.abs(S.speed)>4 && S.routeAlong-S.turnWarnAt>260){
+      S.turnWarnAt=S.routeAlong;
+      showMsg(`${turnAhead.icon} Atenção: o trajeto vira para a ${turnAhead.dir} — siga as setas amarelas`,2.6);
     }
     /* aviso ao aproximar da próxima parada */
     const st=stops[S.nextStop];
@@ -2618,7 +2982,7 @@ function animate(now){
   bus.rotation.y=S.heading;
   const spin=S.speed*dt/0.52;
   wheels.forEach(w=>w.rotation.x+=spin);
-  frontAxle.forEach(p=>p.rotation.y=S.steer*0.5);
+  frontAxle.forEach(p=>p.rotation.y=-S.steer*0.5);
 
   /* setas piscando */
   const blinkOn=(now%900)<480;
@@ -2628,15 +2992,15 @@ function animate(now){
   /* câmeras */
   const fx=Math.sin(S.heading), fz=Math.cos(S.heading);
   if(S.cam===0){ /* cabine: olho do motorista, lado esquerdo */
-    camera.position.set(S.pos.x+fx*4.4-Math.cos(S.heading)*0.75, 2.45,
-                        S.pos.z+fz*4.4+Math.sin(S.heading)*0.75);
+    camera.position.set(S.pos.x+fx*4.4+Math.cos(S.heading)*0.75, 2.45,
+                        S.pos.z+fz*4.4-Math.sin(S.heading)*0.75); /* banco esquerdo */
     camera.lookAt(camera.position.x+fx*30, 2.1, camera.position.z+fz*30);
   } else if(S.cam===1){ /* atrás */
     const tx=S.pos.x-fx*17, tz=S.pos.z-fz*17;
     camera.position.lerp(new THREE.Vector3(tx,8.5,tz),Math.min(1,dt*4));
     camera.lookAt(S.pos.x+fx*8,2,S.pos.z+fz*8);
   } else { /* lateral */
-    const rx=Math.cos(S.heading), rz=-Math.sin(S.heading);
+    const rx=-Math.cos(S.heading), rz=Math.sin(S.heading); /* lateral direita */
     camera.position.lerp(new THREE.Vector3(S.pos.x+rx*19,5.5,S.pos.z+rz*19),Math.min(1,dt*4));
     camera.lookAt(S.pos.x,2,S.pos.z);
   }
