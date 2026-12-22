@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 39 - 310C volta ao padrão das demais linhas (sem pontos projetados); visão aprovada e rota inteira mantidas');
+console.info('[Simulador] script.js versão 41 - Rota inteira preta esquemática restaurada e economia reforçada de bateria/internet');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -15,22 +15,42 @@ const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
 // ============================================================
 const ECONOMY_CACHE_PREFIX = 'simulador_bus_cache_v1:';
 const ECONOMY_MEMORY_CACHE = new Map();
-let economyManualEnabled = false;
+let economyManualEnabled = (() => {
+  try { return localStorage.getItem('simulador_bus_economia_manual') === '1'; }
+  catch (e) { return false; }
+})();
 let economyAutoLowBattery = false;
+let economyAutoDataSaver = false;
 let economyBatteryWatchStarted = false;
+let economyConnectionWatchStarted = false;
 let lastRenderedFrameAtMs = 0;
 let lastHudSpeedText = '';
 let lastHudKmText = '';
 
+function economyAutoEnabled() {
+  return Boolean(economyAutoLowBattery || economyAutoDataSaver);
+}
+
 function economyModeEnabled() {
-  return Boolean(economyManualEnabled || economyAutoLowBattery);
+  return Boolean(economyManualEnabled || economyAutoEnabled());
+}
+
+function economyAutoReason() {
+  if (economyAutoLowBattery && economyAutoDataSaver) return 'bateria baixa e dados móveis';
+  if (economyAutoLowBattery) return 'bateria baixa';
+  if (economyAutoDataSaver) return 'dados móveis/economia de dados';
+  return '';
 }
 
 function economyFrameIntervalMs(state = {}) {
   if (state.hidden) return Infinity;
-  if (state.economy) return 1000 / 30;
+  // Na Rota inteira preta o mapa de satélite fica coberto: a viagem
+  // continua a 30 quadros/s, sem gastar com a vista escondida.
+  if (state.economy || state.overview) return 1000 / 30;
   if (state.stopped) return 100;
-  return 0;
+  // Teto de 60 quadros/s mesmo em telas de 90/120 Hz: dirigir continua
+  // suave e o aparelho não desenha quadros que não fazem diferença.
+  return 1000 / 60;
 }
 
 function shouldRenderEconomyFrame(nowMs, lastMs, state = {}) {
@@ -74,12 +94,24 @@ function writeEconomyCache(key, value, nowMs = Date.now()) {
   return value;
 }
 
+const ECONOMY_INFLIGHT = new Map();
+
 async function cachedEconomyFetchJson(key, maxAgeMs, loader) {
   const cached = readEconomyCache(key, maxAgeMs);
   if (cached !== null && cached !== undefined) return cached;
-  const value = await loader();
-  if (value !== null && value !== undefined) writeEconomyCache(key, value);
-  return value;
+  // Duas telas pedindo a mesma coisa ao mesmo tempo = uma só consulta.
+  if (ECONOMY_INFLIGHT.has(key)) return ECONOMY_INFLIGHT.get(key);
+  const promise = (async () => {
+    const value = await loader();
+    if (value !== null && value !== undefined) writeEconomyCache(key, value);
+    return value;
+  })();
+  ECONOMY_INFLIGHT.set(key, promise);
+  try {
+    return await promise;
+  } finally {
+    ECONOMY_INFLIGHT.delete(key);
+  }
 }
 
 function updateEconomyButton() {
@@ -87,13 +119,26 @@ function updateEconomyButton() {
   if (!btn) return;
   const enabled = economyModeEnabled();
   btn.classList.toggle('fast', enabled);
-  btn.textContent = economyAutoLowBattery && !economyManualEnabled
-    ? '🔋 Economia: automática (bateria baixa)'
+  btn.textContent = economyAutoEnabled() && !economyManualEnabled
+    ? `🔋 Economia: automática (${economyAutoReason()})`
     : `🔋 Economia: ${enabled ? 'ligada' : 'desligada'}`;
+  btn.title = enabled
+    ? 'Menos quadros, mapa mais leve e consultas reaproveitadas do cache'
+    : 'Ligar economia de bateria e internet';
 }
 
 function setEconomyManualEnabled(enabled, silent = false) {
   economyManualEnabled = Boolean(enabled);
+  try {
+    localStorage.setItem('simulador_bus_economia_manual', economyManualEnabled ? '1' : '0');
+  } catch (e) {}
+  // Se o mapa já existe, baixa a resolução de desenho na hora (e volta
+  // ao normal ao desligar, se nenhuma economia automática estiver ativa).
+  try {
+    if (typeof map !== 'undefined' && map && typeof map.setPixelRatio === 'function') {
+      map.setPixelRatio(economyModeEnabled() ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+    }
+  } catch (e) {}
   updateEconomyButton();
   if (!silent && typeof showAlert === 'function') {
     showAlert(economyModeEnabled()
@@ -116,6 +161,27 @@ function startEconomyBatteryWatch() {
   }).catch(() => {});
 }
 startEconomyBatteryWatch();
+
+function startEconomyConnectionWatch() {
+  const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+  if (economyConnectionWatchStarted || !connection) return;
+  economyConnectionWatchStarted = true;
+  const sync = () => {
+    const effectiveType = String(connection.effectiveType || '').toLowerCase();
+    const type = String(connection.type || '').toLowerCase();
+    economyAutoDataSaver = Boolean(
+      connection.saveData ||
+      type === 'cellular' ||
+      effectiveType === 'slow-2g' ||
+      effectiveType === '2g' ||
+      effectiveType === '3g'
+    );
+    updateEconomyButton();
+  };
+  connection.addEventListener?.('change', sync);
+  sync();
+}
+startEconomyConnectionWatch();
 
 const cssStyles = `
   * {
@@ -1141,6 +1207,81 @@ const cssStyles = `
     text-overflow: ellipsis;
   }
 
+  /* Rota inteira esquemática restaurada: tela preta, só o desenho da
+     via e os ônibus como ícones. Nada de satélite nem de tiles aqui. */
+  .route-map-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 1000002;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: #000000;
+    padding: max(10px, env(safe-area-inset-top, 0px)) 10px max(10px, env(safe-area-inset-bottom, 0px));
+    box-sizing: border-box;
+  }
+  .route-map-card {
+    background: #020617;
+    border: 1.5px solid rgba(56, 189, 248, 0.65);
+    border-radius: 16px;
+    padding: 12px;
+    width: min(96vw, 640px);
+    max-height: 96vh;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-sizing: border-box;
+  }
+  .route-map-title {
+    color: #e2e8f0;
+    font-size: 1rem;
+    font-weight: 800;
+    text-align: center;
+  }
+  .route-map-canvas {
+    width: 100%;
+    height: min(68vh, 560px);
+    min-height: 300px;
+    border-radius: 12px;
+    background: #000000;
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    display: block;
+  }
+  .route-map-legend {
+    color: #cbd5e1;
+    font-size: 0.74rem;
+    text-align: center;
+    line-height: 1.5;
+  }
+  .route-map-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .route-map-actions button {
+    flex: 1 1 30%;
+    pointer-events: auto;
+    padding: 11px 8px;
+    border-radius: 10px;
+    border: 1px solid rgba(125, 211, 252, 0.75);
+    background: #0c4a6e;
+    color: #ffffff;
+    font-size: 0.86rem;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .route-map-actions button:active { background: #075985; }
+  .route-map-actions .btn-route-map-close {
+    border-color: rgba(248, 113, 113, 0.8);
+    background: rgba(153, 27, 27, 0.95);
+  }
+  @media (max-height: 540px) and (orientation: landscape) {
+    .route-map-card { width: min(96vw, 760px); padding: 8px; }
+    .route-map-canvas { height: min(62vh, 420px); min-height: 220px; }
+  }
+
   @media (max-width: 640px) {
     .radar-row-line {
       white-space: normal;
@@ -1891,11 +2032,33 @@ resizeClimaCanvas();
 window.addEventListener('resize', resizeClimaCanvas);
 
 let lastWeatherFrameAtMs = 0;
+let weatherFrameId = null;
+function weatherEffectVisible() {
+  return currentWeatherMode === 'chuva' || currentWeatherMode === 'neblina';
+}
+function scheduleWeatherFrame() {
+  if (weatherFrameId !== null || document.hidden || !weatherEffectVisible()) return;
+  weatherFrameId = requestAnimationFrame(renderWeatherFrame);
+}
+function stopWeatherFrame(clearCanvas = true) {
+  if (weatherFrameId !== null) {
+    cancelAnimationFrame(weatherFrameId);
+    weatherFrameId = null;
+  }
+  if (clearCanvas && climaCanvas.width && climaCanvas.height) {
+    climaCtx.clearRect(0, 0, climaCanvas.width, climaCanvas.height);
+  }
+}
 function renderWeatherFrame(nowMs = performance.now()) {
-  const weatherVisible = currentWeatherMode === 'chuva' || currentWeatherMode === 'neblina';
+  weatherFrameId = null;
+  const weatherVisible = weatherEffectVisible();
   const interval = economyModeEnabled() ? 1000 / 20 : 1000 / 30;
-  if (document.hidden || !weatherVisible || nowMs - lastWeatherFrameAtMs < interval) {
-    if (!document.hidden) requestAnimationFrame(renderWeatherFrame);
+  if (document.hidden || !weatherVisible) {
+    if (!weatherVisible) stopWeatherFrame(true);
+    return;
+  }
+  if (nowMs - lastWeatherFrameAtMs < interval) {
+    scheduleWeatherFrame();
     return;
   }
   lastWeatherFrameAtMs = nowMs;
@@ -1926,13 +2089,13 @@ function renderWeatherFrame(nowMs = performance.now()) {
     climaCtx.stroke();
   }
 
-  requestAnimationFrame(renderWeatherFrame);
+  scheduleWeatherFrame();
 }
-requestAnimationFrame(renderWeatherFrame);
+scheduleWeatherFrame();
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) {
     lastWeatherFrameAtMs = 0;
-    requestAnimationFrame(renderWeatherFrame);
+    scheduleWeatherFrame();
     if (typeof gameLoop === 'function' && map && !isLineFinished) {
       lastFrameTime = performance.now();
       lastRenderedFrameAtMs = 0;
@@ -1968,6 +2131,8 @@ function applyWeatherMode(mode, silent = false) {
   if (selLine) selLine.value = currentWeatherMode;
   if (selFree) selFree.value = currentWeatherMode;
   saveUserPreferences({ weatherMode: currentWeatherMode });
+  if (weatherEffectVisible()) scheduleWeatherFrame();
+  else stopWeatherFrame(true);
   if (!silent) {
     showAlert(`Clima alterado para: ${getWeatherButtonLabel(currentWeatherMode)}`);
   }
@@ -2145,14 +2310,23 @@ async function resolveStopPlaceName(stop) {
   if (lastFetchedStopKey === key) return stop.nome || 'Buscando local...';
   lastFetchedStopKey = key;
 
+  // Em economia, o nome já cadastrado do ponto basta: nenhuma consulta
+  // de rede só para enfeitar o banner durante a viagem.
+  if (economyModeEnabled() && stop.nome) {
+    stopPlaceNameCache.set(key, stop.nome);
+    return stop.nome;
+  }
   try {
-    const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${stop.coords[1]}&lon=${stop.coords[0]}&zoom=17&addressdetails=1`;
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const data = await res.json();
-    const addr = data.address || {};
-    const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || data.name || stop.nome;
-    const label = road ? String(road) : (stop.nome || 'Ponto de parada');
+    const label = await cachedEconomyFetchJson(
+      economyCacheKey('stop-place', key), 30 * 24 * 60 * 60 * 1000, async () => {
+        const url = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${stop.coords[1]}&lon=${stop.coords[0]}&zoom=17&addressdetails=1`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+        const addr = data.address || {};
+        const road = addr.road || addr.pedestrian || addr.suburb || addr.neighbourhood || data.name || stop.nome;
+        return road ? String(road) : (stop.nome || 'Ponto de parada');
+      });
     stopPlaceNameCache.set(key, label);
     return label;
   } catch (e) {
@@ -3024,6 +3198,333 @@ sideMinimapBox.innerHTML = `
   <div class="side-minimap-footer" id="minimapNextInfo">Aguardando saída</div>
 `;
 document.body.appendChild(sideMinimapBox);
+
+// ============================================================
+// ROTA INTEIRA PRETA ESQUEMÁTICA (restaurada do histórico)
+// Versão 18 (commits d5672d0/c208681, 21/12/2026): "Mapa da rota"
+// em canvas sobre fundo escuro, trajeto todo, você e auxiliares
+// numerados ao vivo, sem tiles. Aqui o carro do Fagner vira ícone
+// de ônibus orientado pelo rumo, com pontos cadastrados e volta
+// para Motorista/Longe. A viagem continua rodando atrás.
+// ============================================================
+const routeMapOverlay = document.createElement('div');
+routeMapOverlay.className = 'route-map-overlay';
+routeMapOverlay.id = 'routeMapOverlay';
+routeMapOverlay.setAttribute('role', 'dialog');
+routeMapOverlay.setAttribute('aria-label', 'Rota inteira');
+routeMapOverlay.innerHTML = `
+  <div class="route-map-card">
+    <div class="route-map-title">🗺️ Rota inteira</div>
+    <canvas class="route-map-canvas" id="routeMapCanvas" width="720" height="720"></canvas>
+    <div class="route-map-legend">🚌 Você &nbsp; 🟠 Auxiliares &nbsp; 🟡 Pontos &nbsp; 🟢 Início &nbsp; 🔴 Fim</div>
+    <div class="route-map-actions">
+      <button type="button" id="btnRouteMapDriver">🚌 Motorista</button>
+      <button type="button" id="btnRouteMapFar">🌐 Longe</button>
+      <button type="button" class="btn-route-map-close" id="btnRouteMapClose">✕ Fechar</button>
+    </div>
+  </div>
+`;
+document.body.appendChild(routeMapOverlay);
+
+let routeMapTimer = null;
+let routeMapPreviousViewMode = 'far';
+
+function routeOverviewData() {
+  const validCoord = (c) => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]);
+  if (currentGameMode === 'line' && Array.isArray(activePath) && activePath.length > 1) {
+    return {
+      coords: activePath.filter(validCoord),
+      stops: (Array.isArray(activeStops) ? activeStops : [])
+        .map(stop => stop && stop.coords).filter(validCoord),
+      auxiliaries: (typeof sameDirTraffic !== 'undefined' && Array.isArray(sameDirTraffic.vehicles)
+        ? sameDirTraffic.vehicles.filter(v => v && !v.finished && Number.isFinite(v.lng) && Number.isFinite(v.lat))
+        : []),
+      playerHeading: smoothHeading,
+      playerLabel: playerBusPrefix || 'Você'
+    };
+  }
+  if (currentGameMode === 'free' && typeof freeGps !== 'undefined' && freeGps.active &&
+      Array.isArray(freeGps.coords) && freeGps.coords.length > 1) {
+    const waypointStops = (freeGps.waypoints || []).slice(1)
+      .map(wp => wp && wp.coords).filter(validCoord);
+    const passengerStops = (freeGps.passengerPoints || [])
+      .map(point => {
+        const pos = typeof coordAtFreeGpsProgress === 'function'
+          ? coordAtFreeGpsProgress(point.routeMeters) : null;
+        return pos && pos.coord;
+      }).filter(validCoord);
+    return {
+      coords: freeGps.coords.filter(validCoord),
+      stops: [...waypointStops, ...passengerStops],
+      auxiliaries: [],
+      playerHeading: vehicleHeading,
+      playerLabel: 'Você'
+    };
+  }
+  return { coords: [], stops: [], auxiliaries: [], playerHeading: vehicleHeading, playerLabel: 'Você' };
+}
+
+function routeOverviewProjection(coords, width, height, pad = 54) {
+  const safe = (Array.isArray(coords) ? coords : [])
+    .filter(c => Array.isArray(c) && Number.isFinite(c[0]) && Number.isFinite(c[1]));
+  if (safe.length === 0) return null;
+  let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+  for (const c of safe) {
+    if (c[0] < minLng) minLng = c[0];
+    if (c[0] > maxLng) maxLng = c[0];
+    if (c[1] < minLat) minLat = c[1];
+    if (c[1] > maxLat) maxLat = c[1];
+  }
+  const midLat = (minLat + maxLat) / 2;
+  const lngScale = Math.max(0.2, Math.cos(midLat * Math.PI / 180));
+  const spanX = Math.max(0.0001, (maxLng - minLng) * lngScale);
+  const spanY = Math.max(0.0001, maxLat - minLat);
+  const scale = Math.min(
+    Math.max(1, width - pad * 2) / spanX,
+    Math.max(1, height - pad * 2) / spanY
+  );
+  const offX = (width - spanX * scale) / 2;
+  const offY = (height - spanY * scale) / 2;
+  return {
+    scale,
+    toXY: (lng, lat) => [
+      offX + (lng - minLng) * lngScale * scale,
+      height - (offY + (lat - minLat) * scale)
+    ]
+  };
+}
+
+
+function routeOverviewRoundRect(ctx, x, y, width, height, radius) {
+  const r = Math.max(0, Math.min(radius, width / 2, height / 2));
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function drawRouteOverviewBusIcon(ctx, x, y, headingDeg, size, bodyColor, label) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate((Number(headingDeg) || 0) * Math.PI / 180);
+  const w = size * 0.52;
+  const h = size;
+  ctx.fillStyle = 'rgba(0,0,0,0.65)';
+  ctx.beginPath();
+  routeOverviewRoundRect(ctx, -w / 2 + 2, -h / 2 + 3, w, h, w * 0.28);
+  ctx.fill();
+  ctx.fillStyle = bodyColor;
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = Math.max(1.5, size * 0.055);
+  ctx.beginPath();
+  routeOverviewRoundRect(ctx, -w / 2, -h / 2, w, h, w * 0.28);
+  ctx.fill();
+  ctx.stroke();
+  // Para-brisa na frente (topo do ícone = sentido da viagem).
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  routeOverviewRoundRect(ctx, -w * 0.38, -h * 0.46, w * 0.76, h * 0.2, w * 0.16);
+  ctx.fill();
+  // Janelas laterais e teto claro.
+  ctx.fillStyle = 'rgba(255,255,255,0.88)';
+  ctx.fillRect(-w * 0.34, -h * 0.16, w * 0.68, h * 0.5);
+  ctx.fillStyle = 'rgba(15,23,42,0.78)';
+  for (let i = 0; i < 3; i++) {
+    const wy = -h * 0.1 + i * h * 0.17;
+    ctx.fillRect(-w * 0.46, wy, w * 0.14, h * 0.1);
+    ctx.fillRect(w * 0.32, wy, w * 0.14, h * 0.1);
+  }
+  // Faróis e lanternas.
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath(); ctx.arc(-w * 0.3, -h * 0.48, Math.max(1.6, size * 0.045), 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(w * 0.3, -h * 0.48, Math.max(1.6, size * 0.045), 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ef4444';
+  ctx.fillRect(-w * 0.38, h * 0.43, w * 0.22, h * 0.055);
+  ctx.fillRect(w * 0.16, h * 0.43, w * 0.22, h * 0.055);
+  ctx.restore();
+  if (label) {
+    ctx.save();
+    ctx.font = `800 ${Math.max(13, size * 0.42)}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+    ctx.strokeText(String(label), x, y - size * 0.72);
+    ctx.fillStyle = '#e0f2fe';
+    ctx.fillText(String(label), x, y - size * 0.72);
+    ctx.restore();
+  }
+}
+
+function drawRouteMap() {
+  const canvas = document.getElementById('routeMapCanvas');
+  if (!canvas || routeMapOverlay.style.display === 'none') return;
+  const rect = canvas.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, economyModeEnabled() ? 1.25 : 2);
+  const targetW = Math.max(320, Math.round((rect.width || 640) * dpr));
+  const targetH = Math.max(320, Math.round((rect.height || 560) * dpr));
+  if (canvas.width !== targetW || canvas.height !== targetH) {
+    canvas.width = targetW;
+    canvas.height = targetH;
+  }
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, w, h);
+
+  const data = routeOverviewData();
+  if (!Array.isArray(data.coords) || data.coords.length < 2) {
+    ctx.fillStyle = '#e2e8f0';
+    ctx.font = `800 ${Math.max(18, w * 0.035)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText('Sem rota para mostrar', w / 2, h / 2 - 12);
+    ctx.font = `600 ${Math.max(14, w * 0.026)}px sans-serif`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText('Monte uma rota GPS no Modo Livre ou entre numa linha.', w / 2, h / 2 + 24);
+    return;
+  }
+
+  const boundsCoords = [...data.coords, ...data.stops];
+  if (Number.isFinite(busLng) && Number.isFinite(busLat) && (busLng !== 0 || busLat !== 0)) {
+    boundsCoords.push([busLng, busLat]);
+  }
+  for (const v of data.auxiliaries) boundsCoords.push([v.lng, v.lat]);
+  const projection = routeOverviewProjection(boundsCoords, w, h, Math.max(42, w * 0.075));
+  if (!projection) return;
+  const toXY = projection.toXY;
+
+  // Via esquemática: brilho largo + linha central, sem mapa/tiles.
+  const traceRoute = () => {
+    ctx.beginPath();
+    data.coords.forEach((c, i) => {
+      const [x, y] = toXY(c[0], c[1]);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+  };
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  traceRoute();
+  ctx.strokeStyle = 'rgba(56,189,248,0.2)';
+  ctx.lineWidth = Math.max(9, w * 0.018);
+  ctx.stroke();
+  traceRoute();
+  ctx.strokeStyle = 'rgba(56,189,248,0.96)';
+  ctx.lineWidth = Math.max(3, w * 0.006);
+  ctx.stroke();
+
+  // Setinhas de sentido espaçadas na tela.
+  ctx.fillStyle = 'rgba(224,242,254,0.92)';
+  let lastArrowX = -999, lastArrowY = -999;
+  for (let i = 1; i < data.coords.length; i++) {
+    const [x1, y1] = toXY(data.coords[i - 1][0], data.coords[i - 1][1]);
+    const [x2, y2] = toXY(data.coords[i][0], data.coords[i][1]);
+    if (Math.hypot(x2 - lastArrowX, y2 - lastArrowY) < Math.max(72, w * 0.13)) continue;
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    const size = Math.max(7, w * 0.014);
+    ctx.save();
+    ctx.translate(x2, y2);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(size, 0);
+    ctx.lineTo(-size * 0.7, -size * 0.55);
+    ctx.lineTo(-size * 0.35, 0);
+    ctx.lineTo(-size * 0.7, size * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    lastArrowX = x2;
+    lastArrowY = y2;
+  }
+
+  const dot = (lng, lat, color, radius, label = '') => {
+    const [x, y] = toXY(lng, lat);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    if (label) {
+      ctx.font = `800 ${Math.max(13, w * 0.024)}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = 'rgba(0,0,0,0.92)';
+      ctx.strokeText(label, x, y - radius - 7);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(label, x, y - radius - 7);
+    }
+    return [x, y];
+  };
+
+  for (const stop of data.stops) {
+    dot(stop[0], stop[1], '#f59e0b', Math.max(3.5, w * 0.007));
+  }
+  dot(data.coords[0][0], data.coords[0][1], '#22c55e', Math.max(7, w * 0.013), 'Início');
+  const lastCoord = data.coords[data.coords.length - 1];
+  dot(lastCoord[0], lastCoord[1], '#ef4444', Math.max(7, w * 0.013), 'Fim');
+
+  for (const v of data.auxiliaries) {
+    const [x, y] = toXY(v.lng, v.lat);
+    drawRouteOverviewBusIcon(
+      ctx, x, y, v.heading, Math.max(24, w * 0.045), '#f59e0b', v.prefix || '');
+  }
+
+  if (Number.isFinite(busLng) && Number.isFinite(busLat) && (busLng !== 0 || busLat !== 0)) {
+    const [x, y] = toXY(busLng, busLat);
+    drawRouteOverviewBusIcon(
+      ctx, x, y, data.playerHeading, Math.max(38, w * 0.07), '#0284c7', data.playerLabel);
+  }
+}
+
+function openRouteMap() {
+  routeMapOverlay.style.display = 'flex';
+  drawRouteMap();
+  if (routeMapTimer) clearInterval(routeMapTimer);
+  // 4x/s normal, 2x/s em economia: ícone anda ao vivo sem redesenhar à toa.
+  routeMapTimer = setInterval(drawRouteMap, economyModeEnabled() ? 500 : 250);
+}
+
+function closeRouteMap() {
+  routeMapOverlay.style.display = 'none';
+  if (routeMapTimer) {
+    clearInterval(routeMapTimer);
+    routeMapTimer = null;
+  }
+}
+
+document.getElementById('btnRouteMapDriver')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('driver');
+});
+document.getElementById('btnRouteMapFar')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('far');
+});
+document.getElementById('btnRouteMapClose')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode(routeMapPreviousViewMode === 'driver' ? 'driver' : 'far');
+});
+routeMapOverlay.addEventListener('pointerdown', (event) => {
+  if (event.target === routeMapOverlay) {
+    setViewMode(routeMapPreviousViewMode === 'driver' ? 'driver' : 'far');
+  }
+});
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Escape' && currentViewMode === 'overview') {
+    setViewMode(routeMapPreviousViewMode === 'driver' ? 'driver' : 'far');
+  }
+});
+window.addEventListener('resize', () => {
+  if (currentViewMode === 'overview') drawRouteMap();
+});
+
 
 let bottomCockpitBar = document.createElement('div');
 bottomCockpitBar.className = 'bottom-cockpit-bar';
@@ -8491,9 +8992,11 @@ function initMap(startCoords) {
     pitch: isCabinViewActive ? 45 : 25,
     bearing: initialBearing,
     renderWorldCopies: false,
+    fadeDuration: 0,
     // Reaproveita tiles já baixados ao voltar por ruas conhecidas.
-    maxTileCacheSize: 320,
-    maxTileCacheZoomLevels: 6,
+    // Em economia, cache menor ocupa menos memória do aparelho.
+    maxTileCacheSize: economyModeEnabled() ? 192 : 320,
+    maxTileCacheZoomLevels: economyModeEnabled() ? 4 : 6,
     // Nitidez boa sem gastar bateria à toa; em economia, 1x.
     pixelRatio: economyModeEnabled() ? 1 : Math.min(window.devicePixelRatio || 1, 1.5)
   });
@@ -8958,7 +9461,13 @@ function updateRearDirectionalIndicator(trailingCandidates) {
   }).join('');
 }
 
+let lastSideMinimapDrawAtMs = 0;
 function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = null) {
+  if (currentViewMode === 'overview' || document.hidden) return;
+  const nowMs = performance.now();
+  const minIntervalMs = economyModeEnabled() ? 200 : 100;
+  if (lastSideMinimapDrawAtMs && nowMs - lastSideMinimapDrawAtMs < minIntervalMs) return;
+  lastSideMinimapDrawAtMs = nowMs;
   const canvas = document.getElementById('sideMinimapCanvas');
   const currentBusEl = document.getElementById('radarCurrentBusVal');
   const badgeEl = document.getElementById('minimapNextBadge');
@@ -9437,6 +9946,7 @@ function gameLoop(now) {
   const frameState = {
     hidden: document.hidden,
     economy: economyModeEnabled(),
+    overview: currentViewMode === 'overview',
     stopped: Math.abs(currentSpeedKmh) < 0.1 && !keysPressed.Up && !keysPressed.Down
   };
   if (!shouldRenderEconomyFrame(now, lastRenderedFrameAtMs, frameState)) {
@@ -9886,14 +10396,26 @@ function fitWholeRouteOnMap() {
 }
 
 function setViewMode(mode) {
-  currentViewMode = (mode === 'driver' || mode === 'overview') ? mode : 'far';
+  const nextMode = (mode === 'driver' || mode === 'overview') ? mode : 'far';
+  if (nextMode === 'overview' && currentViewMode !== 'overview') {
+    routeMapPreviousViewMode = currentViewMode === 'driver' ? 'driver' : 'far';
+  }
+  currentViewMode = nextMode;
   currentZoomLevel = currentViewMode === 'driver'
     ? ZOOM_NEAR_LEVEL
     : farZoomLevelForMode();
   document.getElementById('btnZoomNear')?.classList.toggle('active', currentViewMode === 'driver');
   document.getElementById('btnZoomFar')?.classList.toggle('active', currentViewMode === 'far');
   document.getElementById('btnZoomRoute')?.classList.toggle('active', currentViewMode === 'overview');
-  if (currentViewMode === 'overview') fitWholeRouteOnMap();
+  document.getElementById('btnRouteOverviewTop')?.classList.toggle('active', currentViewMode === 'overview');
+  if (currentViewMode === 'overview') {
+    // Tela preta esquemática: não enquadra o satélite nem baixa tiles
+    // novos para mostrar a rota. A viagem segue atrás do overlay.
+    openRouteMap();
+  } else {
+    closeRouteMap();
+    lastAppliedCamera = null; // câmera retoma o ônibus na vista aprovada
+  }
 }
 
 document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
