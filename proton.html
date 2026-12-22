@@ -93,17 +93,19 @@
   body.cabmode .sidebtns{display:none}
   @media (max-height:520px){#dash{height:34vh}.mirror{height:76px;width:52px}#hud .prox{font-size:15px}}
   /* ---------- minimapa Leaflet + atribuição OSM ---------- */
-  #minimap{position:fixed;top:calc(78px + env(safe-area-inset-top));left:8px;z-index:24;
+  #minimap{position:fixed;top:calc(78px + env(safe-area-inset-top));right:8px;z-index:24;
     width:clamp(132px,30vw,190px);height:clamp(132px,30vw,190px);border-radius:14px;overflow:hidden;
     border:3px solid rgba(8,32,56,.85);box-shadow:0 4px 16px rgba(0,0,0,.4);background:#dcead8;cursor:pointer;
     transition:width .25s,height .25s}
   #minimap.expanded{width:min(78vw,430px);height:min(62vh,430px)}
-  #gpsInfo{position:fixed;top:calc(274px + env(safe-area-inset-top));left:8px;z-index:24;max-width:190px;
+  #gpsInfo{position:fixed;top:calc(274px + env(safe-area-inset-top));right:8px;text-align:right;z-index:24;max-width:190px;
     background:rgba(8,32,56,.88);color:#fff;border-radius:10px;padding:6px 9px;font-size:12px;font-weight:700;
     line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
-  #minimap.expanded + #gpsInfo{top:auto;bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(78vw,430px)}
+  #minimap.expanded + #gpsInfo{top:auto;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(78vw,430px)}
   #minimap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75);padding:0 3px}
   .bus-marker{font-size:24px;line-height:28px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+  .poi-label{background:rgba(255,255,255,.92);border:1px solid #0b4f8a;border-radius:6px;color:#0b4f8a;font-size:10px;font-weight:800;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  #lines{max-height:46vh;overflow-y:auto;padding-right:2px}
   .stop-marker{font-size:19px;line-height:24px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   #osmAttr{position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:26;
     background:rgba(255,255,255,.78);color:#345;font-size:10px;padding:2px 6px;border-radius:6px;pointer-events:none}
@@ -122,7 +124,7 @@
     <p>Estilo Proton Bus — <b>trajeto real</b>, mapa de verdade no chão do 3D e minimapa da linha.</p>
     <div id="lines"></div>
     <button id="play">▶ Jogar</button>
-    <div class="dica">Celular: volante/setas + pedais na tela. Computador: WASD ou setas, Espaço freio, E porta, C câmera.</div>
+    <div class="dica">Celular: volante/setas + pedais na tela. Computador: WASD ou setas, Espaço freio, E porta, C câmera (cabine, atrás, lateral e dentro do ônibus). Cruzeiro automático de 60 km/h; acelerando vai até 120 km/h. O ônibus para obrigatoriamente em todos os pontos.</div>
   </div>
 </div>
 
@@ -1646,27 +1648,52 @@ const ENGINE_B64 =
 
 const LINES = [
   {id:"ibirite", dataKey:null, nome:"1025 — Sol Nascente", tipo:"Municipal de Ibirité • cenário real entra quando cadastrarmos o trajeto", sign:"1025 SOL NASCENTE",
-   upper:0x1976c9, lower:0xf4f7f9, stripe:0xffc107, cap:42},
+   upper:0x1976c9, lower:0xf4f7f9, stripe:0xffc107, cap:72},
   {id:"trem", dataKey:"303M", nome:"303M — Eldorado", tipo:"Metropolitana Trem (foto 1) • trajeto real + mapa e cidade do OpenStreetMap", sign:"303M ELDORADO",
-   upper:0xf7f8f8, lower:0x1b2a6b, stripe:0xf2762e, cap:42},
+   upper:0xf7f8f8, lower:0x1b2a6b, stripe:0xf2762e, cap:72},
   {id:"bhtrans", dataKey:"33", nome:"33 — Centro / Hospitais", tipo:"Belo Horizonte BHTRANS (foto 2) • trajeto real + mapa do OpenStreetMap", sign:"33 CENTRO",
-   upper:0xf7f8f8, lower:0xf1f4f4, stripe:0x0f5b6b, cap:42},
-  {id:"gontijo", dataKey:null, nome:"Rodoviária — Conselheiro Lafaiete", tipo:"Rodoviária Gontijo (foto 3) • cenário real entra quando cadastrarmos o trajeto", sign:"CONSELHEIRO LAFAIETE",
+   upper:0xf7f8f8, lower:0xf1f4f4, stripe:0x0f5b6b, cap:72},
+  {id:"gontijo", dataKey:"UNIDA_CONS_LAFAIETE_RIO_ESPERA", nome:"Unida — Conselheiro Lafaiete x Rio Espera", tipo:"Rodoviária (foto 3) • trajeto real do arquivo de rotas", sign:"RIO ESPERA",
    upper:0xffc400, lower:0xf7f8f8, stripe:0x0a7a43, cap:42},
 ];
-let line = LINES[0];
+let line = LINES[1];
 
-/* ---------- menu ---------- */
+/* ---------- menu: TODAS as linhas do arquivo de rotas ---------- */
 const linesEl = document.getElementById("lines");
-LINES.forEach((L,i)=>{
-  const b=document.createElement("button");
-  b.className="linha"+(i===0?" sel":"");
-  const hex=c=>"#"+c.toString(16).padStart(6,"0");
-  b.innerHTML=`<span class="swatch" style="background:${hex(L.upper)}"><i style="background:${hex(L.lower)}"></i></span>
-    <span><b>${L.nome}</b><span>${L.tipo}</span></span>`;
-  b.onclick=()=>{ line=L; document.querySelectorAll(".linha").forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); };
-  linesEl.appendChild(b);
-});
+function paintForData(v){
+  const tipo=(v.tipo||"").toLowerCase();
+  if(tipo.includes("rodov")) return LINES[3];       /* foto 3 */
+  if(tipo.includes("metropol")) return LINES[1];    /* foto 1 Trem */
+  return LINES[2];                                   /* foto 2 BHTRANS */
+}
+function renderLineMenu(list){
+  linesEl.innerHTML="";
+  list.forEach((L,i)=>{
+    const b=document.createElement("button");
+    b.className="linha"+(L===line?" sel":"");
+    const hex=c=>"#"+c.toString(16).padStart(6,"0");
+    b.innerHTML=`<span class="swatch" style="background:${hex(L.upper)}"><i style="background:${hex(L.lower)}"></i></span>
+      <span><b>${L.nome}</b><span>${L.tipo}</span></span>`;
+    b.onclick=()=>{ line=L; document.querySelectorAll(".linha").forEach(x=>x.classList.remove("sel")); b.classList.add("sel"); applyLine(); };
+    linesEl.appendChild(b);
+  });
+}
+renderLineMenu(LINES);
+async function loadAllLinesMenu(){
+  const ok=await loadRouteData();
+  if(!ok||!window.linesDatabase) return;
+  const fromFile=Object.entries(window.linesDatabase).map(([key,v])=>{
+    const base=paintForData(v);
+    const code=(v.nome||key).split("-")[0].trim();
+    return {...base, dataKey:key, nome:v.nome||key,
+      tipo:`${base.id==="gontijo"?"Rodoviária (foto 3)":base.id==="trem"?"Metropolitana Trem (foto 1)":"BHTRANS (foto 2)"} • ${v.municipio||""} • trajeto real fiel (${(v.trajeto||[]).length} pontos)`,
+      sign:(code+" "+((v.nome||"").split("/").pop()||"")).toUpperCase().slice(0,26)};
+  });
+  /* 1025 municipal de Ibirité continua como opção (trajeto ainda não cadastrado) */
+  const all=fromFile.concat([LINES[0]]);
+  line=all.find(l=>l.dataKey==="303M")||all[0];
+  renderLineMenu(all); applyLine();
+}
 
 /* ---------- cena ---------- */
 const renderer = new THREE.WebGLRenderer({antialias:true});
@@ -1712,6 +1739,35 @@ const DATA_BASES=["", "https://fjpcdm.github.io/SIMULADORFAGNER-V2/"];
 let worldGroup=null, chunkList=[], stops=[], worldToken=0;
 let route={pts:[],cum:[],length:0,real:false,label:""};
 let routeGeo=null; /* {lon0,lat0,trajeto} quando o trajeto é real */
+/* obstáculos p/ colisão: grade espacial de círculos (casas, prédios, postes, árvores) */
+let obstacleGrid=new Map();
+function addObstacle(x,z,r){
+  if(!isFinite(x)||!isFinite(z))return;
+  const k=Math.floor(x/40)+","+Math.floor(z/40);
+  if(!obstacleGrid.has(k))obstacleGrid.set(k,[]);
+  obstacleGrid.get(k).push({x,z,r:Math.max(0.3,r||1)});
+}
+function resolveCollisions(){
+  /* ônibus como 3 círculos ao longo do comprimento: para/desliza, nunca atravessa */
+  const fx=Math.sin(S.heading),fz=Math.cos(S.heading);
+  let hit=false;
+  [-3.6,0,3.6].forEach(off=>{
+    const cx=S.pos.x+fx*off,cz=S.pos.z+fz*off;
+    for(let gx=-1;gx<=1;gx++)for(let gz=-1;gz<=1;gz++){
+      const cell=obstacleGrid.get((Math.floor(cx/40)+gx)+","+(Math.floor(cz/40)+gz));
+      if(!cell)continue;
+      for(const o of cell){
+        let dx=cx-o.x,dz=cz-o.z; const min=o.r+1.55; let d=Math.hypot(dx,dz);
+        if(d>=min)continue;
+        if(d<0.001){dx=-fx;dz=-fz;d=1;}
+        const push=min-d; S.pos.x+=dx/d*push; S.pos.z+=dz/d*push; hit=true;
+      }
+    }
+  });
+  if(hit){ S.speed*=0.25; if(Math.abs(S.speed)<0.8)S.speed=0;
+    if(!S.hitMsgAt||performance.now()-S.hitMsgAt>3500){S.hitMsgAt=performance.now();
+      showMsg("🧱 Encostou! O ônibus não atravessa construção — manobre para sair",2.6);} }
+}
 let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
 const CITY_PALETTE=[0xd9c7a7,0xc9b8a3,0xb7c3cc,0xd6b8a6,0xc4cdb4,0xe3dcc8,0xbfae9d,0xaebfc9]
   .map(c=>new THREE.Color(c));
@@ -1732,7 +1788,7 @@ const TILE_Z=17, TILE_RADIUS=700, TILE_CACHE_MAX=72, TILE_LOAD_MAX=4;
 const tileGroup=new THREE.Group(); scene.add(tileGroup);
 const tilePlanes=new Map(), tileTexCache=new Map(), tilePending=new Set();
 let tileQueue=[], tileLoading=0, tileFailures=0, tilesOff=false, mapNoticeShown=false;
-let minimapOn=true, leafletMap=null, leafletBus=null, leafletStop=null, leafletRoute=null, leafletCasing=null, leafletRemaining=null;
+let minimapOn=true, leafletMap=null, leafletBus=null, leafletStop=null, leafletRoute=null, leafletCasing=null, leafletRemaining=null, leafletPois=null;
 let lastTileCheck={x:1e12,z:1e12};
 function lonLatToGame(lon,lat){
   const mx=111320*Math.cos(routeGeo.lat0*Math.PI/180);
@@ -1848,7 +1904,7 @@ function setupMinimap(){
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
       {maxZoom:19,attribution:"© OpenStreetMap"}).addTo(leafletMap);
   }
-  [leafletRoute,leafletCasing,leafletRemaining,leafletBus,leafletStop].forEach(l=>{
+  [leafletRoute,leafletCasing,leafletRemaining,leafletBus,leafletStop,leafletPois].forEach(l=>{
     if(l)leafletMap.removeLayer(l);
   });
   const latLngs=routeGeo.trajeto.map(p=>[p[1],p[0]]);
@@ -1856,6 +1912,7 @@ function setupMinimap(){
   leafletCasing=L.polyline(latLngs,{color:"#ffffff",weight:9,opacity:0.95}).addTo(leafletMap);
   leafletRoute=L.polyline(latLngs,{color:"#8fc7e8",weight:5,opacity:0.9}).addTo(leafletMap);
   leafletRemaining=L.polyline(latLngs,{color:"#0b63ce",weight:5,opacity:1}).addTo(leafletMap);
+  leafletPois=L.layerGroup().addTo(leafletMap);
   leafletBus=L.marker([routeGeo.lat0,routeGeo.lon0],{icon:L.divIcon(
     {className:"",html:'<div class="bus-marker">🚌</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(leafletMap);
   leafletStop=L.marker([routeGeo.lat0,routeGeo.lon0],{icon:L.divIcon(
@@ -2071,7 +2128,17 @@ function buildRealCity(city){
   const cellOf=(x,z)=>{const k=Math.floor(x/CELL)+","+Math.floor(z/CELL);
     if(!cells.has(k))cells.set(k,{b:[],r:[],x:Math.floor(x/CELL)*CELL+CELL/2,z:Math.floor(z/CELL)*CELL+CELL/2});
     return cells.get(k);};
-  (city.predios||[]).concat(city.casas||[]).forEach(it=>{ if(it.length>=4)cellOf(it[2],it[3]).b.push(it); });
+  (city.predios||[]).concat(city.casas||[]).forEach(it=>{
+    if(it.length<8)return;
+    /* corredor livre: nada sobre a pista/faixa do ônibus */
+    let cx=0,cz=0,n=0,maxR=0;
+    for(let i=2;i+1<it.length;i+=2){cx+=it[i];cz+=it[i+1];n++;}
+    cx/=n;cz/=n;
+    for(let i=2;i+1<it.length;i+=2)maxR=Math.max(maxR,Math.hypot(it[i]-cx,it[i+1]-cz));
+    if(nearestRouteDist(cx,cz).dist<11+Math.min(14,maxR))return;
+    addObstacle(cx,cz,Math.max(2.5,Math.min(16,maxR*0.82)));
+    cellOf(it[2],it[3]).b.push(it);
+  });
   (city.ruas||[]).forEach(rua=>{ if(rua.length>=3)cellOf(rua[1],rua[2]).r.push(rua); });
   const matB=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   cells.forEach(cell=>{
@@ -2124,14 +2191,14 @@ function buildGeneratedScenery(){
         if(rnd()<0.07)return;
         const off=side*(19+rnd()*24);
         const x=pos.x+rx*off+(rnd()-0.5)*7, z=pos.z+rz*off+(rnd()-0.5)*7;
-        if(nearestRouteDist(x,z).dist<16)return; /* não invadir a rua em outra curva */
+        if(nearestRouteDist(x,z).dist<19)return; /* corredor livre: não invadir a pista em nenhuma curva */
         const kind=rnd(); /* casa / comércio / prédio */
         const w=8+rnd()*10,dep=8+rnd()*10;
         const h=kind<0.45?3.2+rnd()*2.6:kind<0.72?4+rnd()*2.5:9+rnd()*rnd()*34;
         const ang=Math.atan2(tan.x,tan.z)+(rnd()-0.5)*0.16;
         const c=CITY_PALETTE[(rnd()*CITY_PALETTE.length)|0];
         const roof=kind<0.45?new THREE.Color(0x9a4a32):c.clone().multiplyScalar(0.62);
-        boxes.push({x,z,w,dep,h,ang,c,roof});
+        boxes.push({x,z,w,dep,h,ang,c,roof}); addObstacle(x,z,Math.max(w,dep)*0.46);
         if(kind>=0.45&&kind<0.72){ /* comércio: toldo + letreiro p/ a rua */
           const fx=x-rx*side*(dep/2+0.7),fz=z-rz*side*(dep/2+0.7);
           const aw=new THREE.Mesh(new THREE.BoxGeometry(w*0.82,0.18,1.7),
@@ -2148,15 +2215,17 @@ function buildGeneratedScenery(){
       [-1,1].forEach(ts=>{
         if(rnd()<0.22)return;
         const tx=pos.x+rx*11.5*ts+(rnd()-0.5)*3,tz=pos.z+rz*11.5*ts+(rnd()-0.5)*3;
-        if(nearestRouteDist(tx,tz).dist<9.5)return;
+        if(nearestRouteDist(tx,tz).dist<10.5)return; addObstacle(tx,tz,0.55);
         const trunk=new THREE.Mesh(trunkG,trunkM);trunk.position.set(tx,1.2,tz);grp.add(trunk);
         const leaf=new THREE.Mesh(leafG,leafM);leaf.position.set(tx,4.4,tz);
         leaf.scale.set(0.9+rnd()*0.5,1.05+rnd()*0.45,0.9+rnd()*0.5); grp.add(leaf);
       });
       if(((d/36)|0)%2===0){
-        const px=pos.x-rx*9.5*side,pz=pos.z-rz*9.5*side;
+        const px=pos.x-rx*10.2*side,pz=pos.z-rz*10.2*side;
+        if(nearestRouteDist(px,pz).dist<9.8){/* poste nunca no meio do caminho */}
+        else{ addObstacle(px,pz,0.4);
         const pole=new THREE.Mesh(poleG,poleM);pole.position.set(px,3.5,pz);grp.add(pole);
-        const lamp=new THREE.Mesh(lampG,lampM);lamp.position.set(px,7.1,pz);grp.add(lamp);
+        const lamp=new THREE.Mesh(lampG,lampM);lamp.position.set(px,7.1,pz);grp.add(lamp); }
       }
     }
     if(boxes.length){
@@ -2250,7 +2319,7 @@ function makeTextTexture(text,bg,fg){
   const tex=new THREE.CanvasTexture(c); tex.anisotropy=4; return tex;
 }
 async function fetchOsmElements(){
-  const cacheKey="osmSceneryV1:"+line.id;
+  const cacheKey="osmSceneryV2:"+(line.dataKey||line.id);
   try{
     const raw=localStorage.getItem(cacheKey);
     if(raw){ const saved=JSON.parse(raw);
@@ -2336,7 +2405,7 @@ async function loadOsmScenery(token,hasRealCity){
       for(let i=0;i<26&&placed<16;i++){
         const a=rnd()*Math.PI*2, rr=6+rnd()*25;
         const tx=f.x+Math.cos(a)*rr, tz=f.z+Math.sin(a)*rr;
-        if(nearestRouteDist(tx,tz).dist<11)continue;
+        if(nearestRouteDist(tx,tz).dist<10.5)continue; addObstacle(tx,tz,0.55);
         const trunk=new THREE.Mesh(trunkG,trunkM); trunk.position.set(tx,1.3,tz); grp.add(trunk);
         const leaf=new THREE.Mesh(leafG,leafM); leaf.position.set(tx,4.8,tz);
         leaf.scale.set(1+rnd()*0.7,1.15+rnd()*0.6,1+rnd()*0.7); grp.add(leaf);
@@ -2347,13 +2416,13 @@ async function loadOsmScenery(token,hasRealCity){
     /* na 303M os prédios reais já vêm da cidade mapeada: aqui só
        entram comércio/instituição/nomeados, p/ não duplicar volume */
     if(hasRealCity&&f.kind!=="comercio"&&f.kind!=="instituicao"&&!f.name)continue;
-    if(f.dist<13)continue;
+    if(f.dist<17)continue; /* corredor livre */
     const w=f.kind==="predio"?17:f.kind==="instituicao"?20:f.kind==="comercio"?15:10;
     const dep=f.kind==="casa"?9:14;
     const rp=routePointAt(f.along);
     const mesh=new THREE.Mesh(unitBox,mats[f.kind]);
     mesh.scale.set(w,f.h,dep); mesh.position.set(f.x,f.h/2,f.z);
-    mesh.rotation.y=Math.atan2(rp.tan.x,rp.tan.z); grp.add(mesh);
+    mesh.rotation.y=Math.atan2(rp.tan.x,rp.tan.z); grp.add(mesh); addObstacle(f.x,f.z,Math.max(w,dep)*0.46);
     if(f.kind==="casa"){ /* telhado de casa */
       const roof=new THREE.Mesh(unitBox,new THREE.MeshLambertMaterial({color:0x9a4a32}));
       roof.scale.set(w*0.92,0.7,dep*0.92); roof.position.set(f.x,f.h+0.3,f.z);
@@ -2378,7 +2447,7 @@ async function loadOsmScenery(token,hasRealCity){
     if(st.dist>170||st.along-lastAlong<420)continue;
     if((usedNames.get(st.name)||0)>=3)continue;
     const rp=routePointAt(st.along), rx=-rp.tan.z,rz=rp.tan.x;
-    const x=rp.pos.x+rx*10.8,z=rp.pos.z+rz*10.8;
+    const x=rp.pos.x+rx*11.2,z=rp.pos.z+rz*11.2; addObstacle(x,z,0.35);
     const grp=cellGroup(x,z);
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.4,6),poleM);
     pole.position.set(x,1.7,z); grp.add(pole);
@@ -2386,23 +2455,66 @@ async function loadOsmScenery(token,hasRealCity){
       new THREE.MeshBasicMaterial({map:makeTextTexture(st.name.toUpperCase().slice(0,36),"#0b6e3f","#ffffff"),
         side:THREE.DoubleSide}));
     sign.position.set(x,3.55,z);
-    sign.rotation.y=Math.atan2(-rp.tan.x,-rp.tan.z); /* de frente p/ quem vem dirigindo */
+    sign.rotation.y=Math.atan2(-rp.tan.x,-rp.tan.z);
     grp.add(sign);
+    addGroundName(st.name,st.along); /* endereço escrito no chão também */
     lastAlong=st.along; streetSigns++;
     usedNames.set(st.name,(usedNames.get(st.name)||0)+1);
+  }
+  if(window.L&&leafletMap&&leafletPois){
+    let poiCount=0;
+    for(const f of feats){
+      if(poiCount>=45)break;
+      if(!f.name||(f.kind!=="comercio"&&f.kind!=="instituicao"))continue;
+      const c=gameToLonLat(f.x,f.z);
+      L.marker([c.lat,c.lon],{icon:L.divIcon({className:"",
+        html:'<div class="poi-label">'+f.name.replace(/[<>&]/g,"").slice(0,30)+"</div>",
+        iconSize:null,iconAnchor:[0,0]}),interactive:false}).addTo(leafletPois);
+      poiCount++;
+    }
   }
   updateChunks();
   if(rendered||streetSigns)
     showMsg("🏘️ Cenário real carregado: casas, comércios, mata e nomes das ruas",4.5);
 }
 
+/* nome da rua/endereço ESCRITO NO CHÃO, grande e legível p/ quem dirige */
+function groundNameTexture(text){
+  const c=document.createElement("canvas"); c.width=1024; c.height=160;
+  const x=c.getContext("2d"); x.clearRect(0,0,1024,160);
+  x.textAlign="center"; x.textBaseline="middle";
+  let size=104; x.font="900 "+size+"px system-ui,sans-serif";
+  const t=text.toUpperCase();
+  while(x.measureText(t).width>980&&size>34){size-=6;x.font="900 "+size+"px system-ui,sans-serif";}
+  x.lineWidth=16; x.strokeStyle="rgba(10,30,50,.92)"; x.strokeText(t,512,84);
+  x.fillStyle="#ffffff"; x.fillText(t,512,84);
+  const tex=new THREE.CanvasTexture(c); tex.anisotropy=8; return tex;
+}
+function addGroundName(text,along){
+  if(!text||along<25||along>route.length-25)return;
+  const {pos,tan}=routePointAt(along);
+  const rx=-tan.z,rz=tan.x;
+  const geo=new THREE.PlaneGeometry(12.5,2.5); geo.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
+    map:groundNameTexture(text),transparent:true,depthWrite:false}));
+  m.position.set(pos.x+rx*3.0,0.095,pos.z+rz*3.0);
+  m.rotation.y=Math.atan2(tan.x,tan.z)+Math.PI;
+  registerChunk(m,m.position.x,m.position.z);
+}
 function buildStops(stopDefs){
   stops=[];
   const pTex=P_TEXTURE();
   stopDefs.forEach((def,i)=>{
-    const {pos,tan}=routePointAt(def.along);
-    const rx=-tan.z,rz=tan.x; /* direita verdadeira do sentido */
-    const sx=pos.x+rx*10.5,sz=pos.z+rz*10.5;
+    let cornerAlong=def.along,bestTurn=0.12;
+    for(let d=Math.max(30,def.along-130);d<Math.min(route.length-30,def.along+130);d+=14){
+      const a=routePointAt(Math.max(0,d-28)).tan,b=routePointAt(Math.min(route.length,d+28)).tan;
+      const turn=Math.acos(Math.max(-1,Math.min(1,a.x*b.x+a.z*b.z)));
+      if(turn>bestTurn){bestTurn=turn;cornerAlong=d;}
+    }
+    const {pos,tan}=routePointAt(cornerAlong);
+    const rx=-tan.z,rz=tan.x;
+    const sx=pos.x+rx*11.6,sz=pos.z+rz*11.6; /* canto da rua, fora da pista */
+    def={...def,along:cornerAlong};
     const grp=new THREE.Group(); grp.position.set(sx,0,sz);
     grp.rotation.y=Math.atan2(tan.x,tan.z);
     const roof=new THREE.Mesh(new THREE.BoxGeometry(5.6,0.18,2.2),
@@ -2422,7 +2534,11 @@ function buildStops(stopDefs){
     const sp=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.6,6),
       new THREE.MeshLambertMaterial({color:0x444c54}));
     sp.position.set(-3.6,1.3,-0.4); grp.add(sp);
+    const cornerPad=new THREE.Mesh(new THREE.BoxGeometry(7.5,0.14,3.4),
+      new THREE.MeshLambertMaterial({color:0xc9ced2}));
+    cornerPad.position.set(0,0.07,0); grp.add(cornerPad);
     registerChunk(grp,sx,sz);
+    addGroundName(def.name,def.along-18);
     const waiting=[];
     const n=i===0?0:2+((rnd()*5)|0);
     for(let k=0;k<n;k++){
@@ -2439,11 +2555,12 @@ function buildStops(stopDefs){
 }
 function stopDefsFor(data){
   const defs=[{name:"Ponto inicial",along:0}];
-  if(data&&Array.isArray(data.paradas)&&data.paradas.length){
+  const rawStops=data&&(data.paradas||data.pontos);
+  if(data&&Array.isArray(rawStops)&&rawStops.length){
     const origin=data.trajeto[0];
     const mx=111320*Math.cos(origin[1]*Math.PI/180);
-    const named=data.paradas.map(p=>{
-      const x=(p.coordenadas[0]-origin[0])*mx,z=-(p.coordenadas[1]-origin[1])*111320;
+    const named=rawStops.map(p=>{ const co=p.coordenadas||p.coords;
+      const x=(co[0]-origin[0])*mx,z=-(co[1]-origin[1])*111320;
       return {name:p.nome,along:nearestRouteDist(x,z).along};
     }).sort((a,b)=>a.along-b.along);
     let last=0;
@@ -2468,7 +2585,7 @@ function disposeWorld(){
       o.material.dispose();
     }
   });
-  worldGroup=null; chunkList=[]; stops=[];
+  worldGroup=null; chunkList=[]; stops=[]; obstacleGrid=new Map();
 }
 const FALLBACK_PTS=[[-150,-110],[-40,-118],[80,-112],[152,-96],[168,-20],[158,66],[96,112],
   [-10,120],[-104,112],[-162,58],[-170,-28],[-150,-110]]
@@ -2494,7 +2611,7 @@ async function buildWorld(){
              :"🛣️ Trajeto real carregado — cenário ao longo do caminho.";
   }else{
     route=makeRoute(FALLBACK_PTS,false,line.nome);
-    note=line.dataKey?"⚠️ Não consegui baixar o trajeto real — circuito de reserva."
+    note=line.dataKey?"⚠️ Não consegui baixar o arquivo de rotas — circuito de reserva só desta vez."
                      :"🚌 1025: cenário real entra quando cadastrarmos o trajeto dela.";
   }
   buildRoadChunks();
@@ -2617,6 +2734,18 @@ function rebuildPaint(){
     if(o.geometry)o.geometry.dispose();
     if(o.material){ if(o.material.map)o.material.map.dispose(); o.material.dispose(); }
   }
+  /* detalhes comuns das fotos: prefixo, acessibilidade, colunas das janelas */
+  const fleet=line.id==="trem"?"29438":line.id==="bhtrans"?"31094":line.id==="gontijo"?"16505":"021";
+  sideLabel(fleet,line.id==="bhtrans"?"#0f5b6b":"#20242a",1.5,0.42,1.0,4.35);
+  sideLabel(fleet,line.id==="gontijo"?"#20242a":"#ffffff",1.5,0.42,1.0,-4.7);
+  [-1.3,1.3].forEach(x=>{ for(let i=0;i<7;i++)
+    paintBox(0.045,0.95,0.13,0x22282e,x,2.48,4.12-i*1.52); });
+  const access=new THREE.Mesh(new THREE.PlaneGeometry(0.55,0.55),
+    new THREE.MeshBasicMaterial({map:makeSignTexture("♿","#0b7fd4","#ffffff")}));
+  access.position.set(-0.72,1.72,5.57); paintGroup.add(access);
+  const frontFleet=new THREE.Mesh(new THREE.PlaneGeometry(1.05,0.34),
+    new THREE.MeshBasicMaterial({map:makeTextTexture(fleet,"rgba(0,0,0,0)","#20242a"),transparent:true}));
+  frontFleet.position.set(0.68,0.92,5.58); paintGroup.add(frontFleet);
   if(line.id==="trem"){
     /* Foto 1 — Trem Metropolitano: branco, faixa laranja, azul-marinho embaixo */
     paintBox(2.62,0.34,11.06,0xf2762e,0,3.02,0);          /* faixa laranja do teto */
@@ -2627,6 +2756,7 @@ function rebuildPaint(){
       for(let i=0;i<4;i++) paintBox(0.045,0.34,0.16,0xf2762e,x,1.08,3.6-i*2.2,0.5);
     });
     sideLabel("TREM  •  METROPOLITANO","#ffffff",4.6,0.62,1.18,-0.4);
+    sideLabel("METROPOLITANO","#f2762e",3.2,0.4,2.02,3.4);
   } else if(line.id==="bhtrans"){
     /* Foto 2 — BHTRANS: branco com azul-petróleo e faixa diagonal */
     paintBox(2.58,0.95,0.08,0x0f5b6b,0,1.05,5.56);       /* frente teal */
@@ -2636,6 +2766,7 @@ function rebuildPaint(){
       paintBox(0.04,0.5,1.7,0x1593a6,x,1.25,-4.2);
     });
     sideLabel("PREFEITURA DE BELO HORIZONTE","#0f5b6b",5.4,0.55,1.92,-0.6);
+    sideLabel("BHTRANS","#0f5b6b",2.2,0.42,1.05,-4.35);
   } else if(line.id==="gontijo"){
     /* Foto 3 — Gontijo rodoviário: alto, amarelo/verde/branco, bagageiros */
     paintBox(2.5,0.72,10.8,0xffc400,0,3.42,0);           /* teto alto amarelo */
@@ -2649,21 +2780,71 @@ function rebuildPaint(){
         paintBox(0.045,0.72,1.05,0x274b73,x,2.52,3.4-i*1.52);
     });
     sideLabel("GONTIJO","#20242a",4.8,0.85,2.0,-1.4);
+    sideLabel("Leito","#0a7a43",1.7,0.45,1.95,3.9);
   } else {
     /* Municipal Ibirité: azul em cima, branco embaixo (foto anterior) */
     [-1.295,1.295].forEach(x=>paintBox(0.04,0.24,10.9,0xffc107,x,1.66,0));
     sideLabel("PREFEITURA DE IBIRITÉ","#ffffff",4.8,0.55,2.0,-0.4);
+    sideLabel("ELEVADOR","#ffffff",2.0,0.4,1.05,4.2);
   }
 }
+
+/* ---------- interior do ônibus (câmera de passageiro) ---------- */
+const exteriorParts=bus.children.slice();
+const interiorGroup=new THREE.Group(); interiorGroup.visible=false; bus.add(interiorGroup);
+(function buildInterior(){
+  const floorM=new THREE.MeshLambertMaterial({color:0x3a4149});
+  const seatM=new THREE.MeshLambertMaterial({color:0x2456a6});
+  const seatM2=new THREE.MeshLambertMaterial({color:0xf2b134});
+  const wallM=new THREE.MeshLambertMaterial({color:0xe8edf1,side:THREE.DoubleSide});
+  const railM=new THREE.MeshLambertMaterial({color:0xf2b134});
+  const ibox=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    m.position.set(x,y,z); interiorGroup.add(m); return m;};
+  ibox(2.5,0.08,10.8,floorM,0,0.55,0);                 /* piso/corredor */
+  ibox(2.5,0.08,10.8,wallM,0,3.12,0);                  /* teto interno */
+  [-1.24,1.24].forEach(x=>{ ibox(0.06,1.05,10.8,wallM,x,1.12,0);   /* laterais baixas */
+    ibox(0.06,0.5,10.8,wallM,x,2.92,0); });            /* laterais altas */
+  for(let i=0;i<7;i++){                                /* colunas das janelas */
+    const z=4.3-i*1.45; [-1.24,1.24].forEach(x=>ibox(0.09,1.15,0.14,wallM,x,2.25,z));
+  }
+  /* corrimãos amarelos no teto e verticais */
+  [-0.55,0.55].forEach(x=>{
+    const rail=new THREE.Mesh(new THREE.CylinderGeometry(0.03,0.03,9.6,8),railM);
+    rail.rotation.x=Math.PI/2; rail.position.set(x,2.78,-0.2); interiorGroup.add(rail);
+  });
+  /* bancos dos dois lados + passageiros sentados */
+  for(let row=0;row<7;row++){
+    const z=3.1-row*1.18;
+    [-0.82,0.82].forEach((x,side)=>{
+      ibox(0.95,0.14,0.52,row%2?seatM2:seatM,x,1.02,z);
+      ibox(0.95,0.85,0.14,row%2?seatM2:seatM,x,1.45,z-0.3);
+      if((row+side)%2===0){
+        const pm=person(PEOPLE_COLORS[(row*2+side)%PEOPLE_COLORS.length]);
+        pm.scale.set(0.92,0.78,0.92); pm.position.set(x+(side?0.22:-0.22),0.72,z+0.02);
+        interiorGroup.add(pm);
+      }
+    });
+  }
+  /* motorista + painel vistos de dentro, porta à direita (-X) */
+  ibox(2.45,0.75,0.5,new THREE.MeshLambertMaterial({color:0x2b323a}),0,1.35,5.05);
+  const driver=person(0x2456a6); driver.scale.set(0.95,0.8,0.95);
+  driver.position.set(0.78,0.78,4.55); interiorGroup.add(driver);
+  const wheelI=new THREE.Mesh(new THREE.TorusGeometry(0.34,0.045,8,20),
+    new THREE.MeshLambertMaterial({color:0x14181c}));
+  wheelI.position.set(0.78,1.55,4.95); wheelI.rotation.x=0.5; interiorGroup.add(wheelI);
+  ibox(0.06,2.1,1.15,new THREE.MeshLambertMaterial({color:0x9fd4e8,transparent:true,opacity:0.55}),-1.22,1.6,4.35);
+  ibox(0.06,2.1,1.25,new THREE.MeshLambertMaterial({color:0x9fd4e8,transparent:true,opacity:0.55}),-1.22,1.6,-2.4);
+})();
 
 /* ---------- estado do jogo ---------- */
 const S={
   playing:false, pos:new THREE.Vector3(), heading:0, speed:0, steer:0,
   cam:0, passengers:6, nextStop:1, doorOpen:false, servicing:0, finished:false,
-  light:false, blink:0, sound:true, servedCount:0, routeAlong:0, turnWarnAt:-9999
+  light:false, blink:0, sound:true, servedCount:0, routeAlong:0, turnWarnAt:-9999, cruise:false,
+  stopState:"none", stopWarned:-1, stopCountdownShown:-1
 };
 const input={gas:false,brake:false,left:false,right:false,wheelSteer:0};
-const CAM_NAMES=["📷 Cabine","📷 Atrás","📷 Lateral"];
+const CAM_NAMES=["📷 Cabine","📷 Atrás","📷 Lateral","📷 Dentro do ônibus"];
 const $=id=>document.getElementById(id);
 let msgTimer=0;
 function showMsg(t,sec){
@@ -2674,7 +2855,8 @@ function placeAtStart(){
   const {pos,tan}=routePointAt(0);
   const rx=-tan.z, rz=tan.x;               /* direita verdadeira do sentido */
   S.pos.set(pos.x+rx*3.0, 0, pos.z+rz*3.0); /* faixa da direita, no ponto inicial real */
-  S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0; S.routeAlong=0; S.turnWarnAt=-9999;
+  S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0; S.routeAlong=0; S.turnWarnAt=-9999; S.cruise=false;
+  S.stopState="none"; S.stopWarned=-1; S.stopCountdownShown=-1;
   ground.position.set(S.pos.x,-0.05,S.pos.z);
   updateChunks(); updateGroundTiles(true); updateMinimap(true);
 }
@@ -2687,6 +2869,7 @@ function resetTrip(){
     st.alight = 0;
   });
   S.passengers=6; S.nextStop=1; S.doorOpen=false; S.servicing=0;
+  S.stopState="none"; S.stopWarned=-1; S.stopCountdownShown=-1;
   S.finished=false; S.servedCount=0;
   placeAtStart(); updateDoorVisual(); updateHUD();
 }
@@ -2695,7 +2878,8 @@ function applyLine(){
   matLower.color.setHex(line.lower);
   matStripe.color.setHex(line.stripe);
   drawSign(); rebuildPaint();
-  doorR.visible = line.id!=="gontijo"; /* rodoviário: porta dianteira à direita, bagageiros atrás */
+  doorR.visible = line.id!=="gontijo";
+  bus.scale.set(1,line.id==="gontijo"?1.13:1,line.id==="gontijo"?1.07:1); /* rodoviário: porta dianteira à direita, bagageiros atrás */
 }
 function fmtDist(d){ return d>=1000?(d/1000).toFixed(1).replace(".",",")+" km":Math.max(0,Math.round(d))+" m"; }
 function upcomingTurn(){
@@ -2716,10 +2900,13 @@ function updateHUD(){
   else if(st){
     const d=S.pos.distanceTo(st.pos);
     const dtxt=d>=1000?(d/1000).toFixed(1).replace(".",",")+" km":Math.round(d)+" m";
-    $("hudNext").textContent=`🚏 Próxima: ${st.name} — ${dtxt}`;
+    $("hudNext").textContent=S.stopState==="boarding"
+      ? `🚏 Parada obrigatória: ${st.name} — embarque/desembarque`
+      : `🚏 Próxima parada obrigatória: ${st.name} — ${dtxt}`;
   }
   const turn=upcomingTurn();
   $("hudSub").textContent=`🧍 ${S.passengers}/${line.cap} passageiros • Parada ${Math.min(S.nextStop,stops.length-1)} de ${stops.length-1}`+
+    (S.stopState==="boarding"?` • ⏳ ${Math.max(0,Math.ceil(S.servicing))}s`:"")+
     (turn?` • ${turn.icon} curva p/ ${turn.dir} adiante`:"");
   const gps=$("gpsInfo");
   if(gps&&routeGeo&&minimapOn){
@@ -2775,8 +2962,41 @@ function noiseBurst(dur,gain,freq){
 function horn(){ beep(370,0.55,"square",0.07); beep(466,0.55,"square",0.07); }
 
 /* ---------- ações ---------- */
+/* Parada obrigatória em TODOS os pontos: zona de frenagem cresce com a
+   velocidade (a 120 km/h começa a reduzir bem antes) e a velocidade
+   permitida cai suavemente até zero no ponto. */
+function mandatoryBrakeZone(speed){
+  return Math.max(190,Math.min(420,70+speed*speed/(2*2.1)));
+}
+function mandatoryAllowedSpeed(rem){
+  if(rem<=2.5) return 0;
+  return Math.min(120/3.6,Math.sqrt(2*2.1*Math.max(0,rem-2)),1.2+rem*0.38);
+}
+function mandatoryStopAction(rem,dist,speed,state){
+  if(state==="boarding") return "boarding";
+  if(rem<=3&&rem>=-80&&dist<=80) return "board";
+  const zone=mandatoryBrakeZone(speed);
+  if(rem>3&&rem<=zone&&dist<=zone+150) return "approach";
+  if(state==="approach"&&rem>zone+80) return "cancel";
+  return "none";
+}
+function beginMandatoryBoarding(st){
+  if(!st||st.served||S.servicing>0) return;
+  const isLast=S.nextStop===stops.length-1;
+  S.stopState="boarding"; S.speed=0; S.cruise=false;
+  S.doorOpen=true; updateDoorVisual();
+  st.alight=isLast?S.passengers:Math.min(S.passengers,(Math.random()*5)|0);
+  S.servicing=5; S.stopCountdownShown=-1;
+  showMsg(`🚏 Parada obrigatória: ${st.name} — descem ${st.alight}, sobem ${st.board}`,2);
+  noiseBurst(0.7,0.1,2600); /* freio de ar */
+  noiseBurst(0.35,0.14,1400); /* porta pneumática */
+  updateHUD();
+}
 function toggleDoor(){
   if(!S.playing||S.finished)return;
+  if(S.stopState==="approach"||S.stopState==="boarding"){
+    showMsg("🚏 Parada obrigatória — aguarde o embarque terminar",2); return;
+  }
   if(Math.abs(S.speed)>0.6){ showMsg("⚠️ Pare o ônibus para abrir a porta"); return; }
   S.doorOpen=!S.doorOpen; updateDoorVisual();
   noiseBurst(0.35,0.14,1400); /* porta pneumática */
@@ -2793,11 +3013,12 @@ function toggleDoor(){
       showMsg("🚪 Porta aberta",2);
     }
   } else {
-    showMsg("🚪 Porta fechada — pode sair!",2);
+    S.cruise=true; showMsg("🚪 Porta fechada — cruzeiro de 60 km/h, acelere p/ ir até 120!",2.6);
   }
 }
 function finishService(){
   const st=stops[S.nextStop];
+  const wasMandatory=S.stopState==="boarding";
   S.passengers=Math.max(0,Math.min(line.cap,S.passengers-st.alight+st.board));
   st.waiting.forEach(w=>w.visible=false);
   st.served=true; S.servedCount++;
@@ -2808,16 +3029,30 @@ function finishService(){
     setTimeout(()=>$("finish").classList.remove("hidden"),900);
   } else {
     S.nextStop++;
-    showMsg("✅ Parada atendida! Feche a porta e siga.",3.5);
+    if(!wasMandatory) showMsg("✅ Parada atendida! Feche a porta e siga.",3.5);
+  }
+  if(wasMandatory){
+    S.stopState="none"; S.stopWarned=-1; S.stopCountdownShown=-1;
+    if(!S.finished){
+      S.doorOpen=false; updateDoorVisual();
+      noiseBurst(0.35,0.14,1400); /* porta pneumática fechando */
+      S.cruise=true; /* retoma o cruzeiro de 60 sozinho */
+      const nx=stops[S.nextStop];
+      showMsg(`🚪 Porta fechada — seguindo${nx?` para a parada obrigatória: ${nx.name}`:""}`,3);
+    }
   }
   updateHUD();
 }
 function setCam(c){
-  S.cam=((c%3)+3)%3;
+  S.cam=((c%4)+4)%4;
   $("btnCam").textContent=CAM_NAMES[S.cam];
   $("cab").classList.toggle("hidden",S.cam!==0);
   document.body.classList.toggle("cabmode",S.cam===0);
   bus.visible = S.cam!==0;
+  const inside=S.cam===3;
+  interiorGroup.visible=inside;
+  exteriorParts.forEach(o=>o.visible=!inside);
+  paintGroup.visible=!inside;
 }
 
 /* ---------- controles ---------- */
@@ -2902,14 +3137,14 @@ $("play").onclick=async()=>{
   S.playing=true; setCam(0); initAudio();
   if(routeGeo){ setupMinimap(); updateGroundTiles(true); }
   else if(!window.L){ /* sem Leaflet: chão de tiles segue, minimapa não */ }
-  showMsg(note+" Aperte ACELERAR para sair do ponto inicial",6);
+  showMsg(note+" Aperte ACELERAR: cruzeiro de 60 km/h, acelerando até 120",6);
 };
 $("play2").onclick=()=>{
   $("finish").classList.add("hidden");
   resetTrip();
   showMsg("↩ Retorno: passageiros esperando nos pontos!",4);
 };
-applyLine();
+applyLine(); loadAllLinesMenu();
 
 /* ---------- laço principal ---------- */
 let last=performance.now(), hudTick=0;
@@ -2927,28 +3162,65 @@ function animate(now){
     steerTarget=Math.max(-1,Math.min(1,steerTarget));
     S.steer += (steerTarget-S.steer)*Math.min(1,dt*7);
 
-    if(S.doorOpen){
-      S.speed += (0-S.speed)*Math.min(1,dt*4);
-      if(gas) showMsg("⚠️ Feche a porta para sair",1.6);
-    } else if(gas){
-      S.speed += 3.4*dt*(1-Math.max(0,S.speed)/26);
+    const CRUISE=60/3.6, VMAX=120/3.6;          /* 60 automático, até 120 acelerando */
+    S.routeAlong=nearestRouteDist(S.pos.x,S.pos.z).along;
+    const mStop=stops[S.nextStop];
+    let mandatoryCap=Infinity;
+    if(mStop&&!mStop.served&&S.stopState!=="boarding"){
+      const rem=mStop.along-S.routeAlong;
+      const dist=S.pos.distanceTo(mStop.pos);
+      const action=mandatoryStopAction(rem,dist,S.speed,S.stopState);
+      if(action==="board"){
+        beginMandatoryBoarding(mStop);
+      }else if(action==="approach"){
+        if(S.stopState!=="approach"||S.stopWarned!==S.nextStop){
+          S.stopWarned=S.nextStop;
+          showMsg(`🚏 Parada obrigatória: ${mStop.name} — reduzindo para parar`,3.5);
+        }
+        S.stopState="approach";
+        mandatoryCap=mandatoryAllowedSpeed(rem);
+      }else if(action==="cancel"){
+        S.stopState="none"; S.stopWarned=-1;
+      }
+    }
+    if(gas&&!S.doorOpen&&S.stopState!=="boarding")S.cruise=true;
+    if(S.doorOpen||S.stopState==="boarding"){
+      S.speed=0; /* no ponto, acelerar não sai antes de terminar o embarque */
+      if(gas&&S.stopState!=="boarding") showMsg("⚠️ Feche a porta para sair",1.6);
     } else if(brake){
-      S.speed -= (S.speed>0.4?6.5:2.2)*dt;
+      S.speed -= (S.speed>0.4?7.5:2.2)*dt;     /* freio reduz/para (segurando, ré devagar) */
+      if(S.stopState==="approach"&&S.speed<0)S.speed=0; /* não dá ré fugindo do ponto */
+    } else if(gas&&!(S.stopState==="approach"&&S.speed>=mandatoryCap)){
+      S.speed += 5.2*dt*(1-Math.max(0,S.speed)/(VMAX*1.18)); /* sobe rápido até 120; no ponto, o teto manda */
+    } else if(S.cruise){
+      const target=Math.min(CRUISE,mandatoryCap); /* cruzeiro de 60, mas reduz p/ o ponto */
+      S.speed += Math.sign(target-S.speed)*Math.min(Math.abs(target-S.speed),(S.speed<target?3.2:2.4)*dt);
     } else {
-      S.speed -= S.speed*0.25*dt;               /* arrasto */
+      S.speed -= S.speed*0.25*dt;
       if(Math.abs(S.speed)<0.05)S.speed=0;
     }
-    S.speed=Math.max(-5,Math.min(22,S.speed));  /* até ~80 km/h */
+    if(S.stopState==="approach"&&S.speed>mandatoryCap)
+      S.speed=Math.max(mandatoryCap,S.speed-3.4*dt); /* frenagem suave até o ponto, mesmo acelerando */
+    S.speed=Math.max(-5,Math.min(VMAX,S.speed));
     /* firme na reta, vira mais devagar em velocidade */
     const maxSteer=0.62/(1+Math.abs(S.speed)*0.055);
     const yaw=(S.speed/7.2)*Math.tan(S.steer*maxSteer);
     S.heading -= yaw*dt; /* direita (+) vira p/ direita; esquerda (-) p/ esquerda */
     S.pos.x += Math.sin(S.heading)*S.speed*dt;
     S.pos.z += Math.cos(S.heading)*S.speed*dt;
+    resolveCollisions(); /* nunca atravessa casa/prédio/poste */
 
     if(S.servicing>0){
       S.servicing-=dt;
       const st=stops[S.nextStop];
+      if(S.stopState==="boarding"&&st){
+        const sec=Math.max(0,Math.ceil(S.servicing));
+        if(sec!==S.stopCountdownShown){
+          S.stopCountdownShown=sec;
+          showMsg(`🚏 Parada obrigatória: ${st.name} — embarque/desembarque: ${sec}s`,1.2);
+          updateHUD();
+        }
+      }
       if(st){ /* bonequinhos caminham até a porta */
         const door=new THREE.Vector3(S.pos.x-Math.cos(S.heading)*1.6,0,
                                      S.pos.z+Math.sin(S.heading)*1.6); /* lado direito */
@@ -2966,12 +3238,7 @@ function animate(now){
       S.turnWarnAt=S.routeAlong;
       showMsg(`${turnAhead.icon} Atenção: o trajeto vira para a ${turnAhead.dir} — siga as setas amarelas`,2.6);
     }
-    /* aviso ao aproximar da próxima parada */
-    const st=stops[S.nextStop];
-    if(st && !st.served){
-      const d=S.pos.distanceTo(st.pos);
-      if(d<90 && d>25 && Math.abs(S.speed)>3) showMsg(`🚏 ${st.name} à frente — reduza e pare no P`,2);
-    }
+    /* (o aviso de aproximação agora é o da parada obrigatória, acima) */
   }
 
   /* ônibus no mundo; chão, sol e trechos visíveis acompanham */
@@ -2999,6 +3266,10 @@ function animate(now){
     const tx=S.pos.x-fx*17, tz=S.pos.z-fz*17;
     camera.position.lerp(new THREE.Vector3(tx,8.5,tz),Math.min(1,dt*4));
     camera.lookAt(S.pos.x+fx*8,2,S.pos.z+fz*8);
+  } else if(S.cam===3){ /* dentro do ônibus: passageiro olhando p/ frente e janela direita */
+    const rx=-Math.cos(S.heading), rz=Math.sin(S.heading);
+    camera.position.set(S.pos.x-fx*3.4-rx*0.55,2.15,S.pos.z-fz*3.4-rz*0.55);
+    camera.lookAt(S.pos.x+fx*24+rx*7,1.75,S.pos.z+fz*24+rz*7);
   } else { /* lateral */
     const rx=-Math.cos(S.heading), rz=Math.sin(S.heading); /* lateral direita */
     camera.position.lerp(new THREE.Vector3(S.pos.x+rx*19,5.5,S.pos.z+rz*19),Math.min(1,dt*4));
@@ -3008,16 +3279,16 @@ function animate(now){
   /* painel da cabine */
   const kmh=Math.abs(Math.round(S.speed*3.6));
   $("speedNum").textContent=kmh;
-  $("needle").style.transform=`translateX(-50%) rotate(${-120+Math.min(120,kmh)*2}deg)`;
+  $("needle").style.transform=`translateX(-50%) rotate(${-120+Math.min(120,kmh)*2}deg)`; /* fundo de escala 120 */
   $("wheel").style.transform=`rotate(${S.steer*135}deg)`;
 
   /* som do motor real: giro por velocidade/marcha */
   if(AC&&engSrc){
-    const rpm=600+Math.min(1,Math.abs(S.speed)/22)*1500+((input.gas)?260:0);
+    const rpm=600+Math.min(1,Math.abs(S.speed)/(120/3.6))*1650+((input.gas)?260:0);
     engSrc.playbackRate.value += ((0.55+rpm/2400)-engSrc.playbackRate.value)*Math.min(1,dt*3);
-    const target=S.sound&&S.playing? (S.cam===0?0.5:0.28)+Math.abs(S.speed)/22*0.3 : 0;
+    const target=S.sound&&S.playing? (S.cam===0||S.cam===3?0.5:0.28)+Math.abs(S.speed)/(120/3.6)*0.3 : 0;
     engGain.gain.value += (target-engGain.gain.value)*Math.min(1,dt*4);
-    engFilter.frequency.value = S.cam===0?1500:750;
+    engFilter.frequency.value = (S.cam===0||S.cam===3)?1500:750;
   }
 
   if(msgTimer>0){ msgTimer-=dt; if(msgTimer<=0)$("msg").classList.add("hidden"); }
