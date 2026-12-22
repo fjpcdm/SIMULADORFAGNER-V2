@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 17 - visão do motorista com maior nitidez, manobra lateral sem escorregar');
+console.info('[Simulador] script.js versão 37 - visão do motorista dentro da rua, com horizonte e balanço suaves');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -277,7 +277,7 @@ const cssStyles = `
   .pov-motion-vignette {
     position: absolute;
     inset: 0;
-    background: radial-gradient(circle at 50% 42%, rgba(255,255,255,0.02) 42%, rgba(2, 6, 23, 0.46) 100%);
+    background: radial-gradient(circle at 50% 46%, rgba(255,255,255,0.01) 48%, rgba(2, 6, 23, 0.28) 100%);
   }
 
   .pov-visor-top {
@@ -285,7 +285,7 @@ const cssStyles = `
     top: 0;
     left: 14%;
     right: 14%;
-    height: 8%;
+    height: 5%;
     background: linear-gradient(180deg, #090d16 0%, #1e293b 88%, #0f172a 100%);
     border-bottom: 2px solid #334155;
     border-radius: 0 0 12px 12px;
@@ -296,8 +296,8 @@ const cssStyles = `
     position: absolute;
     top: 0;
     left: 0;
-    width: 7%;
-    height: 75%;
+    width: 4.8%;
+    height: 68%;
     background: linear-gradient(90deg, #090d16 0%, #1e293b 82%, #0f172a 100%);
     clip-path: polygon(0 0, 100% 0, 56% 100%, 0 100%);
     box-shadow: 6px 0 18px rgba(0, 0, 0, 0.65);
@@ -307,8 +307,8 @@ const cssStyles = `
     position: absolute;
     top: 0;
     right: 0;
-    width: 7%;
-    height: 75%;
+    width: 4.8%;
+    height: 68%;
     background: linear-gradient(270deg, #090d16 0%, #1e293b 82%, #0f172a 100%);
     clip-path: polygon(0 0, 100% 0, 100% 100%, 44% 100%);
     box-shadow: -6px 0 18px rgba(0, 0, 0, 0.65);
@@ -319,7 +319,7 @@ const cssStyles = `
     left: -2%;
     right: -2%;
     bottom: 0;
-    height: 16%;
+    height: 10.5%;
     background: linear-gradient(180deg, #1e293b 0%, #0f172a 65%, #020617 100%);
     border-top: 2px solid #334155;
     box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.75);
@@ -3300,13 +3300,20 @@ document.getElementById('btnTogglePace').addEventListener('pointerdown', (e) => 
 
 const ZOOM_FAR_LEVEL = 18.85;        // vista Longe do modo linha (inalterada)
 const ZOOM_FAR_FREE_LEVEL = 19.25;   // vista Longe do Modo Livre: um pouco mais perto do ônibus
-const ZOOM_NEAR_LEVEL = 19.95;  // visão do motorista: um pouco mais afastada que os 20.4 antigos, enxerga mais rua/laterais sem perder a cabine
-const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
-const DRIVER_LOOKAHEAD_METERS = 15; // centro da câmera do motorista à frente do ônibus: a curva aparece antes de chegar nela
+const ZOOM_NEAR_LEVEL = 20.12;  // visão do motorista: perto da pista, com a rua grande na parte de baixo da tela
+const DRIVER_EYE_PITCH = 82;    // altura de olho: horizonte natural, sem sensação de olhar de cima
+const DRIVER_LOOKAHEAD_METERS = 10; // centro inicial à frente do ônibus; cresce suavemente com a velocidade
 let currentZoomLevel = ZOOM_FAR_LEVEL;
 // Visões: 'far' (Longe), 'driver' (Motorista) e 'overview' (Rota inteira).
 let currentViewMode = 'far';
-let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (afasta um pouquinho em curva fechada, suave)
+let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (respira com velocidade/curva, sempre suave)
+let driverPitchCurrent = DRIVER_EYE_PITCH;
+let driverLookaheadCurrent = DRIVER_LOOKAHEAD_METERS;
+let driverLateralLookCurrent = 0;
+let driverBankCurrent = 0;
+let driverPrevSpeedKmh = 0;
+let driverAccelSmoothKmhPerSec = 0;
+let lastDriverMapTransform = '';
 
 // Vista Longe por módulo: no Modo Livre um pouco mais próxima; no modo
 // linha exatamente como sempre. Motorista (19.95) igual nos dois.
@@ -3330,11 +3337,70 @@ function cameraBearingRate(diffDeg) {
   return 10 + Math.min(14, Math.abs(diffDeg) * 0.35);
 }
 
-// Em curva fechada o zoom do motorista afasta até 0,25 (mais campo de visão
-// para não perder o traçado) e volta na reta. Transição suave no gameLoop.
-function driverDynamicZoomTarget(diffDeg) {
-  const t = Math.max(0, Math.min(1, (Math.abs(diffDeg) - 8) / 60));
-  return ZOOM_NEAR_LEVEL - 0.25 * t;
+function clampDriverCamera(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+// 0 parado → 1 a 80 km/h: base comum das respostas suaves da câmera.
+function driverSpeedFactor(speedKmh) {
+  return clampDriverCamera(Math.abs(speedKmh) / 80, 0, 1);
+}
+
+// Parado/perto da pista a rua ocupa a tela; andando, afasta só um pouquinho
+// para enxergar mais adiante. Em curva fechada abre mais campo de visão.
+function driverDynamicZoomTarget(diffDeg, speedKmh = 0) {
+  const curveT = clampDriverCamera((Math.abs(diffDeg) - 8) / 60, 0, 1);
+  return ZOOM_NEAR_LEVEL + 0.06 - 0.30 * driverSpeedFactor(speedKmh) - 0.18 * curveT;
+}
+
+// O olhar fica perto do para-choque em manobra e vai mais longe com a
+// velocidade, como dirigir de verdade: a curva entra antes no campo visual.
+function driverLookaheadTarget(speedKmh) {
+  return DRIVER_LOOKAHEAD_METERS + 8 * driverSpeedFactor(speedKmh);
+}
+
+// Acelerando, a frente levanta um fio; freando, mergulha um fio. É só a
+// sensação do corpo no banco, sem sacudir a rua.
+function driverPitchTarget(accelKmhPerSec, speedKmh = 0) {
+  const accel = clampDriverCamera(accelKmhPerSec, -25, 18);
+  return clampDriverCamera(
+    DRIVER_EYE_PITCH + 0.35 * driverSpeedFactor(speedKmh) + accel * 0.055,
+    80.4,
+    83.6
+  );
+}
+
+// Inclinação lateral bem leve na curva (máx. 1,3°), proporcional ao giro e
+// à velocidade. Parado ou em reta, volta a zero.
+function driverBankTarget(diffDeg, speedKmh = 0) {
+  const moving = clampDriverCamera(Math.abs(speedKmh) / 35, 0, 1);
+  return clampDriverCamera(diffDeg * 0.032, -1.3, 1.3) * moving;
+}
+
+// Desloca o centro do olhar um pouquinho para dentro da curva.
+function driverLateralLookTarget(diffDeg, speedKmh = 0) {
+  const moving = clampDriverCamera(Math.abs(speedKmh) / 35, 0, 1);
+  return clampDriverCamera(diffDeg * 0.026, -1.4, 1.4) * moving;
+}
+
+function smoothDriverCameraValue(current, target, ratePerSec, deltaTime, snap = 0.001) {
+  const next = current + (target - current) * (1 - Math.exp(-ratePerSec * Math.max(0, deltaTime)));
+  return Math.abs(target - next) < snap ? target : next;
+}
+
+function resetDriverStreetCamera() {
+  driverZoomCurrent = ZOOM_NEAR_LEVEL;
+  driverPitchCurrent = DRIVER_EYE_PITCH;
+  driverLookaheadCurrent = DRIVER_LOOKAHEAD_METERS;
+  driverLateralLookCurrent = 0;
+  driverBankCurrent = 0;
+  driverAccelSmoothKmhPerSec = 0;
+  const mapEl = document.getElementById('map');
+  if (mapEl && lastDriverMapTransform) {
+    mapEl.style.transform = '';
+    mapEl.style.transformOrigin = '';
+  }
+  lastDriverMapTransform = '';
 }
 
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
@@ -9284,6 +9350,8 @@ function initMap(startCoords) {
   lastAppliedCamera = null;
   lastAppliedBusMarker = null;
   lastAppliedLetreiroCoords = null;
+  resetDriverStreetCamera();
+  driverPrevSpeedKmh = currentSpeedKmh;
 
   const initialBearing = currentGameMode === 'line' ? targetHeading : vehicleHeading;
 
@@ -9293,7 +9361,10 @@ function initMap(startCoords) {
     style: getSatelliteStyle(),
     center: startCoords,
     zoom: effectiveCurrentZoomLevel(),
-    pitch: isCabinViewActive ? 45 : 25,
+    // Sem maxPitch alto o MapLibre limita a inclinação a 60° e a visão do
+    // motorista nunca baixa até a altura dos olhos. Longe/Rota não mudam.
+    maxPitch: 85,
+    pitch: currentViewMode === 'driver' ? DRIVER_EYE_PITCH : (isCabinViewActive ? 45 : 25),
     bearing: initialBearing,
     renderWorldCopies: false,
     // Reaproveita tiles já baixados ao voltar por ruas conhecidas.
@@ -10584,14 +10655,54 @@ function gameLoop(now) {
     currentCameraBearing = lerpHeading(currentCameraBearing, rawTargetBearing, 10.0 * deltaTime);
   }
 
-  // Zoom dinâmico do motorista: afasta um pouquinho em curva fechada e volta
-  // na reta, sempre suave (sem degrau). Fora da visão motorista, reseta.
+  // Câmera de rua do motorista: zoom, horizonte, distância do olhar,
+  // mergulho na frenagem e inclinação na curva respondem de forma contínua
+  // e amortecida. Fora da visão motorista, tudo reseta e nada muda.
+  const rawAccelKmhPerSec = deltaTime > 0
+    ? clampDriverCamera((currentSpeedKmh - driverPrevSpeedKmh) / deltaTime, -35, 25)
+    : 0;
+  driverPrevSpeedKmh = currentSpeedKmh;
+  driverAccelSmoothKmhPerSec = smoothDriverCameraValue(
+    driverAccelSmoothKmhPerSec, rawAccelKmhPerSec, 3.2, deltaTime, 0.01
+  );
   if (isDriverView) {
-    const zoomTarget = driverDynamicZoomTarget(cameraDiffDeg);
-    driverZoomCurrent += (zoomTarget - driverZoomCurrent) * Math.min(1, 2.5 * deltaTime);
-    if (Math.abs(zoomTarget - driverZoomCurrent) < 0.001) driverZoomCurrent = zoomTarget;
-  } else {
-    driverZoomCurrent = ZOOM_NEAR_LEVEL;
+    driverZoomCurrent = smoothDriverCameraValue(
+      driverZoomCurrent, driverDynamicZoomTarget(cameraDiffDeg, currentSpeedKmh), 2.2, deltaTime
+    );
+    driverPitchCurrent = smoothDriverCameraValue(
+      driverPitchCurrent,
+      driverPitchTarget(driverAccelSmoothKmhPerSec, currentSpeedKmh),
+      2.6,
+      deltaTime
+    );
+    driverLookaheadCurrent = smoothDriverCameraValue(
+      driverLookaheadCurrent, driverLookaheadTarget(currentSpeedKmh), 1.8, deltaTime, 0.01
+    );
+    driverLateralLookCurrent = smoothDriverCameraValue(
+      driverLateralLookCurrent,
+      driverLateralLookTarget(cameraDiffDeg, currentSpeedKmh),
+      2.4,
+      deltaTime,
+      0.005
+    );
+    driverBankCurrent = smoothDriverCameraValue(
+      driverBankCurrent, driverBankTarget(cameraDiffDeg, currentSpeedKmh), 2.4, deltaTime, 0.005
+    );
+    // O MapLibre não tem roll: uma rotação CSS mínima do mapa (com escala
+    // para não abrir canto vazio) dá o balanço do horizonte na curva.
+    const mapEl = document.getElementById('map');
+    if (mapEl) {
+      const transform = Math.abs(driverBankCurrent) < 0.01
+        ? ''
+        : `scale(1.04) rotate(${driverBankCurrent.toFixed(3)}deg)`;
+      if (transform !== lastDriverMapTransform) {
+        mapEl.style.transformOrigin = transform ? '50% 68%' : '';
+        mapEl.style.transform = transform;
+        lastDriverMapTransform = transform;
+      }
+    }
+  } else if (lastDriverMapTransform || driverBankCurrent !== 0) {
+    resetDriverStreetCamera();
   }
 
   updateSameDirTraffic(deltaTime, now, upcomingTurn);
@@ -10636,14 +10747,25 @@ function gameLoop(now) {
   cockpitOverlay.classList.toggle('active', isDriverView);
   driverHeadlightCone.classList.toggle('active', isDriverView && isNightMode);
 
-  // O centro da câmera do motorista fica 15 m à frente, olhando para a rua:
-  // a curva entra na tela antes de o ônibus chegar nela
+  // O centro do olhar fica à frente do ônibus (mais longe conforme a
+  // velocidade) e um fio para dentro da curva: a pista passa embaixo do
+  // olhar e o ponto de fuga fica no fim da rua, não no teto do ônibus.
+  let driverCenter = currentCoords;
+  if (isDriverView) {
+    driverCenter = offsetLngLatAhead(
+      renderLng, renderLat, currentCameraBearing, driverLookaheadCurrent
+    );
+    if (Math.abs(driverLateralLookCurrent) > 0.01) {
+      driverCenter = offsetLngLatAhead(
+        driverCenter[0], driverCenter[1],
+        currentCameraBearing + 90, driverLateralLookCurrent
+      );
+    }
+  }
   const desiredCamera = {
-    center: isDriverView
-      ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, DRIVER_LOOKAHEAD_METERS)
-      : currentCoords,
+    center: isDriverView ? driverCenter : currentCoords,
     bearing: currentCameraBearing,
-    pitch: isDriverView ? DRIVER_EYE_PITCH : 25,
+    pitch: isDriverView ? driverPitchCurrent : 25,
     zoom: isDriverView ? driverZoomCurrent : farZoomLevelForMode()
   };
   updateRealBusScale(renderLat, playerBusSizeMultiplier());
@@ -10692,6 +10814,8 @@ function fitWholeRouteOnMap() {
 
 function setViewMode(mode) {
   currentViewMode = (mode === 'driver' || mode === 'overview') ? mode : 'far';
+  if (currentViewMode !== 'driver') resetDriverStreetCamera();
+  driverPrevSpeedKmh = currentSpeedKmh;
   currentZoomLevel = currentViewMode === 'driver'
     ? ZOOM_NEAR_LEVEL
     : farZoomLevelForMode();
