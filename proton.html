@@ -78,16 +78,21 @@
   .pbtn.warn.on{background:#b8860b;border-color:#ffc107}
   /* ---------- controles touch ---------- */
   #touch{position:fixed;inset:auto 0 0 0;z-index:15;pointer-events:none}
-  .pedals{position:absolute;right:10px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
-  .pedal{border:0;border-radius:16px;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.35);touch-action:none;user-select:none}
+  .pedals{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:clamp(8px,2vw,14px);align-items:flex-end;pointer-events:auto}
+  .pedal{border:0;border-radius:18px;color:#fff;font-weight:800;cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.35);touch-action:none;user-select:none;-webkit-user-select:none;line-height:1.15}
   .pedal:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
-  #btnGas{width:86px;height:128px;background:linear-gradient(180deg,#1da34a,#0f7031);font-size:17px}
-  #btnBrake{width:96px;height:96px;background:linear-gradient(180deg,#e03a3a,#a81f1f);font-size:17px}
+  .pedal small{display:block;font-size:.62em;font-weight:700;opacity:.92;margin-top:3px}
+  #btnGas{width:clamp(78px,17vw,112px);height:clamp(118px,27vh,164px);background:linear-gradient(180deg,#1da34a,#0f7031);font-size:clamp(15px,4vw,19px)}
+  #btnBrake{width:clamp(92px,20vw,128px);height:clamp(92px,21vh,128px);background:linear-gradient(180deg,#e03a3a,#a81f1f);font-size:clamp(16px,4.4vw,20px)}
+  #btnBrake.reverse{background:linear-gradient(180deg,#f59e0b,#b45309);outline:3px solid #fff3}
+  #reverseInd{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:28;
+    background:#b45309;color:#fff;font-weight:900;font-size:20px;letter-spacing:.08em;border-radius:999px;
+    padding:8px 22px;box-shadow:0 4px 16px rgba(0,0,0,.45);pointer-events:none}
   .steer{position:absolute;left:10px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:10px;pointer-events:auto}
   .sbtn{width:78px;height:78px;border:0;border-radius:50%;background:rgba(8,32,56,.85);color:#fff;font-size:34px;
     cursor:pointer;box-shadow:0 5px 0 rgba(0,0,0,.35);touch-action:none;user-select:none}
   .sbtn:active{transform:translateY(3px)}
-  .sidebtns{position:absolute;right:10px;bottom:calc(156px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+  .sidebtns{position:absolute;left:max(10px,env(safe-area-inset-left));bottom:calc(104px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;pointer-events:auto}
   .abtn{border:0;border-radius:14px;background:rgba(8,32,56,.88);color:#fff;font-weight:800;font-size:16px;
     padding:13px 16px;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.35);min-width:118px}
   .abtn.on{background:#12803a}
@@ -96,7 +101,7 @@
   body.cabmode .sidebtns{display:none}
   @media (max-height:520px){#dash{height:34vh}.mirror{height:76px;width:52px}#hud .prox{font-size:15px}}
   /* ---------- minimapa Leaflet + atribuição OSM ---------- */
-  :root{--map-size:clamp(132px,30vmin,190px)}
+  :root{--map-size:clamp(118px,27vmin,176px)}
   #minimap{position:fixed;top:calc(78px + env(safe-area-inset-top));right:8px;z-index:24;
     width:var(--map-size);height:var(--map-size);border-radius:14px;overflow:hidden;
     border:3px solid rgba(8,32,56,.85);box-shadow:0 4px 16px rgba(0,0,0,.4);background:#dcead8;cursor:pointer;
@@ -126,17 +131,15 @@
     #hud{min-width:min(62vw,540px);padding:10px 20px}
     #hud .prox{font-size:19px}#hud .sub{font-size:14px}
     .card{max-width:640px}
-    #btnGas{width:104px;height:150px;font-size:19px}
-    #btnBrake{width:112px;height:112px;font-size:19px}
     .sbtn{width:92px;height:92px}
     .abtn{min-width:140px;font-size:17px}
-    .sidebtns{bottom:calc(182px + env(safe-area-inset-bottom))}
+    .sidebtns{bottom:calc(122px + env(safe-area-inset-bottom))}
     #wheel{width:min(36vh,300px);height:min(36vh,300px)}
     #speedo{width:min(26vh,210px);height:min(26vh,210px)}
     .pbtn{min-width:150px;font-size:16px}
   }
   @media (max-width:640px) and (orientation:portrait){ /* smartphone em pe */
-    :root{--map-size:clamp(108px,34vw,142px)}
+    :root{--map-size:clamp(100px,31vw,132px)}
     #hud{top:calc(60px + env(safe-area-inset-top));min-width:0;width:min(94vw,430px);padding:7px 10px}
     #hud .prox{font-size:15px}#hud .sub{font-size:12px}
     #msg{top:calc(126px + env(safe-area-inset-top));font-size:13px;white-space:normal;text-align:center}
@@ -145,10 +148,8 @@
     #btnExit{font-size:13px;padding:9px 10px}
     #minimap{top:calc(176px + env(safe-area-inset-top))}
     #gpsInfo{top:calc(184px + var(--map-size) + env(safe-area-inset-top));font-size:11px}
-    #btnGas{width:78px;height:116px}
-    #btnBrake{width:88px;height:88px}
     .sbtn{width:70px;height:70px;font-size:30px}
-    .sidebtns{bottom:calc(142px + env(safe-area-inset-bottom))}
+    .sidebtns{bottom:calc(96px + env(safe-area-inset-bottom))}
     .abtn{min-width:104px;padding:11px 12px;font-size:15px}
     #dash{height:30vh;min-height:132px}
     #wheel{left:3vw;width:min(30vh,190px);height:min(30vh,190px)}
@@ -161,7 +162,7 @@
     #lines{max-height:42dvh}
   }
   @media (max-height:560px) and (orientation:landscape){ /* smartphone deitado */
-    :root{--map-size:clamp(104px,34vh,150px)}
+    :root{--map-size:clamp(96px,30vh,136px)}
     #hud{min-width:0;width:min(50vw,470px);padding:6px 12px}
     #hud .prox{font-size:15px}#hud .sub{font-size:12px}
     #msg{top:calc(70px + env(safe-area-inset-top));font-size:13px}
@@ -173,10 +174,8 @@
     #panelbtns{bottom:3vh;gap:5px}
     .pbtn{padding:8px 11px;font-size:13px;min-width:112px}
     .mirror{width:48px;height:70px;top:7vh}
-    #btnGas{width:80px;height:104px}
-    #btnBrake{width:90px;height:82px}
     .sbtn{width:68px;height:68px}
-    .sidebtns{bottom:calc(126px + env(safe-area-inset-bottom))}
+    .sidebtns{bottom:calc(92px + env(safe-area-inset-bottom))}
     body.cabmode .pedals{bottom:calc(38vh + 6px)}
     .card{max-height:96dvh;overflow-y:auto}
     #lines{max-height:38dvh}
@@ -195,7 +194,7 @@
     <p>Estilo Proton Bus — <b>trajeto real</b>, mapa de verdade no chão do 3D e minimapa da linha.</p>
     <div id="lines"></div>
     <button id="play">▶ Jogar</button>
-    <div class="dica">Celular: volante/setas + pedais na tela. Computador: WASD ou setas, Espaço freio, E porta, C câmera (cabine, atrás, lateral e dentro do ônibus). Cruzeiro automático de 60 km/h; acelerando vai até 120 km/h. O ônibus para obrigatoriamente em todos os pontos.</div>
+    <div class="dica">Celular: volante/setas + pedais na tela. Computador: WASD ou setas, Espaço freio (segurar parado engata a ré), E porta, C câmera (cabine, atrás, lateral e dentro do ônibus). Cruzeiro automático de 60 km/h; acelerando vai até 120 km/h. O ônibus para obrigatoriamente em todos os pontos.</div>
   </div>
 </div>
 
@@ -204,6 +203,7 @@
   <div class="sub" id="hudSub">🧍 0/42 passageiros</div>
 </div>
 <div id="msg" class="hidden"></div>
+<div id="reverseInd" class="hidden">◀ RÉ</div>
 <div id="minimap" class="hidden" aria-label="Mapa GPS da linha (toque para ampliar)"></div>
 <div id="gpsInfo" class="hidden">🧭 GPS: rota da linha</div>
 <div id="osmAttr" class="hidden">Mapa: © OpenStreetMap</div>
@@ -240,7 +240,7 @@
     <button class="abtn" id="btnHorn">📯 Buzina</button>
   </div>
   <div class="pedals">
-    <button class="pedal" id="btnBrake">FREIO</button>
+    <button class="pedal" id="btnBrake">FREIO<small>segurar parado: RÉ</small></button>
     <button class="pedal" id="btnGas">ACELERAR</button>
   </div>
 </div>
@@ -2992,8 +2992,8 @@ async function loadOsmScenery(token,hasRealCity){
     if(cr.along<40||cr.along>route.length-40)continue;
     if(crossUsed.some(u=>Math.abs(u.along-cr.along)<38&&
       Math.abs(u.dir.x*cr.dir.x+u.dir.z*cr.dir.z)>0.75))continue;
-    crossUsed.push(cr); crossCount++;
     const grp=cellGroup(cr.x,cr.z), w=crossWidth(cr.highway);
+    cr.width=w; crossUsed.push(cr); crossCount++;
     const ribbon=(width,y,mat)=>{
       const len=185,hw=width/2,rx=-cr.dir.z,rz=cr.dir.x;
       const c=[[cr.x-cr.dir.x*len/2+rx*hw,cr.z-cr.dir.z*len/2+rz*hw],
@@ -3288,6 +3288,7 @@ async function buildWorld(){
 
 /* ---------- ônibus 3D ---------- */
 const bus=new THREE.Group(); scene.add(bus);
+const reverseLightMat=new THREE.MeshBasicMaterial({color:0x6b7280});
 const matUpper=new THREE.MeshLambertMaterial({color:line.upper});
 const matLower=new THREE.MeshLambertMaterial({color:line.lower});
 const matStripe=new THREE.MeshLambertMaterial({color:line.stripe});
@@ -3330,6 +3331,8 @@ box(2.3,0.5,0.08,matDark,0,0.78,5.52);               /* grade/para-choque */
   const lanterna=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.55,0.05),
     new THREE.MeshBasicMaterial({color:0xc02028}));
   lanterna.position.set(x*1.25,1.45,-5.53); bus.add(lanterna);
+  const re=new THREE.Mesh(new THREE.BoxGeometry(0.24,0.24,0.05),reverseLightMat);
+  re.position.set(x*0.72,1.02,-5.54); bus.add(re); /* luz de ré */
 });
 box(2.2,1.1,0.06,matGlass,0,2.5,-5.52);              /* vidro traseiro */
 /* Portas SEMPRE do lado direito do ônibus (passageiro/calçada),
@@ -3711,10 +3714,23 @@ const interiorGroup=new THREE.Group(); interiorGroup.visible=false; bus.add(inte
    distância, freando atrás de quem para, ultrapassando só pela
    esquerda com seta e espaço livre, sem invadir a contramão e
    sem bater no ônibus do jogador. Outros ônibus param nos pontos.
-   Faixas: mesmo sentido +3 m (direita), ultrapassagem 0 m,
-   sentido contrário -3 m (direita dele). Pista de 13 m.
+   Faixas (pista de 13 m, centro em 0): mesmo sentido +4,25 m
+   (direita), ultrapassagem +1,45 m — ainda na própria mão, sem
+   cruzar o centro — e sentido contrário espelhado (-4,25/-1,45).
+   NENHUM veículo entra na contramão: a faixa é travada na metade
+   certa da pista, inclusive em curva e cruzamento.
    ============================================================ */
 let trafficGroup=null, traffic=[], crossTraffic=[];
+const TRAFFIC_NORMAL_LANE=4.25, TRAFFIC_PASS_LANE=1.45, TRAFFIC_EDGE_LANE=4.65;
+const trafficNormalLane=dir=>dir>0?TRAFFIC_NORMAL_LANE:-TRAFFIC_NORMAL_LANE;
+const trafficPassLane=dir=>dir>0?TRAFFIC_PASS_LANE:-TRAFFIC_PASS_LANE;
+/* trava dura: veículo sempre na metade certa da pista (nunca contramão) */
+function clampTrafficLane(v){
+  const lo=v.dir>0?TRAFFIC_PASS_LANE:-TRAFFIC_EDGE_LANE;
+  const hi=v.dir>0?TRAFFIC_EDGE_LANE:-TRAFFIC_PASS_LANE;
+  v.laneTarget=Math.max(lo,Math.min(hi,v.laneTarget));
+  v.lane=Math.max(lo,Math.min(hi,v.lane));
+}
 const TRAFFIC_CAR_COLORS=[0xd84a4a,0x3a7bd5,0xe7e7e7,0x2b323a,0xf2b134,0x37a35c,0x8e5bb5,0xb9c2ca];
 function makeTrafficVehicle(kind){
   const g=new THREE.Group();
@@ -3780,7 +3796,7 @@ function makeTrafficVehicle(kind){
 }
 function trafficSpotFree(along,dir,lane,ignore){
   if(along<25||along>route.length-25)return false;
-  if(Math.abs(along-S.routeAlong)<70&&Math.abs(lane-3)<2.4)return false;
+  if(Math.abs(along-S.routeAlong)<70&&lane>0&&Math.abs(lane-TRAFFIC_NORMAL_LANE)<2.6)return false;
   return !traffic.some(v=>v!==ignore&&Math.abs(v.along-along)<26&&Math.abs(v.lane-lane)<2.2);
 }
 function spawnTrafficVehicle(kind,dir,along){
@@ -3788,7 +3804,7 @@ function spawnTrafficVehicle(kind,dir,along){
   trafficGroup.add(mesh);
   const v={kind,mesh,dir,along,speed:0,
     desired:kind==="bus"?8.5+rnd()*4:9.5+rnd()*5.5, /* 30-54 km/h: circulação */
-    lane:dir>0?3:-3,laneTarget:dir>0?3:-3,state:"cruise",timer:0,cooldown:rnd()*6,
+    lane:trafficNormalLane(dir),laneTarget:trafficNormalLane(dir),state:"cruise",timer:0,cooldown:rnd()*6,
     dwell:0,servedStop:-1,indicator:0,length:mesh.userData.length,width:mesh.userData.width};
   v.speed=v.desired*0.85;
   traffic.push(v);
@@ -3813,7 +3829,7 @@ function buildTraffic(){
      ["car",-1,240],["bus",-1,470],["car",-1,720],["car",-1,980]];
   plan.forEach(([kind,dir,off])=>{
     const along=S.routeAlong+off;
-    if(trafficSpotFree(along,dir,dir>0?3:-3))spawnTrafficVehicle(kind,dir,along);
+    if(trafficSpotFree(along,dir,trafficNormalLane(dir)))spawnTrafficVehicle(kind,dir,along);
   });
 }
 function disposeTraffic(){
@@ -3851,16 +3867,16 @@ function trafficOncomingClear(v,player,dist){
   for(const o of traffic){
     if(o===v||o.dir===v.dir)continue;
     const ahead=(o.along-v.along)*v.dir;
-    if(ahead>-30&&ahead<dist&&Math.abs(o.lane)<1.8)return false;
+    if(ahead>-30&&ahead<dist&&Math.abs(o.lane)<=TRAFFIC_PASS_LANE+0.35)return false;
   }
   if(v.dir<0){ /* jogador vindo de frente p/ quem volta */
     const ahead=(player.along-v.along)*v.dir;
-    if(ahead>-30&&ahead<dist&&Math.abs(player.lane)<1.8)return false;
+    if(ahead>-30&&ahead<dist&&player.lane<0.4)return false;
   }
   for(const o of traffic){
     if(o===v||o.dir!==v.dir)continue;
     const delta=(o.along-v.along)*v.dir;
-    if(Math.abs(delta)<45&&Math.abs(o.lane)<1.8)return false;
+    if(Math.abs(delta)<45&&Math.abs(o.lane)<=TRAFFIC_PASS_LANE+0.35)return false;
   }
   return true;
 }
@@ -3879,8 +3895,8 @@ function recycleTraffic(v,player){
     let along;
     if(dir>0&&tries%2===1&&player.along>650)along=player.along-420-rnd()*380;
     else along=player.along+620+rnd()*520;
-    if(trafficSpotFree(along,dir,dir>0?3:-3,v)){
-      v.along=along;v.lane=v.laneTarget=dir>0?3:-3;
+    if(trafficSpotFree(along,dir,trafficNormalLane(dir),v)){
+      v.along=along;v.lane=v.laneTarget=trafficNormalLane(dir);
       v.state="cruise";v.dwell=0;v.servedStop=-1;v.speed=v.desired*0.85;
       placeTrafficVehicle(v);return;
     }
@@ -3891,7 +3907,7 @@ function updateTraffic(dt,now){
   if(!trafficGroup||!route.pts.length)return;
   const player=playerRouteInfo();
   for(const v of traffic){
-    const normalLane=v.dir>0?3:-3;
+    const normalLane=v.trafficNormalLane(dir);
     v.cooldown=Math.max(0,v.cooldown-dt);
     v.indicator=0;
     let target=v.desired;
@@ -3943,7 +3959,7 @@ function updateTraffic(dt,now){
       if(!trafficOncomingClear(v,player,190)){v.state="cruise";v.cooldown=3;}
       else if(v.timer<=0)v.state="passing";
     }else if(v.state==="passing"){
-      v.laneTarget=0;
+      v.laneTarget=trafficPassLane(v.dir);
       target=Math.min(16.7,Math.max(v.desired,(leader?leader.speed:0)+3.2));
       const stillBeside=leader&&leader.gap>-(leader.length+v.length)/2-4;
       if(!trafficOncomingClear(v,player,150)&&stillBeside){
@@ -3958,12 +3974,14 @@ function updateTraffic(dt,now){
       v.indicator=1;v.laneTarget=normalLane;
       if(Math.abs(v.lane-normalLane)<0.12){v.state="cruise";v.cooldown=7+rnd()*5;}
     }else{
-      v.laneTarget=normalLane+(yieldRight?(v.dir>0?0.5:-0.5):0);
+      v.laneTarget=normalLane+(yieldRight?(v.dir>0?0.4:-0.4):0);
     }
-    if(v.state==="passing")v.laneTarget=0;
+    if(v.state==="passing")v.laneTarget=trafficPassLane(v.dir);
+    clampTrafficLane(v); /* nunca contramão, nem em curva */
     /* troca de faixa lenta e cautelosa */
     const laneStep=0.55*dt;
     v.lane+=Math.max(-laneStep,Math.min(laneStep,v.laneTarget-v.lane));
+    clampTrafficLane(v);
     /* aceleração/frenagem suaves de circulação */
     const accel=target>v.speed?1.55:4.6;
     v.speed+=Math.max(-accel*dt,Math.min(accel*dt,target-v.speed));
@@ -4010,7 +4028,10 @@ function spawnCrossVehicle(){
 }
 function placeCrossVehicle(v){
   const right={x:-v.cr.dir.z,z:v.cr.dir.x};
-  const lane=2.9*v.travel; /* direita de quem atravessa */
+  /* direita de quem atravessa, proporcional à largura da transversal:
+     sempre na própria mão, nunca na contramão */
+  const laneMag=Math.max(1.55,Math.min(3.1,(v.cr.width||9)*0.25));
+  const lane=laneMag*v.travel;
   v.mesh.position.set(
     v.cr.x+v.cr.dir.x*v.s+right.x*lane,0,
     v.cr.z+v.cr.dir.z*v.s+right.z*lane);
@@ -4050,9 +4071,35 @@ const S={
   playing:false, pos:new THREE.Vector3(), heading:0, speed:0, steer:0,
   cam:0, passengers:6, nextStop:1, doorOpen:false, servicing:0, finished:false,
   light:false, blink:0, sound:true, servedCount:0, routeAlong:0, turnWarnAt:-9999, cruise:false,
-  stopState:"none", stopWarned:-1, stopCountdownShown:-1
+  stopState:"none", stopWarned:-1, stopCountdownShown:-1,
+  reverse:false, brakeStopHold:0
 };
 const input={gas:false,brake:false,left:false,right:false,wheelSteer:0};
+/* Ré no botão freio: freio primeiro reduz e PARA; só com o ônibus
+   parado e o freio mantido (ou apertado de novo) a ré engata e anda
+   devagar para trás. Soltar o freio para; acelerar cancela a ré.
+   Nunca engata ré em movimento para frente. */
+const REVERSE_MAX=3.2; /* ~11,5 km/h para trás */
+function reverseStep(speed,brake,gas,reverse,hold,dt){
+  if(gas){
+    if(speed<0) return {speed:Math.min(0,speed+6.5*dt),reverse:false,hold:0};
+    return {speed,reverse:false,hold:0};
+  }
+  if(brake){
+    if(speed>0.25){
+      const ns=speed-7.5*dt;
+      return ns<=0?{speed:0,reverse:false,hold:0}:{speed:ns,reverse:false,hold:0};
+    }
+    const nh=hold+dt;
+    if(nh>=0.45) return {speed:Math.max(-REVERSE_MAX,speed-2.2*dt),reverse:true,hold:nh};
+    return {speed:0,reverse:false,hold:nh};
+  }
+  if(reverse||speed<0){
+    const ns=Math.min(0,speed+4.5*dt);
+    return {speed:ns,reverse:ns<0,hold:0};
+  }
+  return {speed,reverse:false,hold:0};
+}
 const CAM_NAMES=["📷 Cabine","📷 Atrás","📷 Lateral","📷 Dentro do ônibus"];
 const $=id=>document.getElementById(id);
 let msgTimer=0;
@@ -4064,7 +4111,7 @@ function placeAtStart(){
   const {pos,tan}=routePointAt(0);
   const rx=-tan.z, rz=tan.x;               /* direita verdadeira do sentido */
   S.pos.set(pos.x+rx*3.0, 0, pos.z+rz*3.0); /* faixa da direita, no ponto inicial real */
-  S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0; S.routeAlong=0; S.turnWarnAt=-9999; S.cruise=false;
+  S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0; S.routeAlong=0; S.turnWarnAt=-9999; S.cruise=false; S.reverse=false; S.brakeStopHold=0;
   S.stopState="none"; S.stopWarned=-1; S.stopCountdownShown=-1;
   ground.position.set(S.pos.x,-0.05,S.pos.z);
   updateChunks(); updateGroundTiles(true); updateMinimap(true);
@@ -4257,7 +4304,7 @@ function startBoardingPeople(st){
 function beginMandatoryBoarding(st){
   if(!st||st.served||S.servicing>0) return;
   const isLast=S.nextStop===stops.length-1;
-  S.stopState="boarding"; S.speed=0; S.cruise=false;
+  S.stopState="boarding"; S.speed=0; S.cruise=false; S.reverse=false; S.brakeStopHold=0;
   S.doorOpen=true; updateDoorVisual();
   st.alight=isLast?S.passengers:Math.min(S.passengers,(Math.random()*5)|0);
   S.servicing=startBoardingPeople(st); S.stopCountdownShown=-1;
@@ -4411,7 +4458,7 @@ addEventListener("keyup",e=>{
 function exitGame(){
   /* Sair do jogo: para o som, encerra a viagem e volta p/ a tela
      inicial de escolha de linha/ônibus */
-  S.playing=false; S.finished=false; S.speed=0; S.steer=0; S.cruise=false;
+  S.playing=false; S.finished=false; S.speed=0; S.steer=0; S.cruise=false; S.reverse=false; S.brakeStopHold=0;
   S.servicing=0; S.stopState="none"; S.doorOpen=false; updateDoorVisual();
   input.gas=input.brake=input.left=input.right=false; input.wheelSteer=0;
   for(const k in keys)keys[k]=false;
@@ -4419,7 +4466,7 @@ function exitGame(){
   if(AC&&AC.state==="running")AC.suspend();
   worldToken++; /* cancela buscas de cenário em andamento */
   if(trafficGroup)trafficGroup.visible=false;
-  ["hud","topbtns","touch","cab","minimap","gpsInfo","osmAttr","finish","msg","btnExit"]
+  ["hud","topbtns","touch","cab","minimap","gpsInfo","osmAttr","finish","msg","btnExit","reverseInd"]
     .forEach(id=>$(id).classList.add("hidden"));
   document.body.classList.remove("cabmode");
   $("menu").classList.remove("hidden");
@@ -4484,13 +4531,18 @@ function animate(now){
         S.stopState="none"; S.stopWarned=-1;
       }
     }
-    if(gas&&!S.doorOpen&&S.stopState!=="boarding")S.cruise=true;
+    if(gas&&!S.doorOpen&&S.stopState!=="boarding"&&S.speed>=0)S.cruise=true;
     if(S.doorOpen||S.stopState==="boarding"){
-      S.speed=0; /* no ponto, acelerar não sai antes de terminar o embarque */
+      S.speed=0; S.reverse=false; S.brakeStopHold=0; /* no ponto, nem ré nem acelerar */
       if(gas&&S.stopState!=="boarding") showMsg("⚠️ Feche a porta para sair",1.6);
-    } else if(brake){
-      S.speed -= (S.speed>0.4?7.5:2.2)*dt;     /* freio reduz/para (segurando, ré devagar) */
-      if(S.stopState==="approach"&&S.speed<0)S.speed=0; /* não dá ré fugindo do ponto */
+    } else if(brake||S.reverse||S.speed<0){
+      /* freio reduz e para; parado e mantendo o freio, engata a RÉ.
+         Acelerando cancela a ré. Na aproximação do ponto, sem ré. */
+      const noReverse=S.stopState==="approach";
+      const rs=reverseStep(S.speed,brake&&!noReverse,gas,S.reverse,S.brakeStopHold,dt);
+      if(noReverse&&brake&&S.speed>0)S.speed=Math.max(0,S.speed-7.5*dt);
+      else { S.speed=rs.speed; S.reverse=rs.reverse; S.brakeStopHold=rs.hold; }
+      if(S.reverse)S.cruise=false;
     } else if(gas&&!(S.stopState==="approach"&&S.speed>=mandatoryCap)){
       S.speed += 5.2*dt*(1-Math.max(0,S.speed)/(VMAX*1.18)); /* sobe rápido até 120; no ponto, o teto manda */
     } else if(S.cruise){
@@ -4502,7 +4554,7 @@ function animate(now){
     }
     if(S.stopState==="approach"&&S.speed>mandatoryCap)
       S.speed=Math.max(mandatoryCap,S.speed-3.4*dt); /* frenagem suave até o ponto, mesmo acelerando */
-    S.speed=Math.max(-5,Math.min(VMAX,S.speed));
+    S.speed=Math.max(-REVERSE_MAX,Math.min(VMAX,S.speed));
     /* firme na reta, vira mais devagar em velocidade */
     const maxSteer=0.62/(1+Math.abs(S.speed)*0.055);
     const yaw=(S.speed/7.2)*Math.tan(S.steer*maxSteer);
@@ -4575,6 +4627,14 @@ function animate(now){
   $("speedNum").textContent=kmh;
   $("needle").style.transform=`translateX(-50%) rotate(${-120+Math.min(120,kmh)*2}deg)`; /* fundo de escala 120 */
   $("wheel").style.transform=`rotate(${S.steer*135}deg)`;
+  const reversing=S.playing&&S.reverse&&S.speed<0;
+  $("reverseInd").classList.toggle("hidden",!reversing);
+  $("btnBrake").classList.toggle("reverse",reversing);
+  const brakeLabel=reversing?"RÉ<small>soltar p/ parar</small>":"FREIO<small>segurar parado: RÉ</small>";
+  if($("btnBrake").dataset.label!==brakeLabel){ /* só troca ao mudar: não solta o toque */
+    $("btnBrake").dataset.label=brakeLabel; $("btnBrake").innerHTML=brakeLabel;
+  }
+  reverseLightMat.color.setHex(reversing?0xffffff:0x6b7280); /* luz de ré acesa */
 
   /* som do motor real: giro por velocidade/marcha */
   if(AC&&engSrc){
