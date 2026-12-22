@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Ônibus do Fagner — estilo Proton</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+  integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#87b7d9;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#123}
@@ -90,6 +92,16 @@
   body.cabmode .pedals{bottom:calc(30vh + 8px)}
   body.cabmode .sidebtns{display:none}
   @media (max-height:520px){#dash{height:34vh}.mirror{height:76px;width:52px}#hud .prox{font-size:15px}}
+  /* ---------- minimapa Leaflet + atribuição OSM ---------- */
+  #minimap{position:fixed;top:calc(78px + env(safe-area-inset-top));left:8px;z-index:24;
+    width:clamp(112px,26vw,168px);height:clamp(112px,26vw,168px);border-radius:14px;overflow:hidden;
+    border:3px solid rgba(8,32,56,.85);box-shadow:0 4px 16px rgba(0,0,0,.4);background:#dcead8}
+  #minimap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75);padding:0 3px}
+  .bus-marker{font-size:24px;line-height:28px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+  .stop-marker{font-size:19px;line-height:24px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+  #osmAttr{position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:26;
+    background:rgba(255,255,255,.78);color:#345;font-size:10px;padding:2px 6px;border-radius:6px;pointer-events:none}
+  @media (max-width:560px){#minimap{top:calc(92px + env(safe-area-inset-top))}}
   /* ---------- fim ---------- */
   #finish{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,30,52,.55);padding:16px}
 </style>
@@ -101,7 +113,7 @@
   <div class="card">
     <div class="busemoji">🚌</div>
     <h1>Ônibus do Fagner</h1>
-    <p>Estilo Proton Bus — agora com <b>trajeto real</b> da linha e cenário ao longo do caminho.</p>
+    <p>Estilo Proton Bus — <b>trajeto real</b>, mapa de verdade no chão do 3D e minimapa da linha.</p>
     <div id="lines"></div>
     <button id="play">▶ Jogar</button>
     <div class="dica">Celular: volante/setas + pedais na tela. Computador: WASD ou setas, Espaço freio, E porta, C câmera.</div>
@@ -113,9 +125,12 @@
   <div class="sub" id="hudSub">🧍 0/42 passageiros</div>
 </div>
 <div id="msg" class="hidden"></div>
+<div id="minimap" class="hidden" aria-label="Minimapa da linha"></div>
+<div id="osmAttr" class="hidden">Mapa: © OpenStreetMap</div>
 <div id="topbtns" class="hidden">
   <button class="tbtn" id="btnCam">📷 Cabine</button>
   <button class="tbtn" id="btnSound">🔊 Som</button>
+  <button class="tbtn" id="btnMap">🗺️ Mapa</button>
 </div>
 
 <div id="cab" class="hidden">
@@ -159,6 +174,8 @@
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 "use strict";
 /* ============================================================
@@ -1623,9 +1640,9 @@ const ENGINE_B64 =
 const LINES = [
   {id:"ibirite", dataKey:null, nome:"1025 — Sol Nascente", tipo:"Municipal de Ibirité • cenário real entra quando cadastrarmos o trajeto", sign:"1025 SOL NASCENTE",
    upper:0x1976c9, lower:0xf4f7f9, stripe:0xffc107, cap:42},
-  {id:"trem", dataKey:"303M", nome:"303M — Eldorado", tipo:"Metropolitana (carro Trem) • trajeto real + cidade do OpenStreetMap", sign:"303M ELDORADO",
+  {id:"trem", dataKey:"303M", nome:"303M — Eldorado", tipo:"Metropolitana (carro Trem) • trajeto real + mapa e cidade do OpenStreetMap", sign:"303M ELDORADO",
    upper:0x14335e, lower:0xe8edf2, stripe:0xf2762e, cap:42},
-  {id:"bhtrans", dataKey:"33", nome:"33 — Centro / Hospitais", tipo:"Belo Horizonte (BHTRANS) • trajeto real", sign:"33 CENTRO",
+  {id:"bhtrans", dataKey:"33", nome:"33 — Centro / Hospitais", tipo:"Belo Horizonte (BHTRANS) • trajeto real + mapa do OpenStreetMap", sign:"33 CENTRO",
    upper:0x1d5fa7, lower:0xf4f7f9, stripe:0xffd23f, cap:42},
 ];
 let line = LINES[0];
@@ -1685,10 +1702,170 @@ ground.rotation.x = -Math.PI/2; ground.position.y = -0.05; scene.add(ground);
 const DATA_BASES=["", "https://fjpcdm.github.io/SIMULADORFAGNER-V2/"];
 let worldGroup=null, chunkList=[], stops=[];
 let route={pts:[],cum:[],length:0,real:false,label:""};
+let routeGeo=null; /* {lon0,lat0,trajeto} quando o trajeto é real */
 let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
 const CITY_PALETTE=[0xd9c7a7,0xc9b8a3,0xb7c3cc,0xd6b8a6,0xc4cdb4,0xe3dcc8,0xbfae9d,0xaebfc9]
   .map(c=>new THREE.Color(c));
 
+
+/* ============================================================
+   MAPA REAL (OpenStreetMap / Leaflet)
+   - Leaflet sozinho é mapa 2D. O cenário real vem da soma:
+     tiles do mapa como textura do chão do 3D (ruas, quarteirões
+     e nomes reais sob os prédios) + prédios 3D do OSM + trajeto
+     real da linha. O minimapa é Leaflet de verdade, no cantinho.
+   - Tiles: só os perto do ônibus, poucos por vez, com cache e
+     descarte dos longe (economia de internet/bateria), seguindo
+     a política de uso do OSM, com atribuição visível.
+   - Sem internet/tiles: o jogo continua com o chão verde atual.
+   ============================================================ */
+const TILE_Z=17, TILE_RADIUS=700, TILE_CACHE_MAX=72, TILE_LOAD_MAX=4;
+const tileGroup=new THREE.Group(); scene.add(tileGroup);
+const tilePlanes=new Map(), tileTexCache=new Map(), tilePending=new Set();
+let tileQueue=[], tileLoading=0, tileFailures=0, tilesOff=false, mapNoticeShown=false;
+let minimapOn=true, leafletMap=null, leafletBus=null, leafletStop=null, leafletRoute=null;
+let lastTileCheck={x:1e12,z:1e12};
+function lonLatToGame(lon,lat){
+  const mx=111320*Math.cos(routeGeo.lat0*Math.PI/180);
+  return {x:(lon-routeGeo.lon0)*mx, z:-(lat-routeGeo.lat0)*111320};
+}
+function gameToLonLat(x,z){
+  const mx=111320*Math.cos(routeGeo.lat0*Math.PI/180);
+  return {lon:routeGeo.lon0+x/mx, lat:routeGeo.lat0-z/111320};
+}
+function tileXY(lon,lat,z){
+  const n=Math.pow(2,z), rad=lat*Math.PI/180;
+  return {x:Math.floor((lon+180)/360*n),
+          y:Math.floor((1-Math.asinh(Math.tan(rad))/Math.PI)/2*n)};
+}
+function tileBounds(tx,ty,z){
+  const n=Math.pow(2,z);
+  const lonW=tx/n*360-180, lonE=(tx+1)/n*360-180;
+  const latN=Math.atan(Math.sinh(Math.PI*(1-2*ty/n)))*180/Math.PI;
+  const latS=Math.atan(Math.sinh(Math.PI*(1-2*(ty+1)/n)))*180/Math.PI;
+  return {lonW,lonE,latN,latS};
+}
+function clearTilePlanes(){
+  tilePlanes.forEach(m=>{ tileGroup.remove(m); m.geometry.dispose(); m.material.dispose(); });
+  tilePlanes.clear(); tileQueue=[]; lastTileCheck={x:1e12,z:1e12};
+}
+function evictTileCache(){
+  while(tileTexCache.size>TILE_CACHE_MAX){
+    let removed=false;
+    for(const [key,tex] of tileTexCache){
+      if(!tilePlanes.has(key)){ tex.dispose(); tileTexCache.delete(key); removed=true; break; }
+    }
+    if(!removed) break;
+  }
+}
+function addTilePlane(key,tx,ty,tex,originKey){
+  if(!routeGeo||tilesOff||tilePlanes.has(key)) return;
+  if(originKey!==routeGeo.lon0+","+routeGeo.lat0) return; /* trocou de linha no caminho */
+  const b=tileBounds(tx,ty,TILE_Z);
+  const nw=lonLatToGame(b.lonW,b.latN), se=lonLatToGame(b.lonE,b.latS);
+  const w=se.x-nw.x, d=se.z-nw.z;
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,d),
+    new THREE.MeshBasicMaterial({map:tex}));
+  mesh.rotation.x=-Math.PI/2;
+  mesh.position.set((nw.x+se.x)/2,-0.02,(nw.z+se.z)/2);
+  mesh.userData.cx=mesh.position.x; mesh.userData.cz=mesh.position.z;
+  tileGroup.add(mesh); tilePlanes.set(key,mesh);
+}
+function processTileQueue(){
+  while(tileLoading<TILE_LOAD_MAX && tileQueue.length && !tilesOff){
+    const job=tileQueue.shift();
+    if(tilePlanes.has(job.key)){ tilePending.delete(job.key); continue; }
+    const cached=tileTexCache.get(job.key);
+    if(cached){ tilePending.delete(job.key);
+      addTilePlane(job.key,job.tx,job.ty,cached,job.originKey); continue; }
+    tileLoading++;
+    const loader=new THREE.TextureLoader(); loader.setCrossOrigin("anonymous");
+    loader.load("https://tile.openstreetmap.org/"+TILE_Z+"/"+job.tx+"/"+job.ty+".png",
+      tex=>{
+        tileLoading--; tilePending.delete(job.key); tileFailures=0;
+        tex.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+        tileTexCache.set(job.key,tex); evictTileCache();
+        addTilePlane(job.key,job.tx,job.ty,tex,job.originKey);
+        processTileQueue();
+      },
+      undefined,
+      ()=>{
+        tileLoading--; tilePending.delete(job.key); tileFailures++;
+        if(tileFailures>=3 && !tilesOff){
+          tilesOff=true; tileQueue=[];
+          if(!mapNoticeShown){ mapNoticeShown=true;
+            showMsg("🗺️ Sem mapa real agora — seguindo com o cenário atual",4.5); }
+        }
+        processTileQueue();
+      });
+  }
+}
+function updateGroundTiles(force){
+  const attr=document.getElementById("osmAttr");
+  if(!routeGeo||tilesOff){ if(attr)attr.classList.add("hidden"); return; }
+  if(attr&&S.playing)attr.classList.remove("hidden");
+  const moved=Math.hypot(S.pos.x-lastTileCheck.x,S.pos.z-lastTileCheck.z);
+  if(!force&&moved<90) return;
+  lastTileCheck={x:S.pos.x,z:S.pos.z};
+  const c=gameToLonLat(S.pos.x,S.pos.z), ct=tileXY(c.lon,c.lat,TILE_Z);
+  const originKey=routeGeo.lon0+","+routeGeo.lat0, jobs=[];
+  for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    const tx=ct.x+dx, ty=ct.y+dy, key=TILE_Z+"/"+tx+"/"+ty;
+    const b=tileBounds(tx,ty,TILE_Z);
+    const ctr=lonLatToGame((b.lonW+b.lonE)/2,(b.latN+b.latS)/2);
+    const dist=Math.hypot(ctr.x-S.pos.x,ctr.z-S.pos.z);
+    if(dist>TILE_RADIUS||tilePlanes.has(key)||tilePending.has(key)) continue;
+    jobs.push({key,tx,ty,dist,originKey});
+  }
+  jobs.sort((a,b)=>a.dist-b.dist);
+  jobs.forEach(j=>{ tilePending.add(j.key); tileQueue.push(j); });
+  /* descarta tiles longe (textura fica no cache p/ reaproveitar) */
+  tilePlanes.forEach((m,key)=>{
+    if(Math.hypot(m.userData.cx-S.pos.x,m.userData.cz-S.pos.z)>980){
+      tileGroup.remove(m); m.geometry.dispose(); m.material.dispose(); tilePlanes.delete(key);
+    }
+  });
+  processTileQueue();
+}
+/* ---------- minimapa Leaflet ---------- */
+function setupMinimap(){
+  const el=document.getElementById("minimap");
+  if(!minimapOn||!routeGeo||!window.L){ el.classList.add("hidden"); return false; }
+  el.classList.remove("hidden");
+  if(!leafletMap){
+    leafletMap=L.map(el,{zoomControl:false,attributionControl:true,
+      dragging:false,scrollWheelZoom:false,doubleClickZoom:false,
+      touchZoom:false,boxZoom:false,keyboard:false});
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+      {maxZoom:19,attribution:"© OpenStreetMap"}).addTo(leafletMap);
+  }
+  if(leafletRoute)leafletMap.removeLayer(leafletRoute);
+  if(leafletBus)leafletMap.removeLayer(leafletBus);
+  if(leafletStop)leafletMap.removeLayer(leafletStop);
+  leafletRoute=L.polyline(routeGeo.trajeto.map(p=>[p[1],p[0]]),
+    {color:"#12803a",weight:4,opacity:0.85}).addTo(leafletMap);
+  leafletBus=L.marker([routeGeo.lat0,routeGeo.lon0],{icon:L.divIcon(
+    {className:"",html:'<div class="bus-marker">🚌</div>',iconSize:[28,28],iconAnchor:[14,14]})}).addTo(leafletMap);
+  leafletStop=L.marker([routeGeo.lat0,routeGeo.lon0],{icon:L.divIcon(
+    {className:"",html:'<div class="stop-marker">🚏</div>',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(leafletMap);
+  leafletMap.setView([routeGeo.lat0,routeGeo.lon0],16);
+  setTimeout(()=>leafletMap&&leafletMap.invalidateSize(),60);
+  updateMinimap(true);
+  return true;
+}
+function updateMinimap(force){
+  if(!minimapOn||!routeGeo||!leafletMap||!leafletBus) return;
+  const c=gameToLonLat(S.pos.x,S.pos.z);
+  leafletBus.setLatLng([c.lat,c.lon]);
+  const st=stops[S.nextStop];
+  if(st&&leafletStop){
+    const sc=gameToLonLat(st.pos.x,st.pos.z);
+    leafletStop.setLatLng([sc.lat,sc.lon]);
+  }
+  const center=leafletMap.getCenter();
+  if(force||leafletMap.distance(center,[c.lat,c.lon])>130)
+    leafletMap.panTo([c.lat,c.lon],{animate:false});
+}
 function loadScriptOnce(src){
   return new Promise((resolve,reject)=>{
     const el=document.createElement("script"); el.src=src;
@@ -2041,6 +2218,10 @@ const FALLBACK_PTS=[[-150,-110],[-40,-118],[80,-112],[152,-96],[168,-20],[158,66
   .map(p=>new THREE.Vector3(p[0],0,p[1]));
 async function buildWorld(){
   disposeWorld(); seed=7;
+  routeGeo=null; tilesOff=false; tileFailures=0; mapNoticeShown=false;
+  clearTilePlanes();
+  document.getElementById("minimap").classList.add("hidden");
+  document.getElementById("osmAttr").classList.add("hidden");
   worldGroup=new THREE.Group(); scene.add(worldGroup);
   let data=null,city=null,note="";
   if(line.dataKey){
@@ -2049,8 +2230,9 @@ async function buildWorld(){
     if(data&&line.dataKey==="303M") city=await loadCityData();
   }
   if(data){
+    routeGeo={lon0:data.trajeto[0][0],lat0:data.trajeto[0][1],trajeto:data.trajeto};
     route=makeRoute(lonLatToMeters(data.trajeto),true,data.nome);
-    note=city?"🏙️ Trajeto real + cidade real do OpenStreetMap carregados!"
+    note=city?"🏙️ Trajeto real + mapa e cidade do OpenStreetMap carregados!"
              :"🛣️ Trajeto real carregado — cenário ao longo do caminho.";
   }else{
     route=makeRoute(FALLBACK_PTS,false,line.nome);
@@ -2160,7 +2342,7 @@ function placeAtStart(){
   S.pos.set(pos.x+rx*3.0, 0, pos.z+rz*3.0); /* faixa da direita, no ponto inicial real */
   S.heading=Math.atan2(tan.x,tan.z); S.speed=0; S.steer=0;
   ground.position.set(S.pos.x,-0.05,S.pos.z);
-  updateChunks();
+  updateChunks(); updateGroundTiles(true); updateMinimap(true);
 }
 function resetTrip(){
   stops.forEach((st,i)=>{
@@ -2301,6 +2483,17 @@ $("btnSound").onclick=()=>{
   S.sound=!S.sound;
   $("btnSound").textContent=S.sound?"🔊 Som":"🔇 Som";
 };
+$("btnMap").onclick=()=>{
+  minimapOn=!minimapOn;
+  $("btnMap").textContent=minimapOn?"🗺️ Mapa":"🚫 Mapa";
+  if(minimapOn){
+    if(!routeGeo) showMsg("🗺️ Minimapa entra nas linhas com trajeto real (303M e 33)",3.5);
+    else if(!window.L) showMsg("🗺️ Minimapa não carregou — o mapa no chão continua",3.5);
+    else setupMinimap();
+  } else {
+    $("minimap").classList.add("hidden");
+  }
+};
 $("pLight").onclick=()=>{
   S.light=!S.light; headlight.intensity=S.light?1.6:0;
   $("pLight").classList.toggle("on",S.light);
@@ -2349,6 +2542,8 @@ $("play").onclick=async()=>{
   $("topbtns").classList.remove("hidden");
   $("touch").classList.remove("hidden");
   S.playing=true; setCam(0); initAudio();
+  if(routeGeo){ setupMinimap(); updateGroundTiles(true); }
+  else if(!window.L){ /* sem Leaflet: chão de tiles segue, minimapa não */ }
   showMsg(note+" Aperte ACELERAR para sair do ponto inicial",6);
 };
 $("play2").onclick=()=>{
@@ -2463,7 +2658,7 @@ function animate(now){
 
   if(msgTimer>0){ msgTimer-=dt; if(msgTimer<=0)$("msg").classList.add("hidden"); }
   hudTick+=dt;
-  if(S.playing&&hudTick>0.25){ hudTick=0; updateHUD(); updateChunks(); }
+  if(S.playing&&hudTick>0.25){ hudTick=0; updateHUD(); updateChunks(); updateGroundTiles(false); updateMinimap(false); }
 
   renderer.render(scene,camera);
 }
