@@ -96,23 +96,91 @@
   body.cabmode .sidebtns{display:none}
   @media (max-height:520px){#dash{height:34vh}.mirror{height:76px;width:52px}#hud .prox{font-size:15px}}
   /* ---------- minimapa Leaflet + atribuição OSM ---------- */
+  :root{--map-size:clamp(132px,30vmin,190px)}
   #minimap{position:fixed;top:calc(78px + env(safe-area-inset-top));right:8px;z-index:24;
-    width:clamp(132px,30vw,190px);height:clamp(132px,30vw,190px);border-radius:14px;overflow:hidden;
+    width:var(--map-size);height:var(--map-size);border-radius:14px;overflow:hidden;
     border:3px solid rgba(8,32,56,.85);box-shadow:0 4px 16px rgba(0,0,0,.4);background:#dcead8;cursor:pointer;
     transition:width .25s,height .25s}
   #minimap.expanded{width:min(78vw,430px);height:min(62vh,430px)}
-  #gpsInfo{position:fixed;top:calc(274px + env(safe-area-inset-top));right:8px;text-align:right;z-index:24;max-width:190px;
+  #gpsInfo{position:fixed;top:calc(86px + var(--map-size) + env(safe-area-inset-top));right:8px;text-align:right;z-index:24;max-width:calc(var(--map-size) + 26px);
     background:rgba(8,32,56,.88);color:#fff;border-radius:10px;padding:6px 9px;font-size:12px;font-weight:700;
     line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
   #minimap.expanded + #gpsInfo{top:auto;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));max-width:min(78vw,430px)}
   #minimap .leaflet-control-attribution{font-size:9px;background:rgba(255,255,255,.75);padding:0 3px}
   .bus-marker{font-size:24px;line-height:28px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
-  .poi-label{background:rgba(255,255,255,.92);border:1px solid #0b4f8a;border-radius:6px;color:#0b4f8a;font-size:10px;font-weight:800;padding:1px 5px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .leaflet-div-icon{background:transparent!important;border:0!important;overflow:visible!important}
+  .poi-label{display:inline-block;transform:translate(-50%,-130%);background:rgba(255,255,255,.95);border:1.5px solid #0b4f8a;border-radius:7px;color:#083a63;font-size:11px;font-weight:800;line-height:1.15;padding:2px 6px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.4);pointer-events:none}
+  .poi-label:before{content:"📍 "}
   #lines{max-height:46vh;overflow-y:auto;padding-right:2px}
   .stop-marker{font-size:19px;line-height:24px;text-align:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
   #osmAttr{position:fixed;left:8px;bottom:calc(6px + env(safe-area-inset-bottom));z-index:26;
     background:rgba(255,255,255,.78);color:#345;font-size:10px;padding:2px 6px;border-radius:6px;pointer-events:none}
-  @media (max-width:560px){#minimap{top:calc(92px + env(safe-area-inset-top))}#gpsInfo{top:calc(232px + env(safe-area-inset-top))}}
+  /* ---------- tablet e smartphones: retrato, paisagem, telas grandes ---------- */
+  @media (pointer:coarse){
+    .tbtn,.abtn,.pbtn{min-height:48px}
+    #btnExit{min-height:48px}
+    .linha{min-height:56px}
+  }
+  @media (min-width:768px){ /* tablet */
+    :root{--map-size:clamp(190px,26vmin,240px)}
+    #hud{min-width:min(62vw,540px);padding:10px 20px}
+    #hud .prox{font-size:19px}#hud .sub{font-size:14px}
+    .card{max-width:640px}
+    #btnGas{width:104px;height:150px;font-size:19px}
+    #btnBrake{width:112px;height:112px;font-size:19px}
+    .sbtn{width:92px;height:92px}
+    .abtn{min-width:140px;font-size:17px}
+    .sidebtns{bottom:calc(182px + env(safe-area-inset-bottom))}
+    #wheel{width:min(36vh,300px);height:min(36vh,300px)}
+    #speedo{width:min(26vh,210px);height:min(26vh,210px)}
+    .pbtn{min-width:150px;font-size:16px}
+  }
+  @media (max-width:640px) and (orientation:portrait){ /* smartphone em pe */
+    :root{--map-size:clamp(108px,34vw,142px)}
+    #hud{top:calc(60px + env(safe-area-inset-top));min-width:0;width:min(94vw,430px);padding:7px 10px}
+    #hud .prox{font-size:15px}#hud .sub{font-size:12px}
+    #msg{top:calc(126px + env(safe-area-inset-top));font-size:13px;white-space:normal;text-align:center}
+    #topbtns{top:calc(8px + env(safe-area-inset-top));right:8px}
+    .tbtn{font-size:13px;padding:9px 9px}
+    #btnExit{font-size:13px;padding:9px 10px}
+    #minimap{top:calc(176px + env(safe-area-inset-top))}
+    #gpsInfo{top:calc(184px + var(--map-size) + env(safe-area-inset-top));font-size:11px}
+    #btnGas{width:78px;height:116px}
+    #btnBrake{width:88px;height:88px}
+    .sbtn{width:70px;height:70px;font-size:30px}
+    .sidebtns{bottom:calc(142px + env(safe-area-inset-bottom))}
+    .abtn{min-width:104px;padding:11px 12px;font-size:15px}
+    #dash{height:30vh;min-height:132px}
+    #wheel{left:3vw;width:min(30vh,190px);height:min(30vh,190px)}
+    #speedo{width:min(21vh,140px);height:min(21vh,140px);bottom:9vh}
+    #panelbtns{right:3vw;bottom:4vh;gap:6px}
+    .pbtn{min-width:104px;padding:9px 10px;font-size:13px}
+    .mirror{width:50px;height:78px;top:15vh}
+    .card{max-height:94dvh;overflow-y:auto;padding:16px 14px}
+    .card h1{font-size:25px}
+    #lines{max-height:42dvh}
+  }
+  @media (max-height:560px) and (orientation:landscape){ /* smartphone deitado */
+    :root{--map-size:clamp(104px,34vh,150px)}
+    #hud{min-width:0;width:min(50vw,470px);padding:6px 12px}
+    #hud .prox{font-size:15px}#hud .sub{font-size:12px}
+    #msg{top:calc(70px + env(safe-area-inset-top));font-size:13px}
+    #minimap{top:calc(62px + env(safe-area-inset-top))}
+    #gpsInfo{top:calc(70px + var(--map-size) + env(safe-area-inset-top));font-size:11px}
+    #dash{height:36vh;min-height:118px}
+    #wheel{width:min(40vh,190px);height:min(40vh,190px);bottom:1vh}
+    #speedo{width:min(30vh,150px);height:min(30vh,150px);bottom:4vh}
+    #panelbtns{bottom:3vh;gap:5px}
+    .pbtn{padding:8px 11px;font-size:13px;min-width:112px}
+    .mirror{width:48px;height:70px;top:7vh}
+    #btnGas{width:80px;height:104px}
+    #btnBrake{width:90px;height:82px}
+    .sbtn{width:68px;height:68px}
+    .sidebtns{bottom:calc(126px + env(safe-area-inset-bottom))}
+    body.cabmode .pedals{bottom:calc(38vh + 6px)}
+    .card{max-height:96dvh;overflow-y:auto}
+    #lines{max-height:38dvh}
+  }
   /* ---------- fim ---------- */
   #finish{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(6,30,52,.55);padding:16px}
 </style>
@@ -1701,18 +1769,24 @@ async function loadAllLinesMenu(){
 
 /* ---------- cena ---------- */
 const renderer = new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.6));
-renderer.setSize(innerWidth, innerHeight);
+function applyViewport(){
+  const portrait=innerHeight>innerWidth;
+  const small=Math.min(innerWidth,innerHeight)<520;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, small?1.35:1.6));
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect=innerWidth/innerHeight;
+  camera.fov=portrait?72:(innerWidth>=768?62:58);
+  camera.updateProjectionMatrix();
+}
 renderer.shadowMap.enabled = false;
 document.getElementById("game").appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc3e8);
 scene.fog = new THREE.Fog(0x8fc3e8, 320, 1150);
 const camera = new THREE.PerspectiveCamera(62, innerWidth/innerHeight, 0.1, 1800);
-addEventListener("resize",()=>{
-  camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
+applyViewport();
+addEventListener("resize",applyViewport);
+addEventListener("orientationchange",()=>setTimeout(applyViewport,120));
 scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x5d7a4a, 0.95));
 const sun = new THREE.DirectionalLight(0xfff2d8, 0.85);
 sun.position.set(160,240,90); scene.add(sun);
@@ -1795,6 +1869,29 @@ const tileGroup=new THREE.Group(); scene.add(tileGroup);
 const tilePlanes=new Map(), tileTexCache=new Map(), tilePending=new Set();
 let tileQueue=[], tileLoading=0, tileFailures=0, tilesOff=false, mapNoticeShown=false;
 let minimapOn=true, leafletMap=null, leafletBus=null, leafletStop=null, leafletRoute=null, leafletCasing=null, leafletRemaining=null, leafletPois=null;
+let referencePois=[]; /* pontos de referencia nomeados p/ GPS + cenario */
+let crossingRoads=[]; /* ruas transversais reais p/ transito cruzando */
+let lastPoiRender={x:1e12,z:1e12};
+function refreshPoiLabels(force){
+  if(!window.L||!leafletMap||!leafletPois||!routeGeo) return;
+  if(!force&&Math.hypot(S.pos.x-lastPoiRender.x,S.pos.z-lastPoiRender.z)<140) return;
+  lastPoiRender={x:S.pos.x,z:S.pos.z};
+  leafletPois.clearLayers();
+  const near=referencePois
+    .map(f=>({...f,distNow:Math.hypot(f.x-S.pos.x,f.z-S.pos.z)}))
+    .filter(f=>f.distNow<1500)
+    .sort((a,b)=>a.distNow-b.distNow);
+  const shown=[];
+  for(const f of near){
+    if(shown.length>=18)break;
+    if(shown.some(g=>Math.hypot(g.x-f.x,g.z-f.z)<55))continue; /* sem empilhar etiquetas */
+    shown.push(f);
+    const c=gameToLonLat(f.x,f.z);
+    L.marker([c.lat,c.lon],{icon:L.divIcon({className:"poi-icon",
+      html:'<div class="poi-label">'+String(f.name).replace(/[<>&"]/g,"")+"</div>",
+      iconSize:[0,0],iconAnchor:[0,0]}),interactive:false,zIndexOffset:500}).addTo(leafletPois);
+  }
+}
 let lastTileCheck={x:1e12,z:1e12};
 function lonLatToGame(lon,lat){
   const mx=111320*Math.cos(routeGeo.lat0*Math.PI/180);
@@ -1924,6 +2021,7 @@ function setupMinimap(){
   leafletStop=L.marker([routeGeo.lat0,routeGeo.lon0],{icon:L.divIcon(
     {className:"",html:'<div class="stop-marker">🚏</div>',iconSize:[24,24],iconAnchor:[12,12]})}).addTo(leafletMap);
   leafletMap.setView([routeGeo.lat0,routeGeo.lon0],16);
+  lastPoiRender={x:1e12,z:1e12}; refreshPoiLabels(true);
   if(!el.dataset.gpsClick){
     el.dataset.gpsClick="1";
     el.addEventListener("click",()=>{
@@ -1954,6 +2052,7 @@ function updateMinimap(force){
   const center=leafletMap.getCenter();
   if(force||leafletMap.distance(center,[c.lat,c.lon])>130)
     leafletMap.panTo([c.lat,c.lon],{animate:false});
+  refreshPoiLabels(force);
 }
 function loadScriptOnce(src){
   return new Promise((resolve,reject)=>{
@@ -2084,7 +2183,10 @@ function registerChunk(obj,x,z){ obj.userData.cx=x; obj.userData.cz=z; chunkList
 function updateChunks(){
   for(const o of chunkList){
     const dx=o.userData.cx-S.pos.x,dz=o.userData.cz-S.pos.z;
-    o.visible=(dx*dx+dz*dz)<1050*1050;
+    /* Pessoas que ja entraram no onibus ou desceram e foram p/ a calcada
+       ficam escondidas de vez: o trecho visivel NAO pode faze-las
+       reaparecer paradas atras do onibus. */
+    o.visible=!o.userData.doneHidden&&(dx*dx+dz*dz)<1050*1050;
   }
 }
 /* fita (rua/calçada) ao longo de pontos, mesclada */
@@ -2394,6 +2496,7 @@ function person(color){
   const h=0.92+rnd()*0.16; g.scale.set(h,h,h); /* alturas diferentes */
   g.userData.limbs={legL,legR,armL,armR};
   g.userData.phase=rnd()*Math.PI*2;
+  g.userData.isPerson=true; g.userData.doneHidden=false;
   g.userData.walk=null; /* {pts:[Vector3...],i,delay,speed,onDone} */
   return g;
 }
@@ -2413,6 +2516,7 @@ function animatePerson(p,now,moving){
   }
 }
 function walkPerson(p,pts,delay,speed,onDone){
+  p.userData.doneHidden=false;
   p.userData.walk={pts:pts.map(v=>v.clone()),i:0,delay:delay||0,y:p.position.y,
     speed:speed||1.35,onDone:onDone||null};
   p.visible=true; activePeople.add(p);
@@ -2588,7 +2692,13 @@ async function loadOsmScenery(token,hasRealCity){
           streetIntervals.push({name:el.tags.name,from:info.near.along-info.len/2,
             to:info.near.along+info.len/2,divided,highway:el.tags.highway});
         }
-        if(info.dot<0.86&&info.near.dist<26&&info.sideA*info.sideB<0){
+        const endDistA=nearestRouteDist(a.x,a.z).dist;
+        const endDistB=nearestRouteDist(b.x,b.z).dist;
+        const crossesRoute=info.sideA*info.sideB<0&&info.near.dist<70;
+        const teeJunction=Math.min(endDistA,endDistB)<19&&info.len>18;
+        if(info.dot<0.9&&(crossesRoute||teeJunction)){
+          /* transversal real: cruza o trajeto ou encosta nele em T.
+             Nao e so a rua da rota: todas as que atravessam entram. */
           crossings.push({along:info.near.along,x:info.rp.pos.x,z:info.rp.pos.z,
             dir:info.dir,name:el.tags.name||"",highway:el.tags.highway});
         }
@@ -2640,6 +2750,17 @@ async function loadOsmScenery(token,hasRealCity){
     });
   }
   feats.sort((a,b)=>a.dist-b.dist);
+  /* pontos de referencia p/ o GPS: nome completo, mesmo se a fachada
+     3D for pulada por desempenho/corredor; inclui marcos manuais */
+  const poiSeen=new Set(); referencePois=[];
+  for(const f of feats){
+    if(!f.name||!(f.kind==="comercio"||f.kind==="instituicao"||f.kind==="praca"))continue;
+    const key=f.name.toLowerCase()+"|"+Math.round(f.x/30)+"|"+Math.round(f.z/30);
+    if(poiSeen.has(key))continue; poiSeen.add(key);
+    referencePois.push({name:f.name,kind:f.kind,subtype:f.subtype,x:f.x,z:f.z,along:f.along});
+    if(referencePois.length>=220)break;
+  }
+  refreshPoiLabels(true);
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const mats={
     casa:new THREE.MeshLambertMaterial({color:0xe6d3ae}),
@@ -2888,6 +3009,15 @@ async function loadOsmScenery(token,hasRealCity){
     };
     ribbon(w+4.5,0.018,MAT_SIDEWALK);
     ribbon(w,0.036,MAT_ASPHALT);
+    /* faixa central tracejada da transversal, dos dois lados do cruzamento */
+    for(let sPos=-84;sPos<84;sPos+=12){
+      if(Math.abs(sPos)<10)continue;
+      const dash=new THREE.Mesh(new THREE.PlaneGeometry(0.32,5.5),MAT_DASH);
+      dash.rotation.x=-Math.PI/2;
+      dash.rotation.z=-Math.atan2(cr.dir.x,cr.dir.z);
+      dash.position.set(cr.x+cr.dir.x*(sPos+2.75),0.055,cr.z+cr.dir.z*(sPos+2.75));
+      grp.add(dash);
+    }
     const rp=routePointAt(cr.along),rx=-rp.tan.z,rz=rp.tan.x;
     for(let i=-2;i<=2;i++){
       const stripe=new THREE.Mesh(new THREE.PlaneGeometry(1.1,4.6),
@@ -2912,6 +3042,8 @@ async function loadOsmScenery(token,hasRealCity){
       }
       addGroundNameAt(cr.name,cr.x+cr.dir.x*(w/2+13),cr.z+cr.dir.z*(w/2+13),
         Math.atan2(cr.dir.x,cr.dir.z));
+      addGroundNameAt(cr.name,cr.x-cr.dir.x*(w/2+13),cr.z-cr.dir.z*(w/2+13),
+        Math.atan2(-cr.dir.x,-cr.dir.z));
     }
   }
   /* ===== divisão de pista: canteiro central onde a via é dividida ===== */
@@ -2937,6 +3069,7 @@ async function loadOsmScenery(token,hasRealCity){
         new THREE.MeshBasicMaterial({color:0xf5f5f5,side:THREE.DoubleSide})));
     }
   });
+  crossingRoads=crossUsed.slice();
   /* ===== nome da rua ESCRITO NA PISTA, repetido ao longo do trajeto ===== */
   const nameAt=along=>{
     let best=null;
@@ -2962,18 +3095,7 @@ async function loadOsmScenery(token,hasRealCity){
       addGroundName(nm,d); lastGroundAlong=d; lastGroundName=nm;
     }
   }
-  if(window.L&&leafletMap&&leafletPois){
-    let poiCount=0;
-    for(const f of feats){
-      if(poiCount>=70)break;
-      if(!f.name||(f.kind!=="comercio"&&f.kind!=="instituicao"&&f.kind!=="praca"))continue;
-      const c=gameToLonLat(f.x,f.z);
-      L.marker([c.lat,c.lon],{icon:L.divIcon({className:"",
-        html:'<div class="poi-label">'+f.name.replace(/[<>&]/g,"")+"</div>",
-        iconSize:null,iconAnchor:[0,0]}),interactive:false}).addTo(leafletPois);
-      poiCount++;
-    }
-  }
+  refreshPoiLabels(true); /* referencias no GPS, nome completo */
   updateChunks();
   if(rendered||streetSigns)
     showMsg("🏘️ Cenário real carregado: casas, comércios, mata e nomes das ruas",4.5);
@@ -3116,6 +3238,7 @@ function stopDefsFor(data){
   return defs;
 }
 function disposeWorld(){
+  disposeTraffic();
   if(!worldGroup)return;
   scene.remove(worldGroup);
   worldGroup.traverse(o=>{
@@ -3133,6 +3256,7 @@ const FALLBACK_PTS=[[-150,-110],[-40,-118],[80,-112],[152,-96],[168,-20],[158,66
 async function buildWorld(){
   disposeWorld(); seed=7; const myToken=++worldToken;
   routeGeo=null; tilesOff=false; tileFailures=0; mapNoticeShown=false;
+  referencePois=[]; lastPoiRender={x:1e12,z:1e12}; crossingRoads=[];
   clearTilePlanes();
   document.getElementById("minimap").classList.add("hidden");
   document.getElementById("gpsInfo").classList.add("hidden");
@@ -3157,6 +3281,7 @@ async function buildWorld(){
   buildRoadChunks();
   if(city) buildRealCity(city); else buildGeneratedScenery();
   buildStops(stopDefsFor(data));
+  buildTraffic(); /* carros e outros ônibus em circulação */
   if(routeGeo) loadOsmScenery(myToken,!!city); /* casas/comércio/mata/ruas reais, sem travar o jogo */
   return note;
 }
@@ -3382,6 +3507,29 @@ function rebuildPaint(){
       text("ELEVADOR",0.86,1.05,40,"#1976c9",900);
       text(fleet,0.93,0.72,56,"#20242a",900); text(fleet,0.07,0.72,56,"#20242a",900);
     }
+    /* letreiro lateral de destino perto da porta dianteira (como nas fotos) */
+    x.fillStyle="#0a0a0a";rr(x,Math.min(X(0.72),X(0.9)),Y(2.02),Math.abs(X(0.9)-X(0.72)),Y(1.78)-Y(2.02),10);x.fill();
+    x.fillStyle="#ff8c1a";x.font="800 34px system-ui,sans-serif";
+    x.textAlign="center";x.textBaseline="middle";
+    x.fillText(String(line.sign||"").slice(0,18),X(0.81),(Y(2.02)+Y(1.78))/2+2);
+    /* friso inferior, saias e molduras das janelas */
+    rectS(0,1,0.34,0.42,line.id==="gontijo"?"#9aa4ac":"rgba(0,0,0,.28)");
+    rectS(0,1,2.98,3.04,"rgba(0,0,0,.22)");
+    for(let i=0;i<6;i++){
+      const z=3.4-i*1.52,ss=(z+5.5)/11,w=1.32/11;
+      x.strokeStyle="rgba(10,16,22,.85)";x.lineWidth=7;
+      x.strokeRect(Math.min(X(ss-w/2),X(ss+w/2)),Y(2.95),Math.abs(X(ss+w/2)-X(ss-w/2)),Y(2.02)-Y(2.95));
+      x.fillStyle="rgba(0,0,0,.55)";
+      x.fillRect(X(ss)-3,Y(2.95),6,Y(2.02)-Y(2.95));
+    }
+    if(line.id==="bhtrans"){ /* bancos amarelos vistos pela janela, como na foto */
+      x.fillStyle="rgba(242,177,52,.75)";
+      for(let i=0;i<6;i++){const z=3.4-i*1.52,ss=(z+5.5)/11;
+        x.fillRect(Math.min(X(ss-0.045),X(ss+0.045)),Y(2.34),Math.abs(X(ss+0.045)-X(ss-0.045)),Y(2.05)-Y(2.34));}
+    }
+    if(line.id==="trem"){ /* chevrons laranja da estampa Trem */
+      for(let i=0;i<5;i++)poly([[0.16+i*0.15,0.95],[0.205+i*0.15,0.95],[0.18+i*0.15,1.28]],"#f2762e");
+    }
     /* símbolo de acessibilidade perto da porta dianteira */
     if(rightSide){
       x.fillStyle="#0b7fd4";rr(x,X(0.8)-34,Y(1.95),68,68,12);x.fill();
@@ -3461,6 +3609,7 @@ function rebuildPaint(){
     const tex=new THREE.CanvasTexture(c);tex.anisotropy=8;return tex;
   }
   const addPanel=(geo,tex,x,y,z,ry)=>{
+    if(THREE.sRGBEncoding)tex.encoding=THREE.sRGBEncoding;
     const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({map:tex}));
     m.position.set(x,y,z);m.rotation.y=ry;paintGroup.add(m);return m;
   };
@@ -3494,6 +3643,12 @@ function rebuildPaint(){
     rail.rotation.x=Math.PI/2; rail.position.set(side*1.2,3.22,0);
     paintGroup.add(rail);
   });
+  /* teto na cor da foto de cada tipo */
+  const roofColor=line.id==="trem"?0xf2762e:line.id==="gontijo"?0xffc400:
+    line.id==="ibirite"?0x1976c9:0xdfe7ea;
+  dbox(2.42,0.14,10.75,roofColor,0,3.2,0);
+  dbox(1.5,0.24,3.6,0xc9d2d9,0,3.38,-0.4);
+  [-1,1].forEach(side=>dbox(0.08,0.3,10.9,roofColor,side*1.24,3.08,0));
   const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.7,8),
     detailMat(0x555c63));
   exhaust.rotation.x=Math.PI/2; exhaust.position.set(0.95,0.32,-5.75);
@@ -3549,6 +3704,347 @@ const interiorGroup=new THREE.Group(); interiorGroup.visible=false; bus.add(inte
   ibox(0.06,2.1,1.25,new THREE.MeshLambertMaterial({color:0x9fd4e8,transparent:true,opacity:0.55}),-1.22,1.6,-2.4);
 })();
 
+/* ============================================================
+   TRÂNSITO DE CIRCULAÇÃO (não é corrida)
+   Carros e outros ônibus nas vias do trajeto e nas transversais,
+   cada um na sua mão/faixa, velocidades naturais, mantendo
+   distância, freando atrás de quem para, ultrapassando só pela
+   esquerda com seta e espaço livre, sem invadir a contramão e
+   sem bater no ônibus do jogador. Outros ônibus param nos pontos.
+   Faixas: mesmo sentido +3 m (direita), ultrapassagem 0 m,
+   sentido contrário -3 m (direita dele). Pista de 13 m.
+   ============================================================ */
+let trafficGroup=null, traffic=[], crossTraffic=[];
+const TRAFFIC_CAR_COLORS=[0xd84a4a,0x3a7bd5,0xe7e7e7,0x2b323a,0xf2b134,0x37a35c,0x8e5bb5,0xb9c2ca];
+function makeTrafficVehicle(kind){
+  const g=new THREE.Group();
+  const isBus=kind==="bus";
+  const L=isBus?11:4.4, W=isBus?2.55:1.85, H=isBus?3.05:1.5;
+  const bodyColor=isBus?line.upper:TRAFFIC_CAR_COLORS[(rnd()*TRAFFIC_CAR_COLORS.length)|0];
+  const lowerColor=isBus?line.lower:bodyColor;
+  const stripeColor=isBus?line.stripe:0x22282e;
+  const matBody=new THREE.MeshLambertMaterial({color:bodyColor});
+  const matLower=new THREE.MeshLambertMaterial({color:lowerColor});
+  const matGlass=new THREE.MeshLambertMaterial({color:0x16222e});
+  const matDark=new THREE.MeshLambertMaterial({color:0x22282e});
+  const bx=(w,h,d,mat,x,y,z)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    m.position.set(x,y,z);g.add(m);return m;};
+  if(isBus){
+    bx(W,1.25,L,matLower,0,0.95,0);
+    bx(W,1.55,L,matBody,0,2.3,0);
+    bx(W+0.04,0.24,L+0.04,new THREE.MeshLambertMaterial({color:stripeColor}),0,1.62,0);
+    bx(W-0.16,0.14,L-0.3,new THREE.MeshLambertMaterial({color:0xe9edf0}),0,H+0.05,0);
+    [-1,1].forEach(side=>{
+      for(let i=0;i<6;i++)bx(0.04,0.9,1.3,matGlass,side*(W/2+0.02),2.48,3.4-i*1.52);
+    });
+    bx(W-0.25,1.3,0.06,matGlass,0,2.42,L/2+0.02);          /* para-brisa */
+    bx(W-0.35,0.42,0.06,matDark,0,3.22,L/2+0.02);          /* letreiro */
+    bx(W-0.4,1.05,0.06,matGlass,0,2.5,-L/2-0.02);          /* vidro traseiro */
+    /* portas do outro ônibus também à direita dele (local -X) */
+    bx(0.06,2.1,1.15,matGlass,-W/2-0.03,1.55,4.35);
+    if(line.id!=="gontijo")bx(0.06,2.1,1.25,matGlass,-W/2-0.03,1.55,-2.4);
+  }else{
+    bx(W,0.62,L,matBody,0,0.62,0);
+    bx(W-0.28,0.58,L*0.52,matGlass,0,1.18,-0.18);          /* cabine/vidros */
+    bx(W-0.2,0.16,L*0.2,matBody,0,0.98,L*0.38);            /* capô */
+    bx(W-0.24,0.14,L*0.24,matBody,0,1.0,-L*0.4);           /* porta-malas */
+  }
+  const wheels=[];
+  const wheelR=isBus?0.52:0.34;
+  [[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([sx,sz])=>{
+    const pivot=new THREE.Group();
+    pivot.position.set(sx*(W/2-0.16),wheelR,sz*(L/2-(isBus?1.8:0.85)));
+    const tire=new THREE.Mesh(new THREE.CylinderGeometry(wheelR,wheelR,0.3,14),matDark);
+    tire.rotation.z=Math.PI/2;pivot.add(tire);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(wheelR*0.46,wheelR*0.46,0.32,10),
+      new THREE.MeshLambertMaterial({color:0xb9c2ca}));
+    hub.rotation.z=Math.PI/2;pivot.add(hub);
+    g.add(pivot);wheels.push(tire,hub);
+  });
+  [-1,1].forEach(side=>{
+    const head=new THREE.Mesh(new THREE.CircleGeometry(isBus?0.2:0.15,12),
+      new THREE.MeshBasicMaterial({color:0xfff6c9}));
+    head.position.set(side*(W/2-0.38),isBus?1.12:0.72,L/2+0.04);g.add(head);
+    bx(0.3,0.34,0.05,new THREE.MeshBasicMaterial({color:0xc02028}),
+      side*(W/2-0.34),isBus?1.45:0.82,-L/2-0.03);
+  });
+  /* setas: esquerda local +X (motorista), direita local -X */
+  const blinkLMat=new THREE.MeshBasicMaterial({color:0x553a00});
+  const blinkRMat=new THREE.MeshBasicMaterial({color:0x553a00});
+  bx(0.28,0.2,0.06,blinkLMat,W/2-0.2,0.82,L/2+0.04);
+  bx(0.28,0.2,0.06,blinkRMat,-W/2+0.2,0.82,L/2+0.04);
+  bx(0.28,0.2,0.06,blinkLMat,W/2-0.2,0.82,-L/2-0.04);
+  bx(0.28,0.2,0.06,blinkRMat,-W/2+0.2,0.82,-L/2-0.04);
+  g.userData={kind,length:L,width:W,wheels,blinkLMat,blinkRMat};
+  return g;
+}
+function trafficSpotFree(along,dir,lane,ignore){
+  if(along<25||along>route.length-25)return false;
+  if(Math.abs(along-S.routeAlong)<70&&Math.abs(lane-3)<2.4)return false;
+  return !traffic.some(v=>v!==ignore&&Math.abs(v.along-along)<26&&Math.abs(v.lane-lane)<2.2);
+}
+function spawnTrafficVehicle(kind,dir,along){
+  const mesh=makeTrafficVehicle(kind);
+  trafficGroup.add(mesh);
+  const v={kind,mesh,dir,along,speed:0,
+    desired:kind==="bus"?8.5+rnd()*4:9.5+rnd()*5.5, /* 30-54 km/h: circulação */
+    lane:dir>0?3:-3,laneTarget:dir>0?3:-3,state:"cruise",timer:0,cooldown:rnd()*6,
+    dwell:0,servedStop:-1,indicator:0,length:mesh.userData.length,width:mesh.userData.width};
+  v.speed=v.desired*0.85;
+  traffic.push(v);
+  placeTrafficVehicle(v);
+  return v;
+}
+function placeTrafficVehicle(v){
+  const rp=routePointAt(Math.max(0,Math.min(route.length,v.along)));
+  const rx=-rp.tan.z,rz=rp.tan.x;
+  v.mesh.position.set(rp.pos.x+rx*v.lane,0,rp.pos.z+rz*v.lane);
+  v.mesh.rotation.y=Math.atan2(rp.tan.x*v.dir,rp.tan.z*v.dir);
+  v.mesh.visible=Math.hypot(v.mesh.position.x-S.pos.x,v.mesh.position.z-S.pos.z)<1050;
+}
+function buildTraffic(){
+  traffic=[];crossTraffic=[];
+  trafficGroup=new THREE.Group();scene.add(trafficGroup);
+  if(route.length<500)return;
+  const small=Math.min(innerWidth,innerHeight)<520;
+  const plan=small?
+    [["car",1,170],["bus",1,390],["car",1,650],["car",-1,280],["car",-1,560],["bus",-1,850]]:
+    [["car",1,150],["car",1,330],["bus",1,540],["car",1,790],
+     ["car",-1,240],["bus",-1,470],["car",-1,720],["car",-1,980]];
+  plan.forEach(([kind,dir,off])=>{
+    const along=S.routeAlong+off;
+    if(trafficSpotFree(along,dir,dir>0?3:-3))spawnTrafficVehicle(kind,dir,along);
+  });
+}
+function disposeTraffic(){
+  if(trafficGroup){
+    scene.remove(trafficGroup);
+    trafficGroup.traverse(o=>{
+      if(o.geometry)o.geometry.dispose();
+      if(o.material)o.material.dispose();
+    });
+  }
+  trafficGroup=null;traffic=[];crossTraffic=[];
+}
+function playerRouteInfo(){
+  const near=nearestRouteDist(S.pos.x,S.pos.z);
+  const rp=routePointAt(near.along);
+  const rx=-rp.tan.z,rz=rp.tan.x;
+  const lane=(S.pos.x-rp.pos.x)*rx+(S.pos.z-rp.pos.z)*rz;
+  const fx=Math.sin(S.heading),fz=Math.cos(S.heading);
+  const alongSpeed=S.speed*(fx*rp.tan.x+fz*rp.tan.z);
+  return {along:near.along,lane,alongSpeed,tan:rp.tan,right:{x:rx,z:rz}};
+}
+function trafficLeader(v,player){
+  let best=null;
+  const consider=(along,speed,length,lane,isPlayer)=>{
+    const delta=(along-v.along)*v.dir;
+    if(delta<=0||Math.abs(lane-v.lane)>1.8)return;
+    const gap=delta-(length+v.length)/2;
+    if(!best||gap<best.gap)best={gap,speed,along,length,isPlayer:!!isPlayer};
+  };
+  traffic.forEach(o=>{if(o!==v&&o.dir===v.dir)consider(o.along,o.speed,o.length,o.lane,false);});
+  if(v.dir>0)consider(player.along,Math.max(0,player.alongSpeed),11,player.lane,true);
+  return best;
+}
+function trafficOncomingClear(v,player,dist){
+  for(const o of traffic){
+    if(o===v||o.dir===v.dir)continue;
+    const ahead=(o.along-v.along)*v.dir;
+    if(ahead>-30&&ahead<dist&&Math.abs(o.lane)<1.8)return false;
+  }
+  if(v.dir<0){ /* jogador vindo de frente p/ quem volta */
+    const ahead=(player.along-v.along)*v.dir;
+    if(ahead>-30&&ahead<dist&&Math.abs(player.lane)<1.8)return false;
+  }
+  for(const o of traffic){
+    if(o===v||o.dir!==v.dir)continue;
+    const delta=(o.along-v.along)*v.dir;
+    if(Math.abs(delta)<45&&Math.abs(o.lane)<1.8)return false;
+  }
+  return true;
+}
+function nextTrafficStop(v){
+  if(v.kind!=="bus"||!stops.length)return null;
+  let best=null;
+  stops.forEach((st,i)=>{
+    const rem=(st.along-v.along)*v.dir;
+    if(rem>-12&&(!best||rem<best.rem))best={st,i,rem};
+  });
+  return best;
+}
+function recycleTraffic(v,player){
+  const dir=v.dir;
+  for(let tries=0;tries<12;tries++){
+    let along;
+    if(dir>0&&tries%2===1&&player.along>650)along=player.along-420-rnd()*380;
+    else along=player.along+620+rnd()*520;
+    if(trafficSpotFree(along,dir,dir>0?3:-3,v)){
+      v.along=along;v.lane=v.laneTarget=dir>0?3:-3;
+      v.state="cruise";v.dwell=0;v.servedStop=-1;v.speed=v.desired*0.85;
+      placeTrafficVehicle(v);return;
+    }
+  }
+  v.mesh.visible=false;
+}
+function updateTraffic(dt,now){
+  if(!trafficGroup||!route.pts.length)return;
+  const player=playerRouteInfo();
+  for(const v of traffic){
+    const normalLane=v.dir>0?3:-3;
+    v.cooldown=Math.max(0,v.cooldown-dt);
+    v.indicator=0;
+    let target=v.desired;
+    const leader=trafficLeader(v,player);
+    /* outro ônibus para nos pontos, com seta p/ direita */
+    const stopInfo=nextTrafficStop(v);
+    if(v.dwell>0){
+      v.dwell-=dt;target=0;v.indicator=1; /* seta direita */
+      if(v.dwell<=0){v.servedStop=stopInfo?stopInfo.i:-1;v.cooldown=4;}
+    }else if(stopInfo&&stopInfo.i!==v.servedStop&&stopInfo.rem<95&&stopInfo.rem>-12){
+      target=Math.min(target,Math.sqrt(2*1.7*Math.max(0,stopInfo.rem-9)));
+      if(stopInfo.rem<=10&&v.speed<1.4){
+        v.dwell=5+rnd()*3.5;target=0;
+      }
+      v.indicator=1;
+    }
+    /* manter distância de quem vai na frente (inclusive do jogador) */
+    if(leader){
+      if(leader.gap<42)target=Math.min(target,leader.speed+Math.max(0,leader.gap-17)*0.28);
+      if(leader.gap<15)target=Math.min(target,leader.speed*0.72);
+      if(leader.gap<7)target=0;
+    }
+    /* jogador chegando rápido atrás: encosta p/ direita e deixa passar */
+    let yieldRight=false;
+    if(v.dir>0&&v.state==="cruise"){
+      const behind=(v.along-player.along);
+      if(behind>8&&behind<55&&Math.abs(player.lane-v.lane)<2.2&&
+         player.alongSpeed>v.speed+3.2){yieldRight=true;v.indicator=1;}
+    }
+    /* jogador na contramão dele: freia e encosta p/ direita, sem bater */
+    if(v.dir<0){
+      const ahead=(player.along-v.along)*v.dir;
+      if(ahead>0&&ahead<170&&Math.abs(player.lane-v.lane)<2.3){
+        target=Math.min(target,Math.max(0,(ahead-38)*0.09));
+        yieldRight=true;v.indicator=1;
+      }
+    }
+    /* ultrapassagem só pela esquerda, com seta, espaço e sem contramão */
+    if(v.state==="cruise"&&v.dwell<=0&&leader&&!leader.isPlayer&&
+       leader.gap>10&&leader.gap<40&&v.desired>leader.speed+2.1&&v.cooldown<=0&&
+       !(stopInfo&&stopInfo.rem<150)){
+      if(trafficOncomingClear(v,player,260)){v.state="signalOut";v.timer=1.0;}
+      else v.cooldown=2.5;
+    }
+    if(v.state==="signalOut"){
+      v.indicator=-1; /* seta esquerda */
+      target=Math.min(target,(leader?leader.speed:v.desired)+3);
+      v.timer-=dt;
+      if(!trafficOncomingClear(v,player,190)){v.state="cruise";v.cooldown=3;}
+      else if(v.timer<=0)v.state="passing";
+    }else if(v.state==="passing"){
+      v.laneTarget=0;
+      target=Math.min(16.7,Math.max(v.desired,(leader?leader.speed:0)+3.2));
+      const stillBeside=leader&&leader.gap>-(leader.length+v.length)/2-4;
+      if(!trafficOncomingClear(v,player,150)&&stillBeside){
+        v.state="returning";v.indicator=1;
+      }else if(!leader||leader.gap<-(leader.length+v.length)/2-20){
+        v.state="signalBack";v.timer=0.9;
+      }
+    }else if(v.state==="signalBack"){
+      v.indicator=1;v.timer-=dt;
+      if(v.timer<=0)v.state="returning";
+    }else if(v.state==="returning"){
+      v.indicator=1;v.laneTarget=normalLane;
+      if(Math.abs(v.lane-normalLane)<0.12){v.state="cruise";v.cooldown=7+rnd()*5;}
+    }else{
+      v.laneTarget=normalLane+(yieldRight?(v.dir>0?0.5:-0.5):0);
+    }
+    if(v.state==="passing")v.laneTarget=0;
+    /* troca de faixa lenta e cautelosa */
+    const laneStep=0.55*dt;
+    v.lane+=Math.max(-laneStep,Math.min(laneStep,v.laneTarget-v.lane));
+    /* aceleração/frenagem suaves de circulação */
+    const accel=target>v.speed?1.55:4.6;
+    v.speed+=Math.max(-accel*dt,Math.min(accel*dt,target-v.speed));
+    if(v.speed<0)v.speed=0;
+    v.along+=v.dir*v.speed*dt;
+    /* recicla longe, sempre nascendo em lugar livre e na mão certa */
+    const rel=(v.along-player.along)*v.dir;
+    if(v.along<20||v.along>route.length-20||rel>1250||rel<-850)recycleTraffic(v,player);
+    placeTrafficVehicle(v);
+    const spin=v.speed*dt/(v.kind==="bus"?0.52:0.34);
+    v.mesh.userData.wheels.forEach(w=>w.rotation.x+=spin);
+    const blinkOn=(now%850)<460;
+    v.mesh.userData.blinkLMat.color.setHex(v.indicator===-1&&blinkOn?0xffa500:0x553a00);
+    v.mesh.userData.blinkRMat.color.setHex(v.indicator===1&&blinkOn?0xffa500:0x553a00);
+    /* contato com o jogador: trânsito freia e o empurrão é suave, sem atravessar */
+    const dAlong=v.along-player.along, dLane=v.lane-player.lane;
+    const overlapAlong=(v.length+11)/2-Math.abs(dAlong);
+    const overlapLane=(v.width+2.55)/2-Math.abs(dLane);
+    if(overlapAlong>0&&overlapLane>0){
+      v.speed=Math.min(v.speed,Math.abs(player.alongSpeed));
+      const push=(dLane>=0?-1:1)*overlapLane*0.55;
+      S.pos.x+=player.right.x*push;S.pos.z+=player.right.z*push;
+      if(v.dir>0&&dAlong>0)S.speed=Math.min(S.speed,v.speed+0.6);
+      else S.speed*=0.82;
+    }
+  }
+  updateCrossTraffic(dt,now,player);
+}
+function spawnCrossVehicle(){
+  const candidates=crossingRoads.filter(cr=>{
+    const ahead=cr.along-S.routeAlong;
+    return ahead>130&&ahead<950;
+  });
+  if(!candidates.length)return null;
+  const cr=candidates[(rnd()*candidates.length)|0];
+  if(crossTraffic.some(v=>Math.abs(v.cr.along-cr.along)<45))return null;
+  const mesh=makeTrafficVehicle(rnd()<0.18?"bus":"car");
+  trafficGroup.add(mesh);
+  const travel=rnd()<0.5?1:-1;
+  const v={cr,mesh,travel,s:-92*travel,speed:6.5+rnd()*3,desired:7.5+rnd()*4,
+    length:mesh.userData.length,width:mesh.userData.width};
+  crossTraffic.push(v);placeCrossVehicle(v);
+  return v;
+}
+function placeCrossVehicle(v){
+  const right={x:-v.cr.dir.z,z:v.cr.dir.x};
+  const lane=2.9*v.travel; /* direita de quem atravessa */
+  v.mesh.position.set(
+    v.cr.x+v.cr.dir.x*v.s+right.x*lane,0,
+    v.cr.z+v.cr.dir.z*v.s+right.z*lane);
+  v.mesh.rotation.y=Math.atan2(v.cr.dir.x*v.travel,v.cr.dir.z*v.travel);
+  v.mesh.visible=Math.hypot(v.mesh.position.x-S.pos.x,v.mesh.position.z-S.pos.z)<1050;
+}
+function updateCrossTraffic(dt,now,player){
+  if(crossingRoads.length&&crossTraffic.length<5&&rnd()<dt*0.55)spawnCrossVehicle();
+  for(let i=crossTraffic.length-1;i>=0;i--){
+    const v=crossTraffic[i];
+    let target=v.desired;
+    const distToCenter=Math.abs(v.s);
+    const playerNear=Math.abs(v.cr.along-player.along)<92&&Math.abs(S.speed)>1.5;
+    const playerAtCrossing=Math.abs(v.cr.along-player.along)<24;
+    const approaching=(v.travel>0&&v.s<-13)||(v.travel<0&&v.s>13);
+    /* preferência p/ o ônibus do jogador: espera antes de cruzar,
+       sem bloquear a pista; se ja entrou no cruzamento, termina de passar */
+    if((playerNear||playerAtCrossing)&&approaching&&distToCenter<46)
+      target=Math.min(target,Math.max(0,(distToCenter-15)*0.32));
+    const accel=target>v.speed?1.6:4.8;
+    v.speed+=Math.max(-accel*dt,Math.min(accel*dt,target-v.speed));
+    v.s+=v.travel*v.speed*dt;
+    placeCrossVehicle(v);
+    const spin=v.speed*dt/0.36;
+    v.mesh.userData.wheels.forEach(w=>w.rotation.x+=spin);
+    if(Math.abs(v.s)>105||Math.abs(v.cr.along-player.along)>1250){
+      trafficGroup.remove(v.mesh);
+      v.mesh.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose();});
+      crossTraffic.splice(i,1);
+    }
+  }
+}
+
+
 /* ---------- estado do jogo ---------- */
 const S={
   playing:false, pos:new THREE.Vector3(), heading:0, speed:0, steer:0,
@@ -3576,17 +4072,19 @@ function placeAtStart(){
 function resetTrip(){
   stops.forEach((st,i)=>{
     st.served = i===0;
-    st.waiting.forEach(w=>{ w.visible=true; w.userData.walk=null; activePeople.delete(w);
+    st.waiting.forEach(w=>{ w.visible=true; w.userData.doneHidden=false; w.userData.walk=null; activePeople.delete(w);
       if(w.userData.home){w.position.copy(w.userData.home);w.rotation.y=w.userData.homeRot;}
       w.userData.baseY=0; });
-    (st.alighted||[]).forEach(w=>{w.visible=false;w.userData.walk=null;activePeople.delete(w);});
+    (st.alighted||[]).forEach(w=>{w.visible=false;w.userData.doneHidden=true;w.userData.walk=null;activePeople.delete(w);});
     st.board = st.waiting.length;
     st.alight = 0; st.boardingPending = 0;
   });
   S.passengers=6; S.nextStop=1; S.doorOpen=false; S.servicing=0;
   S.stopState="none"; S.stopWarned=-1; S.stopCountdownShown=-1;
   S.finished=false; S.servedCount=0;
-  placeAtStart(); updateDoorVisual(); updateHUD();
+  placeAtStart();
+  if(trafficGroup){disposeTraffic();buildTraffic();}
+  updateDoorVisual(); updateHUD();
 }
 function applyLine(){
   matUpper.color.setHex(line.upper);
@@ -3720,7 +4218,7 @@ function startBoardingPeople(st){
     st.boardingPending++;
     totalTime=Math.max(totalTime,boardingWalkTime(pm.position,pts,delay,speed)+0.9);
     walkPerson(pm,pts,delay,speed,()=>{
-      pm.visible=false;
+      pm.visible=false; pm.userData.doneHidden=true;
       st.boardingPending=Math.max(0,(st.boardingPending||1)-1);
     });
   };
@@ -3731,7 +4229,12 @@ function startBoardingPeople(st){
     pm.position.copy(inside); pm.userData.baseY=0.55;
     registerChunk(pm,st.side.x,st.side.z);
     st.alighted.push(pm);
-    const away=busLocalToWorld(-5.4-(rnd()*1.4),0,dz+(rnd()-0.5)*4);
+    /* destino final de quem desce: abrigo/calcada do ponto, ao lado do
+       onibus (nunca atras dele); ao chegar, some/senta e nao reaparece */
+    const rpStop=routePointAt(st.along);
+    const away=st.side.clone()
+      .addScaledVector(rpStop.tan,(rnd()-0.5)*3.6)
+      .add(new THREE.Vector3((rnd()-0.5)*1.2,0,(rnd()-0.5)*1.2));
     track(pm,[
       busLocalToWorld(-1.05,0.55,dz),
       doorOut(dz,0.55),
@@ -3789,10 +4292,18 @@ function toggleDoor(){
 }
 function finishService(){
   const st=stops[S.nextStop];
-  if(st&&(st.boardingPending||0)>0){ S.servicing=0.3; return; }
+  if(st&&(st.boardingPending||0)>0){
+    /* o onibus NAO sai com gente no meio do embarque/desembarque */
+    const stillWalking=[...activePeople].some(p=>p.userData.walk);
+    if(stillWalking){ S.servicing=0.25; return; }
+    /* trava de seguranca: ninguem andando mas contador preso -> resolve */
+    st.boardingPending=0;
+    st.waiting.forEach(w=>{w.visible=false;w.userData.doneHidden=true;});
+    (st.alighted||[]).forEach(w=>{w.visible=false;w.userData.doneHidden=true;});
+  }
   const wasMandatory=S.stopState==="boarding";
   S.passengers=Math.max(0,Math.min(line.cap,S.passengers-st.alight+st.board));
-  st.waiting.forEach(w=>w.visible=false);
+  st.waiting.forEach(w=>{w.visible=false;w.userData.doneHidden=true;});
   st.served=true; S.servedCount++;
   if(S.nextStop>=stops.length-1){
     S.finished=true;
@@ -3907,6 +4418,7 @@ function exitGame(){
   if(engGain)engGain.gain.value=0;
   if(AC&&AC.state==="running")AC.suspend();
   worldToken++; /* cancela buscas de cenário em andamento */
+  if(trafficGroup)trafficGroup.visible=false;
   ["hud","topbtns","touch","cab","minimap","gpsInfo","osmAttr","finish","msg","btnExit"]
     .forEach(id=>$(id).classList.add("hidden"));
   document.body.classList.remove("cabmode");
@@ -4013,6 +4525,7 @@ function animate(now){
       if(S.servicing<=0)finishService();
     }
     updatePeople(dt,now); /* pessoas andando, entrando e saindo pelas portas */
+    updateTraffic(dt,now); /* circulação: carros e outros ônibus nas regras */
     S.routeAlong=nearestRouteDist(S.pos.x,S.pos.z).along;
     const turnAhead=upcomingTurn();
     if(turnAhead && Math.abs(S.speed)>4 && S.routeAlong-S.turnWarnAt>260){
