@@ -2420,7 +2420,8 @@ function walkPerson(p,pts,delay,speed,onDone){
 function updatePeople(dt,now){
   for(const p of [...activePeople]){
     const w=p.userData.walk;
-    if(!w||!p.visible){activePeople.delete(p);continue;}
+    if(!w){activePeople.delete(p);continue;}
+    p.visible=true;
     if(w.delay>0){w.delay-=dt;animatePerson(p,now,false);continue;}
     const target=w.pts[w.i];
     if(!target){p.userData.walk=null;activePeople.delete(p);
@@ -2459,6 +2460,9 @@ function updatePeople(dt,now){
 function classifyOsm(tags){
   tags=tags||{};
   const amenity=tags.amenity||"", building=tags.building||"";
+  if(["park","garden","square","common"].includes(tags.leisure)||
+     ["recreation_ground","village_green"].includes(tags.landuse))
+    return "praca";
   if(tags.leisure||tags.natural==="wood"||tags.natural==="scrub"||tags.landuse==="forest")
     return "mata";
   if(["school","college","university","hospital","clinic","place_of_worship"].includes(amenity)||
@@ -2471,6 +2475,20 @@ function classifyOsm(tags){
   if(levels>=4||building==="apartments"||building==="residential"&&levels>=3) return "predio";
   return "casa";
 }
+function osmSubtype(tags,kind){
+  tags=tags||{};
+  if(tags.shop==="supermarket"||tags.building==="supermarket")return "supermercado";
+  if(["fast_food","restaurant","cafe"].includes(tags.amenity))return "lanchonete";
+  if(["school","college","university"].includes(tags.amenity)||
+     ["school","college","university"].includes(tags.building))return "escola";
+  if(tags.amenity==="place_of_worship"||["church","chapel"].includes(tags.building))return "igreja";
+  if(["hospital","clinic"].includes(tags.amenity)||tags.building==="hospital")return "hospital";
+  if(tags.amenity==="pharmacy"||tags.shop==="chemist")return "farmacia";
+  if(tags.amenity==="fuel")return "posto";
+  if(tags.amenity==="bank")return "banco";
+  if(kind==="praca")return "praca";
+  return kind;
+}
 function osmHeight(tags,kind){
   const h=parseFloat(String(tags.height||"").replace(",","."));
   if(isFinite(h)&&h>2) return Math.min(70,h);
@@ -2479,23 +2497,32 @@ function osmHeight(tags,kind){
   return kind==="predio"?18:kind==="instituicao"?8:kind==="comercio"?5:4.2;
 }
 function makeTextTexture(text,bg,fg){
-  const c=document.createElement("canvas"); c.width=512; c.height=96;
-  const x=c.getContext("2d"); x.fillStyle=bg; x.fillRect(0,0,512,96);
-  x.strokeStyle="rgba(255,255,255,.85)"; x.lineWidth=5; x.strokeRect(4,4,504,88);
+  const c=document.createElement("canvas"); c.width=1024; c.height=192;
+  const x=c.getContext("2d"); x.fillStyle=bg; x.fillRect(0,0,1024,192);
+  x.strokeStyle="rgba(255,255,255,.9)"; x.lineWidth=7; x.strokeRect(6,6,1012,180);
   x.fillStyle=fg; x.textAlign="center"; x.textBaseline="middle";
-  let size=42; x.font="800 "+size+"px system-ui,sans-serif";
-  while(x.measureText(text).width>478&&size>17){ size-=3; x.font="800 "+size+"px system-ui,sans-serif"; }
-  x.fillText(text,256,52);
-  const tex=new THREE.CanvasTexture(c); tex.anisotropy=4; return tex;
+  const words=String(text||"").toUpperCase().split(/\s+/).filter(Boolean);
+  const lines=[""];
+  words.forEach(w=>{
+    const cand=(lines[lines.length-1]+" "+w).trim();
+    if(cand.length>24&&lines.length<2&&lines[lines.length-1])lines.push(w);
+    else lines[lines.length-1]=cand;
+  });
+  let size=lines.length>1?62:76;
+  const fits=()=>{x.font="800 "+size+"px system-ui,sans-serif";
+    return lines.every(l=>x.measureText(l).width<=960);};
+  while(!fits()&&size>24)size-=4;
+  lines.forEach((l,i)=>x.fillText(l,512,lines.length>1?58+i*76:100));
+  const tex=new THREE.CanvasTexture(c); tex.anisotropy=8; return tex;
 }
 async function fetchOsmElements(){
-  const cacheKey="osmSceneryV2:"+(line.dataKey||line.id);
+  const cacheKey="osmSceneryV3:"+(line.dataKey||line.id);
   try{
     const raw=localStorage.getItem(cacheKey);
     if(raw){ const saved=JSON.parse(raw);
       if(Date.now()-saved.at<7*24*3600*1000&&Array.isArray(saved.elements)) return saved.elements; }
   }catch(e){}
-  const pts=routeGeo.trajeto, step=Math.max(1,Math.floor(pts.length/42)), coords=[];
+  const pts=routeGeo.trajeto, step=Math.max(1,Math.floor(pts.length/110)), coords=[];
   for(let i=0;i<pts.length;i+=step) coords.push(pts[i][1].toFixed(5)+","+pts[i][0].toFixed(5));
   const around=r=>"around:"+r+","+coords.join(",");
   const query="[out:json][timeout:25];("+
@@ -2505,8 +2532,11 @@ async function fetchOsmElements(){
     "way[leisure~\"^(park|garden|pitch)$\"]("+around(320)+");"+
     "way[natural~\"^(wood|scrub)$\"]("+around(320)+");"+
     "way[landuse=forest]("+around(320)+");"+
-    "way[highway][name]("+around(190)+");"+
-    ");out center tags 1600;";
+    "way[leisure~\"^(park|garden|square|common)$\"]("+around(320)+");"+
+    "way[landuse~\"^(recreation_ground|village_green)$\"]("+around(320)+");"+
+    ");out center tags 2200;"+
+    "way[highway~\"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|service)$\"]("+around(210)+");"+
+    "out geom tags 1400;";
   const ctrl=("AbortController" in window)?new AbortController():null;
   const timer=ctrl?setTimeout(()=>ctrl.abort(),20000):0;
   try{
@@ -2520,7 +2550,10 @@ async function fetchOsmElements(){
     const data=await r.json();
     const elements=(data.elements||[]).map(el=>({
       type:el.type,id:el.id,lat:el.lat,lon:el.lon,
-      center:el.center,tags:el.tags||{}
+      center:el.center,tags:el.tags||{},
+      geometry:el.tags&&el.tags.highway&&Array.isArray(el.geometry)?
+        el.geometry.filter(g=>isFinite(g.lat)&&isFinite(g.lon))
+          .map(g=>[g.lon,g.lat]):undefined
     }));
     try{ localStorage.setItem(cacheKey,JSON.stringify({at:Date.now(),elements})); }catch(e){}
     return elements;
@@ -2530,17 +2563,82 @@ async function fetchOsmElements(){
 async function loadOsmScenery(token,hasRealCity){
   const elements=await fetchOsmElements();
   if(!elements||token!==worldToken||!worldGroup||!routeGeo) return;
-  const feats=[], streets=[];
+  const feats=[], streets=[], streetIntervals=[], crossings=[];
+  const segRouteInfo=(a,b)=>{
+    const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2,near=nearestRouteDist(mx,mz);
+    const rp=routePointAt(near.along);
+    const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)||1;
+    const dir={x:dx/len,z:dz/len};
+    const dot=Math.abs(dir.x*rp.tan.x+dir.z*rp.tan.z);
+    const rx=-rp.tan.z,rz=rp.tan.x;
+    const sideA=(a.x-rp.pos.x)*rx+(a.z-rp.pos.z)*rz;
+    const sideB=(b.x-rp.pos.x)*rx+(b.z-rp.pos.z)*rz;
+    return {near,rp,dir,len,dot,sideA,sideB};
+  };
   elements.forEach(el=>{
+    if(el.tags.highway&&Array.isArray(el.geometry)&&el.geometry.length>1){
+      const gp=el.geometry.map(([lon,lat])=>lonLatToGame(lon,lat));
+      const lanes=parseInt(el.tags.lanes||"0",10)||0;
+      const divided=lanes>=4||el.tags.dual_carriageway==="yes"||
+        (el.tags.oneway==="yes"&&["motorway","trunk","primary"].includes(el.tags.highway));
+      for(let i=0;i+1<gp.length;i++){
+        const a=gp[i],b=gp[i+1],info=segRouteInfo(a,b);
+        if(info.len<4)continue;
+        if(el.tags.name&&info.near.dist<30&&info.dot>0.86){
+          streetIntervals.push({name:el.tags.name,from:info.near.along-info.len/2,
+            to:info.near.along+info.len/2,divided,highway:el.tags.highway});
+        }
+        if(info.dot<0.86&&info.near.dist<26&&info.sideA*info.sideB<0){
+          crossings.push({along:info.near.along,x:info.rp.pos.x,z:info.rp.pos.z,
+            dir:info.dir,name:el.tags.name||"",highway:el.tags.highway});
+        }
+      }
+      if(el.tags.name){
+        const lat=el.center?el.center.lat:el.lat, lon=el.center?el.center.lon:el.lon;
+        if(isFinite(lat)&&isFinite(lon)){
+          const g=lonLatToGame(lon,lat), near=nearestRouteDist(g.x,g.z);
+          streets.push({name:el.tags.name,x:g.x,z:g.z,dist:near.dist,along:near.along});
+        }
+      }
+      return;
+    }
     const lat=el.center?el.center.lat:el.lat, lon=el.center?el.center.lon:el.lon;
     if(!isFinite(lat)||!isFinite(lon))return;
     const g=lonLatToGame(lon,lat), near=nearestRouteDist(g.x,g.z);
     if(el.tags.highway&&el.tags.name){ streets.push({name:el.tags.name,x:g.x,z:g.z,dist:near.dist,along:near.along}); return; }
     const kind=classifyOsm(el.tags);
-    if(near.dist>(kind==="mata"?340:250))return;
-    feats.push({kind,name:el.tags.name||"",x:g.x,z:g.z,dist:near.dist,along:near.along,
+    if(near.dist>((kind==="mata"||kind==="praca")?340:250))return;
+    feats.push({kind,subtype:osmSubtype(el.tags,kind),name:el.tags.name||"",
+      x:g.x,z:g.z,dist:near.dist,along:near.along,
       h:osmHeight(el.tags,kind),tags:el.tags});
   });
+  /* Referências que o Fagner conhece na 306R (Rua Júlio Mesquita, Tirol):
+     a busca por nome no OSM não achou as unidades da Júlio Mesquita
+     (o Leão da Serra cadastrado é o da Rua Flor de Pitangueira, longe
+     do trajeto). Se o OSM não trouxer, entram como marcos nomeados,
+     no lado que ele indicou: Edi's Burger à direita, Leão à esquerda. */
+  if(line.dataKey==="306R"){
+    const norm=t=>String(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    const known=[
+      {match:"edi",name:"Edi's Burger Tirol",subtype:"lanchonete",lat:-19.996593,lon:-44.050379,side:1},
+      {match:"leao da serra",name:"Supermercado Leão da Serra",subtype:"supermercado",lat:-19.99525,lon:-44.048333,side:-1}
+    ];
+    known.forEach(k=>{
+      if(feats.some(f=>norm(f.name).includes(k.match)&&f.dist<320))return;
+      const g=lonLatToGame(k.lon,k.lat);
+      let best=null;
+      for(let d=0;d<route.length*0.55;d+=8){
+        const rp=routePointAt(d),dist=Math.hypot(g.x-rp.pos.x,g.z-rp.pos.z);
+        if(!best||dist<best.dist)best={dist,along:d};
+      }
+      if(!best||best.dist>420)return;
+      const rp=routePointAt(best.along),rx=-rp.tan.z,rz=rp.tan.x;
+      const off=k.side*(k.subtype==="supermercado"?31:21);
+      feats.push({kind:"comercio",subtype:k.subtype,name:k.name,
+        x:rp.pos.x+rx*off,z:rp.pos.z+rz*off,dist:Math.abs(off),
+        along:best.along,h:k.subtype==="supermercado"?7:4.6,tags:{},manual:true});
+    });
+  }
   feats.sort((a,b)=>a.dist-b.dist);
   const unitBox=new THREE.BoxGeometry(1,1,1);
   const mats={
@@ -2548,7 +2646,8 @@ async function loadOsmScenery(token,hasRealCity){
     predio:new THREE.MeshLambertMaterial({color:0xb9c7d4}),
     comercio:new THREE.MeshLambertMaterial({color:0xf2c48d}),
     instituicao:new THREE.MeshLambertMaterial({color:0xdfe9f2}),
-    mata:new THREE.MeshLambertMaterial({color:0x4d8a3d})
+    mata:new THREE.MeshLambertMaterial({color:0x4d8a3d}),
+    praca:new THREE.MeshLambertMaterial({color:0x69a854})
   };
   const trunkM=new THREE.MeshLambertMaterial({color:0x6b4a2f});
   const leafM=new THREE.MeshLambertMaterial({color:0x2f7031});
@@ -2568,6 +2667,41 @@ async function loadOsmScenery(token,hasRealCity){
     const key=Math.round(f.x/14)+":"+Math.round(f.z/14)+":"+f.kind;
     if(seen.has(key)&&!f.name)continue; seen.add(key);
     const grp=cellGroup(f.x,f.z);
+    if(f.kind==="praca"){
+      const discR=Math.min(34,f.dist-CORRIDOR_CLEAR-1);
+      if(discR<8)continue;
+      const disc=new THREE.Mesh(new THREE.CircleGeometry(discR,24),mats.praca);
+      disc.rotation.x=-Math.PI/2; disc.position.set(f.x,0.045,f.z); grp.add(disc);
+      const pathM=new THREE.MeshLambertMaterial({color:0xd8cfb8});
+      [0,Math.PI/2].forEach(a=>{
+        const path=new THREE.Mesh(new THREE.PlaneGeometry(discR*1.7,2.6),pathM);
+        path.rotation.x=-Math.PI/2; path.rotation.z=a;
+        path.position.set(f.x,0.06,f.z); grp.add(path);
+      });
+      for(let i=0;i<6;i++){
+        const a=i/6*Math.PI*2+0.4,rr=discR*0.62;
+        const bx=f.x+Math.cos(a)*rr,bz=f.z+Math.sin(a)*rr;
+        if(!clearOfRoute(bx,bz,1.2))continue;
+        const bench=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.5,0.6),
+          new THREE.MeshLambertMaterial({color:0x9a6a44}));
+        bench.position.set(bx,0.35,bz); bench.rotation.y=-a; grp.add(bench);
+        const tx=f.x+Math.cos(a+0.5)*discR*0.85,tz=f.z+Math.sin(a+0.5)*discR*0.85;
+        if(clearOfRoute(tx,tz,3.2)){ addObstacle(tx,tz,0.55);
+          const trunk=new THREE.Mesh(trunkG,trunkM);trunk.position.set(tx,1.3,tz);grp.add(trunk);
+          const leaf=new THREE.Mesh(leafG,leafM);leaf.position.set(tx,4.8,tz);grp.add(leaf); }
+      }
+      if(f.name){
+        const rp2=routePointAt(f.along);
+        const dx=rp2.pos.x-f.x,dz=rp2.pos.z-f.z,len=Math.hypot(dx,dz)||1;
+        let sgx=f.x+dx/len*Math.max(6,discR*0.55),sgz=f.z+dz/len*Math.max(6,discR*0.55);
+        if(!clearOfRoute(sgx,sgz,0.4)){sgx=f.x;sgz=f.z;}
+        const sign=new THREE.Mesh(new THREE.PlaneGeometry(11,2.1),
+          new THREE.MeshBasicMaterial({map:makeTextTexture(f.name,"#0b6e3f","#ffffff"),
+            side:THREE.DoubleSide}));
+        sign.position.set(sgx,2.6,sgz); sign.rotation.y=Math.atan2(dx,dz); grp.add(sign);
+      }
+      rendered++; continue;
+    }
     if(f.kind==="mata"){
       const discR=Math.min(30,f.dist-CORRIDOR_CLEAR-1);
       if(discR<7)continue; /* mata não invade a pista */
@@ -2588,31 +2722,119 @@ async function loadOsmScenery(token,hasRealCity){
     /* na 303M os prédios reais já vêm da cidade mapeada: aqui só
        entram comércio/instituição/nomeados, p/ não duplicar volume */
     if(hasRealCity&&f.kind!=="comercio"&&f.kind!=="instituicao"&&!f.name)continue;
-    const w=f.kind==="predio"?17:f.kind==="instituicao"?20:f.kind==="comercio"?15:10;
-    const dep=f.kind==="casa"?9:14;
+    const sub=f.subtype||f.kind;
+    const dims={supermercado:[30,22,7],lanchonete:[16,13,4.6],escola:[26,18,8],
+      igreja:[16,22,9],hospital:[28,20,14],farmacia:[14,12,5],posto:[18,14,5],
+      banco:[16,14,7],predio:[17,14,f.h],instituicao:[20,14,f.h],
+      comercio:[15,14,f.h],casa:[10,9,f.h]}[sub]||[12,12,f.h];
+    const w=dims[0],dep=dims[1],bh=Math.max(3.2,dims[2]||f.h);
     const rp=routePointAt(f.along);
-    /* pegada inteira fora do corredor (não desloca o prédio real: se
-       ele cairia sobre a pista, simplesmente não desenha) */
-    if(!polygonClearOfRoute(boxCorners(f.x,f.z,w,dep,Math.atan2(rp.tan.x,rp.tan.z)),
-        CORRIDOR_CLEAR+0.8))continue;
-    const mesh=new THREE.Mesh(unitBox,mats[f.kind]);
-    mesh.scale.set(w,f.h,dep); mesh.position.set(f.x,f.h/2,f.z);
-    mesh.rotation.y=Math.atan2(rp.tan.x,rp.tan.z); grp.add(mesh); addObstacle(f.x,f.z,Math.max(w,dep)*0.46);
-    if(f.kind==="casa"){ /* telhado de casa */
+    const ang=Math.atan2(rp.tan.x,rp.tan.z);
+    if(!polygonClearOfRoute(boxCorners(f.x,f.z,w,dep,ang),CORRIDOR_CLEAR+0.8))continue;
+    const facadeColors={supermercado:0xf6e3b4,lanchonete:0xf3d9c8,escola:0xe8eef4,
+      igreja:0xf3ead8,hospital:0xeef4f8,farmacia:0xe6f2e8,posto:0xe8ecee,banco:0xdfe9f2};
+    const mesh=new THREE.Mesh(unitBox,facadeColors[sub]?
+      new THREE.MeshLambertMaterial({color:facadeColors[sub]}):mats[f.kind]);
+    mesh.scale.set(w,bh,dep); mesh.position.set(f.x,bh/2,f.z);
+    mesh.rotation.y=ang; grp.add(mesh); addObstacle(f.x,f.z,Math.max(w,dep)*0.46);
+    const toRoad={x:rp.pos.x-f.x,z:rp.pos.z-f.z};
+    const toLen=Math.hypot(toRoad.x,toRoad.z)||1;
+    toRoad.x/=toLen; toRoad.z/=toLen;
+    const front=(dist,y)=>({x:f.x+toRoad.x*dist,z:f.z+toRoad.z*dist,y});
+    const detail=(geo,mat,dist,y,ry)=>{
+      const pos=front(dist,y);
+      if(!clearOfRoute(pos.x,pos.z,0.5))return null;
+      const m=new THREE.Mesh(geo,mat); m.position.set(pos.x,y,pos.z);
+      m.rotation.y=ry!==undefined?ry:Math.atan2(toRoad.x,toRoad.z);
+      grp.add(m); return m;
+    };
+    if(f.kind==="casa"){
       const roof=new THREE.Mesh(unitBox,new THREE.MeshLambertMaterial({color:0x9a4a32}));
-      roof.scale.set(w*0.92,0.7,dep*0.92); roof.position.set(f.x,f.h+0.3,f.z);
-      roof.rotation.y=mesh.rotation.y; grp.add(roof);
+      roof.scale.set(w*0.92,0.7,dep*0.92); roof.position.set(f.x,bh+0.3,f.z);
+      roof.rotation.y=ang; grp.add(roof);
+    }
+    if(sub==="supermercado"){
+      const park=detail(new THREE.PlaneGeometry(w*0.95,9),
+        new THREE.MeshLambertMaterial({color:0x4a5058}),dep/2+5,0.05);
+      if(park){park.rotation.x=-Math.PI/2;park.rotation.z=-ang;}
+      detail(new THREE.BoxGeometry(w*0.96,1.1,0.35),
+        new THREE.MeshLambertMaterial({color:0xc02028}),dep/2+0.25,bh-0.8);
+      detail(new THREE.BoxGeometry(w*0.7,2.6,0.25),
+        new THREE.MeshLambertMaterial({color:0x9fd4e8}),dep/2+0.2,1.6);
+    }else if(sub==="lanchonete"){
+      const aw=detail(new THREE.BoxGeometry(w*0.9,0.18,2.6),
+        new THREE.MeshLambertMaterial({color:0xd84a4a}),dep/2+1.2,3.1);
+      if(aw)aw.rotation.x=0.18;
+      [-4,0,4].forEach(off=>{
+        const tx=f.x+toRoad.x*(dep/2+3)-toRoad.z*off;
+        const tz=f.z+toRoad.z*(dep/2+3)+toRoad.x*off;
+        if(!clearOfRoute(tx,tz,1))return;
+        const table=new THREE.Mesh(new THREE.CylinderGeometry(0.75,0.75,0.12,10),
+          new THREE.MeshLambertMaterial({color:0xf4f4f4}));
+        table.position.set(tx,0.85,tz);grp.add(table);
+        const umb=new THREE.Mesh(new THREE.ConeGeometry(1.5,0.7,10),
+          new THREE.MeshLambertMaterial({color:0xf2b134}));
+        umb.position.set(tx,2.15,tz);grp.add(umb);
+      });
+    }else if(sub==="escola"){
+      detail(new THREE.BoxGeometry(w*1.02,1.5,0.3),
+        new THREE.MeshLambertMaterial({color:0xb9c7d4}),dep/2+2.2,0.75);
+      const court=detail(new THREE.PlaneGeometry(16,10),
+        new THREE.MeshLambertMaterial({color:0x3e7d5a}),dep/2+8,0.05);
+      if(court){court.rotation.x=-Math.PI/2;court.rotation.z=-ang;}
+    }else if(sub==="igreja"){
+      const tower=detail(new THREE.BoxGeometry(4.5,15,4.5),
+        new THREE.MeshLambertMaterial({color:0xf3ead8}),dep/2-2.5,7.5);
+      if(tower)addObstacle(tower.position.x,tower.position.z,3);
+      detail(new THREE.BoxGeometry(0.28,2.6,0.28),
+        new THREE.MeshBasicMaterial({color:0x8a6a2b}),dep/2-2.5,16.2);
+      detail(new THREE.BoxGeometry(1.6,0.28,0.28),
+        new THREE.MeshBasicMaterial({color:0x8a6a2b}),dep/2-2.5,16.5);
+    }else if(sub==="hospital"||sub==="farmacia"){
+      const crossColor=sub==="hospital"?0xc02028:0x12803a;
+      detail(new THREE.BoxGeometry(0.5,3.2,0.3),
+        new THREE.MeshBasicMaterial({color:crossColor}),dep/2+0.35,bh-2.2);
+      detail(new THREE.BoxGeometry(3.2,0.5,0.3),
+        new THREE.MeshBasicMaterial({color:crossColor}),dep/2+0.35,bh-2.2);
+    }else if(sub==="posto"){
+      detail(new THREE.BoxGeometry(16,0.5,10),
+        new THREE.MeshLambertMaterial({color:0xf2b134}),dep/2+6,5.2);
+      [-5,0,5].forEach(off=>{
+        const px=f.x+toRoad.x*(dep/2+6)-toRoad.z*off;
+        const pz=f.z+toRoad.z*(dep/2+6)+toRoad.x*off;
+        if(!clearOfRoute(px,pz,0.8))return;
+        const pump=new THREE.Mesh(new THREE.BoxGeometry(0.8,1.5,0.6),
+          new THREE.MeshLambertMaterial({color:0xc02028}));
+        pump.position.set(px,0.75,pz);grp.add(pump);addObstacle(px,pz,0.7);
+      });
     }
     rendered++;
-    if(f.name&&signs<90&&(f.kind==="comercio"||f.kind==="instituicao")){
-      const dx=rp.pos.x-f.x,dz=rp.pos.z-f.z,len=Math.hypot(dx,dz)||1;
-      const sign=new THREE.Mesh(new THREE.PlaneGeometry(9,1.7),
-        new THREE.MeshBasicMaterial({map:makeTextTexture(f.name.toUpperCase().slice(0,34),"#0b4f8a","#ffffff"),
+    if(f.name&&signs<130&&(f.kind==="comercio"||f.kind==="instituicao")){
+      const signW=Math.min(21,Math.max(10,f.name.length*0.62));
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(signW,signW*0.19),
+        new THREE.MeshBasicMaterial({
+          map:makeTextTexture(f.name,sub==="supermercado"?"#8a1420":
+            sub==="lanchonete"?"#7a2e12":sub==="escola"?"#0b4f8a":
+            sub==="igreja"?"#5b4636":"#0b4f8a","#ffffff"),
           side:THREE.DoubleSide}));
-      let sgx=f.x+dx/len*(dep/2+0.4), sgz=f.z+dz/len*(dep/2+0.4);
-      if(!clearOfRoute(sgx,sgz,0.3)){sgx=f.x;sgz=f.z;} /* letreiro fora da pista */
-      sign.position.set(sgx,Math.min(f.h+1.2,9),sgz);
-      sign.rotation.y=Math.atan2(dx,dz); grp.add(sign); signs++;
+      let sg=front(dep/2+0.55,Math.min(bh+1.4,10.5));
+      if(!clearOfRoute(sg.x,sg.z,0.3))sg={x:f.x,z:f.z,y:Math.min(bh+1.4,10.5)};
+      sign.position.set(sg.x,sg.y,sg.z);
+      sign.rotation.y=Math.atan2(toRoad.x,toRoad.z); grp.add(sign); signs++;
+      if(sub==="supermercado"||sub==="lanchonete"){
+        const tp=front(dep/2+4.5,3.4);
+        if(clearOfRoute(tp.x,tp.z,0.6)){
+          const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.14,5.4,8),
+            new THREE.MeshLambertMaterial({color:0x444c54}));
+          pole.position.set(tp.x,2.7,tp.z);grp.add(pole);addObstacle(tp.x,tp.z,0.45);
+          const totem=new THREE.Mesh(new THREE.PlaneGeometry(8.5,2.4),
+            new THREE.MeshBasicMaterial({
+              map:makeTextTexture(f.name,sub==="supermercado"?"#8a1420":"#7a2e12","#ffffff"),
+              side:THREE.DoubleSide}));
+          totem.position.set(tp.x,6.1,tp.z);
+          totem.rotation.y=Math.atan2(toRoad.x,toRoad.z);grp.add(totem);
+        }
+      }
     }
   }
   /* placas com o nome real das ruas, do lado direito do trajeto */
@@ -2630,23 +2852,124 @@ async function loadOsmScenery(token,hasRealCity){
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.4,6),poleM);
     pole.position.set(x,1.7,z); grp.add(pole);
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(7.6,1.35),
-      new THREE.MeshBasicMaterial({map:makeTextTexture(st.name.toUpperCase().slice(0,36),"#0b6e3f","#ffffff"),
+      new THREE.MeshBasicMaterial({map:makeTextTexture(st.name,"#0b6e3f","#ffffff"),
         side:THREE.DoubleSide}));
     sign.position.set(x,3.55,z);
     sign.rotation.y=Math.atan2(-rp.tan.x,-rp.tan.z);
     grp.add(sign);
-    addGroundName(st.name,st.along); /* endereço escrito no chão também */
+    /* nome no chão é repetido ao longo do trajeto (abaixo) */
     lastAlong=st.along; streetSigns++;
     usedNames.set(st.name,(usedNames.get(st.name)||0)+1);
+  }
+  /* ===== ruas transversais que atravessam o trajeto ===== */
+  crossings.sort((a,b)=>a.along-b.along);
+  const crossUsed=[]; let crossCount=0;
+  const crossWidth=h=>h==="primary"||h==="trunk"||h==="motorway"?13:
+    h==="secondary"?11:h==="tertiary"?10:h==="service"?6.5:9;
+  for(const cr of crossings){
+    if(crossCount>=110)break;
+    if(cr.along<40||cr.along>route.length-40)continue;
+    if(crossUsed.some(u=>Math.abs(u.along-cr.along)<38&&
+      Math.abs(u.dir.x*cr.dir.x+u.dir.z*cr.dir.z)>0.75))continue;
+    crossUsed.push(cr); crossCount++;
+    const grp=cellGroup(cr.x,cr.z), w=crossWidth(cr.highway);
+    const ribbon=(width,y,mat)=>{
+      const len=185,hw=width/2,rx=-cr.dir.z,rz=cr.dir.x;
+      const c=[[cr.x-cr.dir.x*len/2+rx*hw,cr.z-cr.dir.z*len/2+rz*hw],
+               [cr.x+cr.dir.x*len/2+rx*hw,cr.z+cr.dir.z*len/2+rz*hw],
+               [cr.x+cr.dir.x*len/2-rx*hw,cr.z+cr.dir.z*len/2-rz*hw],
+               [cr.x-cr.dir.x*len/2-rx*hw,cr.z-cr.dir.z*len/2-rz*hw]];
+      const pos=[],nor=[];
+      [0,1,2,0,2,3].forEach(i=>{pos.push(c[i][0],y,c[i][1]);nor.push(0,1,0);});
+      const g=new THREE.BufferGeometry();
+      g.setAttribute("position",new THREE.Float32BufferAttribute(pos,3));
+      g.setAttribute("normal",new THREE.Float32BufferAttribute(nor,3));
+      const m=new THREE.Mesh(g,mat);grp.add(m);return m;
+    };
+    ribbon(w+4.5,0.018,MAT_SIDEWALK);
+    ribbon(w,0.036,MAT_ASPHALT);
+    const rp=routePointAt(cr.along),rx=-rp.tan.z,rz=rp.tan.x;
+    for(let i=-2;i<=2;i++){
+      const stripe=new THREE.Mesh(new THREE.PlaneGeometry(1.1,4.6),
+        new THREE.MeshBasicMaterial({color:0xffffff}));
+      stripe.rotation.x=-Math.PI/2; stripe.rotation.z=-Math.atan2(rp.tan.x,rp.tan.z);
+      const bp=routePointAt(Math.max(0,cr.along-(w/2+4.5)));
+      stripe.position.set(bp.pos.x+rx*i*2.2,0.085,bp.pos.z+rz*i*2.2);
+      grp.add(stripe);
+    }
+    if(cr.name){
+      const bp=routePointAt(Math.max(0,cr.along-16));
+      const sx=bp.pos.x+rx*13.4,sz=bp.pos.z+rz*13.4;
+      if(clearOfRoute(sx,sz,0.4)){
+        const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.4,6),
+          new THREE.MeshLambertMaterial({color:0x444c54}));
+        pole.position.set(sx,1.7,sz);grp.add(pole);addObstacle(sx,sz,0.35);
+        const sign=new THREE.Mesh(new THREE.PlaneGeometry(8.4,1.6),
+          new THREE.MeshBasicMaterial({map:makeTextTexture(cr.name,"#0b6e3f","#ffffff"),
+            side:THREE.DoubleSide}));
+        sign.position.set(sx,3.6,sz);
+        sign.rotation.y=Math.atan2(-rp.tan.x,-rp.tan.z);grp.add(sign);
+      }
+      addGroundNameAt(cr.name,cr.x+cr.dir.x*(w/2+13),cr.z+cr.dir.z*(w/2+13),
+        Math.atan2(cr.dir.x,cr.dir.z));
+    }
+  }
+  /* ===== divisão de pista: canteiro central onde a via é dividida ===== */
+  const dividedIntervals=streetIntervals.filter(iv=>iv.divided)
+    .sort((a,b)=>a.from-b.from);
+  const mergedDivided=[];
+  dividedIntervals.forEach(iv=>{
+    const last=mergedDivided[mergedDivided.length-1];
+    if(last&&iv.from<last.to+120)last.to=Math.max(last.to,iv.to);
+    else mergedDivided.push({from:iv.from,to:iv.to});
+  });
+  mergedDivided.forEach(iv=>{
+    for(let d=Math.max(30,iv.from);d<Math.min(route.length-30,iv.to);d+=90){
+      const pts=[];
+      for(let dd=d;dd<=Math.min(route.length,d+90);dd+=12)pts.push(routePointAt(dd).pos);
+      if(pts.length<2)continue;
+      const grp=cellGroup(pts[0].x,pts[0].z);
+      grp.add(new THREE.Mesh(ribbonGeometry(pts,2.5,0.1,-7.9),
+        new THREE.MeshLambertMaterial({color:0x5d8a4a,side:THREE.DoubleSide})));
+      grp.add(new THREE.Mesh(ribbonGeometry(pts,0.35,0.13,-6.55),
+        new THREE.MeshBasicMaterial({color:0xf5f5f5,side:THREE.DoubleSide})));
+      grp.add(new THREE.Mesh(ribbonGeometry(pts,0.35,0.13,-9.25),
+        new THREE.MeshBasicMaterial({color:0xf5f5f5,side:THREE.DoubleSide})));
+    }
+  });
+  /* ===== nome da rua ESCRITO NA PISTA, repetido ao longo do trajeto ===== */
+  const nameAt=along=>{
+    let best=null;
+    for(const iv of streetIntervals){
+      if(along>=iv.from-40&&along<=iv.to+40){
+        const mid=(iv.from+iv.to)/2,score=Math.abs(mid-along)-(iv.to-iv.from)/2;
+        if(!best||score<best.score)best={name:iv.name,score};
+      }
+    }
+    if(best)return best.name;
+    let near=null;
+    for(const st of streets){
+      if(st.dist>90)continue;
+      const score=Math.abs(st.along-along)+st.dist;
+      if(!near||score<near.score)near={name:st.name,score};
+    }
+    return near&&near.score<420?near.name:null;
+  };
+  let lastGroundAlong=-9999,lastGroundName="";
+  for(let d=95;d<route.length-60;d+=42){
+    const nm=nameAt(d); if(!nm)continue;
+    if(d-lastGroundAlong>=170||(nm!==lastGroundName&&d-lastGroundAlong>=85)){
+      addGroundName(nm,d); lastGroundAlong=d; lastGroundName=nm;
+    }
   }
   if(window.L&&leafletMap&&leafletPois){
     let poiCount=0;
     for(const f of feats){
-      if(poiCount>=45)break;
-      if(!f.name||(f.kind!=="comercio"&&f.kind!=="instituicao"))continue;
+      if(poiCount>=70)break;
+      if(!f.name||(f.kind!=="comercio"&&f.kind!=="instituicao"&&f.kind!=="praca"))continue;
       const c=gameToLonLat(f.x,f.z);
       L.marker([c.lat,c.lon],{icon:L.divIcon({className:"",
-        html:'<div class="poi-label">'+f.name.replace(/[<>&]/g,"").slice(0,30)+"</div>",
+        html:'<div class="poi-label">'+f.name.replace(/[<>&]/g,"")+"</div>",
         iconSize:null,iconAnchor:[0,0]}),interactive:false}).addTo(leafletPois);
       poiCount++;
     }
@@ -2658,26 +2981,31 @@ async function loadOsmScenery(token,hasRealCity){
 
 /* nome da rua/endereço ESCRITO NO CHÃO, grande e legível p/ quem dirige */
 function groundNameTexture(text){
-  const c=document.createElement("canvas"); c.width=1024; c.height=160;
-  const x=c.getContext("2d"); x.clearRect(0,0,1024,160);
+  const c=document.createElement("canvas"); c.width=1400; c.height=240;
+  const x=c.getContext("2d"); x.clearRect(0,0,1400,240);
   x.textAlign="center"; x.textBaseline="middle";
-  let size=104; x.font="900 "+size+"px system-ui,sans-serif";
-  const t=text.toUpperCase();
-  while(x.measureText(t).width>980&&size>34){size-=6;x.font="900 "+size+"px system-ui,sans-serif";}
-  x.lineWidth=16; x.strokeStyle="rgba(10,30,50,.92)"; x.strokeText(t,512,84);
-  x.fillStyle="#ffffff"; x.fillText(t,512,84);
+  let size=150; x.font="900 "+size+"px system-ui,sans-serif";
+  const t=String(text||"").toUpperCase();
+  while(x.measureText(t).width>1340&&size>40){size-=7;x.font="900 "+size+"px system-ui,sans-serif";}
+  x.lineJoin="round";
+  x.lineWidth=26; x.strokeStyle="rgba(8,24,42,.95)"; x.strokeText(t,700,126);
+  x.fillStyle="#ffffff"; x.fillText(t,700,126);
   const tex=new THREE.CanvasTexture(c); tex.anisotropy=8; return tex;
+}
+function addGroundNameAt(text,x,z,heading){
+  if(!text)return;
+  const geo=new THREE.PlaneGeometry(14.5,3.2); geo.rotateX(-Math.PI/2);
+  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
+    map:groundNameTexture(text),transparent:true,depthWrite:false}));
+  m.position.set(x,0.11,z);
+  m.rotation.y=heading+Math.PI;
+  registerChunk(m,x,z);
 }
 function addGroundName(text,along){
   if(!text||along<25||along>route.length-25)return;
   const {pos,tan}=routePointAt(along);
   const rx=-tan.z,rz=tan.x;
-  const geo=new THREE.PlaneGeometry(12.5,2.5); geo.rotateX(-Math.PI/2);
-  const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({
-    map:groundNameTexture(text),transparent:true,depthWrite:false}));
-  m.position.set(pos.x+rx*3.0,0.095,pos.z+rz*3.0);
-  m.rotation.y=Math.atan2(tan.x,tan.z)+Math.PI;
-  registerChunk(m,m.position.x,m.position.z);
+  addGroundNameAt(text,pos.x+rx*2.4,pos.z+rz*2.4,Math.atan2(tan.x,tan.z));
 }
 function buildStops(stopDefs){
   stops=[];
@@ -3141,6 +3469,37 @@ function rebuildPaint(){
   addPanel(new THREE.PlaneGeometry(11,3.25),sideTexture(false),1.302,1.625,0,Math.PI/2);
   addPanel(new THREE.PlaneGeometry(2.55,3.25),frontTexture(),0,1.625,5.515,0);
   addPanel(new THREE.PlaneGeometry(2.55,3.25),rearTexture(),0,1.625,-5.515,Math.PI);
+  const detailMat=c=>new THREE.MeshLambertMaterial({color:c});
+  const dbox=(w,h,d,color,x,y,z)=>{
+    const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),detailMat(color));
+    m.position.set(x,y,z); paintGroup.add(m); return m;
+  };
+  dbox(2.58,0.42,0.22,0x2b323a,0,0.42,5.55);
+  dbox(2.58,0.42,0.22,0x2b323a,0,0.42,-5.55);
+  dbox(1.15,0.34,0.06,0xf4f4f4,0,0.72,5.68);
+  dbox(1.15,0.34,0.06,0xf4f4f4,0,0.72,-5.68);
+  dbox(0.09,1.15,0.08,0x20262c,0,2.25,5.58);
+  [-0.62,0.62].forEach(x=>{
+    const wiper=dbox(0.06,0.95,0.05,0x14181c,x,2.05,5.6);
+    wiper.rotation.z=x<0?-0.5:0.5;
+  });
+  [-1,1].forEach(side=>{
+    dbox(0.06,0.14,10.9,0x39434d,side*1.33,0.62,0);
+    dbox(0.06,0.1,10.9,0xd7dde2,side*1.33,3.08,0);
+    [3.7,-3.5].forEach(z=>dbox(0.07,0.22,1.5,0x20262c,side*1.33,1.12,z));
+    [-4.9,-1.2,2.6,5.0].forEach(z=>
+      dbox(0.07,0.13,0.3,0xf2762e,side*1.34,0.86,z));
+    const rail=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,10.8,8),
+      detailMat(line.upper));
+    rail.rotation.x=Math.PI/2; rail.position.set(side*1.2,3.22,0);
+    paintGroup.add(rail);
+  });
+  const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,0.7,8),
+    detailMat(0x555c63));
+  exhaust.rotation.x=Math.PI/2; exhaust.position.set(0.95,0.32,-5.75);
+  paintGroup.add(exhaust);
+  dbox(0.5,0.34,0.06,0x39434d,-1.05,1.0,5.6);
+  dbox(0.5,0.34,0.06,0x39434d,1.05,1.0,5.6);
 }
 
 /* ---------- interior do ônibus (câmera de passageiro) ---------- */
@@ -3222,7 +3581,7 @@ function resetTrip(){
       w.userData.baseY=0; });
     (st.alighted||[]).forEach(w=>{w.visible=false;w.userData.walk=null;activePeople.delete(w);});
     st.board = st.waiting.length;
-    st.alight = 0;
+    st.alight = 0; st.boardingPending = 0;
   });
   S.passengers=6; S.nextStop=1; S.doorOpen=false; S.servicing=0;
   S.stopState="none"; S.stopWarned=-1; S.stopCountdownShown=-1;
@@ -3341,6 +3700,11 @@ function busLocalToWorld(x,y,z){
   const sy=line.id==="gontijo"?1.13:1, sz=line.id==="gontijo"?1.07:1;
   return new THREE.Vector3(S.pos.x+x*c+z*sz*sn,y*sy,S.pos.z-x*sn+z*sz*c);
 }
+function boardingWalkTime(start,pts,delay,speed){
+  let len=0,prev=start;
+  pts.forEach(p=>{len+=prev.distanceTo(p);prev=p;});
+  return (delay||0)+len/Math.max(0.6,speed||1.3);
+}
 function startBoardingPeople(st){
   /* ônibus encostou e a porta abriu: quem desce sai pela porta
      traseira (rodoviário: dianteira) e quem espera entra pela
@@ -3350,6 +3714,16 @@ function startBoardingPeople(st){
   const doorOut=(z,extra)=>busLocalToWorld(-1.35-(extra||0),0,z);
   const curb=(z,extra)=>busLocalToWorld(-3.1-(extra||0),0,z);
   st.alighted=st.alighted||[];
+  st.boardingPending=0;
+  let totalTime=5;
+  const track=(pm,pts,delay,speed)=>{
+    st.boardingPending++;
+    totalTime=Math.max(totalTime,boardingWalkTime(pm.position,pts,delay,speed)+0.9);
+    walkPerson(pm,pts,delay,speed,()=>{
+      pm.visible=false;
+      st.boardingPending=Math.max(0,(st.boardingPending||1)-1);
+    });
+  };
   for(let k=0;k<st.alight;k++){
     const pm=person(PEOPLE_COLORS[(rnd()*PEOPLE_COLORS.length)|0]);
     const dz=frontOnly?4.35:-2.4;
@@ -3357,25 +3731,25 @@ function startBoardingPeople(st){
     pm.position.copy(inside); pm.userData.baseY=0.55;
     registerChunk(pm,st.side.x,st.side.z);
     st.alighted.push(pm);
-    const away=st.side.clone(); away.x+=(rnd()-0.5)*5; away.z+=(rnd()-0.5)*5;
-    walkPerson(pm,[
-      busLocalToWorld(-1.05,0.55,dz),          /* degrau de dentro */
-      doorOut(dz,0.55),                        /* desce p/ a rua */
-      curb(dz,0.4),                            /* calçada */
-      away                                     /* segue pela calçada */
-    ],k*0.55,1.3,()=>{pm.visible=false;});
+    const away=busLocalToWorld(-5.4-(rnd()*1.4),0,dz+(rnd()-0.5)*4);
+    track(pm,[
+      busLocalToWorld(-1.05,0.55,dz),
+      doorOut(dz,0.55),
+      curb(dz,0.4),
+      away
+    ],k*0.55,1.35);
   }
   const boardDelay=frontOnly?st.alight*0.55:0.25;
   st.waiting.forEach((w,k)=>{
     if(!w.visible)return;
-    walkPerson(w,[
-      curb(4.35,0.3+k*0.15),                   /* fila na calçada */
-      doorOut(4.35,0.55),                      /* porta dianteira aberta */
-      busLocalToWorld(-1.05,0.55,4.35),        /* sobe os degraus */
-      busLocalToWorld(-0.2,0.55,2.9)           /* entra no corredor */
-    ],boardDelay+k*0.6,1.35,()=>{w.visible=false;});
+    track(w,[
+      curb(4.35,0.3+k*0.15),
+      doorOut(4.35,0.55),
+      busLocalToWorld(-1.05,0.55,4.35),
+      busLocalToWorld(-0.2,0.55,2.9)
+    ],boardDelay+k*0.6,1.4);
   });
-  return Math.max(5,Math.min(11,4.2+(st.board+st.alight)*0.62));
+  return Math.max(5,totalTime);
 }
 function beginMandatoryBoarding(st){
   if(!st||st.served||S.servicing>0) return;
@@ -3391,8 +3765,8 @@ function beginMandatoryBoarding(st){
 }
 function toggleDoor(){
   if(!S.playing||S.finished)return;
-  if(S.stopState==="approach"||S.stopState==="boarding"){
-    showMsg("🚏 Parada obrigatória — aguarde o embarque terminar",2); return;
+  if(S.stopState==="approach"||S.stopState==="boarding"||S.servicing>0){
+    showMsg("🚏 Aguarde todos os passageiros entrarem/saírem",2); return;
   }
   if(Math.abs(S.speed)>0.6){ showMsg("⚠️ Pare o ônibus para abrir a porta"); return; }
   S.doorOpen=!S.doorOpen; updateDoorVisual();
@@ -3415,6 +3789,7 @@ function toggleDoor(){
 }
 function finishService(){
   const st=stops[S.nextStop];
+  if(st&&(st.boardingPending||0)>0){ S.servicing=0.3; return; }
   const wasMandatory=S.stopState==="boarding";
   S.passengers=Math.max(0,Math.min(line.cap,S.passengers-st.alight+st.board));
   st.waiting.forEach(w=>w.visible=false);
