@@ -1799,6 +1799,51 @@ const cssStyles = `
 
 
 
+  /* Ignição do Modo Livre: botão grande e claro, acima dos controles.
+     Desligado = verde chamando para ligar; ligado = escuro/vermelho. */
+  .btn-free-ignition {
+    position: fixed;
+    left: 50%;
+    bottom: calc(192px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+    z-index: 1000001;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 52px;
+    padding: 12px 24px;
+    border-radius: 999px;
+    border: 2px solid rgba(187, 247, 208, 0.95);
+    background: linear-gradient(180deg, #16a34a, #15803d);
+    color: #ffffff;
+    font-size: 1.05rem;
+    font-weight: 900;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.3);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn-free-ignition.visible { display: inline-flex; }
+  .btn-free-ignition:active { transform: translateX(-50%) scale(0.97); }
+  .btn-free-ignition.engine-on {
+    border-color: rgba(254, 202, 202, 0.85);
+    background: linear-gradient(180deg, rgba(51, 65, 85, 0.96), rgba(15, 23, 42, 0.96));
+    color: #fecaca;
+    min-height: 46px;
+    padding: 9px 20px;
+    font-size: 0.95rem;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn-free-ignition:not(.engine-on) { animation: freeIgnitionPulse 1.6s ease-in-out infinite; }
+  }
+  @keyframes freeIgnitionPulse {
+    0%, 100% { box-shadow: 0 10px 26px rgba(0,0,0,0.55), 0 0 0 0 rgba(34,197,94,0.55); }
+    50% { box-shadow: 0 10px 26px rgba(0,0,0,0.55), 0 0 0 10px rgba(34,197,94,0); }
+  }
+
   .alert-toast {
     position: fixed;
     top: 168px;
@@ -3825,7 +3870,10 @@ function setFreePlaceInputValue(input, place) {
 
 function loadFreeSavedRouteIntoForm(route) {
   const normalized = normalizeFreeSavedRoute(route);
-  if (!normalized) return false;
+  if (!normalized) {
+    setFreeSavedRouteFeedback('Não consegui carregar esta rota. Salve ela de novo, por favor.');
+    return false;
+  }
   setFreePlaceInputValue(document.getElementById('inputFreeLocation'), normalized.origin);
   setFreePlaceInputValue(document.getElementById('inputFreeDestination'), normalized.destination);
   const stopsBox = document.getElementById('freeGpsStopsBox');
@@ -3841,7 +3889,13 @@ function loadFreeSavedRouteIntoForm(route) {
   updateFreeColorPreview(normalized.colorKey);
   const nameInput = document.getElementById('inputFreeSavedRouteName');
   if (nameInput) nameInput.value = normalized.name;
-  setFreeSavedRouteFeedback(`Rota “${normalized.name}” carregada. Confira e toque em Iniciar na Rua.`);
+  setFreeSavedRouteFeedback(`✅ Rota “${normalized.name}” carregada: ${normalized.origin.name} → ${normalized.destination.name}. Confira acima e toque em Iniciar na Rua.`);
+  // Leva a vista para os campos preenchidos (origem/paradas/destino ficam
+  // acima das rotas salvas): sem isso parecia que o Carregar não fez nada.
+  const freeCard = document.getElementById('cardFreeMode');
+  if (freeCard && typeof freeCard.scrollTo === 'function') {
+    freeCard.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   return true;
 }
 
@@ -3877,7 +3931,10 @@ function renderFreeSavedRoutes() {
     loadBtn.type = 'button';
     loadBtn.className = 'btn-load-free-route';
     loadBtn.textContent = 'Carregar';
-    loadBtn.addEventListener('click', () => loadFreeSavedRouteIntoForm(route));
+    loadBtn.addEventListener('click', () => {
+      const fresh = loadFreeSavedRoutes().find(item => item.id === route.id) || route;
+      loadFreeSavedRouteIntoForm(fresh);
+    });
 
     const deleteBtn = document.createElement('button');
     deleteBtn.type = 'button';
@@ -3927,12 +3984,6 @@ document.getElementById('inputFreeLocation').addEventListener('change', (e) => {
 
 applySavedPreferencesToUI();
 setTimeout(applySavedPreferencesToUI, 250);
-
-const mapBanner = document.createElement('div');
-mapBanner.className = 'map-instruction-banner';
-mapBanner.id = 'mapInstructionBanner';
-mapBanner.style.display = 'none';
-document.body.appendChild(mapBanner);
 
 const mobileTopBar = document.createElement('div');
 mobileTopBar.className = 'mobile-top-bar';
@@ -4335,6 +4386,55 @@ window.addEventListener('resize', () => {
 });
 
 
+// Botão de ignição do Modo Livre: o ônibus nasce parado e desligado;
+// só anda depois que ele toca em "Ligar o ônibus". Pode desligar no
+// meio do caminho e ligar de novo quando quiser.
+const freeIgnitionButton = document.createElement('button');
+freeIgnitionButton.type = 'button';
+freeIgnitionButton.id = 'btnFreeIgnition';
+freeIgnitionButton.className = 'btn-free-ignition';
+freeIgnitionButton.textContent = '🔑 Ligar o ônibus';
+document.body.appendChild(freeIgnitionButton);
+
+function updateFreeIgnitionButton() {
+  const inFreeGame = currentGameMode === 'free' &&
+    typeof setupModal !== 'undefined' && setupModal.style.display === 'none';
+  freeIgnitionButton.classList.toggle('visible', inFreeGame);
+  freeIgnitionButton.classList.toggle('engine-on', freeEngineOn);
+  freeIgnitionButton.textContent = freeEngineOn
+    ? '⏻ Desligar o ônibus' : '🔑 Ligar o ônibus';
+  freeIgnitionButton.setAttribute('aria-pressed', freeEngineOn ? 'true' : 'false');
+}
+
+function setFreeEngineOn(on) {
+  if (currentGameMode !== 'free') return false;
+  freeEngineOn = Boolean(on);
+  if (freeEngineOn) {
+    initAudio();
+    // Ligou: cruzeiro de 80 assume, como aprovado.
+    freeCruiseEngaged = true;
+    if (!tripTimerInterval) startTripTimer();
+    if (typeof freeGps !== 'undefined' && freeGps.tripStats &&
+        !freeGps.tripStats.startedAtMs) {
+      freeGps.tripStats.startedAtMs = Date.now();
+    }
+  } else {
+    // Desligou: cruzeiro desarma e o som do motor para na hora;
+    // a velocidade cai com segurança no passo do gameLoop.
+    freeCruiseEngaged = false;
+    updateEngineSound(0, false, false);
+  }
+  updateFreeIgnitionButton();
+  updateFreeCruiseIndicator();
+  return freeEngineOn;
+}
+
+freeIgnitionButton.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  setFreeEngineOn(!freeEngineOn);
+});
+
 let bottomCockpitBar = document.createElement('div');
 bottomCockpitBar.className = 'bottom-cockpit-bar';
 bottomCockpitBar.style.display = 'none';
@@ -4649,6 +4749,7 @@ let currentSpeedKmh = 0;
 let isAutopilotMoving = false;
 let holdBoostActive = false;
 let freeCruiseEngaged = false; // cruzeiro de 80 armado no Modo Livre
+let freeEngineOn = false; // ignição do Modo Livre: nasce DESLIGADO e parado
 let lastFreeCruiseIndicatorText = '';
 
 const CRUISE_TARGET_KMH = 80;
@@ -4874,6 +4975,16 @@ function freeCruiseStepKmh(speedKmh, cruiseKmh, slowActive, recovering, deltaTim
 //   arrancar sozinho para frente ao soltar o pedal em manobra.
 function freeCruiseControlStepKmh(state, input) {
   const dt = Math.max(0, Number(input.deltaTime) || 0);
+  // Ônibus desligado: cruzeiro desarmado, pedal não arranca nem engata ré;
+  // só freia com segurança até parar (freio pisado ajuda a parar).
+  if (input.engineOn === false) {
+    const speedNow = Number(state.speedKmh) || 0;
+    const decel = input.brakePressed ? 85 : 42;
+    const stopped = speedNow > 0
+      ? Math.max(0, speedNow - decel * dt)
+      : Math.min(0, speedNow + decel * dt);
+    return { speedKmh: stopped, engaged: false };
+  }
   const cruiseKmh = Math.max(0, Number(input.cruiseKmh) || 0);
   const capKmh = Math.max(0, Number(input.capKmh) || 0);
   let speedKmh = Number(state.speedKmh) || 0;
@@ -4919,8 +5030,8 @@ function freeCruiseControlStepKmh(state, input) {
   return { speedKmh, engaged };
 }
 
-function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh) {
-  if (mode !== 'free' || !engaged || dwellActive || speedKmh < -0.5) {
+function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true) {
+  if (mode !== 'free' || !engaged || dwellActive || speedKmh < -0.5 || engineOn === false) {
     return { visible: false, suspended: false, text: '' };
   }
   return brakePressed
@@ -4931,7 +5042,8 @@ function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, spee
 function updateFreeCruiseIndicator() {
   const state = freeCruiseIndicatorState(
     currentGameMode, freeCruiseEngaged, Boolean(keysPressed.Down),
-    Boolean(typeof freeGps !== 'undefined' && freeGps.dwell), currentSpeedKmh);
+    Boolean(typeof freeGps !== 'undefined' && freeGps.dwell), currentSpeedKmh,
+    freeEngineOn);
   const key = `${state.visible}|${state.suspended}|${state.text}`;
   if (key === lastFreeCruiseIndicatorText) return;
   lastFreeCruiseIndicatorText = key;
@@ -7363,7 +7475,7 @@ function bindControlTouch(elementId, keyName) {
     e.stopPropagation();
     if (keyName === 'Up') {
       handleAccelerate();
-      if (currentGameMode === 'free') freeCruiseEngaged = true;
+      if (currentGameMode === 'free' && freeEngineOn) freeCruiseEngaged = true;
     }
     if (keyName === 'Left') triggerFreeTapSteer(-1);
     if (keyName === 'Right') triggerFreeTapSteer(1);
@@ -7765,7 +7877,7 @@ document.body.appendChild(freeTripSummaryOverlay);
 
 function resetFreeTripStats(destinationName = '') {
   freeGps.tripStats = {
-    startedAtMs: Date.now(),
+    startedAtMs: freeEngineOn ? Date.now() : null,
     startDistanceKm: typeof distanceCoveredKm === 'number' ? distanceCoveredKm : 0,
     maxSpeedKmh: 0,
     stopsMade: 0,
@@ -8743,7 +8855,8 @@ function clearFreePlaceInput(input) {
 // Limpa só o texto/coordenadas guardadas; nunca remove o campo.
 function attachInitialFieldClear(input, label = 'campo') {
   if (!input || input.dataset.initialFieldClear === '1' ||
-      input.dataset.freePlaceAutocomplete === '1') return false;
+      input.dataset.freePlaceAutocomplete === '1' ||
+      input.id === 'inputFreeSavedRouteName') return false;
   input.dataset.initialFieldClear = '1';
   const anchor = input.parentElement;
   if (anchor) anchor.classList.add('initial-field-anchor');
@@ -9632,10 +9745,10 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   routeCheckpointState.milestones = [];
   document.getElementById('lineBadgeDisplay').textContent = `Modo Livre • ${modelMeta.name}`;
 
-  // Cruzeiro de 80 armado desde o início da viagem; a velocidade sobe
-  // suavemente do zero assim que a simulação começa.
+  // Nasce PARADO e DESLIGADO: só anda depois do botão "Ligar o ônibus".
   currentSpeedKmh = 0;
-  freeCruiseEngaged = true;
+  freeEngineOn = false;
+  freeCruiseEngaged = false;
   isAutopilotMoving = false;
   holdBoostActive = false;
   isLineFinished = false;
@@ -9659,7 +9772,10 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   busVisualYawOffset = 0;
   currentCameraBearing = 0;
   updateTripStatus();
-  startTripTimer();
+  stopTripTimer();
+  tripStartTime = null;
+  document.getElementById('tripTimerDisplay').textContent = '00:00';
+  document.getElementById('miniTimerDisplay').textContent = '00:00';
 
   let targetCoords = [-43.941879, -19.913783];
   let foundSearchedLocation = false;
@@ -9692,7 +9808,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
       targetCoords = freeGps.coords[0];
       foundSearchedLocation = true;
       gpsRouteReady = true;
-      // Nasce na origem alinhado com o trajeto e já sai em cruzeiro.
+      // Nasce na origem alinhado com o trajeto, parado e desligado.
       vehicleHeading = calculateBearing(freeGps.coords[0], freeGps.coords[1]);
       smoothHeading = vehicleHeading;
       targetHeading = vehicleHeading;
@@ -9713,26 +9829,21 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
     } catch (err) {}
   }
 
-  // Em qualquer partida do Modo Livre ele sai andando até 80 km/h:
-  // origem pesquisada, rota GPS ou ponto padrão. Não nasce já a 80;
-  // acelera suavemente e o freio continua mandando quando ele quiser.
+  // Em qualquer partida do Modo Livre ele fica parado e desligado,
+  // esperando o comando dele no botão "Ligar o ônibus".
   currentSpeedKmh = 0;
-  freeCruiseEngaged = true;
+  freeEngineOn = false;
+  freeCruiseEngaged = false;
   void foundSearchedLocation;
 
   if (gpsRouteReady) resetFreeTripStats(destinationQuery);
   startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night', initialFreeTimePhase);
-  if (gpsRouteReady) {
-    const totalKm = (freeGps.totalMeters / 1000).toFixed(1).replace('.', ',');
-    showAlert(freeGps.destinationNearOrigin
-      ? `⚠️ O destino parece ficar colado na origem — confira o endereço. Rota de ${totalKm} km pronta, saindo em cruzeiro 80 km/h`
-      : `🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — saindo em cruzeiro 80 km/h`);
-  } else if (foundSearchedLocation) {
-    showAlert(`📍 Saindo de: ${locationQuery} — cruzeiro 80 km/h`);
-  } else if (locationQuery) {
-    showAlert(`⚠️ Não achei “${locationQuery}” — começando no ponto padrão, cruzeiro 80 km/h`);
-  } else {
-    showAlert(`🕐 ${FREE_TIME_PHASE_LABELS[initialFreeTimePhase]} • Modo Livre • Cruzeiro 80 km/h`);
+  updateFreeIgnitionButton();
+  // Sem mensagem de instruções ao iniciar. Só avisos úteis de verdade:
+  if (gpsRouteReady && freeGps.destinationNearOrigin) {
+    showAlert('⚠️ O destino parece ficar colado na origem — confira o endereço.');
+  } else if (!gpsRouteReady && locationQuery && !foundSearchedLocation) {
+    showAlert(`⚠️ Não achei “${locationQuery}” — começando no ponto padrão.`);
   }
 });
 
@@ -9798,6 +9909,8 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, 
     btnTripToggle.style.display = 'none';
     sideMinimapBox.style.display = 'none';
   } else {
+    freeEngineOn = false;
+    freeCruiseEngaged = false;
     btnTripToggle.style.display = 'block';
     sideMinimapBox.style.display = 'flex';
     drawSideMinimap(null, []);
@@ -9818,6 +9931,7 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, 
     applyDayNightTheme(false, true); // Modo Linha sempre abre no modo dia
   }
   applyWeatherMode(currentWeatherMode, true);
+  updateFreeIgnitionButton();
   setTimeout(() => {
     if (map) map.resize();
   }, 250);
@@ -9866,7 +9980,9 @@ function exitGame() {
     map = null;
   }
   currentSpeedKmh = 0;
+  freeEngineOn = false;
   freeCruiseEngaged = false;
+  updateFreeIgnitionButton();
   isAutopilotMoving = false;
   holdBoostActive = false;
   isTripActive = false;
@@ -9897,7 +10013,6 @@ function exitGame() {
   sideMinimapBox.style.display = 'none';
   mobileTopBar.style.display = 'none';
   bottomCockpitBar.style.display = 'none';
-  mapBanner.style.display = 'none';
   hideRearIndicator();
   driverHeadlightCone.classList.remove('active');
   freePassengerHud.style.display = 'none';
@@ -10930,7 +11045,6 @@ function handleAccelerate() {
     isTripActive = true;
     startTripTimer();
   }
-  mapBanner.style.display = 'none';
   isAutopilotMoving = true;
   updateTripStatus();
 }
@@ -11015,10 +11129,9 @@ function gameLoop(now) {
       isTripActive = true;
       startTripTimer();
     }
-    mapBanner.style.display = 'none';
-    isAutopilotMoving = true;
+      isAutopilotMoving = true;
     holdBoostActive = true;
-    if (currentGameMode === 'free') freeCruiseEngaged = true;
+    if (currentGameMode === 'free' && freeEngineOn) freeCruiseEngaged = true;
     updateTripStatus();
   } else {
     holdBoostActive = false;
@@ -11175,8 +11288,8 @@ function gameLoop(now) {
           freeGps.returnAvailable = true;
           freeReturnButton.style.display = 'block';
           showAlert('🏁 Descanso concluído — toque em Fazer retorno para voltar');
-        } else {
-          // Saída automática ao terminar a contagem.
+        } else if (freeEngineOn) {
+          // Saída automática ao terminar a contagem (motor ligado).
           freeCruiseEngaged = true;
           showAlert('🚌 Saindo da parada');
         }
@@ -11205,6 +11318,7 @@ function gameLoop(now) {
           capKmh: freeCap,
           slowActive: freeCurveSlowActive,
           recovering: freeCurveRecovering,
+          engineOn: freeEngineOn,
           deltaTime
         });
       currentSpeedKmh = cruiseStep.speedKmh;
@@ -11342,13 +11456,16 @@ function gameLoop(now) {
   updateSameDirTraffic(deltaTime, now, upcomingTurn);
 
   // Motor ligado com o jogo aberto (marcha lenta parado), nos dois módulos.
+  // No Modo Livre, ônibus desligado = motor e som parados.
+  const engineActive = setupModal.style.display === 'none' && !isLineFinished &&
+    (currentGameMode !== 'free' || freeEngineOn);
   updateEngineSound(
     currentSpeedKmh,
-    holdBoostActive || Boolean(keysPressed.Up),
-    setupModal.style.display === 'none' && !isLineFinished,
-    Boolean(keysPressed.Down)
+    engineActive && (holdBoostActive || Boolean(keysPressed.Up)),
+    engineActive,
+    engineActive && Boolean(keysPressed.Down)
   );
-  updateBrakeSound(Boolean(keysPressed.Down) && engineSoundEnabled && !document.hidden, currentSpeedKmh);
+  updateBrakeSound(engineActive && Boolean(keysPressed.Down) && engineSoundEnabled && !document.hidden, currentSpeedKmh);
 
   const currentCoords = [renderLng, renderLat];
   if (busMarker && shouldUpdateMarker(currentCoords, busWorldHeading, lastAppliedBusMarker)) {
@@ -11483,7 +11600,7 @@ window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'KeyW'].includes(e.code)) {
     if (!keysPressed.Up) {
       handleAccelerate();
-      if (currentGameMode === 'free') freeCruiseEngaged = true;
+      if (currentGameMode === 'free' && freeEngineOn) freeCruiseEngaged = true;
     }
     keysPressed.Up = true;
     document.getElementById('btnDpadUp')?.classList.add('pressed');
