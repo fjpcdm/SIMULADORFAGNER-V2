@@ -2,8 +2,8 @@
 <html lang="pt-br">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Simulador de Ônibus Urbano e Rodoviário</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Ônibus do Fagner — Simulador</title>
 
   <!-- Folha de estilo do MapLibre GL -->
   <link rel="preconnect" href="https://unpkg.com" crossorigin />
@@ -12,7 +12,10 @@
 
   <!-- PWA Manifest -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="theme-color" content="#060d1d">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ônibus do Fagner">
 
   <style>
     *, *::before, *::after {
@@ -30,8 +33,9 @@
       max-width: 100vw;
       max-height: 100vh;
       overflow: hidden !important;
-      background-color: #0f172a;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: #060d1d;
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
       touch-action: none;
       position: fixed;
       top: 0;
@@ -131,7 +135,7 @@
   <!-- 1º Carrega o banco de linhas -->
   <script src="dados_rotas.js?v=4"></script>
   <!-- Script do Jogo -->
-  <script src="script.js?v=44"></script>
+  <script src="script.js?v=45"></script>
 
 
   <!-- Funcionar offline (Service Worker) -->

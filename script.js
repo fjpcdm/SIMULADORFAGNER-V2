@@ -2029,6 +2029,516 @@ const cssStyles = `
       display: none !important;
     }
   }
+
+  /* ============================================================
+     REPAGINAÇÃO VISUAL — cara de aplicativo profissional
+     Camada apenas visual sobre os estilos existentes.
+     Nenhuma regra aqui muda fluxo, posição funcional ou lógica.
+     Identidade: azul-marinho de transporte + âmbar de letreiro.
+     ============================================================ */
+  :root {
+    --app-navy-950: #060d1d;
+    --app-navy-900: #0a1628;
+    --app-navy-800: #10233f;
+    --app-navy-700: #16304f;
+    --app-sky: #38bdf8;
+    --app-sky-soft: rgba(56, 189, 248, 0.16);
+    --app-amber: #f5a623;
+    --app-amber-soft: rgba(245, 166, 35, 0.16);
+    --app-green: #10b981;
+    --app-text: #f1f5f9;
+    --app-muted: #9db2c8;
+    --app-border: rgba(148, 197, 255, 0.18);
+    --app-border-strong: rgba(125, 211, 252, 0.45);
+    --app-radius-lg: 24px;
+    --app-radius-md: 16px;
+    --app-radius-sm: 12px;
+    --app-shadow-card: 0 24px 60px rgba(2, 6, 23, 0.65), 0 4px 16px rgba(2, 6, 23, 0.45);
+    --app-shadow-float: 0 10px 28px rgba(2, 6, 23, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    --app-font: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  html, body {
+    background-color: var(--app-navy-950);
+    font-family: var(--app-font);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  button, input, select, summary {
+    font-family: var(--app-font);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button { touch-action: manipulation; }
+  button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--app-sky);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Tela inicial / menus ---------- */
+  .setup-modal-overlay {
+    background:
+      radial-gradient(ellipse 90% 55% at 50% -10%, rgba(56, 189, 248, 0.22), transparent 60%),
+      radial-gradient(ellipse 70% 45% at 85% 110%, rgba(245, 166, 35, 0.14), transparent 60%),
+      linear-gradient(180deg, rgba(6, 13, 29, 0.96), rgba(10, 22, 40, 0.97));
+    padding: max(14px, env(safe-area-inset-top, 0px)) 14px max(14px, env(safe-area-inset-bottom, 0px));
+  }
+
+  .setup-card {
+    position: relative;
+    background: linear-gradient(180deg, rgba(22, 48, 79, 0.92), rgba(13, 30, 54, 0.96));
+    border: 1px solid var(--app-border-strong);
+    border-radius: var(--app-radius-lg);
+    padding: 26px 22px 22px;
+    max-width: 460px;
+    color: var(--app-text);
+    box-shadow: var(--app-shadow-card);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.45) transparent;
+    animation: appCardIn 0.32s ease both;
+  }
+  .setup-card::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 24px; right: 24px;
+    height: 4px;
+    border-radius: 0 0 999px 999px;
+    background: linear-gradient(90deg, var(--app-sky), var(--app-amber));
+  }
+  .setup-card::-webkit-scrollbar { width: 6px; }
+  .setup-card::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.4); border-radius: 999px; }
+  .setup-card::-webkit-scrollbar-track { background: transparent; }
+
+  @keyframes appCardIn {
+    from { opacity: 0; transform: translateY(10px) scale(0.99); }
+    to { opacity: 1; transform: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .setup-card { animation: none; }
+  }
+
+  .setup-card h2 {
+    color: #ffffff;
+    font-size: 1.42rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    margin-bottom: 6px;
+  }
+  #cardMainMenu h2::after {
+    content: "Dirija linhas reais, no seu ritmo";
+    display: block;
+    margin-top: 7px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--app-muted);
+  }
+  #cardLineMode h2, #cardFreeMode h2 { margin-bottom: 16px; text-align: left; }
+  #cardMainMenu .mode-selection-box { margin-top: 18px; }
+
+  .mode-selection-box { gap: 14px; }
+  .btn-mode-select {
+    position: relative;
+    padding: 20px 18px;
+    background: linear-gradient(180deg, rgba(30, 58, 95, 0.95), rgba(18, 40, 68, 0.95));
+    border: 1.5px solid var(--app-border-strong);
+    border-radius: var(--app-radius-md);
+    font-size: 1.12rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    box-shadow: var(--app-shadow-float);
+    transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  }
+  .btn-mode-select::after {
+    display: block;
+    margin-top: 5px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--app-muted);
+  }
+  #btnSelectLineMode::after { content: "Linhas, horários, pontos e auxiliares"; }
+  #btnSelectFreeMode::after { content: "Sua rota, sua cor, seu horário"; }
+  .btn-mode-select:hover { border-color: var(--app-sky); transform: translateY(-1px); }
+  .btn-mode-select:active {
+    background: linear-gradient(180deg, rgba(14, 116, 144, 0.95), rgba(12, 74, 110, 0.95));
+    color: #ffffff;
+    transform: scale(0.985);
+  }
+
+  /* ---------- Formulários ---------- */
+  .form-group { margin-bottom: 14px; }
+  .form-group label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--app-muted);
+    margin-bottom: 7px;
+  }
+  .form-group select, .form-group input,
+  .schedule-panel select, .free-saved-routes input {
+    min-height: 48px;
+    padding: 11px 14px;
+    border-radius: var(--app-radius-sm);
+    background: rgba(6, 13, 29, 0.72);
+    border: 1.5px solid var(--app-border);
+    color: #ffffff;
+    font-size: 16px;
+    font-weight: 600;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+  }
+  .form-group select:focus, .form-group input:focus,
+  .schedule-panel select:focus, .free-saved-routes input:focus {
+    border-color: var(--app-sky);
+    box-shadow: 0 0 0 3px var(--app-sky-soft);
+    outline: none;
+  }
+  .form-group input::placeholder, .free-saved-routes input::placeholder { color: #64748b; font-weight: 500; }
+
+  .btn-start-sim {
+    min-height: 54px;
+    padding: 14px;
+    background: linear-gradient(180deg, #12c98d, #0a9d6e);
+    border-radius: var(--app-radius-md);
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    box-shadow: 0 12px 26px rgba(16, 185, 129, 0.35), inset 0 1px 0 rgba(255,255,255,0.25);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-start-sim:hover { filter: brightness(1.07); }
+  .btn-start-sim:active { transform: scale(0.985); filter: brightness(0.96); }
+
+  .btn-back-menu {
+    min-height: 48px;
+    padding: 12px;
+    background: rgba(30, 48, 72, 0.85);
+    border: 1.5px solid var(--app-border);
+    border-radius: var(--app-radius-md);
+    color: #dbeafe;
+    font-size: 0.92rem;
+    font-weight: 700;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .btn-back-menu:hover { background: rgba(38, 60, 90, 0.9); }
+  .btn-back-menu:active { transform: scale(0.985); }
+
+  /* ---------- Painel de horários e rotas salvas ---------- */
+  .schedule-panel, .free-saved-routes {
+    margin: 6px 0 14px;
+    padding: 15px;
+    border: 1.5px solid var(--app-border);
+    border-radius: var(--app-radius-md);
+    background: linear-gradient(180deg, rgba(8, 47, 73, 0.5), rgba(8, 32, 56, 0.55));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.06);
+  }
+  .schedule-panel h3, .free-saved-routes h3 {
+    color: #ffffff;
+    font-size: 1rem;
+    font-weight: 800;
+    margin-bottom: 8px;
+  }
+  .schedule-panel label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--app-muted);
+  }
+  .schedule-next {
+    color: #fde68a;
+    background: var(--app-amber-soft);
+    border: 1px solid rgba(245, 166, 35, 0.35);
+    border-radius: var(--app-radius-sm);
+    padding: 9px 11px;
+    margin-top: 10px;
+    line-height: 1.45;
+  }
+  .schedule-panel details {
+    margin-top: 10px;
+    border-top: 1px solid rgba(148, 197, 255, 0.14);
+    padding-top: 9px;
+  }
+  .schedule-panel summary {
+    color: #7dd3fc;
+    font-weight: 800;
+    padding: 4px 0;
+    list-style-position: inside;
+  }
+  .schedule-times { gap: 5px; margin: 9px 0 4px; }
+  .schedule-times span {
+    background: rgba(6, 13, 29, 0.8);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 0.82rem;
+    color: #e0f2fe;
+  }
+  .schedule-route { line-height: 1.55; }
+  .free-saved-routes p { color: var(--app-muted); }
+  .btn-save-free-route {
+    min-height: 50px;
+    margin-top: 10px;
+    border-radius: var(--app-radius-sm);
+    background: linear-gradient(180deg, #0ea5e9, #0284c7);
+    font-size: 0.98rem;
+    box-shadow: 0 10px 22px rgba(14, 165, 233, 0.3), inset 0 1px 0 rgba(255,255,255,0.25);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-save-free-route:hover { filter: brightness(1.08); }
+  .btn-save-free-route:active { transform: scale(0.985); }
+  .free-saved-route-item {
+    padding: 11px;
+    border: 1.5px solid var(--app-border);
+    border-radius: var(--app-radius-sm);
+    background: rgba(6, 13, 29, 0.55);
+  }
+  .btn-load-free-route, .btn-delete-free-route {
+    min-height: 40px;
+    border-radius: 10px;
+    padding: 8px 13px;
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-load-free-route { background: linear-gradient(180deg, #12c98d, #0a9d6e); }
+  .btn-delete-free-route { background: rgba(51, 65, 85, 0.9); border: 1px solid rgba(248, 113, 113, 0.4); }
+  .btn-load-free-route:active, .btn-delete-free-route:active { transform: scale(0.96); }
+  .free-color-swatch { border-radius: 9px; }
+  .btn-add-stop, .btn-remove-stop {
+    min-height: 46px;
+    border-radius: var(--app-radius-sm);
+    border: 1.5px solid var(--app-border-strong);
+    background: rgba(14, 42, 72, 0.85);
+    font-size: 0.92rem;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .btn-add-stop:active, .btn-remove-stop:active { transform: scale(0.98); background: rgba(20, 58, 96, 0.9); }
+  .free-place-suggestions {
+    border: 1.5px solid var(--app-border-strong);
+    border-radius: var(--app-radius-sm);
+    background: rgba(8, 20, 38, 0.98);
+    box-shadow: var(--app-shadow-card);
+  }
+  .free-place-suggestion { padding: 12px 14px; min-height: 48px; }
+  .free-place-suggestion:hover { background: rgba(56, 189, 248, 0.12); }
+
+  /* ---------- Barra superior e HUD ---------- */
+  .mobile-top-bar {
+    background: linear-gradient(180deg, rgba(16, 35, 63, 0.94), rgba(10, 22, 40, 0.94));
+    border: 1.5px solid var(--app-border);
+    border-radius: 999px;
+    padding: 7px 10px;
+    gap: 7px;
+    box-shadow: var(--app-shadow-float);
+    scrollbar-width: none;
+  }
+  .mobile-top-bar::-webkit-scrollbar { display: none; }
+  .btn-toggle-hud, .btn-camera-view, .btn-time-cycle, .btn-weather-cycle {
+    min-height: 34px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    transition: transform 0.1s ease, filter 0.1s ease;
+  }
+  .btn-toggle-hud { background: linear-gradient(180deg, #2563eb, #1d4ed8); border: 1px solid rgba(147, 197, 253, 0.7); }
+  .btn-camera-view { background: linear-gradient(180deg, #0d9488, #0f766e); }
+  .btn-toggle-hud:active, .btn-camera-view:active, .btn-time-cycle:active, .btn-weather-cycle:active {
+    transform: scale(0.94);
+    filter: brightness(1.15);
+  }
+
+  .hud {
+    background: linear-gradient(180deg, rgba(16, 35, 63, 0.96), rgba(9, 20, 38, 0.96)) !important;
+    border: 1.5px solid var(--app-border) !important;
+    border-radius: 20px !important;
+    padding: 15px !important;
+    box-shadow: var(--app-shadow-card);
+    scrollbar-width: thin;
+    scrollbar-color: rgba(56, 189, 248, 0.45) transparent;
+  }
+  .hud::-webkit-scrollbar { width: 6px; }
+  .hud::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.4); border-radius: 999px; }
+  .hud h2 { color: #ffffff; font-size: 1rem; font-weight: 800; letter-spacing: 0.01em; }
+  .line-badge {
+    background: linear-gradient(180deg, rgba(14, 116, 144, 0.55), rgba(12, 74, 110, 0.55));
+    border: 1.5px solid var(--app-border-strong);
+    color: #bae6fd;
+    border-radius: var(--app-radius-sm);
+    padding: 8px 10px;
+    font-size: 0.84rem;
+  }
+  .trip-info-box {
+    background: rgba(6, 13, 29, 0.55);
+    border: 1px solid rgba(148, 197, 255, 0.14);
+    border-radius: var(--app-radius-sm);
+    padding: 10px 12px;
+  }
+  .trip-status-badge { border-radius: var(--app-radius-sm); padding: 9px; }
+  .btn-trip-toggle, .btn-pace-toggle, .btn-exit-game {
+    min-height: 46px;
+    border-radius: var(--app-radius-sm);
+    font-weight: 800;
+    transition: transform 0.1s ease, filter 0.1s ease;
+  }
+  .btn-trip-toggle.start { background: linear-gradient(180deg, #12c98d, #0a9d6e); }
+  .btn-trip-toggle.stop { background: linear-gradient(180deg, #fbbf24, #f59e0b); }
+  .btn-zoom, .btn-hud-sub {
+    min-height: 42px;
+    border-radius: 10px;
+    font-weight: 800;
+    transition: transform 0.1s ease, filter 0.1s ease;
+  }
+  .btn-zoom { background: rgba(37, 99, 235, 0.85); border: 1px solid rgba(147, 197, 253, 0.7); }
+  .btn-hud-sub { background: rgba(30, 48, 72, 0.9); border: 1px solid var(--app-border); }
+  .btn-trip-toggle:active, .btn-pace-toggle:active, .btn-exit-game:active,
+  .btn-zoom:active, .btn-hud-sub:active { transform: scale(0.97); filter: brightness(1.12); }
+
+  .speedometer-container {
+    background: linear-gradient(180deg, rgba(16, 35, 63, 0.94), rgba(8, 18, 34, 0.94)) !important;
+    border: 1.5px solid var(--app-border-strong) !important;
+    border-radius: 999px !important;
+    padding: 8px 20px !important;
+    box-shadow: var(--app-shadow-float);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Avisos e banners ---------- */
+  .map-instruction-banner {
+    background: linear-gradient(180deg, #fbbf24, #f59e0b) !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.85) !important;
+    border-radius: 999px !important;
+    padding: 11px 20px !important;
+    font-weight: 800 !important;
+    box-shadow: 0 12px 28px rgba(245, 158, 11, 0.35) !important;
+  }
+  .next-stop-banner, .gps-turn-banner, .free-gps-banner,
+  .road-event-banner, .free-stop-dwell-banner, .free-passenger-hud,
+  .rear-indicator-pill {
+    background: linear-gradient(180deg, rgba(16, 35, 63, 0.96), rgba(9, 20, 38, 0.96));
+    border-radius: 16px;
+    box-shadow: var(--app-shadow-float);
+  }
+  .alert-toast {
+    background: linear-gradient(180deg, #2563eb, #1d4ed8);
+    border: 1.5px solid rgba(191, 219, 254, 0.8);
+    border-radius: 999px;
+    padding: 11px 20px;
+    font-weight: 800;
+    box-shadow: var(--app-shadow-float);
+  }
+  .alert-toast.warning-radius { background: linear-gradient(180deg, #ef4444, #dc2626); }
+
+  /* ---------- Minimapa e rota inteira ---------- */
+  .side-minimap-box {
+    background: linear-gradient(180deg, rgba(16, 35, 63, 0.96), rgba(9, 20, 38, 0.96));
+    border: 1.5px solid var(--app-border);
+    border-radius: 18px;
+    padding: 9px;
+    box-shadow: var(--app-shadow-float);
+  }
+  .side-minimap-canvas { border-radius: 12px; }
+  .route-map-card {
+    border: 1.5px solid var(--app-border-strong);
+    border-radius: var(--app-radius-lg);
+    padding: 16px;
+    box-shadow: var(--app-shadow-card);
+  }
+  .route-map-title { font-size: 1.05rem; letter-spacing: 0.01em; }
+  .route-map-canvas { border-radius: 16px; }
+  .route-map-actions button {
+    min-height: 50px;
+    border-radius: var(--app-radius-sm);
+    background: linear-gradient(180deg, #0e7490, #0c4a6e);
+    font-size: 0.9rem;
+    transition: transform 0.1s ease, filter 0.1s ease;
+  }
+  .route-map-actions button:active { transform: scale(0.97); filter: brightness(1.15); }
+  .route-map-actions .btn-route-map-close { background: linear-gradient(180deg, #b91c1c, #991b1b); }
+
+  /* ---------- Controles de dirigir ---------- */
+  .dpad-cross-v, .dpad-cross-h {
+    background: linear-gradient(180deg, rgba(22, 48, 79, 0.96), rgba(9, 20, 38, 0.96));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.12), inset 0 0 0 1.5px rgba(125, 211, 252, 0.35);
+  }
+  .dpad-arm-btn svg { fill: #e0f2fe; }
+  .dpad-arm-btn:active svg, .dpad-arm-btn.pressed svg { fill: var(--app-amber); }
+  .btn-horn {
+    border: 1.5px solid rgba(251, 191, 36, 0.9);
+    background: radial-gradient(circle at 50% 35%, rgba(30, 58, 95, 0.95), rgba(10, 22, 40, 0.95));
+    box-shadow: var(--app-shadow-float);
+  }
+  .free-pedal-btn {
+    border-radius: 16px 16px 20px 20px;
+    background: linear-gradient(180deg, rgba(38, 64, 96, 0.97), rgba(12, 28, 50, 0.97));
+    box-shadow: 0 10px 22px rgba(2, 6, 23, 0.6), inset 0 2px 0 rgba(255,255,255,0.16);
+    letter-spacing: 0.06em;
+  }
+  .free-pedal-accel { border-color: rgba(74, 222, 128, 0.95); }
+  .free-pedal-brake { border-color: rgba(248, 113, 113, 0.95); }
+  .free-wheel-stage { filter: drop-shadow(0 10px 20px rgba(2, 6, 23, 0.75)); }
+
+  /* ---------- Resumo / relatório ---------- */
+  .report-modal-overlay {
+    background:
+      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(16, 185, 129, 0.18), transparent 60%),
+      rgba(6, 13, 29, 0.94);
+  }
+  .report-card {
+    background: linear-gradient(180deg, rgba(22, 48, 79, 0.95), rgba(13, 30, 54, 0.97));
+    border: 1.5px solid rgba(52, 211, 153, 0.55);
+    border-radius: var(--app-radius-lg);
+    padding: 26px 22px;
+    box-shadow: var(--app-shadow-card);
+  }
+  .report-stats {
+    background: rgba(6, 13, 29, 0.6);
+    border: 1px solid rgba(148, 197, 255, 0.16);
+    border-radius: var(--app-radius-md);
+    padding: 16px;
+    font-variant-numeric: tabular-nums;
+  }
+  .btn-close-report, .btn-free-summary-continue {
+    min-height: 54px;
+    border-radius: var(--app-radius-md);
+    background: linear-gradient(180deg, #12c98d, #0a9d6e);
+    font-weight: 800;
+    box-shadow: 0 12px 26px rgba(16, 185, 129, 0.32), inset 0 1px 0 rgba(255,255,255,0.25);
+    transition: transform 0.12s ease, filter 0.12s ease;
+  }
+  .btn-close-report:active, .btn-free-summary-continue:active { transform: scale(0.985); }
+
+  /* ---------- Responsivo ---------- */
+  @media (max-width: 640px) {
+    .setup-card { padding: 24px 18px 20px; border-radius: 22px; }
+    .setup-card h2 { font-size: 1.3rem; }
+    .btn-mode-select { padding: 18px 16px; font-size: 1.05rem; }
+    .hud { border-radius: 18px !important; }
+    .mobile-top-bar { padding: 6px 8px; }
+    .btn-toggle-hud, .btn-camera-view, .btn-time-cycle, .btn-weather-cycle {
+      min-height: 32px;
+      padding: 5px 9px;
+      font-size: 0.68rem;
+    }
+  }
+  @media (min-width: 641px) and (max-width: 1024px) {
+    .setup-card { max-width: 520px; }
+    .hud { width: 288px; }
+  }
+  @media (min-width: 1025px) {
+    .setup-card { max-width: 500px; }
+    .btn-mode-select:hover { border-color: var(--app-amber); }
+  }
+  @media (max-height: 540px) and (orientation: landscape) {
+    .setup-card { padding: 18px; border-radius: 20px; }
+    .setup-card h2 { font-size: 1.18rem; }
+    .btn-mode-select { padding: 14px; }
+    .form-group { margin-bottom: 10px; }
+    .form-group select, .form-group input { min-height: 44px; }
+    .btn-start-sim, .btn-back-menu { min-height: 46px; }
+  }
 `;
 
 const styleElement = document.createElement('style');
