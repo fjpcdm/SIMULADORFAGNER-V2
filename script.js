@@ -3993,7 +3993,7 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
-  <span class="free-cruise-indicator" id="freeCruiseIndicatorMini" title="Cruzeiro automático do Modo Livre">⛴️ 80</span>
+  <span class="free-cruise-indicator" id="freeCruiseIndicatorMini" title="Cruzeiro automático do Modo Livre">⛴️ 129</span>
   <button class="btn-toggle-hud" id="btnRouteOverviewTop" type="button">🗺️ Rota inteira</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
@@ -4044,7 +4044,7 @@ hudContainer.innerHTML = `
 let speedBox = document.createElement('div');
 speedBox.className = 'speedometer-container';
 speedBox.style.display = 'none';
-speedBox.innerHTML = '<span id="speedValue">0</span><span class="speed-unit">km/h</span><span class="free-cruise-indicator" id="freeCruiseIndicator" title="Cruzeiro automático do Modo Livre">⛴️ 80</span>';
+speedBox.innerHTML = '<span id="speedValue">0</span><span class="speed-unit">km/h</span><span class="free-cruise-indicator" id="freeCruiseIndicator" title="Cruzeiro automático do Modo Livre">⛴️ 129</span>';
 document.body.appendChild(speedBox);
 
 const sideMinimapBox = document.createElement('div');
@@ -4412,7 +4412,7 @@ function setFreeEngineOn(on) {
   freeEngineOn = Boolean(on);
   if (freeEngineOn) {
     initAudio();
-    // Ligou: cruzeiro de 80 assume, como aprovado.
+    // Ligou: cruzeiro de 129 assume, como pedido.
     freeCruiseEngaged = true;
     if (!tripTimerInterval) startTripTimer();
     if (typeof freeGps !== 'undefined' && freeGps.tripStats &&
@@ -4749,11 +4749,11 @@ let busLat = 0;
 let currentSpeedKmh = 0;
 let isAutopilotMoving = false;
 let holdBoostActive = false;
-let freeCruiseEngaged = false; // cruzeiro de 80 armado no Modo Livre
+let freeCruiseEngaged = false; // cruzeiro de 129 armado no Modo Livre
 let freeEngineOn = false; // ignição do Modo Livre: nasce DESLIGADO e parado
 let lastFreeCruiseIndicatorText = '';
 
-const CRUISE_TARGET_KMH = 80;
+const CRUISE_TARGET_KMH = 129;
 let lineCruiseKmh = 120; // cruzeiro do trajeto: urbano/metropolitano 120, rodoviário 150
 const FREE_MAX_SPEED_KMH = 200;
 let cruiseSpeedKmh = CRUISE_TARGET_KMH;
@@ -4917,8 +4917,8 @@ function cameraFeelTarget(input = {}) {
   // Parado: câmera aprovada exata. O efeito entra ao sair e some ao parar.
   const moving = cameraFeelSmoothstep(0, 10, speedKmh);
   if (moving <= 0) return zero;
-  // 0 = devagar, 1 = rápido (80+ km/h).
-  const fast = cameraFeelSmoothstep(12, 80, speedKmh);
+  // 0 = devagar, 1 = rápido (129+ km/h, sem exagerar até 200).
+  const fast = cameraFeelSmoothstep(12, CRUISE_TARGET_KMH, speedKmh);
   const acceleration = cameraFeelClamp(
     Number(input.accelerationKmhPerSec) || 0, -35, 35) / 35;
 
@@ -5131,10 +5131,10 @@ function freeCruiseStepKmh(speedKmh, cruiseKmh, slowActive, recovering, deltaTim
 }
 
 // Controle de velocidade do Modo Livre em um passo testável.
-// - Cruzeiro armado: sai do zero e mantém 80 km/h (ou o teto menor de
+// - Cruzeiro armado: sai do zero e mantém 129 km/h (ou o teto menor de
 //   parada/engarrafamento/curva passado em cruiseKmh).
-// - Acelerador segurado: passa de 80 e continua subindo até o teto livre;
-//   soltou, freeCruiseStepKmh traz de volta suavemente para 80.
+// - Acelerador segurado: passa de 129 e continua subindo até 200 km/h;
+//   soltou, freeCruiseStepKmh traz de volta suavemente para 129.
 // - Freio com o ônibus andando: reduz/para sem desarmar; soltou, retoma.
 // - Freio já parado/na ré: engata a ré e desarma o cruzeiro, para ele não
 //   arrancar sozinho para frente ao soltar o pedal em manobra.
@@ -5169,6 +5169,9 @@ function freeCruiseControlStepKmh(state, input) {
     engaged = true;
     if (speedKmh < 0) {
       speedKmh = Math.min(cruiseKmh, speedKmh + 85 * dt);
+    } else if (speedKmh > capKmh) {
+      // Teto de parada/destino/engarrafamento manda mesmo acelerando.
+      speedKmh = Math.max(capKmh, speedKmh - 85 * dt);
     } else if (speedKmh < Math.min(cruiseKmh, capKmh)) {
       speedKmh = Math.min(cruiseKmh, capKmh, speedKmh + 65 * dt);
     } else if (speedKmh >= CRUISE_TARGET_KMH && speedKmh < capKmh) {
@@ -5200,8 +5203,8 @@ function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, spee
     return { visible: false, suspended: false, text: '' };
   }
   return brakePressed
-    ? { visible: true, suspended: true, text: '⏸️ 80' }
-    : { visible: true, suspended: false, text: '⛴️ 80' };
+    ? { visible: true, suspended: true, text: '⏸️ 129' }
+    : { visible: true, suspended: false, text: '⛴️ 129' };
 }
 
 function updateFreeCruiseIndicator() {
