@@ -981,6 +981,27 @@ const cssStyles = `
     color: #94a3b8;
   }
 
+  .free-cruise-indicator {
+    display: none;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(14, 116, 144, 0.92);
+    color: #ecfeff;
+    border: 1px solid rgba(103, 232, 249, 0.9);
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .free-cruise-indicator.visible { display: inline-flex; }
+  .free-cruise-indicator.suspended {
+    background: rgba(120, 53, 15, 0.92);
+    border-color: rgba(251, 191, 36, 0.95);
+    color: #fffbeb;
+  }
+
   .road-arrow-marker {
     width: 34px;
     height: 34px;
@@ -1679,9 +1700,9 @@ const cssStyles = `
 
   .free-steer-zone {
     position: absolute;
-    top: 0;
-    width: 50%;
-    height: 100%;
+    top: 27%;
+    width: 34%;
+    height: 46%;
     background: transparent;
     border: none;
     padding: 0;
@@ -3364,6 +3385,7 @@ mobileTopBar.innerHTML = `
   <span>⏱️ <strong id="miniTimerDisplay" style="color:#10b981; font-family:monospace;">00:00</strong></span>
   <span>📍 <strong id="miniKmDisplay" style="color:#38bdf8;">0.00 km</strong></span>
   <span>🚀 <strong id="miniSpeedDisplay" style="color:#fbbf24;">0</strong> km/h</span>
+  <span class="free-cruise-indicator" id="freeCruiseIndicatorMini" title="Cruzeiro automático do Modo Livre">⛴️ 80</span>
   <button class="btn-toggle-hud" id="btnRouteOverviewTop" type="button">🗺️ Rota inteira</button>
   <button class="btn-toggle-hud" id="btnToggleHud">📊 Menu</button>
 `;
@@ -3413,7 +3435,7 @@ hudContainer.innerHTML = `
 let speedBox = document.createElement('div');
 speedBox.className = 'speedometer-container';
 speedBox.style.display = 'none';
-speedBox.innerHTML = '<span id="speedValue">0</span><span class="speed-unit">km/h</span>';
+speedBox.innerHTML = '<span id="speedValue">0</span><span class="speed-unit">km/h</span><span class="free-cruise-indicator" id="freeCruiseIndicator" title="Cruzeiro automático do Modo Livre">⛴️ 80</span>';
 document.body.appendChild(speedBox);
 
 const sideMinimapBox = document.createElement('div');
@@ -4069,7 +4091,8 @@ let busLat = 0;
 let currentSpeedKmh = 0;
 let isAutopilotMoving = false;
 let holdBoostActive = false;
-let freeCruiseEngaged = false;
+let freeCruiseEngaged = false; // cruzeiro de 80 armado no Modo Livre
+let lastFreeCruiseIndicatorText = '';
 
 const CRUISE_TARGET_KMH = 80;
 let lineCruiseKmh = 120; // cruzeiro do trajeto: urbano/metropolitano 120, rodoviário 150
@@ -4221,7 +4244,7 @@ let freeWheelHeldAngleDeg = 0;
 // baixo, comandam a direção. Coordenadas normalizadas de -1 a 1 a partir
 // do centro. Apertar em cima/embaixo retorna 0: não vira o ônibus.
 const FREE_WHEEL_SIDE_ZONE_X = 1 / 3;
-const FREE_WHEEL_TOP_BOTTOM_DEAD_Y = 0.55;
+const FREE_WHEEL_TOP_BOTTOM_DEAD_Y = 0.46;
 
 function freeWheelTouchDirection(xNorm, yNorm) {
   const x = Number(xNorm);
@@ -4282,6 +4305,86 @@ function freeCruiseStepKmh(speedKmh, cruiseKmh, slowActive, recovering, deltaTim
     return Math.min(target, speedKmh + accel * deltaTime);
   }
   return speedKmh;
+}
+
+// Controle de velocidade do Modo Livre em um passo testável.
+// - Cruzeiro armado: sai do zero e mantém 80 km/h (ou o teto menor de
+//   parada/engarrafamento/curva passado em cruiseKmh).
+// - Acelerador segurado: passa de 80 e continua subindo até o teto livre;
+//   soltou, freeCruiseStepKmh traz de volta suavemente para 80.
+// - Freio com o ônibus andando: reduz/para sem desarmar; soltou, retoma.
+// - Freio já parado/na ré: engata a ré e desarma o cruzeiro, para ele não
+//   arrancar sozinho para frente ao soltar o pedal em manobra.
+function freeCruiseControlStepKmh(state, input) {
+  const dt = Math.max(0, Number(input.deltaTime) || 0);
+  const cruiseKmh = Math.max(0, Number(input.cruiseKmh) || 0);
+  const capKmh = Math.max(0, Number(input.capKmh) || 0);
+  let speedKmh = Number(state.speedKmh) || 0;
+  let engaged = Boolean(state.engaged);
+
+  if (input.brakePressed) {
+    if (speedKmh > 0) {
+      speedKmh = Math.max(0, speedKmh - 85 * dt);
+    } else {
+      engaged = false;
+      speedKmh = Math.max(MAX_REVERSE_SPEED_KMH, speedKmh - 32 * dt);
+    }
+    return { speedKmh, engaged };
+  }
+
+  if (input.acceleratePressed) {
+    engaged = true;
+    if (speedKmh < 0) {
+      speedKmh = Math.min(cruiseKmh, speedKmh + 85 * dt);
+    } else if (speedKmh < Math.min(cruiseKmh, capKmh)) {
+      speedKmh = Math.min(cruiseKmh, capKmh, speedKmh + 65 * dt);
+    } else if (speedKmh >= CRUISE_TARGET_KMH && speedKmh < capKmh) {
+      speedKmh = Math.min(capKmh, speedKmh + 34 * dt);
+    }
+    return { speedKmh, engaged };
+  }
+
+  if (engaged) {
+    if (speedKmh < 0) {
+      // Sem pedal, a ré só desacelera até parar; não vira arranque automático.
+      return { speedKmh: Math.min(0, speedKmh + 26 * dt), engaged: false };
+    }
+    return {
+      speedKmh: freeCruiseStepKmh(
+        speedKmh, cruiseKmh, Boolean(input.slowActive),
+        Boolean(input.recovering), dt),
+      engaged
+    };
+  }
+
+  if (speedKmh > 0) speedKmh = Math.max(0, speedKmh - 26 * dt);
+  else if (speedKmh < 0) speedKmh = Math.min(0, speedKmh + 26 * dt);
+  return { speedKmh, engaged };
+}
+
+function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh) {
+  if (mode !== 'free' || !engaged || dwellActive || speedKmh < -0.5) {
+    return { visible: false, suspended: false, text: '' };
+  }
+  return brakePressed
+    ? { visible: true, suspended: true, text: '⏸️ 80' }
+    : { visible: true, suspended: false, text: '⛴️ 80' };
+}
+
+function updateFreeCruiseIndicator() {
+  const state = freeCruiseIndicatorState(
+    currentGameMode, freeCruiseEngaged, Boolean(keysPressed.Down),
+    Boolean(typeof freeGps !== 'undefined' && freeGps.dwell), currentSpeedKmh);
+  const key = `${state.visible}|${state.suspended}|${state.text}`;
+  if (key === lastFreeCruiseIndicatorText) return;
+  lastFreeCruiseIndicatorText = key;
+  for (const id of ['freeCruiseIndicator', 'freeCruiseIndicatorMini']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.textContent = state.text;
+    el.classList.toggle('visible', state.visible);
+    el.classList.toggle('suspended', state.suspended);
+  }
 }
 
 function triggerFreeTapSteer(dir, nowMs) {
@@ -6821,8 +6924,20 @@ function setFreeWheelAngle(deg, returning = false) {
   stage.addEventListener('pointermove', (e) => {
     if (e.pointerId !== activePointerId || !steeringActive) return;
     e.preventDefault();
-    // Só o movimento horizontal conta. Arrastar para cima/baixo, sem mover
-    // para o lado, mantém o mesmo ângulo e não vira o ônibus.
+    const rect = stage.getBoundingClientRect();
+    const yNorm = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
+    if (Math.abs(yNorm) > FREE_WHEEL_TOP_BOTTOM_DEAD_Y) {
+      // O dedo saiu da lateral e foi para cima/baixo: neutraliza o volante
+      // na hora, sem deslocar o ônibus para outra faixa. Para virar de
+      // novo, solta e toca numa lateral.
+      steeringActive = false;
+      freeWheelHeld = false;
+      freeWheelHeldAngleDeg = 0;
+      markPressed(0);
+      setFreeWheelAngle(0, true);
+      return;
+    }
+    // Só o movimento horizontal conta dentro da faixa lateral.
     const heldAngle = freeWheelDragAngleDeg(
       startWheelAngle, e.clientX - startClientX, stageWidthPx);
     maxDragDeg = Math.max(maxDragDeg, Math.abs(heldAngle - startWheelAngle));
@@ -8960,10 +9075,10 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   routeCheckpointState.milestones = [];
   document.getElementById('lineBadgeDisplay').textContent = `Modo Livre • ${modelMeta.name}`;
 
-  // Velocidade/cruzeiro são decididos depois da pesquisa de endereço:
-  // se ele pesquisou um lugar e achou, o ônibus nasce parado lá.
+  // Cruzeiro de 80 armado desde o início da viagem; a velocidade sobe
+  // suavemente do zero assim que a simulação começa.
   currentSpeedKmh = 0;
-  freeCruiseEngaged = false;
+  freeCruiseEngaged = true;
   isAutopilotMoving = false;
   holdBoostActive = false;
   isLineFinished = false;
@@ -9020,7 +9135,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
       targetCoords = freeGps.coords[0];
       foundSearchedLocation = true;
       gpsRouteReady = true;
-      // Nasce parado na origem, alinhado com o início do trajeto.
+      // Nasce na origem alinhado com o trajeto e já sai em cruzeiro.
       vehicleHeading = calculateBearing(freeGps.coords[0], freeGps.coords[1]);
       smoothHeading = vehicleHeading;
       targetHeading = vehicleHeading;
@@ -9041,25 +9156,22 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
     } catch (err) {}
   }
 
-  if (foundSearchedLocation) {
-    // Parado no local pesquisado/origem: só sai do lugar quando apertar ▲
-    // (acelerar já liga o freeCruiseEngaged na lógica existente).
-    currentSpeedKmh = 0;
-    freeCruiseEngaged = false;
-  } else {
-    currentSpeedKmh = CRUISE_TARGET_KMH;
-    freeCruiseEngaged = true;
-  }
+  // Em qualquer partida do Modo Livre ele sai andando até 80 km/h:
+  // origem pesquisada, rota GPS ou ponto padrão. Não nasce já a 80;
+  // acelera suavemente e o freio continua mandando quando ele quiser.
+  currentSpeedKmh = 0;
+  freeCruiseEngaged = true;
+  void foundSearchedLocation;
 
   if (gpsRouteReady) resetFreeTripStats(destinationQuery);
   startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night', initialFreeTimePhase);
   if (gpsRouteReady) {
     const totalKm = (freeGps.totalMeters / 1000).toFixed(1).replace('.', ',');
     showAlert(freeGps.destinationNearOrigin
-      ? `⚠️ O destino parece ficar colado na origem — confira o endereço. Rota de ${totalKm} km pronta, aperte ▲ para sair`
-      : `🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — aperte ▲ para sair`);
+      ? `⚠️ O destino parece ficar colado na origem — confira o endereço. Rota de ${totalKm} km pronta, saindo em cruzeiro 80 km/h`
+      : `🧭 Rota pronta: ${totalKm} km até ${destinationQuery} — saindo em cruzeiro 80 km/h`);
   } else if (foundSearchedLocation) {
-    showAlert(`📍 Parado em: ${locationQuery} — aperte ▲ para sair`);
+    showAlert(`📍 Saindo de: ${locationQuery} — cruzeiro 80 km/h`);
   } else if (locationQuery) {
     showAlert(`⚠️ Não achei “${locationQuery}” — começando no ponto padrão, cruzeiro 80 km/h`);
   } else {
@@ -10521,38 +10633,28 @@ function gameLoop(now) {
 
     if (freeStopLocked) {
       currentSpeedKmh = 0;
-    } else if (keysPressed.Up) {
-      // Pedal de acelerar pressionado suspende a redução: ele manda.
-      freeCurveRecovering = false;
-      freeCruiseEngaged = true;
-      if (currentSpeedKmh < 0) {
-        currentSpeedKmh = Math.min(currentSpeedKmh + 85 * deltaTime, freeCruise);
-      } else if (currentSpeedKmh < freeCruise) {
-        currentSpeedKmh = Math.min(freeCruise, currentSpeedKmh + 65 * deltaTime);
-      } else {
-        currentSpeedKmh = Math.min(freeCap, currentSpeedKmh + 34 * deltaTime);
-      }
-    } else if (keysPressed.Down) {
-      // Freio dele manda: cancela a redução e a retomada.
-      freeCurveSlowTimer = 0;
-      freeCurveRecovering = false;
-      freeCruiseEngaged = false;
-      if (currentSpeedKmh > 0) {
-        currentSpeedKmh = Math.max(currentSpeedKmh - 85 * deltaTime, 0);
-      } else {
-        currentSpeedKmh = Math.max(currentSpeedKmh - 32 * deltaTime, MAX_REVERSE_SPEED_KMH);
-      }
-    } else if (freeCruiseEngaged) {
-      currentSpeedKmh = freeCruiseStepKmh(
-        currentSpeedKmh, freeCruise, freeCurveSlowActive, freeCurveRecovering, deltaTime);
-      if (freeCurveRecovering && currentSpeedKmh >= freeCruise - 0.05) {
-        freeCurveRecovering = false;
-      }
     } else {
-      if (currentSpeedKmh > 0) {
-        currentSpeedKmh = Math.max(currentSpeedKmh - 26 * deltaTime, 0);
-      } else if (currentSpeedKmh < 0) {
-        currentSpeedKmh = Math.min(currentSpeedKmh + 26 * deltaTime, 0);
+      if (keysPressed.Up || keysPressed.Down) {
+        // Pedal dele manda: suspende redução/retomada de curva.
+        freeCurveRecovering = false;
+        if (keysPressed.Down) freeCurveSlowTimer = 0;
+      }
+      const cruiseStep = freeCruiseControlStepKmh(
+        { speedKmh: currentSpeedKmh, engaged: freeCruiseEngaged },
+        {
+          acceleratePressed: Boolean(keysPressed.Up),
+          brakePressed: Boolean(keysPressed.Down),
+          cruiseKmh: freeCruise,
+          capKmh: freeCap,
+          slowActive: freeCurveSlowActive,
+          recovering: freeCurveRecovering,
+          deltaTime
+        });
+      currentSpeedKmh = cruiseStep.speedKmh;
+      freeCruiseEngaged = cruiseStep.engaged;
+      if (freeCurveRecovering && !keysPressed.Up && !keysPressed.Down &&
+          currentSpeedKmh >= freeCruise - 0.05) {
+        freeCurveRecovering = false;
       }
     }
 
@@ -10648,6 +10750,7 @@ function gameLoop(now) {
     document.getElementById('speedValue').textContent = speedDisplay;
     document.getElementById('miniSpeedDisplay').textContent = speedDisplay;
   }
+  updateFreeCruiseIndicator();
 
   // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
   // (a mesma câmera serve aos dois módulos: linha e livre)
