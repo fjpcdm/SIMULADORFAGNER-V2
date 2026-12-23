@@ -2840,13 +2840,6 @@ setupModal.innerHTML = `
       <label>Destino final (opcional — rota tipo GPS):</label>
       <input type="text" id="inputFreeDestination" placeholder="Ex: Conselheiro Lafaiete — vazio = dirigir livre" />
     </div>
-    <div class="form-group">
-      <label>Tipo de linha (passageiros):</label>
-      <select id="selectFreePassengerType">
-        <option value="metropolitana">Metropolitana / Municipal — até 72 passageiros</option>
-        <option value="rodoviaria">Rodoviária — até 42 passageiros</option>
-      </select>
-    </div>
     <button class="btn-start-sim" id="btnStartFreeMode">Iniciar na Rua</button>
     <button class="btn-back-menu" id="btnBackFree">Voltar</button>
   </div>
@@ -3247,15 +3240,9 @@ function routeOverviewData() {
       Array.isArray(freeGps.coords) && freeGps.coords.length > 1) {
     const waypointStops = (freeGps.waypoints || []).slice(1)
       .map(wp => wp && wp.coords).filter(validCoord);
-    const passengerStops = (freeGps.passengerPoints || [])
-      .map(point => {
-        const pos = typeof coordAtFreeGpsProgress === 'function'
-          ? coordAtFreeGpsProgress(point.routeMeters) : null;
-        return pos && pos.coord;
-      }).filter(validCoord);
     return {
       coords: freeGps.coords.filter(validCoord),
-      stops: [...waypointStops, ...passengerStops],
+      stops: waypointStops,
       auxiliaries: [],
       playerHeading: vehicleHeading,
       playerLabel: 'Você'
@@ -6873,6 +6860,8 @@ function freeRouteIsSimpleHighwayAt(coords, cumulative, routeMeters, steps = nul
 // rota), completando com posições aleatórias espaçadas se precisar.
 function generateFreePassengerPoints(totalMeters, rand = Math.random,
     coords = null, cumulative = null, type = 'metropolitana', steps = null) {
+  // Modo Livre sem passageiros.
+  return [];
   // Sem ponto P perto da origem: em rota curta, 6% do trajeto caía logo
   // na saída do terminal e a espera de 60 s disparava de imediato.
   if (!Number.isFinite(totalMeters) ||
@@ -7123,6 +7112,8 @@ function chooseFreePassengerPointsFromPlaces(places, coords, cumulative,
 }
 
 async function enrichFreePassengerPoints(requestId, coords, cumulative, totalMeters) {
+  // Modo Livre sem passageiros: nenhuma consulta de pontos P.
+  return;
   try {
     const places = await fetchOverpassBusyPlaces(coords, cumulative, totalMeters);
     if (requestId !== freeGps.passengerPointsRequestId || !freeGps.active) return;
@@ -7195,15 +7186,14 @@ function alightFreePassengers(onboard, isDestination, rand = Math.random) {
 }
 
 function updateFreePassengerHud() {
-  const show = currentGameMode === 'free' && freeGps.active;
-  freePassengerHud.style.display = show ? 'block' : 'none';
-  if (show) {
-    freePassengerHud.textContent = `🧍 Passageiros: ${freeGps.passengersOnboard}/${freeGps.passengerCapacity}`;
-  }
+  // Modo Livre sem passageiros: painel de contagem não aparece.
+  freePassengerHud.style.display = 'none';
+  freePassengerHud.textContent = '';
 }
 
 function animateFreePeople(count, entering) {
-  if (!count || count <= 0) return;
+  // Modo Livre sem passageiros: nenhuma animação de embarque/desembarque.
+  return;
   const shown = Math.min(8, count);
   freePeopleAnim.innerHTML = Array.from({ length: shown }, () =>
     `<span class="free-person${entering ? '' : ' out'}">🧍</span>`).join('');
@@ -7299,8 +7289,8 @@ function updateFreeStopDwellBanner() {
   freeStopDwellBanner.textContent = dwell.manualHold && dwell.remainingSeconds <= 0
     ? `🚏 ${dwell.name} — segurando no freio. Solte para sair`
     : dwell.waitingAccelerate
-      ? `🚏 ${dwell.name} — embarque concluído. Aperte ▲ para sair`
-      : `🚏 Parada: ${dwell.name} — aguardando passageiros… ${Math.ceil(dwell.remainingSeconds)}s`;
+      ? `🚏 ${dwell.name} — parada concluída. Aperte ▲ para sair`
+      : `🚏 Parada: ${dwell.name} — aguardando… ${Math.ceil(dwell.remainingSeconds)}s`;
 }
 
 
@@ -7544,20 +7534,8 @@ function nextFreeStopAhead(progressMeters, waypoints, nextWaypointIndex, passeng
   if (wp && wp.isStop) {
     candidates.push({ kind: 'stop', name: wp.name, routeMeters: wp.routeMeters, ref: wp, mandatory: true });
   }
-  for (const point of passengerPoints || []) {
-    // Ponto pulado do ritmo 2+1 não avisa nem reduz: passa direto.
-    if (!point.served && point.mandatoryStop !== false &&
-        point.routeMeters > progressMeters - 20) {
-      candidates.push({
-        kind: 'point',
-        name: point.name ? `P — ${point.name}` : `Ponto P ${point.id}`,
-        routeMeters: point.routeMeters,
-        ref: point,
-        mandatory: true
-      });
-      break;
-    }
-  }
+  // Modo Livre sem passageiros: só paradas escolhidas por ele na rota GPS.
+  void passengerPoints;
   candidates.sort((a, b) => a.routeMeters - b.routeMeters);
   const next = candidates[0] || null;
   if (next) next.remainingMeters = Math.max(0, next.routeMeters - progressMeters);
@@ -7573,7 +7551,7 @@ function freeStopAdvanceWarning(nextStop) {
   if (!nextStop || nextStop.remainingMeters > 220) return null;
   return {
     stage: nextStop.remainingMeters <= 70 ? 'urgent' : 'advance',
-    text: `🚏 Ponto à frente: ${nextStop.name} em ${formatGpsDistance(nextStop.remainingMeters)} — reduza`
+    text: `🚏 Parada à frente: ${nextStop.name} em ${formatGpsDistance(nextStop.remainingMeters)} — reduza`
   };
 }
 
@@ -7838,27 +7816,18 @@ function applyFreeGpsRoute(route, waypoints, options = {}) {
       FREE_GPS_ORIGIN_EXCLUSION_METERS);
   freeGps.jams = generateFreeGpsJams(freeGps.totalMeters, Math.random,
     freeGps.coords, freeGps.cumulativeMeters, freeGps.steps);
-  freeGps.passengerCapacity = freePassengerCapacityForType(freeGps.passengerType);
+  freeGps.passengersOnboard = 0;
   if (!options.preservePassengers) {
-    // Já sai do ponto inicial com passageiros; enche no começo da viagem.
-    freeGps.passengersOnboard = freeInitialPassengersOnboard(
-      freeGps.passengerCapacity, freeGps.passengerType);
     freeGps.dwell = null;
     freeGps.isReturnTrip = Boolean(options.isReturnTrip);
     freeGps.returnAvailable = false;
     if (typeof freeReturnButton !== 'undefined') freeReturnButton.style.display = 'none';
   }
-  freeGps.passengersOnboard = Math.min(freeGps.passengersOnboard, freeGps.passengerCapacity);
-  // Pontos P de reserva nascem com a rota e já aparecem na saída; a
-  // consulta de lugares movimentados só nomeia/acrescenta depois.
-  freeGps.passengerPoints = generateFreePassengerPoints(
-    freeGps.totalMeters, Math.random, freeGps.coords, freeGps.cumulativeMeters,
-    freeGps.passengerType, freeGps.steps);
+  // Sem passageiros no Modo Livre: nenhum ponto P é gerado ou consultado.
+  freeGps.passengerPoints = [];
+  freeGps.passengerPointsRequestId++;
   freeGps.active = true;
   if (map && options.drawNow) drawFreeGpsRoute();
-  const passengerRequestId = ++freeGps.passengerPointsRequestId;
-  void enrichFreePassengerPoints(passengerRequestId, freeGps.coords,
-    freeGps.cumulativeMeters, freeGps.totalMeters);
   updateFreePassengerHud();
 }
 
@@ -8044,7 +8013,8 @@ function removeFreeGpsMapLayers() {
 }
 
 function createFreePassengerPointMarker(point) {
-  if (!map || point.served) return null;
+  // Modo Livre sem passageiros: nenhum marcador P.
+  return null;
   const pos = freeStopCoordAtProgress(point.routeMeters);
   if (!pos) return null;
   const el = document.createElement('div');
@@ -8140,12 +8110,6 @@ function drawFreeGpsRoute() {
     freeGps.markers.push(marker);
   });
 
-  // Pontos P já visíveis desde a saída, sinalizados com a letra P.
-  for (const point of freeGps.passengerPoints) {
-    const marker = createFreePassengerPointMarker(point);
-    if (marker) freeGps.markers.push(marker);
-  }
-
   // 🚗 no começo de cada engarrafamento.
   for (const jam of freeGps.jams) {
     const pos = coordAtFreeGpsProgress(jam.startMeters);
@@ -8205,7 +8169,7 @@ function startFreeReturnTrip() {
     previousMeters = freeGps.waypoints[i].routeMeters;
   }
   legDistances.reverse();
-  freeGps.passengersOnboard = 0; // esvaziou no destino
+  freeGps.passengersOnboard = 0;
   applyFreeGpsRoute(
     { coords: reversedCoords, distanceMeters: freeGps.totalMeters, legDistances, steps: [] },
     reversedWaypoints,
@@ -8248,65 +8212,25 @@ function freeGpsCurrentJamCapKmh() {
       freeGps.traveledMeters >= FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) {
     approachCap = freeGpsStopApproachCapKmh(nextWp.routeMeters - freeGps.progressMeters);
   }
-  // Ponto P: reduz ao aproximar; acelerar forte (▲ segurado) passa direto.
-  if (!freeGps.dwell && !keysPressed.Up &&
-      freeGps.traveledMeters >= FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) {
-    const nextStop = nextFreeStopAhead(freeGps.progressMeters, freeGps.waypoints,
-      freeGps.nextWaypointIndex, freeGps.passengerPoints);
-    if (nextStop && nextStop.kind === 'point') {
-      const pointCap = freePointApproachCapKmh(nextStop.remainingMeters);
-      if (pointCap !== null) {
-        approachCap = approachCap === null ? pointCap : Math.min(approachCap, pointCap);
-      }
-    }
-  }
   if (jamCap === null) return approachCap;
   if (approachCap === null) return jamCap;
   return Math.min(jamCap, approachCap);
 }
 
 function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150, isDestination = false) {
-  const nearby = freeGps.passengerPoints.filter(point =>
-    !point.served && Math.abs(point.routeMeters - routeMeters) <= radiusMeters);
-  const waiting = nearby.reduce((sum, point) => sum + Math.max(0, point.waiting || 0), 0);
-  const fraction = freeGps.totalMeters > 0 ? routeMeters / freeGps.totalMeters : 0;
-  const result = exchangeFreePassengers({
-    onboard: freeGps.passengersOnboard,
-    waiting,
-    capacity: freeGps.passengerCapacity,
-    fraction,
-    isDestination
-  });
-  freeGps.passengersOnboard = result.onboard;
-  for (const point of nearby) {
-    point.served = true;
-    point.waiting = 0;
-  }
-  if (result.alighted > 0) animateFreePeople(result.alighted, false);
-  if (result.boarded > 0) {
-    setTimeout(() => animateFreePeople(result.boarded, true), result.alighted > 0 ? 1400 : 0);
-  }
-  if (result.full && result.leftBehind > 0) {
-    showAlert(`🚌 Ônibus lotado — ${result.leftBehind} passageiro(s) ficaram no ponto`);
-  } else if (result.boarded > 0 || result.alighted > 0) {
-    showAlert(`🧍 ${result.boarded} embarcaram • ${result.alighted} desceram • ${freeGps.passengersOnboard}/${freeGps.passengerCapacity}`);
-  }
+  // Modo Livre sem passageiros: nada embarca, nada desembarca.
+  void routeMeters; void radiusMeters; void isDestination;
+  freeGps.passengersOnboard = 0;
+  freeGps.passengerPoints = [];
   updateFreePassengerHud();
-  drawFreeGpsRoute();
-  return result;
+  return { onboard: 0, boarded: 0, alighted: 0, leftBehind: 0, full: false };
 }
 
 function beginFreeStopDwell(name, waypointIndex = null, pointId = null, options = {}) {
   currentSpeedKmh = 0;
   freeCruiseEngaged = false;
-  const point = pointId
-    ? freeGps.passengerPoints.find(pt => pt.id === pointId)
-    : null;
-  const strategic = Boolean(options.strategic || point?.strategic ||
-    freeGps.passengerType === 'rodoviaria');
-  const dwellSeconds = options.dwellSeconds || point?.dwellSeconds ||
-    freeStopDwellSecondsFor(freeGps.passengerType, strategic);
-  serveFreePassengerPointsNear(freeGps.progressMeters, 150, Boolean(options.isDestination));
+  void pointId;
+  const dwellSeconds = options.dwellSeconds || FREE_STOP_DWELL_SECONDS;
   freeGps.dwell = createFreeStopDwell(name, waypointIndex, pointId, dwellSeconds, {
     autoDepart: options.autoDepart !== false,
     isFinal: Boolean(options.isFinal)
@@ -8391,11 +8315,9 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
       if (nextWp.isStop) {
         const arrivedIndex = freeGps.nextWaypointIndex;
         freeGps.nextWaypointIndex++;
-        beginFreeStopDwell(nextWp.name, arrivedIndex, null, { strategic: freeGps.passengerType === 'rodoviaria' });
+        beginFreeStopDwell(nextWp.name, arrivedIndex, null, {});
       } else {
-        const alight = alightFreePassengers(freeGps.passengersOnboard, true);
-        freeGps.passengersOnboard = alight.onboard;
-        if (alight.alighted > 0) animateFreePeople(alight.alighted, false);
+        freeGps.passengersOnboard = 0;
         updateFreePassengerHud();
         freeGps.arrived = true;
         freeGps.returnAvailable = false;
@@ -8415,30 +8337,6 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
         return;
       }
     }
-  }
-
-  // Ponto P: se ele parar perto, embarque com espera; passar direto segue.
-  // Nunca logo na saída: exige viagem andada e ponto longe da origem.
-  if (!freeGps.dwell) {
-    const point = freeGps.passengerPoints.find(pt => !pt.served && (
-      // Ponto obrigatório do ritmo 2+1: para ao chegar nele, mesmo que
-      // a redução automática ainda não tenha zerado a velocidade.
-      (pt.mandatoryStop !== false &&
-        freeGps.traveledMeters >= FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS &&
-        pt.routeMeters >= FREE_GPS_PASSENGER_MIN_ROUTE_METERS &&
-        freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS &&
-        freeGps.progressMeters >= pt.routeMeters - 15 &&
-        freeGps.progressMeters <= pt.routeMeters + 90) ||
-      // Ponto pulado: só para se ele frear manualmente até parar nele.
-      shouldTriggerFreePassengerPoint({
-        traveledMeters: freeGps.traveledMeters,
-        progressMeters: freeGps.progressMeters,
-        pointRouteMeters: pt.routeMeters,
-        distanceToRouteMeters: freeGps.distanceToRouteMeters,
-        speedKmh: currentSpeedKmh,
-        dwellActive: false
-      })));
-    if (point) beginFreeStopDwell(point.name ? `P — ${point.name}` : `Ponto P ${point.id}`, null, point.id, { strategic: point.strategic, dwellSeconds: point.dwellSeconds });
   }
 
   // Aviso com antecedência de ponto/parada à frente.
@@ -8561,9 +8459,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   activeSchedule = null; updateScheduleHud();
   syncModeBodyClass();
   const chosenFreeCategory = 'urbano';
-  freeGps.passengerType = document.getElementById('selectFreePassengerType')?.value || 'metropolitana';
-  freeGps.passengerCapacity = freePassengerCapacityForType(freeGps.passengerType);
   freeGps.passengersOnboard = 0;
+  freeGps.passengerPoints = [];
   freeGps.dwell = null;
   const modelMeta = getModelMeta(chosenFreeCategory);
   playerBusPrefix = '';
