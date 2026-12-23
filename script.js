@@ -4032,6 +4032,7 @@ hudContainer.innerHTML = `
     <button id="btnZoomRoute" class="btn-zoom" type="button">🗺️ Rota inteira</button>
   </div>
 
+  <button class="btn-pace-toggle" id="btnToggleCameraFeel" type="button" aria-pressed="true">🎥 Sensação de câmera: ligada</button>
   <button class="btn-pace-toggle" id="btnToggleTimeMode" type="button">☀️ Dia</button>
   <button class="btn-pace-toggle" id="btnToggleEconomyMode" type="button">🔋 Economia: desligada</button>
   <button class="btn-pace-toggle" id="btnToggleEngineSound" type="button" title="Motor real: gravação do Fagner dentro de um ônibus em 22/12/2026">🔊 Som do motor: ligado</button>
@@ -4859,6 +4860,170 @@ function driverDynamicZoomTarget(diffDeg) {
   const t = Math.max(0, Math.min(1, (Math.abs(diffDeg) - 8) / 60));
   return ZOOM_NEAR_LEVEL - 0.25 * t;
 }
+
+// ============================================================
+// SENSAÇÃO DE CÂMERA (teste reversível, pedido em 23/12/2026)
+// Não baixa a câmera, não balança/treme e não troca o zoom base
+// aprovado. Ligada, soma apenas deslocamentos pequenos e suaves:
+// devagar um pouco mais perto/inclinada; rápido abre um pouco o
+// campo; curva próxima faz o olhar antecipar o sentido da via;
+// acelerar/frear mexe zoom/pitch bem de leve. Desligada, todos os
+// deslocamentos voltam suavemente a zero e a câmera volta a ser
+// exatamente a aprovada (Motorista 19,95/80°; Longe 18,85 ou 19,25).
+// ============================================================
+const CAMERA_FEEL_STORAGE_KEY = 'simulador_bus_sensacao_camera';
+let cameraFeelEnabled = (() => {
+  try { return localStorage.getItem(CAMERA_FEEL_STORAGE_KEY) !== '0'; }
+  catch (e) { return true; }
+})();
+
+function createCameraFeelState() {
+  return {
+    zoomOffset: 0,
+    pitchOffsetDeg: 0,
+    lookaheadOffsetMeters: 0,
+    bearingLeadDeg: 0,
+    previousSpeedKmh: null,
+    accelerationKmhPerSec: 0
+  };
+}
+let cameraFeelState = createCameraFeelState();
+
+function cameraFeelClamp(value, min, max) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+function cameraFeelSmoothstep(edge0, edge1, value) {
+  const t = cameraFeelClamp((value - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+function cameraFeelLerp(from, to, t) {
+  return from + (to - from) * t;
+}
+
+// Alvo instantâneo dos deslocamentos. Função pura para teste: sem mapa,
+// sem DOM e sem relógio. turn = { distanceMeters, turnDelta } ou null;
+// steerRateDegPerSec só é usado sem rota (direção manual do Livre).
+function cameraFeelTarget(input = {}) {
+  const zero = {
+    zoomOffset: 0, pitchOffsetDeg: 0,
+    lookaheadOffsetMeters: 0, bearingLeadDeg: 0
+  };
+  if (!input.enabled || input.viewMode === 'overview') return zero;
+
+  const isDriver = input.viewMode === 'driver';
+  const speedKmh = Math.abs(Number(input.speedKmh) || 0);
+  // Parado: câmera aprovada exata. O efeito entra ao sair e some ao parar.
+  const moving = cameraFeelSmoothstep(0, 10, speedKmh);
+  if (moving <= 0) return zero;
+  // 0 = devagar, 1 = rápido (80+ km/h).
+  const fast = cameraFeelSmoothstep(12, 80, speedKmh);
+  const acceleration = cameraFeelClamp(
+    Number(input.accelerationKmhPerSec) || 0, -35, 35) / 35;
+
+  const turn = input.turn;
+  let curveFactor = 0;
+  let bearingLeadDeg = 0;
+  if (turn && Number.isFinite(turn.distanceMeters) && Number.isFinite(turn.turnDelta)) {
+    // Bordas invertidas: 0 a 190 m ou mais, 1 a 35 m ou menos.
+    const nearFactor = cameraFeelSmoothstep(190, 35, Math.max(0, turn.distanceMeters));
+    const angleFactor = cameraFeelClamp((Math.abs(turn.turnDelta) - 15) / 75, 0, 1);
+    curveFactor = nearFactor * angleFactor;
+    bearingLeadDeg = Math.sign(turn.turnDelta) * curveFactor * (isDriver ? 5 : 3);
+  } else if (Number.isFinite(input.steerRateDegPerSec)) {
+    const steer = cameraFeelClamp(input.steerRateDegPerSec, -30, 30);
+    curveFactor = Math.abs(steer) / 30;
+    bearingLeadDeg = (steer / 30) * (isDriver ? 3 : 2);
+  }
+
+  let zoomOffset = isDriver
+    ? cameraFeelLerp(0.12, -0.22, fast)
+    : cameraFeelLerp(0.10, -0.18, fast);
+  let pitchOffsetDeg = isDriver
+    ? cameraFeelLerp(1.2, -1.8, fast)
+    : cameraFeelLerp(1.5, -1.5, fast);
+  let lookaheadOffsetMeters = isDriver
+    ? cameraFeelLerp(-2, 5, fast)
+    : cameraFeelLerp(2, 10, fast);
+
+  // Acelerar abre um tiquinho; frear fecha um tiquinho. Sem tranco:
+  // o estado suaviza tudo antes de chegar ao mapa.
+  zoomOffset -= acceleration * 0.05;
+  pitchOffsetDeg -= acceleration * 0.6;
+  // Curva próxima abre um pouco mais o campo, além do zoom de curva
+  // que a vista Motorista já tinha.
+  zoomOffset -= curveFactor * 0.08;
+  pitchOffsetDeg -= curveFactor * 0.5;
+
+  return {
+    zoomOffset: cameraFeelClamp(zoomOffset * moving, -0.30, 0.16),
+    pitchOffsetDeg: cameraFeelClamp(pitchOffsetDeg * moving, -2.4, 1.6),
+    lookaheadOffsetMeters: lookaheadOffsetMeters * moving,
+    bearingLeadDeg: bearingLeadDeg * moving
+  };
+}
+
+// Um passo suavizado do estado. Também puro/testável. Desligada, o alvo
+// é zero e os deslocamentos decaem até sumir por completo.
+function cameraFeelStep(state, input = {}) {
+  const dt = cameraFeelClamp(input.deltaTime, 0, 0.25);
+  const speedKmh = Number(input.speedKmh) || 0;
+  let acceleration = Number(state.accelerationKmhPerSec) || 0;
+  if (dt > 0 && Number.isFinite(state.previousSpeedKmh)) {
+    const rawAcceleration = cameraFeelClamp(
+      (speedKmh - state.previousSpeedKmh) / dt, -60, 60);
+    acceleration += (rawAcceleration - acceleration) *
+      (1 - Math.exp(-2.2 * dt));
+  } else if (dt <= 0) {
+    acceleration *= 0.9;
+  }
+  if (Math.abs(acceleration) < 0.05) acceleration = 0;
+
+  const target = cameraFeelTarget({ ...input, accelerationKmhPerSec: acceleration });
+  const blend = (current, goal, rate) => {
+    if (dt <= 0) return current;
+    const next = current + (goal - current) * (1 - Math.exp(-rate * dt));
+    return Math.abs(goal - next) < 0.0005 ? goal : next;
+  };
+  const returnRate = input.enabled ? 1 : 1.7; // desligar volta sem degrau
+  return {
+    zoomOffset: blend(state.zoomOffset || 0, target.zoomOffset, 1.6 * returnRate),
+    pitchOffsetDeg: blend(state.pitchOffsetDeg || 0, target.pitchOffsetDeg, 1.6 * returnRate),
+    lookaheadOffsetMeters: blend(
+      state.lookaheadOffsetMeters || 0, target.lookaheadOffsetMeters, 1.8 * returnRate),
+    bearingLeadDeg: blend(state.bearingLeadDeg || 0, target.bearingLeadDeg, 2.2 * returnRate),
+    previousSpeedKmh: speedKmh,
+    accelerationKmhPerSec: acceleration
+  };
+}
+
+function updateCameraFeelButton() {
+  const btn = document.getElementById('btnToggleCameraFeel');
+  if (!btn) return;
+  btn.textContent = cameraFeelEnabled
+    ? '🎥 Sensação de câmera: ligada'
+    : '🎥 Sensação de câmera: desligada';
+  btn.setAttribute('aria-pressed', cameraFeelEnabled ? 'true' : 'false');
+  btn.classList.toggle('fast', cameraFeelEnabled);
+}
+function setCameraFeelEnabled(enabled, silent = false) {
+  cameraFeelEnabled = Boolean(enabled);
+  try {
+    localStorage.setItem(CAMERA_FEEL_STORAGE_KEY, cameraFeelEnabled ? '1' : '0');
+  } catch (e) {}
+  updateCameraFeelButton();
+  if (!silent) {
+    showAlert(cameraFeelEnabled
+      ? '🎥 Sensação de câmera ligada — compare com a desligada no menu'
+      : '🎥 Sensação de câmera desligada — câmera aprovada de volta');
+  }
+}
+document.getElementById('btnToggleCameraFeel')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setCameraFeelEnabled(!cameraFeelEnabled);
+});
+updateCameraFeelButton();
 
 const keysPressed = { Up: false, Down: false, Left: false, Right: false };
 
@@ -8605,7 +8770,16 @@ function closestOnFreeGpsRoute(lng, lat, coords, cumulative, hintSegIndex = 0) {
 
 // Próxima curva no trajeto a partir do progresso atual.
 function nextTurnOnFreeGpsRoute(coords, cumulative, progressMeters, lookaheadMeters = 350) {
-  for (let i = 1; i < coords.length - 1; i++) {
+  // Começa perto do progresso atual (busca binária), sem varrer a rota
+  // inteira a cada quadro: mesmo resultado, menos bateria.
+  let lo = 1;
+  let hi = coords.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (cumulative[mid] <= progressMeters + 5) lo = mid + 1;
+    else hi = mid;
+  }
+  for (let i = lo; i < coords.length - 1; i++) {
     if (cumulative[i] <= progressMeters + 5) continue;
     const distToCorner = cumulative[i] - progressMeters;
     if (distToCorner > lookaheadMeters) break;
@@ -11499,15 +11673,59 @@ function gameLoop(now) {
   driverHeadlightCone.classList.toggle('active',
     isDriverView && (isNightMode || document.body.classList.contains('free-headlights-on')));
 
+  // Sensação de câmera (teste reversível): só deslocamentos pequenos e
+  // suaves sobre a câmera aprovada. Na Rota inteira preta não entra;
+  // ao voltar, recomeça da base aprovada e transiciona de novo.
+  if (currentViewMode === 'overview') {
+    cameraFeelState = createCameraFeelState();
+    cameraFeelState.previousSpeedKmh = currentSpeedKmh;
+  } else {
+    const cameraFeelTurn = currentGameMode === 'line'
+      ? upcomingTurn
+      : (typeof freeGps !== 'undefined' && freeGps.active &&
+          Array.isArray(freeGps.coords) && freeGps.coords.length > 2 &&
+          freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS
+          ? nextTurnOnFreeGpsRoute(
+              freeGps.coords, freeGps.cumulativeMeters,
+              freeGps.progressMeters, 220)
+          : null);
+    cameraFeelState = cameraFeelStep(cameraFeelState, {
+      enabled: cameraFeelEnabled,
+      viewMode: currentViewMode,
+      speedKmh: currentSpeedKmh,
+      turn: cameraFeelTurn,
+      steerRateDegPerSec: currentGameMode === 'free' && !cameraFeelTurn
+        ? freeSteerRate : null,
+      deltaTime
+    });
+  }
+
   // O centro da câmera do motorista fica 15 m à frente, olhando para a rua:
-  // a curva entra na tela antes de o ônibus chegar nela
+  // a curva entra na tela antes de o ônibus chegar nela. Com a sensação
+  // desligada e os deslocamentos em zero, estes valores são exatamente
+  // os aprovados; ligada, variam só dentro dos tetos abaixo.
+  const cameraFeelBearing =
+    (currentCameraBearing + cameraFeelState.bearingLeadDeg + 360) % 360;
+  const cameraFeelBaseZoom = isDriverView ? driverZoomCurrent : farZoomLevelForMode();
+  const cameraFeelBasePitch = isDriverView ? DRIVER_EYE_PITCH : 25;
+  const cameraFeelLookaheadMeters = isDriverView
+    ? cameraFeelClamp(
+        DRIVER_LOOKAHEAD_METERS + cameraFeelState.lookaheadOffsetMeters, 13, 20)
+    : cameraFeelClamp(cameraFeelState.lookaheadOffsetMeters, 0, 10);
   const desiredCamera = {
-    center: isDriverView
-      ? offsetLngLatAhead(renderLng, renderLat, currentCameraBearing, DRIVER_LOOKAHEAD_METERS)
+    center: cameraFeelLookaheadMeters > 0.01
+      ? offsetLngLatAhead(
+          renderLng, renderLat, cameraFeelBearing, cameraFeelLookaheadMeters)
       : currentCoords,
-    bearing: currentCameraBearing,
-    pitch: isDriverView ? DRIVER_EYE_PITCH : 25,
-    zoom: isDriverView ? driverZoomCurrent : farZoomLevelForMode()
+    bearing: cameraFeelBearing,
+    pitch: cameraFeelClamp(
+      cameraFeelBasePitch + cameraFeelState.pitchOffsetDeg,
+      cameraFeelBasePitch - 2.4, cameraFeelBasePitch + 1.6),
+    zoom: cameraFeelClamp(
+      cameraFeelBaseZoom + cameraFeelState.zoomOffset,
+      (isDriverView ? ZOOM_NEAR_LEVEL : farZoomLevelForMode()) -
+        (isDriverView ? 0.40 : 0.26),
+      (isDriverView ? ZOOM_NEAR_LEVEL : farZoomLevelForMode()) + 0.16)
   };
   updateRealBusScale(renderLat, playerBusSizeMultiplier());
   if (currentViewMode !== 'overview' && shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
