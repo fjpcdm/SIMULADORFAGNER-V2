@@ -232,6 +232,23 @@ const cssStyles = `
     opacity: 1;
   }
 
+  /* Horário real só no Modo Livre: a luz muda sem baixar nada novo. */
+  #map.free-time-madrugada { filter: brightness(0.34) contrast(1.24) saturate(0.62); }
+  #map.free-time-amanhecer { filter: brightness(0.72) contrast(1.08) saturate(1.08) sepia(0.18); }
+  #map.free-time-entardecer { filter: brightness(0.68) contrast(1.1) saturate(1.14) sepia(0.28); }
+  #map.free-time-noite { filter: brightness(0.42) contrast(1.22) saturate(0.72); }
+  .night-tint-overlay.free-time-madrugada {
+    background: radial-gradient(circle at 50% 48%, rgba(30,41,82,.08) 24%, rgba(2,6,23,.58) 100%);
+  }
+  .night-tint-overlay.free-time-amanhecer {
+    background: linear-gradient(to bottom, rgba(251,146,60,.2), rgba(254,215,170,.04) 48%, rgba(15,23,42,.16));
+  }
+  .night-tint-overlay.free-time-entardecer {
+    background: linear-gradient(to bottom, rgba(249,115,22,.24), rgba(219,39,119,.08) 52%, rgba(15,23,42,.24));
+  }
+  body.free-headlights-on .driver-headlight-cone.active { display:block; }
+  body.free-headlights-on .bus-headlight-beam { opacity:1; }
+
   #simuladorClimaCanvas {
     position: fixed;
     inset: 0;
@@ -539,6 +556,26 @@ const cssStyles = `
   .schedule-route { color:#e2e8f0; margin:6px 0; }
   .schedule-source { color:#94a3b8; font-size:.72rem; margin-top:7px; }
   .schedule-hud { color:#fef08a; font-weight:700; }
+
+  .free-color-preview { display:flex; align-items:center; gap:9px; margin-top:7px; color:#cbd5e1; font-size:.82rem; }
+  .free-color-swatch { width:52px; height:24px; flex:0 0 52px; border:2px solid rgba(255,255,255,.75); border-radius:7px; box-shadow:inset 0 -7px 0 rgba(255,255,255,.9), 0 2px 7px rgba(0,0,0,.45); }
+  .free-saved-routes { margin:4px 0 14px; padding:11px; border:1px solid #155e75; border-radius:11px; background:rgba(8,47,73,.48); }
+  .free-saved-routes h3 { color:#7dd3fc; font-size:.95rem; margin:0 0 4px; }
+  .free-saved-routes p { color:#bae6fd; font-size:.8rem; line-height:1.4; margin:0 0 9px; }
+  .free-saved-routes input { width:100%; padding:9px 12px; border-radius:8px; background:#0f172a; border:1px solid #334155; color:#fff; font-size:.88rem; }
+  .btn-save-free-route { width:100%; margin-top:8px; padding:10px; border:0; border-radius:8px; background:#0284c7; color:#fff; font-weight:800; cursor:pointer; }
+  .free-saved-route-feedback { min-height:1.2em; margin-top:7px; color:#fef08a; font-size:.8rem; line-height:1.35; }
+  .free-saved-route-list { display:flex; flex-direction:column; gap:7px; margin-top:8px; }
+  .free-saved-route-item { display:flex; align-items:center; gap:7px; padding:8px; border:1px solid rgba(56,189,248,.35); border-radius:9px; background:rgba(15,23,42,.72); }
+  .free-saved-route-text { flex:1; min-width:0; }
+  .free-saved-route-name { color:#fff; font-weight:800; font-size:.86rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .free-saved-route-detail { color:#94a3b8; font-size:.74rem; line-height:1.35; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .btn-load-free-route, .btn-delete-free-route { border:0; border-radius:7px; padding:7px 9px; font-weight:800; cursor:pointer; }
+  .btn-load-free-route { background:#10b981; color:#fff; }
+  .btn-delete-free-route { background:#334155; color:#fecaca; }
+  .free-saved-route-empty { color:#94a3b8; font-size:.8rem; }
+  .free-trip-summary-actions { display:flex; flex-direction:column; gap:8px; }
+  .btn-free-summary-continue { width:100%; padding:13px; border:0; border-radius:10px; background:#0284c7; color:#fff; font-weight:800; font-size:1rem; cursor:pointer; }
 
   .btn-start-sim {
     width: 100%;
@@ -2827,8 +2864,12 @@ setupModal.innerHTML = `
   <div class="setup-card" id="cardFreeMode" style="display: none;">
     <h2>🗺️ Modo Livre</h2>
     <div class="form-group">
-      <label>Cor do Veículo:</label>
+      <label>Cor do ônibus:</label>
       <select id="selectColorFree">${colorOptionsHtml}</select>
+      <div class="free-color-preview" aria-live="polite">
+        <span class="free-color-swatch" id="freeColorSwatch" aria-hidden="true"></span>
+        <span id="freeColorPreviewText">Cor escolhida para o Modo Livre</span>
+      </div>
     </div>
     <div class="form-group">
       <label>Destino inicial (origem) / Pesquisar Local:</label>
@@ -2839,6 +2880,14 @@ setupModal.innerHTML = `
     <div class="form-group">
       <label>Destino final (opcional — rota tipo GPS):</label>
       <input type="text" id="inputFreeDestination" placeholder="Ex: Conselheiro Lafaiete — vazio = dirigir livre" />
+    </div>
+    <div class="free-saved-routes">
+      <h3>⭐ Rotas salvas</h3>
+      <p>Nada é salvo sozinho. A rota só entra aqui quando você tocar em “Salvar esta rota”.</p>
+      <input type="text" id="inputFreeSavedRouteName" maxlength="60" placeholder="Nome da rota (opcional)" />
+      <button type="button" class="btn-save-free-route" id="btnSaveFreeRoute">⭐ Salvar esta rota</button>
+      <div class="free-saved-route-feedback" id="freeSavedRouteFeedback" aria-live="polite"></div>
+      <div class="free-saved-route-list" id="freeSavedRouteList"></div>
     </div>
     <button class="btn-start-sim" id="btnStartFreeMode">Iniciar na Rua</button>
     <button class="btn-back-menu" id="btnBackFree">Voltar</button>
@@ -3051,6 +3100,9 @@ function applySavedPreferencesToUI() {
   if (prefs.colorFree && colorFreeSelect && COLOR_PRESETS[prefs.colorFree]) {
     colorFreeSelect.value = prefs.colorFree;
   }
+  if (colorFreeSelect && typeof updateFreeColorPreview === 'function') {
+    updateFreeColorPreview(colorFreeSelect.value);
+  }
   if (prefs.timeMode && (prefs.timeMode === 'day' || prefs.timeMode === 'night')) {
     if (timeLineSelect) timeLineSelect.value = prefs.timeMode;
     if (timeFreeSelect) timeFreeSelect.value = prefs.timeMode;
@@ -3092,13 +3144,204 @@ document.getElementById('inputBusPrefixLine').addEventListener('input', (e) => {
   saveUserPreferences({ busPrefix: clean });
 });
 
+function updateFreeColorPreview(colorKey) {
+  const preset = COLOR_PRESETS[colorKey] || COLOR_PRESETS.vermelho;
+  const swatch = document.getElementById('freeColorSwatch');
+  const text = document.getElementById('freeColorPreviewText');
+  if (swatch) {
+    swatch.style.background = `linear-gradient(to bottom, ${preset.bodyColor} 0 68%, ${preset.stripeColor} 68% 78%, #f8fafc 78% 100%)`;
+  }
+  if (text) text.textContent = `${preset.name} — fica lembrada neste aparelho`;
+}
+
 document.getElementById('selectColorFree').addEventListener('change', (e) => {
   saveUserPreferences({ colorFree: e.target.value });
+  updateFreeColorPreview(e.target.value);
   if (currentGameMode === 'free') {
     activePresetKey = e.target.value;
     updateBusMarkerIcon(currentVehicleType, activePresetKey);
   }
 });
+
+// Rotas do Modo Livre salvas SOMENTE pelo botão explícito dele.
+// Nada aqui roda ao iniciar, carregar ou terminar uma viagem.
+const FREE_SAVED_ROUTES_STORAGE_KEY = 'simulador_bus_rotas_livres_salvas_v1';
+const FREE_SAVED_ROUTES_MAX = 20;
+
+function normalizeFreeSavedPlace(raw) {
+  const name = String(raw && raw.name || '').trim().slice(0, 240);
+  if (!name) return null;
+  const coords = Array.isArray(raw.coords) && raw.coords.length >= 2 &&
+    Number.isFinite(Number(raw.coords[0])) && Number.isFinite(Number(raw.coords[1]))
+    ? [Number(raw.coords[0]), Number(raw.coords[1])] : null;
+  return { name, coords };
+}
+
+function normalizeFreeSavedRoute(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const origin = normalizeFreeSavedPlace(raw.origin);
+  const destination = normalizeFreeSavedPlace(raw.destination);
+  if (!origin || !destination) return null;
+  const stops = (Array.isArray(raw.stops) ? raw.stops : [])
+    .map(normalizeFreeSavedPlace).filter(Boolean).slice(0, 5);
+  const fallbackName = `${origin.name} → ${destination.name}`;
+  return {
+    id: String(raw.id || `rota-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`),
+    name: String(raw.name || fallbackName).trim().slice(0, 60) || fallbackName.slice(0, 60),
+    origin,
+    stops,
+    destination,
+    colorKey: COLOR_PRESETS[raw.colorKey] ? raw.colorKey : 'vermelho',
+    createdAt: Number(raw.createdAt) || Date.now()
+  };
+}
+
+function loadFreeSavedRoutes(storage = localStorage) {
+  try {
+    const parsed = JSON.parse(storage.getItem(FREE_SAVED_ROUTES_STORAGE_KEY) || '[]');
+    return (Array.isArray(parsed) ? parsed : [])
+      .map(normalizeFreeSavedRoute).filter(Boolean).slice(0, FREE_SAVED_ROUTES_MAX);
+  } catch (e) {
+    return [];
+  }
+}
+
+function persistFreeSavedRoutes(routes, storage = localStorage) {
+  const normalized = (Array.isArray(routes) ? routes : [])
+    .map(normalizeFreeSavedRoute).filter(Boolean).slice(0, FREE_SAVED_ROUTES_MAX);
+  storage.setItem(FREE_SAVED_ROUTES_STORAGE_KEY, JSON.stringify(normalized));
+  return normalized;
+}
+
+function freeSavedRouteSignature(route) {
+  const place = (p) => String(p && p.name || '').trim().toLowerCase();
+  return [place(route.origin), ...(route.stops || []).map(place), place(route.destination)].join('|');
+}
+
+function saveFreeSavedRoute(route, storage = localStorage) {
+  const normalized = normalizeFreeSavedRoute(route);
+  if (!normalized) return null;
+  const signature = freeSavedRouteSignature(normalized);
+  const existing = loadFreeSavedRoutes(storage)
+    .filter(item => freeSavedRouteSignature(item) !== signature);
+  return persistFreeSavedRoutes([normalized, ...existing], storage);
+}
+
+function deleteFreeSavedRoute(id, storage = localStorage) {
+  return persistFreeSavedRoutes(
+    loadFreeSavedRoutes(storage).filter(route => route.id !== String(id)), storage);
+}
+
+function setFreeSavedRouteFeedback(message) {
+  const el = document.getElementById('freeSavedRouteFeedback');
+  if (el) el.textContent = message || '';
+}
+
+function setFreePlaceInputValue(input, place) {
+  if (!input || !place) return;
+  input.value = place.name;
+  input._freePlaceSelection = Array.isArray(place.coords)
+    ? { name: place.name, coords: [...place.coords] } : null;
+  if (typeof input._syncInitialFieldClear === 'function') input._syncInitialFieldClear();
+}
+
+function loadFreeSavedRouteIntoForm(route) {
+  const normalized = normalizeFreeSavedRoute(route);
+  if (!normalized) return false;
+  setFreePlaceInputValue(document.getElementById('inputFreeLocation'), normalized.origin);
+  setFreePlaceInputValue(document.getElementById('inputFreeDestination'), normalized.destination);
+  const stopsBox = document.getElementById('freeGpsStopsBox');
+  if (stopsBox) stopsBox.innerHTML = '';
+  normalized.stops.forEach((stop) => {
+    const row = addFreeStopRow();
+    if (row) setFreePlaceInputValue(row.querySelector('input'), stop);
+  });
+  refreshFreeStopRows();
+  const colorSelect = document.getElementById('selectColorFree');
+  if (colorSelect) colorSelect.value = normalized.colorKey;
+  saveUserPreferences({ colorFree: normalized.colorKey, freeLocation: normalized.origin.name });
+  updateFreeColorPreview(normalized.colorKey);
+  const nameInput = document.getElementById('inputFreeSavedRouteName');
+  if (nameInput) nameInput.value = normalized.name;
+  setFreeSavedRouteFeedback(`Rota “${normalized.name}” carregada. Confira e toque em Iniciar na Rua.`);
+  return true;
+}
+
+function renderFreeSavedRoutes() {
+  const list = document.getElementById('freeSavedRouteList');
+  if (!list) return;
+  const routes = loadFreeSavedRoutes();
+  list.innerHTML = '';
+  if (routes.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'free-saved-route-empty';
+    empty.textContent = 'Nenhuma rota salva ainda.';
+    list.appendChild(empty);
+    return;
+  }
+  routes.forEach((route) => {
+    const item = document.createElement('div');
+    item.className = 'free-saved-route-item';
+
+    const text = document.createElement('div');
+    text.className = 'free-saved-route-text';
+    const name = document.createElement('div');
+    name.className = 'free-saved-route-name';
+    name.textContent = route.name;
+    const detail = document.createElement('div');
+    detail.className = 'free-saved-route-detail';
+    detail.textContent = `${route.origin.name} → ${route.destination.name}` +
+      (route.stops.length ? ` • ${route.stops.length} parada${route.stops.length > 1 ? 's' : ''}` : '');
+    detail.title = detail.textContent;
+    text.append(name, detail);
+
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'btn-load-free-route';
+    loadBtn.textContent = 'Carregar';
+    loadBtn.addEventListener('click', () => loadFreeSavedRouteIntoForm(route));
+
+    const deleteBtn = document.createElement('button');
+    deleteBtn.type = 'button';
+    deleteBtn.className = 'btn-delete-free-route';
+    deleteBtn.textContent = 'Excluir';
+    deleteBtn.setAttribute('aria-label', `Excluir rota ${route.name}`);
+    deleteBtn.addEventListener('click', () => {
+      deleteFreeSavedRoute(route.id);
+      renderFreeSavedRoutes();
+      setFreeSavedRouteFeedback(`Rota “${route.name}” excluída.`);
+    });
+
+    item.append(text, loadBtn, deleteBtn);
+    list.appendChild(item);
+  });
+}
+
+document.getElementById('btnSaveFreeRoute')?.addEventListener('click', () => {
+  const origin = readFreePlaceEntry(document.getElementById('inputFreeLocation'));
+  const destination = readFreePlaceEntry(document.getElementById('inputFreeDestination'));
+  if (!origin.name || !destination.name) {
+    setFreeSavedRouteFeedback('Preencha a origem e o destino final para salvar esta rota.');
+    return;
+  }
+  const nameInput = document.getElementById('inputFreeSavedRouteName');
+  const route = normalizeFreeSavedRoute({
+    name: nameInput ? nameInput.value.trim() : '',
+    origin,
+    stops: readFreeStopEntries(),
+    destination,
+    colorKey: document.getElementById('selectColorFree')?.value || 'vermelho',
+    createdAt: Date.now()
+  });
+  if (!route || !saveFreeSavedRoute(route)) {
+    setFreeSavedRouteFeedback('Não consegui salvar agora neste aparelho.');
+    return;
+  }
+  renderFreeSavedRoutes();
+  setFreeSavedRouteFeedback(`⭐ Rota “${route.name}” salva neste aparelho.`);
+});
+
+renderFreeSavedRoutes();
 
 document.getElementById('inputFreeLocation').addEventListener('change', (e) => {
   saveUserPreferences({ freeLocation: e.target.value.trim() });
@@ -3614,22 +3857,118 @@ function syncModeBodyClass() {
 
 syncModeBodyClass();
 
-function applyDayNightTheme(nightEnabled, silent = false) {
-  isNightMode = Boolean(nightEnabled);
+const FREE_TIME_PHASES = ['madrugada', 'amanhecer', 'dia', 'entardecer', 'noite'];
+const FREE_TIME_PHASE_LABELS = {
+  madrugada: '🌌 Madrugada',
+  amanhecer: '🌅 Amanhecer',
+  dia: '☀️ Dia',
+  entardecer: '🌇 Entardecer',
+  noite: '🌙 Noite'
+};
+let freeTimeMode = 'auto'; // auto = hora real do aparelho; manual = dia/noite escolhido no menu
+let currentFreeTimePhase = 'dia';
+let freeRealTimeTimer = null;
+
+function freeTimePhaseForHour(hour) {
+  const h = ((Math.floor(Number(hour) || 0) % 24) + 24) % 24;
+  if (h < 5) return 'madrugada';
+  if (h < 7) return 'amanhecer';
+  if (h < 17) return 'dia';
+  if (h < 19) return 'entardecer';
+  return 'noite';
+}
+
+function freeTimePhaseForDate(date = new Date()) {
+  return freeTimePhaseForHour(date.getHours());
+}
+
+function clearFreeTimePhaseClasses() {
   const mapEl = document.getElementById('map');
   const tintEl = document.getElementById('nightTintOverlay');
-  const btnTime = document.getElementById('btnToggleTimeMode');
+  FREE_TIME_PHASES.forEach((phase) => {
+    document.body.classList.remove(`free-time-${phase}`);
+    if (mapEl) mapEl.classList.remove(`free-time-${phase}`);
+    if (tintEl) tintEl.classList.remove(`free-time-${phase}`);
+  });
+  document.body.classList.remove('free-headlights-on');
+}
 
+function updateTimeModeButton() {
+  const btnTime = document.getElementById('btnToggleTimeMode');
+  if (!btnTime) return;
+  btnTime.classList.toggle('night-on', isNightMode || currentFreeTimePhase === 'entardecer');
+  if (currentGameMode === 'free' && freeTimeMode === 'auto') {
+    btnTime.textContent = `🕐 Horário real: ${FREE_TIME_PHASE_LABELS[currentFreeTimePhase]}`;
+  } else if (currentGameMode === 'free') {
+    btnTime.textContent = isNightMode ? '🌙 Noite manual • faróis altos' : '☀️ Dia manual';
+  } else {
+    btnTime.textContent = isNightMode ? '🌙 Noite • faróis altos' : '☀️ Dia';
+  }
+}
+
+function applyFreeTimePhase(phase, silent = true) {
+  currentFreeTimePhase = FREE_TIME_PHASES.includes(phase) ? phase : 'dia';
+  isNightMode = currentFreeTimePhase === 'madrugada' || currentFreeTimePhase === 'noite';
+  const mapEl = document.getElementById('map');
+  const tintEl = document.getElementById('nightTintOverlay');
+
+  clearFreeTimePhaseClasses();
+  document.body.classList.add(`free-time-${currentFreeTimePhase}`);
+  document.body.classList.toggle('free-headlights-on', currentFreeTimePhase !== 'dia');
+  document.body.classList.toggle('night-mode-active', isNightMode);
+  if (mapEl) {
+    mapEl.classList.toggle('night-mode-map', isNightMode);
+    mapEl.classList.add(`free-time-${currentFreeTimePhase}`);
+  }
+  if (tintEl) {
+    tintEl.classList.toggle('active', currentFreeTimePhase !== 'dia');
+    tintEl.classList.add(`free-time-${currentFreeTimePhase}`);
+  }
+  updateTimeModeButton();
+  if (!silent) {
+    showAlert(currentFreeTimePhase === 'dia'
+      ? '☀️ Modo Dia ativo'
+      : `${FREE_TIME_PHASE_LABELS[currentFreeTimePhase]} • faróis acesos`);
+  }
+}
+
+function applyFreeRealTimeTheme(date = new Date(), silent = true) {
+  if (currentGameMode !== 'free' || freeTimeMode !== 'auto') return currentFreeTimePhase;
+  const phase = freeTimePhaseForDate(date);
+  if (phase !== currentFreeTimePhase || !document.body.classList.contains(`free-time-${phase}`)) {
+    applyFreeTimePhase(phase, silent);
+  } else {
+    updateTimeModeButton();
+  }
+  return phase;
+}
+
+function stopFreeRealTimeClock() {
+  if (freeRealTimeTimer) clearInterval(freeRealTimeTimer);
+  freeRealTimeTimer = null;
+}
+
+function startFreeRealTimeClock() {
+  stopFreeRealTimeClock();
+  applyFreeRealTimeTheme(new Date(), true);
+  // Uma conferência por minuto: acompanha a virada do período sem pesar.
+  freeRealTimeTimer = setInterval(() => {
+    if (!document.hidden) applyFreeRealTimeTheme(new Date(), true);
+  }, 60000);
+}
+
+function applyDayNightTheme(nightEnabled, silent = false) {
+  isNightMode = Boolean(nightEnabled);
+  currentFreeTimePhase = isNightMode ? 'noite' : 'dia';
+  const mapEl = document.getElementById('map');
+  const tintEl = document.getElementById('nightTintOverlay');
+
+  clearFreeTimePhaseClasses();
   document.body.classList.toggle('night-mode-active', isNightMode);
   if (mapEl) mapEl.classList.toggle('night-mode-map', isNightMode);
   if (tintEl) tintEl.classList.toggle('active', isNightMode);
+  updateTimeModeButton();
 
-  if (btnTime) {
-    btnTime.classList.toggle('night-on', isNightMode);
-    btnTime.textContent = isNightMode ? '🌙 Noite • faróis altos' : '☀️ Dia';
-  }
-
-  // Sempre abre no dia: a escolha dia/noite NÃO é lembrada entre sessões.
   if (!silent) {
     showAlert(isNightMode ? '🌙 Modo Noite ativo • Faróis altos acesos' : '☀️ Modo Dia ativo');
   }
@@ -3637,7 +3976,22 @@ function applyDayNightTheme(nightEnabled, silent = false) {
 
 document.getElementById('btnToggleTimeMode')?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
-  applyDayNightTheme(!isNightMode);
+  if (currentGameMode !== 'free') {
+    applyDayNightTheme(!isNightMode);
+    return;
+  }
+  // No Livre: horário real → dia manual → noite manual → horário real.
+  if (freeTimeMode === 'auto') {
+    freeTimeMode = 'manual';
+    stopFreeRealTimeClock();
+    applyFreeTimePhase('dia', false);
+  } else if (!isNightMode) {
+    applyFreeTimePhase('noite', false);
+  } else {
+    freeTimeMode = 'auto';
+    startFreeRealTimeClock();
+    showAlert(`🕐 Horário real: ${FREE_TIME_PHASE_LABELS[currentFreeTimePhase]}`);
+  }
 });
 document.getElementById('btnToggleEconomyMode')?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
@@ -6522,6 +6876,8 @@ btnTripToggle.addEventListener('click', () => {
 document.getElementById('btnStartLineMode').addEventListener('click', () => {
   initAudio();
   currentGameMode = 'line';
+  stopFreeRealTimeClock();
+  hideFreeTripSummary();
   syncModeBodyClass();
   const selectedKey = document.getElementById('selectLine').value;
   const selectedMun = document.getElementById('selectMunicipioLine')?.value || '';
@@ -6675,7 +7031,8 @@ const freeGps = {
   waypointWasOutside: false,
   destinationNearOrigin: false,
   returnAvailable: false,
-  isReturnTrip: false
+  isReturnTrip: false,
+  tripStats: null
 };
 
 const freeGpsBanner = document.createElement('div');
@@ -6707,6 +7064,106 @@ freeReturnButton.id = 'btnFreeReturnTrip';
 freeReturnButton.textContent = '↩ Fazer retorno';
 freeReturnButton.style.cssText = 'position:fixed;left:50%;bottom:22%;transform:translateX(-50%);z-index:999990;display:none;background:#16a34a;color:#fff;border:2px solid #bbf7d0;border-radius:999px;padding:12px 22px;font-size:17px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;';
 document.body.appendChild(freeReturnButton);
+
+const freeTripSummaryOverlay = document.createElement('div');
+freeTripSummaryOverlay.className = 'report-modal-overlay';
+freeTripSummaryOverlay.id = 'freeTripSummaryOverlay';
+freeTripSummaryOverlay.style.display = 'none';
+freeTripSummaryOverlay.setAttribute('role', 'dialog');
+freeTripSummaryOverlay.setAttribute('aria-modal', 'true');
+freeTripSummaryOverlay.setAttribute('aria-labelledby', 'freeTripSummaryTitle');
+freeTripSummaryOverlay.innerHTML = `
+  <div class="report-card">
+    <h2 id="freeTripSummaryTitle">🏁 Resumo da viagem</h2>
+    <p style="color:#94a3b8;font-size:.9rem;" id="freeTripSummaryDestination">Destino alcançado</p>
+    <div class="report-stats">
+      <span>Distância percorrida: <strong id="freeTripSummaryDistance">0,00 km</strong></span>
+      <span>Tempo de viagem: <strong id="freeTripSummaryTime">00:00</strong></span>
+      <span>Velocidade média: <strong id="freeTripSummaryAverage">0 km/h</strong></span>
+      <span>Velocidade máxima: <strong id="freeTripSummaryMax">0 km/h</strong></span>
+      <span>Paradas feitas: <strong id="freeTripSummaryStops">0</strong></span>
+    </div>
+    <div class="free-trip-summary-actions">
+      <button type="button" class="btn-free-summary-continue" id="btnFreeTripSummaryContinue">Continuar aqui</button>
+      <button type="button" class="btn-close-report" id="btnFreeTripSummaryExit">Encerrar viagem</button>
+    </div>
+  </div>
+`;
+document.body.appendChild(freeTripSummaryOverlay);
+
+function resetFreeTripStats(destinationName = '') {
+  freeGps.tripStats = {
+    startedAtMs: Date.now(),
+    startDistanceKm: typeof distanceCoveredKm === 'number' ? distanceCoveredKm : 0,
+    maxSpeedKmh: 0,
+    stopsMade: 0,
+    destinationName: String(destinationName || ''),
+    summaryShown: false
+  };
+  return freeGps.tripStats;
+}
+
+function formatFreeTripDuration(totalSeconds) {
+  const seconds = Math.max(0, Math.round(Number(totalSeconds) || 0));
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  if (hours > 0) {
+    return `${hours}h ${String(minutes).padStart(2, '0')}min ${String(rest).padStart(2, '0')}s`;
+  }
+  return `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`;
+}
+
+function calculateFreeTripSummary(stats, currentDistanceKm, nowMs = Date.now()) {
+  const safeStats = stats || {};
+  const distanceKm = Math.max(0,
+    (Number(currentDistanceKm) || 0) - (Number(safeStats.startDistanceKm) || 0));
+  const elapsedSeconds = Math.max(0,
+    ((Number(nowMs) || Date.now()) - (Number(safeStats.startedAtMs) || Number(nowMs) || Date.now())) / 1000);
+  const averageSpeedKmh = elapsedSeconds > 0 ? distanceKm / (elapsedSeconds / 3600) : 0;
+  return {
+    distanceKm,
+    elapsedSeconds,
+    averageSpeedKmh,
+    maxSpeedKmh: Math.max(0, Number(safeStats.maxSpeedKmh) || 0),
+    stopsMade: Math.max(0, Math.round(Number(safeStats.stopsMade) || 0)),
+    destinationName: String(safeStats.destinationName || '')
+  };
+}
+
+function hideFreeTripSummary() {
+  freeTripSummaryOverlay.style.display = 'none';
+}
+
+function showFreeTripSummary(destinationName = '') {
+  if (currentGameMode !== 'free' || !freeGps.tripStats || freeGps.tripStats.summaryShown) {
+    return null;
+  }
+  freeGps.tripStats.summaryShown = true;
+  if (destinationName) freeGps.tripStats.destinationName = String(destinationName);
+  const summary = calculateFreeTripSummary(
+    freeGps.tripStats, distanceCoveredKm, Date.now());
+  const formatKm = (value) => `${value.toFixed(2).replace('.', ',')} km`;
+  const formatSpeed = (value) => `${Math.round(value)} km/h`;
+  document.getElementById('freeTripSummaryDestination').textContent =
+    summary.destinationName ? `Você chegou: ${summary.destinationName}` : 'Destino alcançado';
+  document.getElementById('freeTripSummaryDistance').textContent = formatKm(summary.distanceKm);
+  document.getElementById('freeTripSummaryTime').textContent =
+    formatFreeTripDuration(summary.elapsedSeconds);
+  document.getElementById('freeTripSummaryAverage').textContent =
+    formatSpeed(summary.averageSpeedKmh);
+  document.getElementById('freeTripSummaryMax').textContent =
+    formatSpeed(summary.maxSpeedKmh);
+  document.getElementById('freeTripSummaryStops').textContent = String(summary.stopsMade);
+  freeTripSummaryOverlay.style.display = 'flex';
+  return summary;
+}
+
+document.getElementById('btnFreeTripSummaryContinue')?.addEventListener('click', hideFreeTripSummary);
+document.getElementById('btnFreeTripSummaryExit')?.addEventListener('click', () => {
+  hideFreeTripSummary();
+  exitGame();
+});
 
 const freePeopleAnim = document.createElement('div');
 freePeopleAnim.className = 'free-people-anim';
@@ -7856,6 +8313,8 @@ function clearFreeGpsRoute() {
   freeGps.destinationNearOrigin = false;
   freeGps.returnAvailable = false;
   freeGps.isReturnTrip = false;
+  freeGps.tripStats = null;
+  if (typeof hideFreeTripSummary === 'function') hideFreeTripSummary();
   if (typeof freeReturnButton !== 'undefined') freeReturnButton.style.display = 'none';
   updateFreeStopDwellBanner();
   updateFreePassengerHud();
@@ -8176,6 +8635,8 @@ function startFreeReturnTrip() {
     { isReturnTrip: true, drawNow: true }
   );
   freeGps.nextWaypointIndex = 1;
+  hideFreeTripSummary();
+  resetFreeTripStats(reversedWaypoints[reversedWaypoints.length - 1].name);
   busLng = reversedCoords[0][0];
   busLat = reversedCoords[0][1];
   vehicleHeading = calculateBearing(reversedCoords[0], reversedCoords[1]);
@@ -8315,6 +8776,7 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
       if (nextWp.isStop) {
         const arrivedIndex = freeGps.nextWaypointIndex;
         freeGps.nextWaypointIndex++;
+        if (freeGps.tripStats) freeGps.tripStats.stopsMade++;
         beginFreeStopDwell(nextWp.name, arrivedIndex, null, {});
       } else {
         freeGps.passengersOnboard = 0;
@@ -8331,6 +8793,7 @@ function updateFreeGpsNavigation(deltaTime, nowMs) {
           isDestination: true
         });
         showAlert(`🏁 Você chegou: ${nextWp.name} — aguardando ${FREE_FINAL_DWELL_SECONDS} segundos no ponto final`);
+        showFreeTripSummary(nextWp.name);
         removeFreeGpsAdvanceMarker();
         freeGpsBanner.classList.remove('advance', 'urgent');
         freeGpsBanner.style.display = 'none';
@@ -8422,7 +8885,7 @@ function refreshFreeStopRows() {
 
 function addFreeStopRow() {
   const box = document.getElementById('freeGpsStopsBox');
-  if (!box || box.querySelectorAll('.free-gps-stop-row').length >= FREE_GPS_MAX_STOPS) return;
+  if (!box || box.querySelectorAll('.free-gps-stop-row').length >= FREE_GPS_MAX_STOPS) return null;
   const row = document.createElement('div');
   row.className = 'free-gps-stop-row';
   row.innerHTML = `<input type="text" class="input-free-stop" /><button type="button" class="btn-remove-stop" title="Remover parada">✕</button>`;
@@ -8433,6 +8896,7 @@ function addFreeStopRow() {
   });
   box.appendChild(row);
   refreshFreeStopRows();
+  return row;
 }
 
 document.getElementById('btnAddFreeStop')?.addEventListener('click', addFreeStopRow);
@@ -8467,14 +8931,18 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   currentVehicleType = chosenFreeCategory;
   activeLetreiroText = modelMeta.name.slice(0, 22);
   activePresetKey = document.getElementById('selectColorFree').value || 'vermelho';
-  const chosenTimeMode = 'day';
+  // Modo Livre abre na luz da hora real do aparelho. O botão no menu
+  // ainda permite trocar para dia/noite manual e voltar ao horário real.
+  freeTimeMode = 'auto';
+  const initialFreeTimePhase = freeTimePhaseForDate(new Date());
+  const chosenTimeMode = (initialFreeTimePhase === 'madrugada' || initialFreeTimePhase === 'noite')
+    ? 'night' : 'day';
   const chosenWeather = 'limpo';
   const chosenEventsOn = false; // sem opção no menu: na rota GPS são no máximo 2, em avenida movimentada
   const originEntry = readFreePlaceEntry(document.getElementById('inputFreeLocation'));
   const locationQuery = originEntry.name;
   saveUserPreferences({
     colorFree: activePresetKey,
-    timeMode: chosenTimeMode,
     weatherMode: chosenWeather,
     eventsEnabled: chosenEventsOn,
     freeLocation: locationQuery
@@ -8583,7 +9051,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
     freeCruiseEngaged = true;
   }
 
-  startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night');
+  if (gpsRouteReady) resetFreeTripStats(destinationQuery);
+  startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night', initialFreeTimePhase);
   if (gpsRouteReady) {
     const totalKm = (freeGps.totalMeters / 1000).toFixed(1).replace('.', ',');
     showAlert(freeGps.destinationNearOrigin
@@ -8594,7 +9063,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   } else if (locationQuery) {
     showAlert(`⚠️ Não achei “${locationQuery}” — começando no ponto padrão, cruzeiro 80 km/h`);
   } else {
-    showAlert(chosenTimeMode === 'night' ? '🌙 Modo Livre • Cruzeiro 80 km/h' : '🗺️ Modo Livre • Cruzeiro 80 km/h');
+    showAlert(`🕐 ${FREE_TIME_PHASE_LABELS[initialFreeTimePhase]} • Modo Livre • Cruzeiro 80 km/h`);
   }
 });
 
@@ -8645,7 +9114,7 @@ function tryUnlockOrientation() {
   } catch (e) {}
 }
 
-function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) {
+function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, initialFreeTimePhase = null) {
   tryLockLandscapeMobile();
   setupModal.style.display = 'none';
   updateForceLandscape();
@@ -8670,7 +9139,15 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false) 
 
   const startRender = initialRenderCoords || baseCoords;
   initMap(startRender);
-  applyDayNightTheme(false, true); // sempre abre no modo dia
+  if (currentGameMode === 'free') {
+    // Só o Livre usa a hora real; o Modo Linha continua abrindo de dia.
+    freeTimeMode = 'auto';
+    currentFreeTimePhase = initialFreeTimePhase || freeTimePhaseForDate(new Date());
+    startFreeRealTimeClock();
+  } else {
+    stopFreeRealTimeClock();
+    applyDayNightTheme(false, true); // Modo Linha sempre abre no modo dia
+  }
   applyWeatherMode(currentWeatherMode, true);
   setTimeout(() => {
     if (map) map.resize();
@@ -8689,6 +9166,8 @@ function hideRearIndicator() {
 
 function exitGame() {
   tryUnlockOrientation();
+  stopFreeRealTimeClock();
+  hideFreeTripSummary();
   stopTripTimer();
   resetActiveStops();
   clearSameDirTraffic();
@@ -8696,8 +9175,9 @@ function exitGame() {
   clearFreeGpsRoute();
   resetRoadEventsForSession([]);
   setCabinView(false);
-  applyDayNightTheme(false, true);
   currentGameMode = 'line';
+  freeTimeMode = 'auto';
+  applyDayNightTheme(false, true);
   syncModeBodyClass();
   if (animationFrameId) {
     cancelAnimationFrame(animationFrameId);
@@ -10081,6 +10561,9 @@ function gameLoop(now) {
     }
 
     const absSpeed = Math.abs(currentSpeedKmh);
+    if (freeGps.tripStats && absSpeed > freeGps.tripStats.maxSpeedKmh) {
+      freeGps.tripStats.maxSpeedKmh = absSpeed;
+    }
 
     // Direção do Modo Livre: setas do computador por toque (impulso que
     // decai) + volante do celular/tablet livre e contínuo enquanto ele
@@ -10236,7 +10719,8 @@ function gameLoop(now) {
 
   // Painel e para-brisa da cabine só aparecem na visão do motorista
   cockpitOverlay.classList.toggle('active', isDriverView);
-  driverHeadlightCone.classList.toggle('active', isDriverView && isNightMode);
+  driverHeadlightCone.classList.toggle('active',
+    isDriverView && (isNightMode || document.body.classList.contains('free-headlights-on')));
 
   // O centro da câmera do motorista fica 15 m à frente, olhando para a rua:
   // a curva entra na tela antes de o ônibus chegar nela
