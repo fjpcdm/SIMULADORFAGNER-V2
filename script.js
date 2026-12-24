@@ -4652,6 +4652,7 @@ function setFreeEngineOn(on) {
   freeEngineOn = Boolean(on);
   freeReverseWaitSec = 0;
   freeReverseEngaged = false;
+  freeBrakeDecelKmhPerSec = 0;
   if (freeEngineOn) {
     initAudio();
     // Ligou: arrancada calma primeiro até 40 km/h (segura um pouco
@@ -5084,6 +5085,7 @@ let freeCruiseEngaged = false; // cruzeiro de 129 armado no Modo Livre
 let freeEngineOn = false; // ignição do Modo Livre: nasce DESLIGADO e parado
 let freeReverseWaitSec = 0; // espera parado no freio antes de engatar a ré
 let freeReverseEngaged = false; // ré só depois da espera completa
+let freeBrakeDecelKmhPerSec = 0; // força atual do freio (entra progressiva)
 let freeLaunchPhase = 'done'; // arrancada calma: 'to40' → 'hold40' → 'done'
 let freeLaunchHoldSec = 0; // tempo segurando a faixa dos 40 km/h
 let freeTurnSignal = 0; // seta acionada: -1 esquerda, 0 nenhuma, 1 direita
@@ -5097,7 +5099,15 @@ const FREE_MAX_SPEED_KMH = 200;
 let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
 const MAX_REVERSE_SPEED_KMH = -15; // ré de manobra, segura
-const FREE_REVERSE_WAIT_SEC = 2; // parado no freio por ~2 s antes da ré
+const FREE_REVERSE_WAIT_SEC = 2.5; // parado e pressionado por ~2,5 s antes da ré
+// Freio do Modo Livre: firme, mas progressivo e sem tranco. A força
+// entra aos poucos (limite de jerk), cresce com a velocidade inicial e
+// alivia perto de zero para o ônibus assentar parado, sem freada brusca.
+const FREE_BRAKE_MIN_DECEL_KMH_PER_SEC = 6;
+const FREE_BRAKE_MAX_DECEL_KMH_PER_SEC = 46;
+const FREE_BRAKE_APPLY_JERK_KMH_PER_SEC2 = 72;
+const FREE_BRAKE_RELEASE_JERK_KMH_PER_SEC2 = 36;
+const FREE_REVERSE_ACCEL_KMH_PER_SEC = 18; // ré entra macia após a espera
 const FREE_LAUNCH_TARGET_KMH = 40; // arrancada calma ao ligar o ônibus
 const FREE_LAUNCH_HOLD_SEC = 2.5; // segura um pouco nos 40 antes do cruzeiro
 const FREE_LAUNCH_ACCEL_KMH_PER_SEC = 14; // sobe devagar até os 40
@@ -5513,20 +5523,60 @@ function freeSignalCurveStep(state, input = {}) {
   return { signalDir, curve: null, activeTargetKmh: null, justFinished: false };
 }
 
+// Alvo de desaceleração do freio conforme a velocidade: em alta, freia
+// firme; perto de zero, alivia para não dar aquele tranco final.
+function freeBrakeTargetDecelKmhPerSec(speedKmh) {
+  const speed = Math.abs(Number(speedKmh) || 0);
+  const target = speed < 15
+    ? FREE_BRAKE_MIN_DECEL_KMH_PER_SEC + speed * 0.93
+    : 18 + speed * 0.20;
+  return Math.max(FREE_BRAKE_MIN_DECEL_KMH_PER_SEC,
+    Math.min(FREE_BRAKE_MAX_DECEL_KMH_PER_SEC, target));
+}
+
+// Um passo de frenagem progressiva. A desaceleração atual persegue o
+// alvo com jerk limitado e a velocidade usa a média do passo: nada de
+// queda instantânea ao apertar nem parada seca no fim.
+function freeBrakeStepKmh(speedKmh, brakeDecelKmhPerSec, deltaTime) {
+  const dt = Math.max(0, Number(deltaTime) || 0);
+  const speed = Number(speedKmh) || 0;
+  const currentDecel = Math.max(0, Number(brakeDecelKmhPerSec) || 0);
+  if (dt <= 0 || speed === 0) {
+    return { speedKmh: speed, brakeDecelKmhPerSec: speed === 0 ? 0 : currentDecel };
+  }
+  const targetDecel = freeBrakeTargetDecelKmhPerSec(speed);
+  const jerk = targetDecel > currentDecel
+    ? FREE_BRAKE_APPLY_JERK_KMH_PER_SEC2
+    : FREE_BRAKE_RELEASE_JERK_KMH_PER_SEC2;
+  const nextDecel = currentDecel + Math.max(-jerk * dt,
+    Math.min(jerk * dt, targetDecel - currentDecel));
+  const averageDecel = (currentDecel + nextDecel) / 2;
+  const nextSpeed = speed > 0
+    ? Math.max(0, speed - averageDecel * dt)
+    : Math.min(0, speed + averageDecel * dt);
+  return {
+    speedKmh: nextSpeed,
+    brakeDecelKmhPerSec: nextSpeed === 0 ? 0 : nextDecel
+  };
+}
+
 // Controle de velocidade do Modo Livre em um passo testável.
 // - Cruzeiro armado: sai do zero e mantém 129 km/h (ou o teto menor de
 //   parada/engarrafamento/curva passado em cruiseKmh).
 // - Acelerador segurado: passa de 129 e continua subindo até 200 km/h;
 //   soltou, freeCruiseStepKmh traz de volta suavemente para 129.
-// - Freio com o ônibus andando: reduz/para sem desarmar; soltou, retoma.
-// - Freio até zerar e segurado parado por ~2 s: só então engata a ré
+// - Freio com o ônibus andando: para por completo de forma firme,
+//   progressiva e suave, sem desarmar; soltou antes, retoma o cruzeiro.
+// - Freio até zerar e segurado parado por ~2,5 s: só então engata a ré
 //   (máx. 15 km/h) e desarma o cruzeiro. Soltar antes cancela a espera.
 function freeCruiseControlStepKmh(state, input) {
   const dt = Math.max(0, Number(input.deltaTime) || 0);
   let reverseWaitSec = Math.max(0, Number(state.reverseWaitSec) || 0);
   let reverseEngaged = Boolean(state.reverseEngaged);
+  let brakeDecelKmhPerSec = Math.max(0,
+    Number(state.brakeDecelKmhPerSec) || 0);
   const result = (speedKmh, engaged) => ({
-    speedKmh, engaged, reverseWaitSec, reverseEngaged
+    speedKmh, engaged, reverseWaitSec, reverseEngaged, brakeDecelKmhPerSec
   });
   // Ônibus desligado: cruzeiro desarmado, pedal não arranca nem engata ré;
   // só freia com segurança até parar (freio pisado ajuda a parar).
@@ -5534,10 +5584,16 @@ function freeCruiseControlStepKmh(state, input) {
     reverseWaitSec = 0;
     reverseEngaged = false;
     const speedNow = Number(state.speedKmh) || 0;
-    const decel = input.brakePressed ? 85 : 42;
+    if (input.brakePressed && speedNow !== 0) {
+      // Mesmo desligado, o pedal para suave e por completo; sem ré.
+      const brakeStep = freeBrakeStepKmh(speedNow, brakeDecelKmhPerSec, dt);
+      brakeDecelKmhPerSec = brakeStep.brakeDecelKmhPerSec;
+      return result(brakeStep.speedKmh, false);
+    }
+    brakeDecelKmhPerSec = 0;
     const stopped = speedNow > 0
-      ? Math.max(0, speedNow - decel * dt)
-      : Math.min(0, speedNow + decel * dt);
+      ? Math.max(0, speedNow - 42 * dt)
+      : Math.min(0, speedNow + 42 * dt);
     return result(stopped, false);
   }
   const cruiseKmh = Math.max(0, Number(input.cruiseKmh) || 0);
@@ -5548,18 +5604,24 @@ function freeCruiseControlStepKmh(state, input) {
 
   if (input.brakePressed) {
     if (speedKmh > 0) {
-      // Primeiro perde velocidade até zerar: nenhuma ré andando para frente.
-      speedKmh = Math.max(0, speedKmh - 85 * dt);
+      // Primeiro para por completo, firme e progressivo: nenhuma ré
+      // andando para frente e nenhuma freada brusca.
+      const brakeStep = freeBrakeStepKmh(speedKmh, brakeDecelKmhPerSec, dt);
+      speedKmh = brakeStep.speedKmh;
+      brakeDecelKmhPerSec = brakeStep.brakeDecelKmhPerSec;
       reverseWaitSec = 0;
       reverseEngaged = false;
       return result(speedKmh, engaged);
     }
     if (speedKmh < 0 && !reverseEngaged) {
       // Estado herdado sem ré engatada: para por completo antes da espera.
-      speedKmh = Math.min(0, speedKmh + 85 * dt);
+      const brakeStep = freeBrakeStepKmh(speedKmh, brakeDecelKmhPerSec, dt);
+      speedKmh = brakeStep.speedKmh;
+      brakeDecelKmhPerSec = brakeStep.brakeDecelKmhPerSec;
       reverseWaitSec = 0;
       return result(speedKmh, false);
     }
+    brakeDecelKmhPerSec = 0; // zerou: força do freio já assentou
     if (!reverseAllowed) {
       // Parada/destino manda: segura parado, sem contar espera para ré.
       reverseWaitSec = 0;
@@ -5567,25 +5629,30 @@ function freeCruiseControlStepKmh(state, input) {
       return result(0, false);
     }
     if (!reverseEngaged) {
-      // Já zerou e continua segurando o freio: aguarda ~2 s parado.
+      // Só depois de zerado: continua pressionado por ~2,5 s parado
+      // e só então a ré encaixa. Soltar antes cancela a contagem.
       reverseWaitSec += dt;
       engaged = true; // soltar antes cancela a espera e retoma o cruzeiro
       if (reverseWaitSec >= FREE_REVERSE_WAIT_SEC) {
         reverseEngaged = true;
         engaged = false;
-        speedKmh = Math.max(MAX_REVERSE_SPEED_KMH, -32 * dt);
+        speedKmh = Math.max(MAX_REVERSE_SPEED_KMH,
+          -FREE_REVERSE_ACCEL_KMH_PER_SEC * dt);
       } else {
         speedKmh = 0;
       }
       return result(speedKmh, engaged);
     }
     engaged = false;
-    speedKmh = Math.max(MAX_REVERSE_SPEED_KMH, speedKmh - 32 * dt);
+    speedKmh = Math.max(MAX_REVERSE_SPEED_KMH,
+      speedKmh - FREE_REVERSE_ACCEL_KMH_PER_SEC * dt);
     return result(speedKmh, engaged);
   }
 
-  // Soltou o freio: cancela qualquer espera de ré ainda não engatada.
+  // Soltou o freio: cancela qualquer espera de ré ainda não engatada
+  // e zera a força progressiva para a próxima frenagem entrar macia.
   reverseWaitSec = 0;
+  brakeDecelKmhPerSec = 0;
   if (input.acceleratePressed) {
     // Acelerar cancela a ré e volta ao cruzeiro de 129.
     reverseEngaged = false;
@@ -5639,6 +5706,9 @@ function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, spee
     const remaining = Math.max(1, Math.ceil(FREE_REVERSE_WAIT_SEC - reverseWaitSec));
     return { visible: true, suspended: true, text: `⏳ Ré em ${remaining}s` };
   }
+  if (brakePressed && speedKmh > 0.05) {
+    return { visible: true, suspended: true, text: '🛑 Freando' };
+  }
   if (!engaged) return { visible: false, suspended: false, text: '' };
   if (signalTargetKmh) {
     return { visible: true, suspended: false,
@@ -5648,7 +5718,7 @@ function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, spee
     return { visible: true, suspended: false, text: '🌱 40' };
   }
   return brakePressed
-    ? { visible: true, suspended: true, text: '⏸️ 129' }
+    ? { visible: true, suspended: true, text: '🛑 Parado' }
     : { visible: true, suspended: false, text: '⛴️ 129' };
 }
 
@@ -12354,6 +12424,7 @@ function gameLoop(now) {
       currentSpeedKmh = 0;
       freeReverseWaitSec = 0;
       freeReverseEngaged = false;
+      freeBrakeDecelKmhPerSec = 0;
     } else {
       if (keysPressed.Up || keysPressed.Down) {
         // Pedal dele manda: suspende redução/retomada de curva.
@@ -12362,7 +12433,8 @@ function gameLoop(now) {
       }
       const cruiseStep = freeCruiseControlStepKmh(
         { speedKmh: currentSpeedKmh, engaged: freeCruiseEngaged,
-          reverseWaitSec: freeReverseWaitSec, reverseEngaged: freeReverseEngaged },
+          reverseWaitSec: freeReverseWaitSec, reverseEngaged: freeReverseEngaged,
+          brakeDecelKmhPerSec: freeBrakeDecelKmhPerSec },
         {
           acceleratePressed: Boolean(keysPressed.Up),
           brakePressed: Boolean(keysPressed.Down),
@@ -12383,6 +12455,7 @@ function gameLoop(now) {
       freeCruiseEngaged = cruiseStep.engaged;
       freeReverseWaitSec = cruiseStep.reverseWaitSec || 0;
       freeReverseEngaged = Boolean(cruiseStep.reverseEngaged);
+      freeBrakeDecelKmhPerSec = cruiseStep.brakeDecelKmhPerSec || 0;
       if (freeCurveRecovering && !keysPressed.Up && !keysPressed.Down &&
           currentSpeedKmh >= freeCruise - 0.05) {
         freeCurveRecovering = false;
