@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 41 - Rota inteira preta esquemática restaurada e economia reforçada de bateria/internet');
+console.info('[Simulador] script.js versão 55 - Pausa automática ao sair do jogo e continuar de onde estava');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -26,6 +26,66 @@ let economyConnectionWatchStarted = false;
 let lastRenderedFrameAtMs = 0;
 let lastHudSpeedText = '';
 let lastHudKmText = '';
+
+// ============================================================
+// PAUSA DE VERDADE (principalmente AUTOMÁTICA)
+// Se acontecer um evento e o Fagner sair do jogo, trocar de aba,
+// minimizar, bloquear a tela ou perder o foco, tudo congela no
+// mesmo ponto. Ao voltar, ele toca em "Continuar de onde estava"
+// e a viagem retoma sem avançar posição, velocidade nem relógios.
+// O botão manual é só apoio discreto.
+// ============================================================
+function createPauseClockState() {
+  return {
+    paused: false,
+    pausedAtWallMs: null,
+    pausedAtPerfMs: null,
+    totalPausedWallMs: 0,
+    totalPausedPerfMs: 0,
+    reason: ''
+  };
+}
+function pauseClockBegin(state, wallMs, perfMs, reason = 'manual') {
+  if (!state || state.paused) return false;
+  state.paused = true;
+  state.pausedAtWallMs = Number(wallMs) || 0;
+  state.pausedAtPerfMs = Number(perfMs) || 0;
+  state.reason = String(reason || 'manual');
+  return true;
+}
+function pauseClockEnd(state, wallMs, perfMs) {
+  if (!state || !state.paused) return null;
+  const wallDurationMs = Math.max(0,
+    (Number(wallMs) || 0) - (Number(state.pausedAtWallMs) || 0));
+  const perfDurationMs = Math.max(0,
+    (Number(perfMs) || 0) - (Number(state.pausedAtPerfMs) || 0));
+  state.totalPausedWallMs += wallDurationMs;
+  state.totalPausedPerfMs += perfDurationMs;
+  const result = {
+    wallDurationMs,
+    perfDurationMs,
+    reason: state.reason,
+    totalPausedWallMs: state.totalPausedWallMs,
+    totalPausedPerfMs: state.totalPausedPerfMs
+  };
+  state.paused = false;
+  state.pausedAtWallMs = null;
+  state.pausedAtPerfMs = null;
+  state.reason = '';
+  return result;
+}
+function shiftedPauseTimestampMs(value, pausedDurationMs) {
+  const timestamp = Number(value);
+  const duration = Math.max(0, Number(pausedDurationMs) || 0);
+  return Number.isFinite(timestamp) && timestamp > 0
+    ? timestamp + duration
+    : value;
+}
+let gamePauseState = createPauseClockState();
+let gamePauseAutoBlurIgnoreUntilMs = 0;
+function gameIsPaused() {
+  return Boolean(gamePauseState && gamePauseState.paused);
+}
 
 function economyAutoEnabled() {
   return Boolean(economyAutoLowBattery || economyAutoDataSaver);
@@ -701,6 +761,78 @@ const cssStyles = `
     cursor: pointer;
     flex-shrink: 0;
   }
+
+  .btn-pause-game {
+    position: fixed;
+    top: 62px;
+    left: 10px;
+    z-index: 9999998;
+    display: none;
+    align-items: center;
+    gap: 5px;
+    padding: 7px 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(251, 191, 36, 0.75);
+    background: rgba(15, 23, 42, 0.88);
+    color: #fef3c7;
+    font-size: 0.74rem;
+    font-weight: 800;
+    box-shadow: 0 5px 16px rgba(0,0,0,0.45);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .btn-pause-game.visible { display: inline-flex; }
+  .btn-pause-game:active { transform: scale(0.96); }
+
+  .game-pause-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100000000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(2, 6, 23, 0.72);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+  .game-pause-overlay.visible { display: flex; }
+  .game-pause-card {
+    width: min(92vw, 390px);
+    padding: 26px 22px 22px;
+    border-radius: 24px;
+    border: 1.5px solid rgba(125, 211, 252, 0.55);
+    background: linear-gradient(180deg, rgba(16,35,63,0.98), rgba(7,17,34,0.98));
+    color: #ffffff;
+    text-align: center;
+    box-shadow: 0 22px 55px rgba(0,0,0,0.65);
+  }
+  .game-pause-icon { font-size: 2.5rem; line-height: 1; margin-bottom: 10px; }
+  .game-pause-card h2 { font-size: 1.45rem; margin: 0 0 8px; }
+  .game-pause-card p {
+    color: #cbd5e1;
+    font-size: 0.94rem;
+    line-height: 1.45;
+    margin: 0 0 18px;
+  }
+  .btn-resume-game {
+    width: 100%;
+    min-height: 56px;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 16px;
+    background: linear-gradient(180deg, #12c98d, #0a9d6e);
+    color: #ffffff;
+    font-size: 1.02rem;
+    font-weight: 900;
+    box-shadow: 0 12px 26px rgba(16,185,129,0.35);
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .btn-resume-game:active { transform: scale(0.98); }
+  body.game-paused * { animation-play-state: paused !important; }
+  body.game-paused .game-pause-overlay,
+  body.game-paused .game-pause-overlay * { animation-play-state: running !important; }
 
   .gps-turn-banner {
     position: fixed !important;
@@ -2843,7 +2975,7 @@ function weatherEffectVisible() {
   return currentWeatherMode === 'chuva' || currentWeatherMode === 'neblina';
 }
 function scheduleWeatherFrame() {
-  if (weatherFrameId !== null || document.hidden || !weatherEffectVisible()) return;
+  if (weatherFrameId !== null || document.hidden || gameIsPaused() || !weatherEffectVisible()) return;
   weatherFrameId = requestAnimationFrame(renderWeatherFrame);
 }
 function stopWeatherFrame(clearCanvas = true) {
@@ -2859,7 +2991,7 @@ function renderWeatherFrame(nowMs = performance.now()) {
   weatherFrameId = null;
   const weatherVisible = weatherEffectVisible();
   const interval = economyModeEnabled() ? 1000 / 20 : 1000 / 30;
-  if (document.hidden || !weatherVisible) {
+  if (document.hidden || gameIsPaused() || !weatherVisible) {
     if (!weatherVisible) stopWeatherFrame(true);
     return;
   }
@@ -2899,7 +3031,7 @@ function renderWeatherFrame(nowMs = performance.now()) {
 }
 scheduleWeatherFrame();
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) {
+  if (!document.hidden && !gameIsPaused()) {
     lastWeatherFrameAtMs = 0;
     scheduleWeatherFrame();
     if (typeof gameLoop === 'function' && map && !isLineFinished) {
@@ -3191,10 +3323,14 @@ function showAlert(message, isRadiusWarning = false) {
   alertToast.classList.toggle('warning-radius', Boolean(isRadiusWarning));
   alertToast.style.display = 'block';
   if (toastTimeoutId) clearTimeout(toastTimeoutId);
-  toastTimeoutId = setTimeout(() => {
-    alertToast.style.display = 'none';
-    alertToast.classList.remove('warning-radius');
-  }, 2600);
+  toastTimeoutId = null;
+  if (!gameIsPaused()) {
+    toastTimeoutId = setTimeout(() => {
+      alertToast.style.display = 'none';
+      alertToast.classList.remove('warning-radius');
+      toastTimeoutId = null;
+    }, 2600);
+  }
 }
 
 const COLOR_PRESETS = {
@@ -3430,6 +3566,7 @@ function configureActiveSchedule(lineKey, pathCoords, isRoadLine) {
   return activeSchedule;
 }
 function updateScheduleHud() {
+  if (gameIsPaused()) return;
   const el = document.getElementById('scheduleHudText');
   if (!el) return;
   if (!activeSchedule) { el.textContent = 'Horário não cadastrado'; return; }
@@ -4214,6 +4351,297 @@ sideMinimapBox.innerHTML = `
 document.body.appendChild(sideMinimapBox);
 
 // ============================================================
+// PAUSA AUTOMÁTICA + BOTÃO MANUAL DE APOIO
+// ============================================================
+const pauseGameButton = document.createElement('button');
+pauseGameButton.type = 'button';
+pauseGameButton.className = 'btn-pause-game';
+pauseGameButton.id = 'btnPauseGame';
+pauseGameButton.textContent = '⏸️ Pausar';
+pauseGameButton.title = 'Pausar o jogo sem perder o ponto da viagem';
+pauseGameButton.setAttribute('aria-label', 'Pausar o jogo');
+document.body.appendChild(pauseGameButton);
+
+const gamePauseOverlay = document.createElement('div');
+gamePauseOverlay.className = 'game-pause-overlay';
+gamePauseOverlay.id = 'gamePauseOverlay';
+gamePauseOverlay.setAttribute('role', 'dialog');
+gamePauseOverlay.setAttribute('aria-modal', 'true');
+gamePauseOverlay.setAttribute('aria-labelledby', 'gamePauseTitle');
+gamePauseOverlay.innerHTML = `
+  <div class="game-pause-card">
+    <div class="game-pause-icon">⏸️</div>
+    <h2 id="gamePauseTitle">Jogo pausado</h2>
+    <p id="gamePauseReason">A viagem está congelada exatamente neste ponto.</p>
+    <button type="button" class="btn-resume-game" id="btnResumeGame">▶️ Continuar de onde estava</button>
+  </div>
+`;
+document.body.appendChild(gamePauseOverlay);
+
+let pendingFreeGpsRecalcAfterPause = null;
+
+function isGameSessionActiveForPause() {
+  return typeof setupModal !== 'undefined' &&
+    setupModal.style.display === 'none' &&
+    !isLineFinished;
+}
+
+function pauseReasonText(reason) {
+  if (reason === 'manual') {
+    return 'Você pausou a viagem. O ônibus, os auxiliares e os relógios estão congelados exatamente neste ponto.';
+  }
+  return 'Você saiu do jogo por um instante, então pausei tudo automaticamente. Nada andou enquanto você estava fora.';
+}
+
+function updatePauseUI() {
+  const paused = gameIsPaused();
+  const inGame = isGameSessionActiveForPause();
+  pauseGameButton.classList.toggle('visible', inGame && !paused);
+  gamePauseOverlay.classList.toggle('visible', paused && inGame);
+  document.body.classList.toggle('game-paused', paused && inGame);
+  if (paused) {
+    const reasonEl = document.getElementById('gamePauseReason');
+    if (reasonEl) reasonEl.textContent = pauseReasonText(gamePauseState.reason);
+  }
+}
+
+function clearDrivingInputsForPause() {
+  const hadBrakePressed = Boolean(keysPressed.Down);
+  keysPressed.Up = false;
+  keysPressed.Down = false;
+  keysPressed.Left = false;
+  keysPressed.Right = false;
+  holdBoostActive = false;
+  freeWheelHeld = false;
+  freeWheelHeldAngleDeg = 0;
+  document.querySelectorAll('.pressed').forEach((el) => {
+    el.classList.remove('pressed');
+  });
+  // Se ele estava segurando o freio já parado/esperando a ré, ao
+  // continuar o ônibus não arranca sozinho: a espera fica guardada
+  // e só volta a contar quando ele pressionar o freio de novo.
+  if (currentGameMode === 'free' && hadBrakePressed &&
+      (Math.abs(currentSpeedKmh) <= 0.05 || freeReverseWaitSec > 0 ||
+       freeReverseEngaged)) {
+    freeCruiseEngaged = false;
+  }
+}
+
+function pauseGame(reason = 'manual') {
+  if (gameIsPaused() || !isGameSessionActiveForPause()) return false;
+  if (!pauseClockBegin(gamePauseState, Date.now(), performance.now(), reason)) {
+    return false;
+  }
+
+  clearDrivingInputsForPause();
+
+  if (animationFrameId) {
+    cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+  }
+  if (typeof stopWeatherFrame === 'function') stopWeatherFrame(false);
+  if (typeof routeMapTimer !== 'undefined' && routeMapTimer) {
+    clearInterval(routeMapTimer);
+    routeMapTimer = null;
+  }
+  if (typeof toastTimeoutId !== 'undefined' && toastTimeoutId) {
+    clearTimeout(toastTimeoutId);
+    toastTimeoutId = null;
+  }
+  try { if (map && typeof map.stop === 'function') map.stop(); } catch (e) {}
+
+  // Áudio congela junto: motor, freio e auxiliares silenciam na hora
+  // e o contexto inteiro suspende até ele tocar em continuar.
+  if (typeof updateEngineSound === 'function') updateEngineSound(0, false, false);
+  if (typeof updateBrakeSound === 'function') updateBrakeSound(false, 0);
+  if (typeof audioCtx !== 'undefined' && audioCtx &&
+      audioCtx.state === 'running') {
+    audioCtx.suspend().catch(() => {});
+  }
+
+  updatePauseUI();
+  if (!document.hidden) {
+    try {
+      document.getElementById('btnResumeGame')?.focus({ preventScroll: true });
+    } catch (e) {}
+  }
+  return true;
+}
+
+function shiftPauseSensitiveTimestamps(wallDurationMs, perfDurationMs) {
+  if (tripStartTime) {
+    tripStartTime = shiftedPauseTimestampMs(tripStartTime, wallDurationMs);
+  }
+  if (typeof activeSchedule !== 'undefined' && activeSchedule &&
+      activeSchedule.startedAtMs) {
+    activeSchedule.startedAtMs = shiftedPauseTimestampMs(
+      activeSchedule.startedAtMs, wallDurationMs);
+  }
+  if (typeof freeGps !== 'undefined' && freeGps.tripStats &&
+      freeGps.tripStats.startedAtMs) {
+    freeGps.tripStats.startedAtMs = shiftedPauseTimestampMs(
+      freeGps.tripStats.startedAtMs, wallDurationMs);
+  }
+  if (roadEventsState.activeEvent) {
+    roadEventsState.activeEvent.startMs = shiftedPauseTimestampMs(
+      roadEventsState.activeEvent.startMs, perfDurationMs);
+    roadEventsState.activeEvent.endMs = shiftedPauseTimestampMs(
+      roadEventsState.activeEvent.endMs, perfDurationMs);
+  }
+  if (lastOutOfRadiusAlertTime) {
+    lastOutOfRadiusAlertTime = shiftedPauseTimestampMs(
+      lastOutOfRadiusAlertTime, perfDurationMs);
+  }
+  if (typeof sameDirTraffic !== 'undefined' &&
+      sameDirTraffic.lastCloseAlertTime) {
+    sameDirTraffic.lastCloseAlertTime = shiftedPauseTimestampMs(
+      sameDirTraffic.lastCloseAlertTime, perfDurationMs);
+  }
+  if (typeof freeGps !== 'undefined' && freeGps.lastRecalcAtMs) {
+    freeGps.lastRecalcAtMs = shiftedPauseTimestampMs(
+      freeGps.lastRecalcAtMs, perfDurationMs);
+  }
+  if (freeTapInstantCooldownUntil) {
+    freeTapInstantCooldownUntil = shiftedPauseTimestampMs(
+      freeTapInstantCooldownUntil, perfDurationMs);
+  }
+  if (typeof engineShiftDipUntilMs !== 'undefined' && engineShiftDipUntilMs) {
+    engineShiftDipUntilMs = shiftedPauseTimestampMs(
+      engineShiftDipUntilMs, perfDurationMs);
+  }
+  if (typeof lastAirBrakeAtMs !== 'undefined' && lastAirBrakeAtMs) {
+    lastAirBrakeAtMs = shiftedPauseTimestampMs(
+      lastAirBrakeAtMs, perfDurationMs);
+  }
+}
+
+function resumeGame() {
+  if (!gameIsPaused() || document.hidden) return false;
+  const ended = pauseClockEnd(gamePauseState, Date.now(), performance.now());
+  if (!ended) return false;
+
+  // Empurra todos os relógios de parede/performance pelo tempo fora:
+  // cronômetro, horário da linha, resumo, engarrafamento e alertas
+  // continuam do mesmo segundo, sem pular para frente.
+  shiftPauseSensitiveTimestamps(ended.wallDurationMs, ended.perfDurationMs);
+  lastFrameTime = performance.now();
+  lastRenderedFrameAtMs = 0;
+  lastWeatherFrameAtMs = 0;
+  lastSideMinimapDrawAtMs = 0;
+  if (typeof engineLastUpdateAtMs !== 'undefined') {
+    engineLastUpdateAtMs = 0;
+  }
+
+  updatePauseUI();
+
+  if (alertToast.style.display === 'block' && !toastTimeoutId) {
+    toastTimeoutId = setTimeout(() => {
+      alertToast.style.display = 'none';
+      alertToast.classList.remove('warning-radius');
+      toastTimeoutId = null;
+    }, 2600);
+  }
+  if (currentViewMode === 'overview' &&
+      routeMapOverlay.style.display !== 'none') {
+    drawRouteMap();
+    if (routeMapTimer) clearInterval(routeMapTimer);
+    routeMapTimer = setInterval(
+      drawRouteMap, economyModeEnabled() ? 500 : 250);
+  }
+  if (typeof scheduleWeatherFrame === 'function') scheduleWeatherFrame();
+  if (currentGameMode === 'free' && freeTimeMode === 'auto' &&
+      typeof applyFreeRealTimeTheme === 'function') {
+    applyFreeRealTimeTheme(new Date(), true);
+  }
+  if (typeof applyPendingFreeGpsRecalcAfterPause === 'function') {
+    applyPendingFreeGpsRecalcAfterPause();
+  }
+  if (engineSoundEnabled && typeof initAudio === 'function') {
+    initAudio();
+  }
+
+  if (animationFrameId) cancelAnimationFrame(animationFrameId);
+  animationFrameId = null;
+  if (map && !isLineFinished) {
+    animationFrameId = requestAnimationFrame(gameLoop);
+  }
+  return true;
+}
+
+function resetGamePauseState() {
+  gamePauseState = createPauseClockState();
+  pendingFreeGpsRecalcAfterPause = null;
+  document.body.classList.remove('game-paused');
+  if (typeof gamePauseOverlay !== 'undefined') {
+    gamePauseOverlay.classList.remove('visible');
+  }
+  if (typeof pauseGameButton !== 'undefined') {
+    pauseGameButton.classList.remove('visible');
+  }
+}
+
+function autoPauseGame(reason) {
+  if (reason === 'blur' &&
+      performance.now() < gamePauseAutoBlurIgnoreUntilMs) {
+    return false;
+  }
+  return pauseGame(reason);
+}
+
+pauseGameButton.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  pauseGame('manual');
+});
+document.getElementById('btnResumeGame')?.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  resumeGame();
+});
+gamePauseOverlay.addEventListener('pointerdown', (e) => {
+  // Tocar fora do cartão não retoma sem querer; só o botão continua.
+  e.preventDefault();
+  e.stopPropagation();
+});
+
+// O principal: pausa AUTOMÁTICA ao sair do jogo por qualquer caminho.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) autoPauseGame('visibility-hidden');
+  else updatePauseUI(); // voltar NÃO retoma sozinho: mostra continuar
+});
+window.addEventListener('blur', () => autoPauseGame('blur'));
+window.addEventListener('pagehide', () => autoPauseGame('pagehide'));
+document.addEventListener('freeze', () => autoPauseGame('freeze'));
+document.addEventListener('resume', () => {
+  // Voltou do congelamento do sistema: continua pausado até ele tocar.
+  if (isGameSessionActiveForPause() && !gameIsPaused()) {
+    autoPauseGame('resume');
+  } else {
+    updatePauseUI();
+  }
+});
+window.addEventListener('pageshow', (event) => {
+  if (event.persisted && isGameSessionActiveForPause() && !gameIsPaused()) {
+    autoPauseGame('pageshow');
+  } else {
+    updatePauseUI();
+  }
+});
+window.addEventListener('focus', updatePauseUI);
+window.addEventListener('keydown', (e) => {
+  const inGame = isGameSessionActiveForPause();
+  if (!inGame || e.repeat) return;
+  if (!gameIsPaused() && e.code === 'KeyP') {
+    e.preventDefault();
+    pauseGame('manual');
+  } else if (gameIsPaused() &&
+      ['KeyP', 'Enter', 'Space', 'Escape'].includes(e.code)) {
+    e.preventDefault();
+    resumeGame();
+  }
+});
+
+// ============================================================
 // ROTA INTEIRA PRETA ESQUEMÁTICA (restaurada do histórico)
 // Versão 18 (commits d5672d0/c208681, 21/12/2026): "Mapa da rota"
 // em canvas sobre fundo escuro, trajeto todo, você e auxiliares
@@ -4387,6 +4815,11 @@ function drawRouteOverviewBusIcon(ctx, x, y, headingDeg, size, bodyColor, label)
 }
 
 function drawRouteMap() {
+  if (gameIsPaused() && routeMapOverlay.style.display !== 'none' &&
+      routeMapTimer) {
+    clearInterval(routeMapTimer);
+    routeMapTimer = null;
+  }
   const canvas = document.getElementById('routeMapCanvas');
   if (!canvas || routeMapOverlay.style.display === 'none') return;
   const rect = canvas.getBoundingClientRect();
@@ -4515,8 +4948,11 @@ function openRouteMap() {
   routeMapOverlay.style.display = 'flex';
   drawRouteMap();
   if (routeMapTimer) clearInterval(routeMapTimer);
-  // 4x/s normal, 2x/s em economia: ícone anda ao vivo sem redesenhar à toa.
-  routeMapTimer = setInterval(drawRouteMap, economyModeEnabled() ? 500 : 250);
+  routeMapTimer = null;
+  if (!gameIsPaused()) {
+    // 4x/s normal, 2x/s em economia: ícone anda ao vivo sem redesenhar à toa.
+    routeMapTimer = setInterval(drawRouteMap, economyModeEnabled() ? 500 : 250);
+  }
 }
 
 function closeRouteMap() {
@@ -4552,6 +4988,7 @@ routeMapOverlay.addEventListener('pointerdown', (event) => {
   }
 });
 window.addEventListener('keydown', (event) => {
+  if (gameIsPaused()) return;
   if (event.code === 'Escape' && currentViewMode === 'overview') {
     setViewMode(previousViewModeOrFar(routeMapPreviousViewMode));
   } else if (event.code === 'Escape' && currentViewMode === 'front') {
@@ -4559,7 +4996,7 @@ window.addEventListener('keydown', (event) => {
   }
 });
 window.addEventListener('resize', () => {
-  if (currentViewMode === 'overview') drawRouteMap();
+  if (currentViewMode === 'overview' && !gameIsPaused()) drawRouteMap();
 });
 
 // ============================================================
@@ -4648,7 +5085,7 @@ function updateFreeIgnitionButton() {
 }
 
 function setFreeEngineOn(on) {
-  if (currentGameMode !== 'free') return false;
+  if (gameIsPaused() || currentGameMode !== 'free') return false;
   freeEngineOn = Boolean(on);
   freeReverseWaitSec = 0;
   freeReverseEngaged = false;
@@ -4738,7 +5175,7 @@ function updateFreeTurnSignalUI(force = false) {
 }
 
 function setFreeTurnSignal(dir) {
-  if (currentGameMode !== 'free') return 0;
+  if (gameIsPaused() || currentGameMode !== 'free') return 0;
   // Tocar na mesma seta desliga; tocar na outra troca o lado.
   freeTurnSignal = freeTurnSignal === dir ? 0 : dir;
   freeSignalCurve = null;
@@ -4965,7 +5402,9 @@ function startFreeRealTimeClock() {
   applyFreeRealTimeTheme(new Date(), true);
   // Uma conferência por minuto: acompanha a virada do período sem pesar.
   freeRealTimeTimer = setInterval(() => {
-    if (!document.hidden) applyFreeRealTimeTheme(new Date(), true);
+    if (!document.hidden && !gameIsPaused()) {
+      applyFreeRealTimeTheme(new Date(), true);
+    }
   }, 60000);
 }
 
@@ -5742,7 +6181,7 @@ function updateFreeCruiseIndicator() {
 }
 
 function triggerFreeTapSteer(dir, nowMs) {
-  if (currentGameMode !== 'free') return;
+  if (gameIsPaused() || currentGameMode !== 'free') return;
   const cap = freeSteerRateCapDegPerSec(currentSpeedKmh);
   const totalTurnDeg = freeTapTurnDeg(currentSpeedKmh);
   const instantTurnDeg = totalTurnDeg * FREE_TAP_INSTANT_FRACTION;
@@ -6622,7 +7061,7 @@ function startTripTimer() {
 
   if (tripTimerInterval) clearInterval(tripTimerInterval);
   tripTimerInterval = setInterval(() => {
-    if (!tripStartTime) return;
+    if (!tripStartTime || gameIsPaused()) return;
     const diff = Math.floor((Date.now() - tripStartTime) / 1000);
     const mins = String(Math.floor(diff / 60)).padStart(2, '0');
     const secs = String(diff % 60).padStart(2, '0');
@@ -8199,6 +8638,7 @@ function startRealEngineLoop(buffer) {
 }
 
 async function initAudio() {
+  if (gameIsPaused()) return;
   if (!audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -8391,7 +8831,7 @@ function playNoiseBurst({ at = 0, duration = 0.4, peak = 0.12, type = 'bandpass'
 }
 
 function engineSoundAudible() {
-  return Boolean(engineSoundEnabled && audioCtx && audioCtx.state === 'running' && !document.hidden);
+  return Boolean(engineSoundEnabled && audioCtx && audioCtx.state === 'running' && !document.hidden && !gameIsPaused());
 }
 
 // "Pshhh" do freio de ar ao parar no ponto.
@@ -8425,7 +8865,7 @@ updateEngineSoundButton();
 // Aba escondida: pausa o áudio inteiro; ao voltar, retoma se ligado.
 document.addEventListener('visibilitychange', () => {
   if (!audioCtx) return;
-  if (document.hidden) {
+  if (document.hidden || gameIsPaused()) {
     audioCtx.suspend().catch(() => {});
   } else if (engineSoundEnabled) {
     audioCtx.resume().catch(() => {});
@@ -8466,6 +8906,7 @@ function playHornSound() {
 }
 
 function honk() {
+  if (gameIsPaused()) return;
   initAudio().then(() => playHornSound());
 }
 
@@ -8478,6 +8919,7 @@ document.querySelectorAll('.btn-horn').forEach((btn) => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (gameIsPaused()) return;
   if (e.code === 'KeyH' && !e.repeat) honk();
   if (e.repeat || currentGameMode !== 'free') return;
   if (e.code === 'KeyQ') setFreeTurnSignal(-1);
@@ -8547,6 +8989,7 @@ function bindControlTouch(elementId, keyName) {
   el.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     e.stopPropagation();
+    if (gameIsPaused()) return;
     if (keyName === 'Up') {
       handleAccelerate();
       if (currentGameMode === 'free' && freeEngineOn) freeCruiseEngaged = true;
@@ -8636,7 +9079,7 @@ function setFreeWheelAngle(deg, returning = false) {
   };
 
   stage.addEventListener('pointerdown', (e) => {
-    if (activePointerId !== null) return;
+    if (gameIsPaused() || activePointerId !== null) return;
     e.preventDefault();
     e.stopPropagation();
     activePointerId = e.pointerId;
@@ -8665,7 +9108,7 @@ function setFreeWheelAngle(deg, returning = false) {
   });
 
   stage.addEventListener('pointermove', (e) => {
-    if (e.pointerId !== activePointerId || !steeringActive) return;
+    if (gameIsPaused() || e.pointerId !== activePointerId || !steeringActive) return;
     e.preventDefault();
     const rect = stage.getBoundingClientRect();
     const yNorm = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
@@ -10450,17 +10893,39 @@ function drawFreeGpsRoute() {
   }
 }
 
+function applyPendingFreeGpsRecalcAfterPause() {
+  if (!pendingFreeGpsRecalcAfterPause || gameIsPaused()) return false;
+  const pending = pendingFreeGpsRecalcAfterPause;
+  pendingFreeGpsRecalcAfterPause = null;
+  applyFreeGpsRoute(pending.route, [
+    { name: 'Posição atual', coords: pending.originCoords, isStop: false },
+    ...pending.remaining
+  ], { preservePassengers: true });
+  freeGps.nextWaypointIndex = 1;
+  freeGps.offRouteSeconds = 0;
+  drawFreeGpsRoute();
+  showAlert('🧭 Nova rota traçada — siga as setas');
+  return true;
+}
+
 async function recalcFreeGpsRoute() {
-  if (!freeGps.active || freeGps.recalculating) return;
+  if (gameIsPaused() || !freeGps.active || freeGps.recalculating) return;
   const remaining = freeGps.waypoints.slice(freeGps.nextWaypointIndex);
   if (remaining.length === 0) return;
   freeGps.recalculating = true;
   freeGps.lastRecalcAtMs = performance.now();
   showAlert('🧭 Recalculando rota…');
+  const originCoords = [busLng, busLat];
   try {
-    const points = [[busLng, busLat], ...remaining.map(wp => wp.coords)];
+    const points = [originCoords, ...remaining.map(wp => wp.coords)];
     const route = await fetchFreeGpsRoute(points);
     if (!route) throw new Error('OSRM sem rota');
+    if (gameIsPaused()) {
+      // Congelado de verdade: guarda a rota nova e só aplica ao continuar,
+      // na mesma posição em que ele pausou.
+      pendingFreeGpsRecalcAfterPause = { route, remaining, originCoords };
+      return;
+    }
     const nextIndex = freeGps.nextWaypointIndex;
     applyFreeGpsRoute(route, [
       { name: 'Posição atual', coords: [busLng, busLat], isStop: false },
@@ -10474,7 +10939,7 @@ async function recalcFreeGpsRoute() {
     showAlert('⚠️ Não consegui recalcular agora — mantendo a rota anterior');
   } finally {
     freeGps.recalculating = false;
-    freeGps.offRouteSeconds = 0;
+    if (!gameIsPaused()) freeGps.offRouteSeconds = 0;
   }
 }
 
@@ -10960,6 +11425,10 @@ window.addEventListener('orientationchange', updateForceLandscape);
 function tryLockLandscapeMobile() {
   const isTouchOrSmall = window.matchMedia('(pointer: coarse)').matches || window.innerWidth <= 900;
   if (!isTouchOrSmall) return;
+  // Pequena folga só para o blur de pedir tela cheia/orientação no
+  // celular não pausar a partida recém-aberta. Trocar de aba,
+  // minimizar ou bloquear a tela continua pausando sempre.
+  gamePauseAutoBlurIgnoreUntilMs = performance.now() + 1200;
   const lockFn = () => {
     try {
       if (screen.orientation && typeof screen.orientation.lock === 'function') {
@@ -10990,6 +11459,7 @@ function tryUnlockOrientation() {
 }
 
 function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, initialFreeTimePhase = null) {
+  resetGamePauseState();
   tryLockLandscapeMobile();
   setupModal.style.display = 'none';
   updateForceLandscape();
@@ -11032,6 +11502,11 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, 
   }
   applyWeatherMode(currentWeatherMode, true);
   updateFreeIgnitionButton();
+  updatePauseUI();
+  if (document.hidden || !document.hasFocus()) {
+    // Partida que nasce com a aba escondida/sem foco já nasce pausada.
+    pauseGame(document.hidden ? 'visibility-hidden' : 'blur');
+  }
   setTimeout(() => {
     if (map) map.resize();
   }, 250);
@@ -11048,6 +11523,7 @@ function hideRearIndicator() {
 }
 
 function exitGame() {
+  resetGamePauseState();
   tryUnlockOrientation();
   stopFreeRealTimeClock();
   hideFreeTripSummary();
@@ -11127,12 +11603,14 @@ function exitGame() {
   document.getElementById('cardFreeMode').style.display = 'none';
   document.getElementById('cardMainMenu').style.display = 'block';
   setupModal.style.display = 'flex';
+  updatePauseUI();
   updateForceLandscape();
 }
 
 document.getElementById('btnExitGame').addEventListener('click', exitGame);
 
 function mostrarRelatorioFinal() {
+  updatePauseUI();
   updateEngineSound(0, false, false);
   stopTripTimer();
   isTripActive = false;
@@ -11698,7 +12176,7 @@ function updateRearDirectionalIndicator(trailingCandidates) {
 
 let lastSideMinimapDrawAtMs = 0;
 function drawSideMinimap(nextVehicleItem, trailingCandidates, upcomingTurn = null) {
-  if (currentViewMode === 'overview' || document.hidden) return;
+  if (currentViewMode === 'overview' || document.hidden || gameIsPaused()) return;
   const nowMs = performance.now();
   const minIntervalMs = economyModeEnabled() ? 200 : 100;
   if (lastSideMinimapDrawAtMs && nowMs - lastSideMinimapDrawAtMs < minIntervalMs) return;
@@ -12115,6 +12593,7 @@ function updateTripStatus() {
 }
 
 function handleAccelerate() {
+  if (gameIsPaused()) return;
   if (!isTripActive && currentGameMode === 'line') {
     isTripActive = true;
     startTripTimer();
@@ -12175,6 +12654,15 @@ let lastFrameTime = performance.now();
 
 function gameLoop(now) {
   if (!map) return;
+  if (gameIsPaused()) {
+    // Congelado de verdade: ônibus, auxiliares, passageiros, cruzeiro,
+    // cronômetros e câmera não avançam nem um quadro. Ao continuar,
+    // lastFrameTime é refeito para não dar salto de tempo.
+    lastFrameTime = now;
+    lastRenderedFrameAtMs = 0;
+    animationFrameId = null;
+    return;
+  }
   // Economia/bateria: aba escondida pausa; parado atualiza 10x/s e em
   // economia 30x/s. O delta continua correto ao retomar.
   const frameState = {
@@ -12692,7 +13180,7 @@ function gameLoop(now) {
     lastAppliedCamera = { ...desiredCamera, center: [...desiredCamera.center] };
   }
 
-  if (!isLineFinished) {
+  if (!isLineFinished && !gameIsPaused()) {
     animationFrameId = requestAnimationFrame(gameLoop);
   }
 }
@@ -12790,6 +13278,7 @@ document.getElementById('btnRouteOverviewTop')?.addEventListener('pointerdown', 
 });
 
 window.addEventListener('keydown', (e) => {
+  if (gameIsPaused()) return;
   if (['ArrowUp', 'KeyW'].includes(e.code)) {
     if (!keysPressed.Up) {
       handleAccelerate();
