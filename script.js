@@ -5092,12 +5092,15 @@ function setFreeEngineOn(on) {
   freeBrakeDecelKmhPerSec = 0;
   if (freeEngineOn) {
     initAudio();
-    // Ligou: arrancada calma primeiro até 40 km/h (segura um pouco
-    // nessa faixa), depois o cruzeiro de 129 assume como já estava.
-    // Religando já rápido, não força baixar para 40.
-    freeLaunchPhase = currentSpeedKmh < FREE_LAUNCH_TARGET_KMH - 1
-      ? 'to40' : 'done';
-    freeLaunchHoldSec = 0;
+    // Ligou parado/devagar: rampa por distância recomeça — 1 km a
+    // 40 km/h e subida gradativa até 100% aos 3 km. Religando já
+    // rápido no meio do caminho, não força baixar para 40.
+    if (currentSpeedKmh < FREE_LAUNCH_TARGET_KMH - 1) {
+      resetFreeRampForDeparture();
+    } else {
+      freeLaunchPhase = 'done';
+      freeLaunchHoldSec = 0;
+    }
     freeCruiseEngaged = true;
     if (!tripTimerInterval) startTripTimer();
     if (typeof freeGps !== 'undefined' && freeGps.tripStats &&
@@ -5110,6 +5113,7 @@ function setFreeEngineOn(on) {
     freeCruiseEngaged = false;
     freeLaunchPhase = 'done';
     freeLaunchHoldSec = 0;
+    freeRampIndicatorText = '';
     freeTurnSignal = 0;
     freeSignalCurve = null;
     updateEngineSound(0, false, false);
@@ -5527,6 +5531,8 @@ let freeReverseEngaged = false; // ré só depois da espera completa
 let freeBrakeDecelKmhPerSec = 0; // força atual do freio (entra progressiva)
 let freeLaunchPhase = 'done'; // arrancada calma: 'to40' → 'hold40' → 'done'
 let freeLaunchHoldSec = 0; // tempo segurando a faixa dos 40 km/h
+let freeRampDistanceMeters = 0; // metros desde a última saída (origem/parada/retorno)
+let freeRampIndicatorText = ''; // fase discreta da rampa mostrada no velocímetro
 let freeTurnSignal = 0; // seta acionada: -1 esquerda, 0 nenhuma, 1 direita
 let freeSignalCurve = null; // curva travada pela seta (alvo seguro)
 let freeUpcomingTurn = null; // tendência da curva à frente (rota GPS)
@@ -5550,6 +5556,17 @@ const FREE_REVERSE_ACCEL_KMH_PER_SEC = 18; // ré entra macia após a espera
 const FREE_LAUNCH_TARGET_KMH = 40; // arrancada calma ao ligar o ônibus
 const FREE_LAUNCH_HOLD_SEC = 2.5; // segura um pouco nos 40 antes do cruzeiro
 const FREE_LAUNCH_ACCEL_KMH_PER_SEC = 14; // sobe devagar até os 40
+// Rampa por distância do Modo Livre: 1 km calmo a 40 km/h, depois o
+// teto sobe de forma gradativa até 100% aos 3 km. Na chegada vale o
+// espelho: redução antecipada a partir de 3 km e último quilômetro
+// bem calmo até parar suave na parada/destino.
+const FREE_RAMP_CALM_METERS = 1000;
+const FREE_RAMP_FULL_METERS = 3000;
+const FREE_RAMP_RISING_ACCEL_KMH_PER_SEC = 18;
+const FREE_RAMP_DECEL_KMH_PER_SEC = 9;
+const FREE_ARRIVAL_RAMP_START_METERS = 3000;
+const FREE_ARRIVAL_FINAL_METERS = 1000;
+const FREE_ARRIVAL_MIN_CAP_KMH = 12;
 const FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC = 36; // redução forte e suave p/ curva
 
 let playerYieldTimer = 0;
@@ -5893,6 +5910,101 @@ function freeLaunchAdvance(state, input = {}) {
   return { phase, holdSec, active: true, targetKmh: FREE_LAUNCH_TARGET_KMH };
 }
 
+function freeRampSmoothstep(t) {
+  const x = Math.max(0, Math.min(1, Number(t) || 0));
+  return x * x * (3 - 2 * x);
+}
+
+// Saída: 0–1 km teto de 40; 1–3 km cruzeiro 40→129 e teto do
+// acelerador 40→200, sempre suaves; depois dos 3 km, 100%.
+function freeDepartureRampCapsKmh(distanceMeters) {
+  const distance = Math.max(0, Number(distanceMeters) || 0);
+  if (distance <= FREE_RAMP_CALM_METERS) {
+    return { cruiseKmh: FREE_LAUNCH_TARGET_KMH, capKmh: FREE_LAUNCH_TARGET_KMH,
+      phase: 'calm40', active: true };
+  }
+  if (distance >= FREE_RAMP_FULL_METERS) {
+    return { cruiseKmh: CRUISE_TARGET_KMH, capKmh: FREE_MAX_SPEED_KMH,
+      phase: 'full', active: false };
+  }
+  const factor = freeRampSmoothstep(
+    (distance - FREE_RAMP_CALM_METERS) /
+    (FREE_RAMP_FULL_METERS - FREE_RAMP_CALM_METERS));
+  return {
+    cruiseKmh: FREE_LAUNCH_TARGET_KMH +
+      (CRUISE_TARGET_KMH - FREE_LAUNCH_TARGET_KMH) * factor,
+    capKmh: FREE_LAUNCH_TARGET_KMH +
+      (FREE_MAX_SPEED_KMH - FREE_LAUNCH_TARGET_KMH) * factor,
+    phase: 'rising',
+    active: true
+  };
+}
+
+// Chegada à parada/destino: a partir de 3 km o cruzeiro desce
+// 129→40 e o teto do acelerador desce 200→40 até faltar 1 km;
+// no último quilômetro, 40→12 para encostar e parar suave no ponto.
+function freeArrivalRampCapsKmh(remainingMeters) {
+  if (!Number.isFinite(remainingMeters) ||
+      remainingMeters > FREE_ARRIVAL_RAMP_START_METERS) return null;
+  const remaining = Math.max(0, Number(remainingMeters) || 0);
+  if (remaining <= FREE_ARRIVAL_FINAL_METERS) {
+    const capKmh = Math.max(FREE_ARRIVAL_MIN_CAP_KMH,
+      FREE_LAUNCH_TARGET_KMH * Math.sqrt(remaining / FREE_ARRIVAL_FINAL_METERS));
+    return { cruiseKmh: capKmh, capKmh, phase: 'arrival-final', active: true };
+  }
+  const factor = freeRampSmoothstep(
+    (FREE_ARRIVAL_RAMP_START_METERS - remaining) /
+    (FREE_ARRIVAL_RAMP_START_METERS - FREE_ARRIVAL_FINAL_METERS));
+  return {
+    cruiseKmh: CRUISE_TARGET_KMH +
+      (FREE_LAUNCH_TARGET_KMH - CRUISE_TARGET_KMH) * factor,
+    capKmh: FREE_MAX_SPEED_KMH +
+      (FREE_LAUNCH_TARGET_KMH - FREE_MAX_SPEED_KMH) * factor,
+    phase: 'arrival',
+    active: true
+  };
+}
+
+// Combina saída e chegada: manda sempre o teto mais baixo. Assim, em
+// trecho curto entre paradas, ele nunca embala para frear de repente.
+function freeRampCapsKmh(distanceMeters, remainingMeters = null) {
+  const departure = freeDepartureRampCapsKmh(distanceMeters);
+  const arrival = freeArrivalRampCapsKmh(remainingMeters);
+  if (!arrival) return { ...departure, departure, arrival: null };
+  const arrivalGoverns = arrival.cruiseKmh <= departure.cruiseKmh;
+  return {
+    cruiseKmh: Math.min(departure.cruiseKmh, arrival.cruiseKmh),
+    capKmh: Math.min(departure.capKmh, arrival.capKmh),
+    phase: arrivalGoverns ? arrival.phase : departure.phase,
+    active: departure.active || arrival.active,
+    departure,
+    arrival
+  };
+}
+
+function freeRampIndicatorTextFor(ramp, nextIsStop = false) {
+  if (!ramp || !ramp.active) return '';
+  const cruise = Math.round(ramp.cruiseKmh);
+  if (ramp.phase === 'calm40') return '🌱 40';
+  if (ramp.phase === 'rising') return `🌱 subindo ${cruise}`;
+  if (ramp.phase === 'arrival') {
+    return `${nextIsStop ? '🚏' : '🏁'} chegando ${cruise}`;
+  }
+  if (ramp.phase === 'arrival-final') {
+    return `${nextIsStop ? '🚏' : '🏁'} encostando ${cruise}`;
+  }
+  return '';
+}
+
+// Nova saída (origem, parada, retorno ou religar parado): a rampa
+// recomeça do zero para não sair de repente para a velocidade padrão.
+function resetFreeRampForDeparture() {
+  freeRampDistanceMeters = 0;
+  freeRampIndicatorText = '🌱 40';
+  freeLaunchPhase = 'to40';
+  freeLaunchHoldSec = 0;
+}
+
 // Velocidade segura da curva conforme o quanto ela vira: curva leve
 // pode ir mais rápido; curva fechada pede bem devagar.
 function freeSignalCurveTargetKmh(turnDeltaDeg) {
@@ -6104,12 +6216,15 @@ function freeCruiseControlStepKmh(state, input) {
       const capDecel = Number(input.decelKmhPerSec) > 0
         ? Number(input.decelKmhPerSec) : 85;
       speedKmh = Math.max(capKmh, speedKmh - capDecel * dt);
-    } else if (speedKmh < Math.min(cruiseKmh, capKmh)) {
-      const accelRate = Number(input.accelKmhPerSec) > 0
-        ? Number(input.accelKmhPerSec) : 65;
-      speedKmh = Math.min(cruiseKmh, capKmh, speedKmh + accelRate * dt);
-    } else if (speedKmh >= CRUISE_TARGET_KMH && speedKmh < capKmh) {
-      speedKmh = Math.min(capKmh, speedKmh + 34 * dt);
+    } else if (speedKmh < capKmh) {
+      // Abaixo do cruzeiro usa a aceleração da fase; acima dele, o
+      // acelerador ainda empurra até o teto da rampa (que só libera
+      // os 200 depois dos 3 km), sem furar parada/curva/engarrafamento.
+      const accelRate = speedKmh < cruiseKmh
+        ? (Number(input.accelKmhPerSec) > 0
+          ? Number(input.accelKmhPerSec) : 65)
+        : 34;
+      speedKmh = Math.min(capKmh, speedKmh + accelRate * dt);
     }
     return result(speedKmh, engaged);
   }
@@ -6134,7 +6249,7 @@ function freeCruiseControlStepKmh(state, input) {
   return result(speedKmh, engaged);
 }
 
-function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true, reverseWaitSec = 0, reverseEngaged = false, launchActive = false, signalTargetKmh = null) {
+function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true, reverseWaitSec = 0, reverseEngaged = false, launchActive = false, signalTargetKmh = null, rampText = '') {
   if (mode !== 'free' || dwellActive || engineOn === false) {
     return { visible: false, suspended: false, text: '' };
   }
@@ -6153,6 +6268,9 @@ function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, spee
     return { visible: true, suspended: false,
       text: `🛡️ curva ${Math.round(signalTargetKmh)}` };
   }
+  if (rampText) {
+    return { visible: true, suspended: false, text: rampText };
+  }
   if (launchActive) {
     return { visible: true, suspended: false, text: '🌱 40' };
   }
@@ -6167,7 +6285,8 @@ function updateFreeCruiseIndicator() {
     Boolean(typeof freeGps !== 'undefined' && freeGps.dwell), currentSpeedKmh,
     freeEngineOn, freeReverseWaitSec, freeReverseEngaged,
     freeLaunchPhase !== 'done',
-    freeSignalCurve ? freeSignalCurve.activeTargetKmh : null);
+    freeSignalCurve ? freeSignalCurve.activeTargetKmh : null,
+    freeRampIndicatorText);
   const key = `${state.visible}|${state.suspended}|${state.text}`;
   if (key === lastFreeCruiseIndicatorText) return;
   lastFreeCruiseIndicatorText = key;
@@ -9299,7 +9418,7 @@ const FREE_GPS_ORIGIN_EXCLUSION_METERS = 300;
 const FREE_GPS_PASSENGER_MIN_ROUTE_METERS = 350;
 const FREE_GPS_WAYPOINT_ARM_DISTANCE_METERS = 180;
 const FREE_GPS_WAYPOINT_ARRIVAL_RADIUS_METERS = 70;
-const FREE_GPS_STOP_APPROACH_METERS = 300;
+const FREE_GPS_STOP_APPROACH_METERS = FREE_ARRIVAL_RAMP_START_METERS;
 
 const freeGps = {
   active: false,
@@ -10029,12 +10148,11 @@ function shouldTriggerFreePassengerPoint(state) {
   return Math.abs((state.pointRouteMeters || 0) - (state.progressMeters || 0)) < 55;
 }
 
-// Teto suave ao se aproximar da próxima parada/destino, para chegar
-// devagar e a parada obrigatória disparar com o ônibus quase parado.
+// Teto duro da chegada: redução gradativa desde 3 km da próxima
+// parada/destino e último quilômetro bem calmo até encostar no ponto.
 function freeGpsStopApproachCapKmh(remainingMeters) {
-  if (!Number.isFinite(remainingMeters) || remainingMeters < 0 ||
-      remainingMeters > FREE_GPS_STOP_APPROACH_METERS) return null;
-  return Math.max(12, Math.min(35, 12 + remainingMeters * 0.08));
+  const arrival = freeArrivalRampCapsKmh(remainingMeters);
+  return arrival ? arrival.capKmh : null;
 }
 
 function updateFreeStopDwellBanner() {
@@ -10978,6 +11096,7 @@ function startFreeReturnTrip() {
   currentCameraBearing = vehicleHeading;
   currentSpeedKmh = 0;
   freeCruiseEngaged = false;
+  resetFreeRampForDeparture();
   freeReturnButton.style.display = 'none';
   drawFreeGpsRoute();
   updateFreePassengerHud();
@@ -10999,16 +11118,9 @@ freeReturnButton.addEventListener('pointerdown', (e) => {
 function freeGpsCurrentJamCapKmh() {
   if (!freeGps.active || currentGameMode !== 'free') return null;
   if (freeGps.distanceToRouteMeters > FREE_GPS_OFF_ROUTE_METERS) return null;
-  const jamCap = freeGpsJamCapAt(freeGps.progressMeters, freeGps.jams);
-  let approachCap = null;
-  const nextWp = freeGps.waypoints[freeGps.nextWaypointIndex];
-  if (nextWp && !freeGps.dwell &&
-      freeGps.traveledMeters >= FREE_GPS_MIN_TRAVEL_BEFORE_STOP_METERS) {
-    approachCap = freeGpsStopApproachCapKmh(nextWp.routeMeters - freeGps.progressMeters);
-  }
-  if (jamCap === null) return approachCap;
-  if (approachCap === null) return jamCap;
-  return Math.min(jamCap, approachCap);
+  // Só engarrafamento aqui: a chegada (3 km) entra como rampa própria
+  // no gameLoop, com cruzeiro e teto separados.
+  return freeGpsJamCapAt(freeGps.progressMeters, freeGps.jams);
 }
 
 function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150, isDestination = false) {
@@ -11023,6 +11135,7 @@ function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150, isDestina
 function beginFreeStopDwell(name, waypointIndex = null, pointId = null, options = {}) {
   currentSpeedKmh = 0;
   freeCruiseEngaged = false;
+  resetFreeRampForDeparture();
   void pointId;
   const dwellSeconds = options.dwellSeconds || FREE_STOP_DWELL_SECONDS;
   freeGps.dwell = createFreeStopDwell(name, waypointIndex, pointId, dwellSeconds, {
@@ -11299,6 +11412,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   freeCruiseEngaged = false;
   freeLaunchPhase = 'done';
   freeLaunchHoldSec = 0;
+  freeRampDistanceMeters = 0;
+  freeRampIndicatorText = '';
   freeTurnSignal = 0;
   freeSignalCurve = null;
   freeUpcomingTurn = null;
@@ -11390,6 +11505,8 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   freeCruiseEngaged = false;
   freeLaunchPhase = 'done';
   freeLaunchHoldSec = 0;
+  freeRampDistanceMeters = 0;
+  freeRampIndicatorText = '';
   freeTurnSignal = 0;
   freeSignalCurve = null;
   freeUpcomingTurn = null;
@@ -11478,6 +11595,8 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, 
     freeCruiseEngaged = false;
     freeLaunchPhase = 'done';
     freeLaunchHoldSec = 0;
+    freeRampDistanceMeters = 0;
+    freeRampIndicatorText = '';
     freeTurnSignal = 0;
     freeSignalCurve = null;
     freeUpcomingTurn = null;
@@ -11560,6 +11679,8 @@ function exitGame() {
   freeCruiseEngaged = false;
   freeLaunchPhase = 'done';
   freeLaunchHoldSec = 0;
+  freeRampDistanceMeters = 0;
+  freeRampIndicatorText = '';
   freeTurnSignal = 0;
   freeSignalCurve = null;
   freeUpcomingTurn = null;
@@ -12850,8 +12971,15 @@ function gameLoop(now) {
     }
     const signalTargetKmh = signalStep.activeTargetKmh;
 
+    // Parou por completo no freio: a próxima saída também é calma,
+    // com a rampa por distância recomeçando do zero.
+    if (freeEngineOn && currentSpeedKmh === 0 && keysPressed.Down &&
+        !freeGps.dwell && !freeReverseEngaged) {
+      resetFreeRampForDeparture();
+    }
+
     // Arrancada calma ao ligar: primeiro 40 km/h, segura um pouco,
-    // depois o cruzeiro de 129 (máx. 200 acelerando) como já estava.
+    // depois a rampa por distância libera o cruzeiro gradativamente.
     const launchStep = freeLaunchAdvance(
       { phase: freeLaunchPhase, holdSec: freeLaunchHoldSec },
       {
@@ -12863,11 +12991,24 @@ function gameLoop(now) {
     freeLaunchPhase = launchStep.phase;
     freeLaunchHoldSec = launchStep.holdSec;
 
-    const assistTargetKmh = Math.min(
-      launchStep.active ? FREE_LAUNCH_TARGET_KMH : Infinity,
+    // Rampa por distância (só Modo Livre): saída 1 km a 40 e subida
+    // gradativa até 100% aos 3 km; chegada com redução desde 3 km da
+    // parada/destino e último quilômetro bem calmo. Seta de curva,
+    // engarrafamento e eventos continuam podendo baixar mais o teto.
+    const nextRampWaypoint = (freeGps.active && !freeGps.arrived && !freeGps.dwell)
+      ? freeGps.waypoints[freeGps.nextWaypointIndex] : null;
+    const rampRemainingMeters = (nextRampWaypoint &&
+        freeGps.distanceToRouteMeters <= FREE_GPS_OFF_ROUTE_METERS)
+      ? nextRampWaypoint.routeMeters - freeGps.progressMeters : null;
+    const rampCaps = freeRampCapsKmh(freeRampDistanceMeters, rampRemainingMeters);
+    freeRampIndicatorText = freeEngineOn
+      ? freeRampIndicatorTextFor(rampCaps, Boolean(nextRampWaypoint?.isStop)) : '';
+    const rampGovernsCap = rampCaps.active && rampCaps.capKmh <= freeCapBase &&
+      (!signalTargetKmh || rampCaps.capKmh <= signalTargetKmh);
+    const freeCruise = Math.min(freeCruiseBase, rampCaps.cruiseKmh,
       signalTargetKmh || Infinity);
-    const freeCruise = Math.min(freeCruiseBase, assistTargetKmh);
-    const freeCap = Math.min(freeCapBase, assistTargetKmh);
+    const freeCap = Math.min(freeCapBase, rampCaps.capKmh,
+      signalTargetKmh || Infinity);
     updateFreeTurnSignalUI();
 
     // Relógio da redução de curva: conta enquanto vira e 0,8 s depois do
@@ -12929,12 +13070,15 @@ function gameLoop(now) {
           cruiseKmh: freeCruise,
           capKmh: freeCap,
           slowActive: signalTargetKmh ? false : freeCurveSlowActive,
-          recovering: (signalTargetKmh || launchStep.active)
+          recovering: (signalTargetKmh || launchStep.active || rampCaps.active)
             ? false : freeCurveRecovering,
-          accelKmhPerSec: launchStep.active
-            ? FREE_LAUNCH_ACCEL_KMH_PER_SEC : undefined,
+          accelKmhPerSec: (launchStep.active || rampCaps.phase === 'calm40' ||
+              rampCaps.phase === 'arrival-final')
+            ? FREE_LAUNCH_ACCEL_KMH_PER_SEC
+            : (rampCaps.active ? FREE_RAMP_RISING_ACCEL_KMH_PER_SEC : undefined),
           decelKmhPerSec: signalTargetKmh
-            ? FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC : undefined,
+            ? FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC
+            : (rampGovernsCap ? FREE_RAMP_DECEL_KMH_PER_SEC : undefined),
           engineOn: freeEngineOn,
           reverseAllowed: !freeGps.dwell,
           deltaTime
@@ -12952,7 +13096,8 @@ function gameLoop(now) {
 
     if (currentSpeedKmh > freeCap) {
       const capDecel = signalTargetKmh
-        ? FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC : 42;
+        ? FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC
+        : (rampGovernsCap ? FREE_RAMP_DECEL_KMH_PER_SEC : 42);
       currentSpeedKmh = Math.max(freeCap, currentSpeedKmh - capDecel * deltaTime);
     }
 
@@ -13000,6 +13145,11 @@ function gameLoop(now) {
       const rad = (vehicleHeading * Math.PI) / 180;
       busLng += (metersToMove * Math.sin(rad)) / metersPerDegreeLng;
       busLat += (metersToMove * Math.cos(rad)) / metersPerDegreeLat;
+      // Odômetro da rampa: só conta andando para frente. Pausa congela
+      // o gameLoop, então sair e voltar não avança a rampa sozinho.
+      if (currentSpeedKmh > 0) {
+        freeRampDistanceMeters += Math.max(0, metersToMove);
+      }
     }
 
     renderLng = busLng;
