@@ -1340,6 +1340,69 @@ const cssStyles = `
     .route-map-canvas { height: min(62vh, 420px); min-height: 220px; }
   }
 
+  /* Vista de frente: câmera à frente do ônibus olhando para ele.
+     O mapa continua atrás (rua real), o desenho frontal detalhado
+     fica no centro e os controles seguem clicáveis nas laterais. */
+  .front-view-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 999998;
+    display: none;
+    pointer-events: none;
+    background: linear-gradient(to bottom,
+      rgba(2, 6, 23, 0.28), transparent 34%,
+      transparent 60%, rgba(15, 23, 42, 0.62) 100%);
+  }
+  .front-view-actions {
+    position: absolute;
+    top: max(10px, env(safe-area-inset-top, 0px));
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    pointer-events: none;
+    max-width: 96vw;
+  }
+  .front-view-title {
+    background: rgba(2, 6, 23, 0.82);
+    border: 1px solid rgba(125, 211, 252, 0.65);
+    color: #e2e8f0;
+    border-radius: 999px;
+    padding: 8px 14px;
+    font-size: 0.86rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .front-view-actions button {
+    pointer-events: auto;
+    padding: 9px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(125, 211, 252, 0.75);
+    background: rgba(12, 74, 110, 0.94);
+    color: #ffffff;
+    font-size: 0.84rem;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+    white-space: nowrap;
+  }
+  .front-view-bus {
+    position: absolute;
+    left: 50%;
+    bottom: max(4vh, env(safe-area-inset-bottom, 0px));
+    width: min(74vw, 520px);
+    max-height: 76vh;
+    transform: translateX(calc(-50% + var(--front-shift, 0px)))
+      rotate(var(--front-lean, 0deg));
+    filter: drop-shadow(0 18px 22px rgba(0, 0, 0, 0.55));
+    pointer-events: none;
+  }
+  @media (orientation: landscape) and (max-height: 560px) {
+    .front-view-bus { width: min(44vw, 440px); bottom: 2vh; }
+    .front-view-title { display: none; }
+  }
+
   @media (max-width: 640px) {
     .radar-row-line {
       white-space: normal;
@@ -4029,6 +4092,7 @@ hudContainer.innerHTML = `
   <div class="zoom-controls">
     <button id="btnZoomNear" class="btn-zoom">🚌 Motorista</button>
     <button id="btnZoomFar" class="btn-zoom active">🌐 Longe</button>
+    <button id="btnZoomFront" class="btn-zoom" type="button">🚌 Frente</button>
     <button id="btnZoomRoute" class="btn-zoom" type="button">🗺️ Rota inteira</button>
   </div>
 
@@ -4087,6 +4151,7 @@ routeMapOverlay.innerHTML = `
     <div class="route-map-actions">
       <button type="button" id="btnRouteMapDriver">🚌 Motorista</button>
       <button type="button" id="btnRouteMapFar">🌐 Longe</button>
+      <button type="button" id="btnRouteMapFront">🚌 Frente</button>
       <button type="button" class="btn-route-map-close" id="btnRouteMapClose">✕ Fechar</button>
     </div>
   </div>
@@ -4174,7 +4239,7 @@ function drawRouteOverviewBusIcon(ctx, x, y, headingDeg, size, bodyColor, label)
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate((Number(headingDeg) || 0) * Math.PI / 180);
-  const w = size * 0.52;
+  const w = size * 0.46;
   const h = size;
   ctx.fillStyle = 'rgba(0,0,0,0.65)';
   ctx.beginPath();
@@ -4201,6 +4266,22 @@ function drawRouteOverviewBusIcon(ctx, x, y, headingDeg, size, bodyColor, label)
     ctx.fillRect(-w * 0.46, wy, w * 0.14, h * 0.1);
     ctx.fillRect(w * 0.32, wy, w * 0.14, h * 0.1);
   }
+  // Réplica legível também na rota inteira: letreiro, ar-condicionado,
+  // portas só do lado direito, rodas nos eixos e retrovisores.
+  ctx.fillStyle = '#f59e0b';
+  ctx.fillRect(-w * 0.3, -h * 0.5, w * 0.6, h * 0.045);
+  ctx.fillStyle = 'rgba(226,232,240,0.95)';
+  ctx.fillRect(-w * 0.24, -h * 0.08, w * 0.48, h * 0.3);
+  ctx.fillStyle = 'rgba(15,23,42,0.85)';
+  ctx.fillRect(w * 0.34, -h * 0.24, w * 0.13, h * 0.18);
+  ctx.fillRect(w * 0.34, h * 0.12, w * 0.13, h * 0.18);
+  ctx.fillStyle = '#020617';
+  for (const wy of [-h * 0.3, h * 0.28]) {
+    ctx.fillRect(-w * 0.56, wy, w * 0.13, h * 0.16);
+    ctx.fillRect(w * 0.43, wy, w * 0.13, h * 0.16);
+  }
+  ctx.fillRect(-w * 0.62, -h * 0.47, w * 0.12, h * 0.13);
+  ctx.fillRect(w * 0.5, -h * 0.47, w * 0.12, h * 0.13);
   // Faróis e lanternas.
   ctx.fillStyle = '#fef08a';
   ctx.beginPath(); ctx.arc(-w * 0.3, -h * 0.48, Math.max(1.6, size * 0.045), 0, Math.PI * 2); ctx.fill();
@@ -4340,7 +4421,10 @@ function drawRouteMap() {
   if (Number.isFinite(busLng) && Number.isFinite(busLat) && (busLng !== 0 || busLat !== 0)) {
     const [x, y] = toXY(busLng, busLat);
     drawRouteOverviewBusIcon(
-      ctx, x, y, data.playerHeading, Math.max(38, w * 0.07), '#0284c7', data.playerLabel);
+      ctx, x, y, data.playerHeading, Math.max(38, w * 0.07),
+      currentGameMode === 'free'
+        ? ((COLOR_PRESETS[activePresetKey] || {}).bodyColor || '#0284c7')
+        : '#0284c7', data.playerLabel);
   }
 }
 
@@ -4360,6 +4444,9 @@ function closeRouteMap() {
   }
 }
 
+function previousViewModeOrFar(mode) {
+  return (mode === 'driver' || mode === 'front') ? mode : 'far';
+}
 document.getElementById('btnRouteMapDriver')?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   setViewMode('driver');
@@ -4368,22 +4455,89 @@ document.getElementById('btnRouteMapFar')?.addEventListener('pointerdown', (e) =
   e.stopPropagation();
   setViewMode('far');
 });
+document.getElementById('btnRouteMapFront')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('front');
+});
 document.getElementById('btnRouteMapClose')?.addEventListener('pointerdown', (e) => {
   e.stopPropagation();
-  setViewMode(routeMapPreviousViewMode === 'driver' ? 'driver' : 'far');
+  setViewMode(previousViewModeOrFar(routeMapPreviousViewMode));
 });
 routeMapOverlay.addEventListener('pointerdown', (event) => {
   if (event.target === routeMapOverlay) {
-    setViewMode(routeMapPreviousViewMode === 'driver' ? 'driver' : 'far');
+    setViewMode(previousViewModeOrFar(routeMapPreviousViewMode));
   }
 });
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Escape' && currentViewMode === 'overview') {
-    setViewMode(routeMapPreviousViewMode === 'driver' ? 'driver' : 'far');
+    setViewMode(previousViewModeOrFar(routeMapPreviousViewMode));
+  } else if (event.code === 'Escape' && currentViewMode === 'front') {
+    setViewMode(previousViewModeOrFar(frontPreviousViewMode));
   }
 });
 window.addEventListener('resize', () => {
   if (currentViewMode === 'overview') drawRouteMap();
+});
+
+// ============================================================
+// VISTA DE FRENTE: câmera à frente do ônibus, olhando para ele.
+// O mapa real continua atrás (a câmera do MapLibre fica à frente
+// do carro, virada para trás) e a frente completa do ônibus é um
+// desenho detalhado por pintura/cor, com letreiro (número em
+// destaque), para-brisa, faróis, grade, placa, retrovisores e a
+// porta do lado direito do motorista. A viagem não pausa e os
+// controles continuam funcionando nas laterais da tela.
+// ============================================================
+const frontViewOverlay = document.createElement('div');
+frontViewOverlay.className = 'front-view-overlay';
+frontViewOverlay.id = 'frontViewOverlay';
+frontViewOverlay.setAttribute('aria-label', 'Vista de frente do ônibus');
+frontViewOverlay.innerHTML = `
+  <div class="front-view-actions">
+    <span class="front-view-title" id="frontViewTitle">🚌 Frente</span>
+    <button type="button" id="btnFrontDriver">🚌 Motorista</button>
+    <button type="button" id="btnFrontFar">🌐 Longe</button>
+    <button type="button" id="btnFrontClose">✕ Fechar</button>
+  </div>
+  <img class="front-view-bus" id="frontViewBusImg" alt="Frente do ônibus" />
+`;
+document.body.appendChild(frontViewOverlay);
+let frontPreviousViewMode = 'far';
+
+function updateFrontViewImage() {
+  const img = document.getElementById('frontViewBusImg');
+  if (!img || typeof getBusFrontSvg !== 'function') return;
+  const preset = COLOR_PRESETS[activePresetKey] || COLOR_PRESETS['vermelho'];
+  img.src = getBusFrontSvg(
+    preset.bodyColor, preset.stripeColor, currentVehicleType,
+    activeLetreiroText, String(preset.name || '').toUpperCase());
+  const title = document.getElementById('frontViewTitle');
+  if (title) {
+    const sign = parseBusSignText(activeLetreiroText);
+    title.textContent = sign.number
+      ? `🚌 Frente • ${sign.number}${sign.destination ? ' ' + sign.destination : ''}`
+      : '🚌 Frente';
+  }
+}
+
+function openFrontView() {
+  updateFrontViewImage();
+  frontViewOverlay.style.display = 'block';
+}
+function closeFrontView() {
+  frontViewOverlay.style.display = 'none';
+}
+document.getElementById('btnFrontDriver')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('driver');
+});
+document.getElementById('btnFrontFar')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('far');
+});
+document.getElementById('btnFrontClose')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode(previousViewModeOrFar(frontPreviousViewMode));
 });
 
 
@@ -4410,6 +4564,8 @@ function updateFreeIgnitionButton() {
 function setFreeEngineOn(on) {
   if (currentGameMode !== 'free') return false;
   freeEngineOn = Boolean(on);
+  freeReverseWaitSec = 0;
+  freeReverseEngaged = false;
   if (freeEngineOn) {
     initAudio();
     // Ligou: cruzeiro de 129 assume, como pedido.
@@ -4751,6 +4907,8 @@ let isAutopilotMoving = false;
 let holdBoostActive = false;
 let freeCruiseEngaged = false; // cruzeiro de 129 armado no Modo Livre
 let freeEngineOn = false; // ignição do Modo Livre: nasce DESLIGADO e parado
+let freeReverseWaitSec = 0; // espera parado no freio antes de engatar a ré
+let freeReverseEngaged = false; // ré só depois da espera completa
 let lastFreeCruiseIndicatorText = '';
 
 const CRUISE_TARGET_KMH = 129;
@@ -4758,7 +4916,8 @@ let lineCruiseKmh = 120; // cruzeiro do trajeto: urbano/metropolitano 120, rodov
 const FREE_MAX_SPEED_KMH = 200;
 let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
-const MAX_REVERSE_SPEED_KMH = -25;
+const MAX_REVERSE_SPEED_KMH = -15; // ré de manobra, segura
+const FREE_REVERSE_WAIT_SEC = 2; // parado no freio por ~2 s antes da ré
 
 let playerYieldTimer = 0;
 
@@ -4828,7 +4987,8 @@ const ZOOM_NEAR_LEVEL = 19.95;  // visão do motorista: um pouco mais afastada q
 const DRIVER_EYE_PITCH = 80;    // inclinação alta: câmera baixa, olhando para a frente
 const DRIVER_LOOKAHEAD_METERS = 15; // centro da câmera do motorista à frente do ônibus: a curva aparece antes de chegar nela
 let currentZoomLevel = ZOOM_FAR_LEVEL;
-// Visões: 'far' (Longe), 'driver' (Motorista) e 'overview' (Rota inteira).
+// Visões: 'far' (Longe), 'driver' (Motorista), 'front' (Frente)
+// e 'overview' (Rota inteira).
 let currentViewMode = 'far';
 let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (afasta um pouquinho em curva fechada, suave)
 
@@ -4837,8 +4997,11 @@ let driverZoomCurrent = ZOOM_NEAR_LEVEL; // zoom efetivo do motorista (afasta um
 function farZoomLevelForMode(mode = currentGameMode) {
   return mode === 'free' ? ZOOM_FAR_FREE_LEVEL : ZOOM_FAR_LEVEL;
 }
+const ZOOM_FRONT_LEVEL = 19.05; // vista Frente: câmera à frente do carro
+const FRONT_CAMERA_AHEAD_METERS = 17;
 function effectiveCurrentZoomLevel() {
   if (currentViewMode === 'driver') return ZOOM_NEAR_LEVEL;
+  if (currentViewMode === 'front') return ZOOM_FRONT_LEVEL;
   return farZoomLevelForMode();
 }
 
@@ -4910,7 +5073,7 @@ function cameraFeelTarget(input = {}) {
     zoomOffset: 0, pitchOffsetDeg: 0,
     lookaheadOffsetMeters: 0, bearingLeadDeg: 0
   };
-  if (!input.enabled || input.viewMode === 'overview') return zero;
+  if (!input.enabled || input.viewMode === 'overview' || input.viewMode === 'front') return zero;
 
   const isDriver = input.viewMode === 'driver';
   const speedKmh = Math.abs(Number(input.speedKmh) || 0);
@@ -5136,36 +5299,76 @@ function freeCruiseStepKmh(speedKmh, cruiseKmh, slowActive, recovering, deltaTim
 // - Acelerador segurado: passa de 129 e continua subindo até 200 km/h;
 //   soltou, freeCruiseStepKmh traz de volta suavemente para 129.
 // - Freio com o ônibus andando: reduz/para sem desarmar; soltou, retoma.
-// - Freio já parado/na ré: engata a ré e desarma o cruzeiro, para ele não
-//   arrancar sozinho para frente ao soltar o pedal em manobra.
+// - Freio até zerar e segurado parado por ~2 s: só então engata a ré
+//   (máx. 15 km/h) e desarma o cruzeiro. Soltar antes cancela a espera.
 function freeCruiseControlStepKmh(state, input) {
   const dt = Math.max(0, Number(input.deltaTime) || 0);
+  let reverseWaitSec = Math.max(0, Number(state.reverseWaitSec) || 0);
+  let reverseEngaged = Boolean(state.reverseEngaged);
+  const result = (speedKmh, engaged) => ({
+    speedKmh, engaged, reverseWaitSec, reverseEngaged
+  });
   // Ônibus desligado: cruzeiro desarmado, pedal não arranca nem engata ré;
   // só freia com segurança até parar (freio pisado ajuda a parar).
   if (input.engineOn === false) {
+    reverseWaitSec = 0;
+    reverseEngaged = false;
     const speedNow = Number(state.speedKmh) || 0;
     const decel = input.brakePressed ? 85 : 42;
     const stopped = speedNow > 0
       ? Math.max(0, speedNow - decel * dt)
       : Math.min(0, speedNow + decel * dt);
-    return { speedKmh: stopped, engaged: false };
+    return result(stopped, false);
   }
   const cruiseKmh = Math.max(0, Number(input.cruiseKmh) || 0);
   const capKmh = Math.max(0, Number(input.capKmh) || 0);
+  const reverseAllowed = input.reverseAllowed !== false;
   let speedKmh = Number(state.speedKmh) || 0;
   let engaged = Boolean(state.engaged);
 
   if (input.brakePressed) {
     if (speedKmh > 0) {
+      // Primeiro perde velocidade até zerar: nenhuma ré andando para frente.
       speedKmh = Math.max(0, speedKmh - 85 * dt);
-    } else {
-      engaged = false;
-      speedKmh = Math.max(MAX_REVERSE_SPEED_KMH, speedKmh - 32 * dt);
+      reverseWaitSec = 0;
+      reverseEngaged = false;
+      return result(speedKmh, engaged);
     }
-    return { speedKmh, engaged };
+    if (speedKmh < 0 && !reverseEngaged) {
+      // Estado herdado sem ré engatada: para por completo antes da espera.
+      speedKmh = Math.min(0, speedKmh + 85 * dt);
+      reverseWaitSec = 0;
+      return result(speedKmh, false);
+    }
+    if (!reverseAllowed) {
+      // Parada/destino manda: segura parado, sem contar espera para ré.
+      reverseWaitSec = 0;
+      reverseEngaged = false;
+      return result(0, false);
+    }
+    if (!reverseEngaged) {
+      // Já zerou e continua segurando o freio: aguarda ~2 s parado.
+      reverseWaitSec += dt;
+      engaged = true; // soltar antes cancela a espera e retoma o cruzeiro
+      if (reverseWaitSec >= FREE_REVERSE_WAIT_SEC) {
+        reverseEngaged = true;
+        engaged = false;
+        speedKmh = Math.max(MAX_REVERSE_SPEED_KMH, -32 * dt);
+      } else {
+        speedKmh = 0;
+      }
+      return result(speedKmh, engaged);
+    }
+    engaged = false;
+    speedKmh = Math.max(MAX_REVERSE_SPEED_KMH, speedKmh - 32 * dt);
+    return result(speedKmh, engaged);
   }
 
+  // Soltou o freio: cancela qualquer espera de ré ainda não engatada.
+  reverseWaitSec = 0;
   if (input.acceleratePressed) {
+    // Acelerar cancela a ré e volta ao cruzeiro de 129.
+    reverseEngaged = false;
     engaged = true;
     if (speedKmh < 0) {
       speedKmh = Math.min(cruiseKmh, speedKmh + 85 * dt);
@@ -5177,31 +5380,39 @@ function freeCruiseControlStepKmh(state, input) {
     } else if (speedKmh >= CRUISE_TARGET_KMH && speedKmh < capKmh) {
       speedKmh = Math.min(capKmh, speedKmh + 34 * dt);
     }
-    return { speedKmh, engaged };
+    return result(speedKmh, engaged);
   }
 
   if (engaged) {
     if (speedKmh < 0) {
-      // Sem pedal, a ré só desacelera até parar; não vira arranque automático.
-      return { speedKmh: Math.min(0, speedKmh + 26 * dt), engaged: false };
+      reverseEngaged = false;
+      return result(Math.min(0, speedKmh + 26 * dt), false);
     }
-    return {
-      speedKmh: freeCruiseStepKmh(
-        speedKmh, cruiseKmh, Boolean(input.slowActive),
-        Boolean(input.recovering), dt),
-      engaged
-    };
+    return result(freeCruiseStepKmh(
+      speedKmh, cruiseKmh, Boolean(input.slowActive),
+      Boolean(input.recovering), dt), engaged);
   }
 
   if (speedKmh > 0) speedKmh = Math.max(0, speedKmh - 26 * dt);
-  else if (speedKmh < 0) speedKmh = Math.min(0, speedKmh + 26 * dt);
-  return { speedKmh, engaged };
+  else if (speedKmh < 0) {
+    speedKmh = Math.min(0, speedKmh + 26 * dt);
+    if (speedKmh === 0) reverseEngaged = false;
+  }
+  return result(speedKmh, engaged);
 }
 
-function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true) {
-  if (mode !== 'free' || !engaged || dwellActive || speedKmh < -0.5 || engineOn === false) {
+function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true, reverseWaitSec = 0, reverseEngaged = false) {
+  if (mode !== 'free' || dwellActive || engineOn === false) {
     return { visible: false, suspended: false, text: '' };
   }
+  if (reverseEngaged || speedKmh < -0.5) {
+    return { visible: true, suspended: true, text: '◀ RÉ' };
+  }
+  if (brakePressed && Math.abs(speedKmh) <= 0.05 && reverseWaitSec > 0) {
+    const remaining = Math.max(1, Math.ceil(FREE_REVERSE_WAIT_SEC - reverseWaitSec));
+    return { visible: true, suspended: true, text: `⏳ Ré em ${remaining}s` };
+  }
+  if (!engaged) return { visible: false, suspended: false, text: '' };
   return brakePressed
     ? { visible: true, suspended: true, text: '⏸️ 129' }
     : { visible: true, suspended: false, text: '⛴️ 129' };
@@ -5211,7 +5422,7 @@ function updateFreeCruiseIndicator() {
   const state = freeCruiseIndicatorState(
     currentGameMode, freeCruiseEngaged, Boolean(keysPressed.Down),
     Boolean(typeof freeGps !== 'undefined' && freeGps.dwell), currentSpeedKmh,
-    freeEngineOn);
+    freeEngineOn, freeReverseWaitSec, freeReverseEngaged);
   const key = `${state.visible}|${state.suspended}|${state.text}`;
   if (key === lastFreeCruiseIndicatorText) return;
   lastFreeCruiseIndicatorText = key;
@@ -6171,29 +6382,64 @@ function lightenBusColor(hex, amount) {
   return '#' + channel(1) + channel(3) + channel(5);
 }
 
+// Letreiro eletrônico: separa o número da linha (destaque) do
+// destino (menor). Ex.: "303M Terminal Ibirité / Eldorado" ->
+// número "303M", destino "ELDORADO" (último trecho, o destino).
+function parseBusSignText(rawText) {
+  const raw = String(rawText || '').trim().replace(/\s+/g, ' ');
+  const match = raw.match(/^(\d{2,4}[A-Za-z]?)(?:\s*[-–—/·•]\s*|\s+)(.+)$/);
+  if (match) {
+    let destination = match[2].trim();
+    const parts = destination.split(/\s*\/\s*/).filter(Boolean);
+    if (parts.length > 1) destination = parts[parts.length - 1];
+    destination = destination.replace(/^via\s+/i, '').trim();
+    return { number: match[1].toUpperCase(), destination: destination.toUpperCase() };
+  }
+  if (/^\d{2,4}[A-Za-z]?$/.test(raw)) {
+    return { number: raw.toUpperCase(), destination: '' };
+  }
+  return { number: '', destination: raw.toUpperCase() };
+}
+
 function getDetailedBusSvg(options) {
   const upper = safeBusColor(options.upper, '#1976c9');   // parte de cima da lateral
   const lower = safeBusColor(options.lower, '#f8fafc');   // parte de baixo (saia)
   const roof = safeBusColor(options.roof, '#eef4fa');     // teto claro
   const accent = safeBusColor(options.accent, '#f5c518'); // faixa/detalhe
   const signColor = safeBusColor(options.signColor, '#ff7a1a');
-  const brand = escapeBusSvgText(options.brand || '');
+  const brand = escapeBusSvgText(options.roofName || options.brand || '');
   const brandColor = safeBusColor(options.brandColor, '#64748b');
   const variant = options.variant || 'urbano';
-  // Letreiro eletrônico: texto curto em uma linha; linha comprida em
-  // duas (número em cima, destino embaixo), sem cortar as pontas.
-  const rawSignText = String(options.signText || 'ÔNIBUS').trim().slice(0, 26) || 'ÔNIBUS';
-  let signLines = [rawSignText];
-  if (rawSignText.length > 11 && rawSignText.includes(' ')) {
-    const firstSpace = rawSignText.indexOf(' ');
-    signLines = [rawSignText.slice(0, firstSpace), rawSignText.slice(firstSpace + 1)];
+  const replica = Boolean(options.replica); // réplica detalhada só do jogador no Modo Livre
+  // Letreiro eletrônico: número da linha GRANDE em cima e destino
+  // menor embaixo, como no letreiro real. Sem número (Modo Livre),
+  // o texto ocupa o letreiro inteiro.
+  const sign = parseBusSignText(options.signText || 'ÔNIBUS');
+  let signLineSvg = '';
+  if (sign.number) {
+    const numberSize = replica ? 10.6 : 9.2;
+    signLineSvg += `<text class="bus-destination-number" x="32" y="${replica ? 15.9 : 15.2}" font-size="${numberSize}" font-weight="900" letter-spacing="1" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(sign.number)}</text>`;
+    if (sign.destination) {
+      const destSize = Math.max(3.1, Math.min(replica ? 5.6 : 5.0,
+        35 / Math.max(1, sign.destination.length * 0.58)));
+      signLineSvg += `<text class="bus-destination-text" x="32" y="${replica ? 21.9 : 20.9}" font-size="${destSize.toFixed(2)}" font-weight="800" letter-spacing="0.4" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(sign.destination)}</text>`;
+    }
+  } else {
+    const rawSignText = sign.destination.slice(0, 26) || 'ÔNIBUS';
+    let signLines = [rawSignText];
+    if (rawSignText.length > 11 && rawSignText.includes(' ')) {
+      const firstSpace = rawSignText.indexOf(' ');
+      signLines = [rawSignText.slice(0, firstSpace), rawSignText.slice(firstSpace + 1)];
+    }
+    signLineSvg = signLines.map((line, index) => {
+      const cap = replica
+        ? (signLines.length > 1 ? 7.0 : (line.length <= 5 ? 11 : 9.6))
+        : (signLines.length > 1 ? 6.0 : (line.length <= 5 ? 9.4 : 8.0));
+      const fontSize = Math.max(3.4, Math.min(cap, 36 / (line.length * 0.62)));
+      const y = signLines.length > 1 ? 14.8 + index * 7.4 : 18.6;
+      return `<text class="bus-destination-text" x="32" y="${y}" font-size="${fontSize.toFixed(2)}" font-weight="800" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(line)}</text>`;
+    }).join('');
   }
-  const signLineSvg = signLines.map((line, index) => {
-    const cap = signLines.length > 1 ? 5.6 : (line.length <= 5 ? 10 : 8.2);
-    const fontSize = Math.max(3.4, Math.min(cap, 31 / (line.length * 0.66)));
-    const y = signLines.length > 1 ? 16.4 + index * 6.4 : 20.6;
-    return `<text class="bus-destination-text" x="32" y="${y}" font-size="${fontSize.toFixed(2)}" font-weight="800" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(line)}</text>`;
-  }).join('');
 
   // Janelas laterais em sequência (lado esquerdo inteiro; no direito
   // elas param onde ficam as portas).
@@ -6236,14 +6482,48 @@ function getDetailedBusSvg(options) {
       <polygon points="8,222 18,232 18,239 8,229" fill="${accent}" />
       <polygon points="56,222 46,232 46,239 56,229" fill="${accent}" />` : '';
 
-  const bodyPath = 'M15,6 L49,6 Q56,6 56,14 L56,286 Q56,294 48,294 L16,294 Q8,294 8,286 L8,14 Q8,6 15,6 Z';
+  const bodyPath = replica
+    ? 'M18,3.5 L46,3.5 Q54,3.5 55.4,10.5 L56,20 L56,288 Q56,296 48,296 L16,296 Q8,296 8,288 L8,20 L8.6,10.5 Q10,3.5 18,3.5 Z'
+    : 'M15,6 L49,6 Q56,6 56,14 L56,286 Q56,294 48,294 L16,294 Q8,294 8,286 L8,14 Q8,6 15,6 Z';
+  // Detalhes de réplica real (só Modo Livre): costuras de painéis, faixa
+  // ondulada lateral, caixas de roda, ventiladores do ar, placa, limpadores,
+  // símbolo de acessibilidade junto à porta direita e frisos do teto.
+  const replicaDetails = replica ? `
+        <g class="bus-replica-details">
+          <path d="M10.5,58 C14,92 10.8,132 13,176 C14.5,205 11.5,238 10.5,272" fill="none" stroke="${accent}" stroke-width="3.2" opacity="0.92" />
+          <path d="M53.5,58 C50,92 53.2,132 51,176 C49.5,205 52.5,238 53.5,272" fill="none" stroke="${accent}" stroke-width="3.2" opacity="0.92" />
+          <g stroke="#0f172a" stroke-width="0.65" opacity="0.28">
+            <line x1="12" y1="96" x2="52" y2="96" /><line x1="12" y1="142" x2="52" y2="142" />
+            <line x1="12" y1="190" x2="52" y2="190" /><line x1="12" y1="236" x2="52" y2="236" />
+            <line x1="20" y1="54" x2="20" y2="252" /><line x1="44" y1="54" x2="44" y2="252" />
+          </g>
+          <g fill="#0b1220">
+            <path d="M8,128 a17,17 0 0 1 10,-24 l0,24 Z" opacity="0.9" />
+            <path d="M56,128 a17,17 0 0 0 -10,-24 l0,24 Z" opacity="0.9" />
+            <path d="M8,270 a17,17 0 0 1 10,-24 l0,24 Z" opacity="0.9" />
+            <path d="M56,270 a17,17 0 0 0 -10,-24 l0,24 Z" opacity="0.9" />
+          </g>
+          <g fill="none" stroke="#94a3b8" stroke-width="1">
+            <circle cx="28" cy="104" r="5" /><circle cx="36" cy="104" r="5" />
+            <circle cx="28" cy="126" r="5" /><circle cx="36" cy="126" r="5" />
+          </g>
+          <rect x="25" y="288.5" width="14" height="4.6" rx="1" fill="#f8fafc" stroke="#334155" stroke-width="0.6" />
+          <text x="32" y="292.2" font-size="3.4" font-weight="800" text-anchor="middle" fill="#1e3a8a" font-family="Arial, sans-serif">BUS-2026</text>
+          <g transform="translate(49.5 96)">
+            <rect x="-3.4" y="-3.4" width="6.8" height="6.8" rx="1.2" fill="#2563eb" />
+            <text x="0" y="2.5" font-size="6" font-weight="800" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif">♿</text>
+          </g>
+          <rect x="17" y="286" width="5" height="3.4" rx="1" fill="#f8fafc" />
+          <rect x="42" y="286" width="5" height="3.4" rx="1" fill="#f8fafc" />
+          <rect x="13" y="292" width="5" height="2.6" rx="1" fill="#334155" />
+        </g>` : '';
 
   const svgContent = `
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 300" width="64" height="300">
       <defs>
         <clipPath id="busBodyClip"><path d="${bodyPath}" /></clipPath>
       </defs>
-      <g transform="translate(32 150) scale(1.12 0.94) translate(-32 -150)">
+      <g transform="translate(32 150) scale(${replica ? '1 1' : '1.12 0.94'}) translate(-32 -150)">
 
       <!-- sombra suave -->
       <path class="bus-shadow" d="${bodyPath}" fill="rgba(15,23,42,0.30)" transform="translate(2.2,3)" />
@@ -6264,12 +6544,25 @@ function getDetailedBusSvg(options) {
 
       <!-- espelhos retrovisores na frente -->
       <g class="bus-mirrors">
+        ${replica ? `
+        <path d="M9.5,33 C5.5,30 3.2,25 3,19" fill="none" stroke="#111827" stroke-width="2.3" stroke-linecap="round" />
+        <path d="M54.5,33 C58.5,30 60.8,25 61,19" fill="none" stroke="#111827" stroke-width="2.3" stroke-linecap="round" />
+        <g transform="rotate(-7 4 16)">
+          <rect x="0.8" y="7" width="6.6" height="18" rx="3" fill="#111827" />
+          <rect x="2" y="9" width="4.4" height="14" rx="2" fill="#5b7b9d" />
+          <path d="M2.6,20 L5.8,10.5" stroke="#dbeafe" stroke-width="1" opacity="0.75" />
+        </g>
+        <g transform="rotate(7 60 16)">
+          <rect x="56.6" y="7" width="6.6" height="18" rx="3" fill="#111827" />
+          <rect x="57.8" y="9" width="4.4" height="14" rx="2" fill="#5b7b9d" />
+          <path d="M58.2,20 L61.4,10.5" stroke="#dbeafe" stroke-width="1" opacity="0.75" />
+        </g>` : `
         <path d="M9,34 L6,27" stroke="#111827" stroke-width="1.8" stroke-linecap="round" />
         <path d="M55,34 L58,27" stroke="#111827" stroke-width="1.8" stroke-linecap="round" />
         <rect x="3.5" y="20" width="5" height="14" rx="2" fill="#111827" />
         <rect x="55.5" y="20" width="5" height="14" rx="2" fill="#111827" />
         <rect x="4.5" y="22" width="3" height="10" rx="1.4" fill="#47617f" />
-        <rect x="56.5" y="22" width="3" height="10" rx="1.4" fill="#47617f" />
+        <rect x="56.5" y="22" width="3" height="10" rx="1.4" fill="#47617f" />`}
       </g>
 
       <!-- carroceria alongada: laterais pintadas, teto claro no meio -->
@@ -6284,41 +6577,122 @@ function getDetailedBusSvg(options) {
         ${sideWindows}
         ${doorsSvg}
 
-        <!-- frente: letreiro eletrônico, para-brisa, faróis e grade -->
-        <rect class="bus-front-face" x="8" y="6" width="48" height="46" fill="${upper}" />
-        <rect x="8" y="6" width="48" height="5" fill="${lower}" />
-        <rect class="bus-headlight" x="9.5" y="12.5" width="5.5" height="7" rx="2" fill="#fef3c7" stroke="#92400e" stroke-width="0.7" />
-        <rect class="bus-headlight" x="49" y="12.5" width="5.5" height="7" rx="2" fill="#fef3c7" stroke="#92400e" stroke-width="0.7" />
-        <rect class="bus-destination-sign" x="15.5" y="10" width="33" height="15" rx="2" fill="#0b0f16" stroke="#334155" stroke-width="0.8" />
+        <!-- frente redesenhada (vista de cima): capô curto e
+             arredondado como ônibus real — para-choque/grade na
+             borda, faróis nos cantos, letreiro com o número em
+             destaque e para-brisa curvo logo atrás, sem achatar -->
+        <path class="bus-front-face" d="M8,40 L8,20 L8.6,10.5 Q10,3.5 18,3.5 L46,3.5 Q54,3.5 55.4,10.5 L56,20 L56,40 Z" fill="${upper}" />
+        <path d="M8.6,10.5 Q10,3.5 18,3.5 L46,3.5 Q54,3.5 55.4,10.5 L55.7,14 L8.3,14 Z" fill="${lower}" opacity="0.92" />
+        <path class="bus-front-bumper" d="M13,3.8 L51,3.8 Q54.5,3.9 55.3,8 L55.5,10.5 L8.5,10.5 L8.7,8 Q9.5,3.9 13,3.8 Z" fill="#1f2937" />
+        <path d="M10,9.6 L54,9.6" stroke="${accent}" stroke-width="1.1" />
+        <g class="bus-front-grille" stroke="#cbd5e1" stroke-width="0.7">
+          <line x1="24" y1="5.6" x2="40" y2="5.6" />
+          <line x1="24" y1="7.4" x2="40" y2="7.4" />
+        </g>
+        <g class="bus-headlight-pods">
+          <path d="M8.4,11 L13.2,11 L13.6,23 Q10.5,24.5 8.4,22.5 Z" fill="#111827" />
+          <path d="M55.6,11 L50.8,11 L50.4,23 Q53.5,24.5 55.6,22.5 Z" fill="#111827" />
+          <circle class="bus-headlight" cx="10.8" cy="14.6" r="1.7" fill="#fff7cc" stroke="#f59e0b" stroke-width="0.55" />
+          <circle class="bus-headlight" cx="10.8" cy="19" r="1.45" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.55" />
+          <circle class="bus-headlight" cx="53.2" cy="14.6" r="1.7" fill="#fff7cc" stroke="#f59e0b" stroke-width="0.55" />
+          <circle class="bus-headlight" cx="53.2" cy="19" r="1.45" fill="#fef3c7" stroke="#f59e0b" stroke-width="0.55" />
+          <rect x="9.4" y="21.6" width="2.8" height="2.2" rx="0.8" fill="#fb923c" />
+          <rect x="53.8" y="21.6" width="2.8" height="2.2" rx="0.8" fill="#fb923c" />
+        </g>
+        <rect class="bus-destination-sign" x="13.8" y="7.2" width="36.4" height="16.6" rx="2.6" fill="#0b0f16" stroke="#334155" stroke-width="0.9" />
         ${signLineSvg}
-        <path class="bus-windshield" d="M13,28 L51,28 L49,47 L15,47 Z" fill="#17263b" />
-        <path d="M17,30 L27,30 L24,45 L16.5,45 Z" fill="#3d5a7a" opacity="0.8" />
-        <line x1="32" y1="28" x2="32" y2="47" stroke="${upper}" stroke-width="2" />
-        <rect x="8" y="47" width="48" height="5" fill="${lower}" />
-        <g class="bus-front-grille" stroke="#475569" stroke-width="1.1">
-          <line x1="25" y1="49.5" x2="39" y2="49.5" />
+        <path class="bus-windshield" d="M13,25.6 Q32,23.9 51,25.6 L49.6,36.4 Q32,38.2 14.4,36.4 Z" fill="#17263b" />
+        <path d="M16.5,26.8 L26,26.2 L23.5,35.8 L15.8,35.4 Z" fill="#3d5a7a" opacity="0.85" />
+        <path d="M37,25.9 L47.5,26.6 L46.4,33 L35,36.6 Z" fill="#7dd3fc" opacity="0.26" />
+        <path class="bus-windshield-rubber" d="M13,25.6 Q32,23.9 51,25.6 L49.6,36.4 Q32,38.2 14.4,36.4 Z" fill="none" stroke="#020617" stroke-width="1.6" />
+        <line x1="32" y1="24.8" x2="32" y2="37.2" stroke="#020617" stroke-width="2.2" />
+        ${replica ? `
+        <g stroke="#020617" stroke-width="1.3" stroke-linecap="round">
+          <line x1="21.5" y1="36" x2="26.5" y2="27" /><line x1="42.5" y1="36" x2="37.5" y2="27" />
         </g>
-        <rect x="10" y="48" width="4" height="3" rx="1" fill="#f59e0b" />
-        <rect x="50" y="48" width="4" height="3" rx="1" fill="#f59e0b" />
+        <g stroke="#e2e8f0" stroke-width="0.55" opacity="0.8">
+          <line x1="22.2" y1="34.8" x2="26.5" y2="28" /><line x1="41.8" y1="34.8" x2="37.5" y2="28" />
+        </g>
+        <circle cx="21.5" cy="36.2" r="0.95" fill="#111827" /><circle cx="42.5" cy="36.2" r="0.95" fill="#111827" />` : ''}
+        <rect x="8" y="38.6" width="48" height="4.6" fill="${lower}" />
+        <rect x="8" y="38.6" width="48" height="1.1" fill="${accent}" />
+        <g class="bus-front-plate">
+          <rect x="26.8" y="39.9" width="10.4" height="3" rx="0.7" fill="#f8fafc" stroke="#334155" stroke-width="0.55" />
+          <text x="32" y="42.3" font-size="2.5" font-weight="800" text-anchor="middle" fill="#1e3a8a" font-family="Arial, sans-serif">BUS-26</text>
+        </g>
+        <rect x="10" y="39.9" width="4.6" height="2.8" rx="1" fill="#f59e0b" />
+        <rect x="49.4" y="39.9" width="4.6" height="2.8" rx="1" fill="#f59e0b" />
+        ${replica ? `<g transform="translate(46.6 41.4)"><rect x="-2.4" y="-2.4" width="4.8" height="4.8" rx="0.9" fill="#2563eb" /><text x="0" y="1.8" font-size="4.4" font-weight="800" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif">♿</text></g>` : ''}
 
-        <!-- teto: ar-condicionado e claraboias discretos -->
-        <g class="bus-roof-equipment">
-          <rect x="23" y="84" width="18" height="58" rx="5" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
-          <g stroke="#b6c2cf" stroke-width="1.6" stroke-linecap="round">
-            <line x1="27" y1="96" x2="37" y2="96" />
-            <line x1="27" y1="103" x2="37" y2="103" />
-            <line x1="27" y1="110" x2="37" y2="110" />
-            <line x1="27" y1="122" x2="37" y2="122" />
-            <line x1="27" y1="129" x2="37" y2="129" />
-            <line x1="27" y1="136" x2="37" y2="136" />
+        <!-- teto: ar-condicionado e claraboias no meio, nome da
+             empresa escrito ao longo do teto (legível de cima,
+             sem cobrir o equipamento) -->
+        ${replica ? `
+        <g class="bus-roof-equipment bus-replica-roof">
+          <path d="M18,46 L46,46 L46,248 L18,248 Z" fill="${roof}" opacity="0.72" />
+          <g stroke="${accent}" stroke-width="1.15" opacity="0.9">
+            <line x1="45.2" y1="48" x2="45.2" y2="246" />
           </g>
-          <rect x="25" y="156" width="14" height="30" rx="3" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
-          <rect x="27.5" y="160" width="9" height="22" rx="2" fill="#e8eef4" />
-          <rect x="25" y="202" width="14" height="30" rx="3" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
-          <rect x="27.5" y="206" width="9" height="22" rx="2" fill="#e8eef4" />
-        </g>
-        ${brand ? `<text class="bus-brand" x="21.5" y="160" font-size="7.5" font-weight="800" letter-spacing="1.6" text-anchor="middle" fill="${brandColor}" font-family="Arial, sans-serif" transform="rotate(-90 21.5 160)">${brand}</text>` : ''}
+          <g class="bus-roof-marker-lights" fill="#f59e0b">
+            <circle cx="24" cy="47" r="1.15" /><circle cx="32" cy="46.2" r="1.15" /><circle cx="40" cy="47" r="1.15" />
+            <circle cx="24" cy="247" r="1.05" fill="#dc2626" /><circle cx="40" cy="247" r="1.05" fill="#dc2626" />
+          </g>
+          <g class="bus-roof-antenna">
+            <rect x="29.4" y="50" width="5.6" height="7.4" rx="2.2" fill="#1f2937" />
+            <circle cx="32.2" cy="53.7" r="1.4" fill="#38bdf8" />
+            <line x1="36.8" y1="56" x2="39.6" y2="48.6" stroke="#111827" stroke-width="1" stroke-linecap="round" />
+            <circle cx="39.8" cy="48.2" r="0.95" fill="#111827" />
+          </g>
+          <g class="bus-roof-ac">
+            <rect x="24.6" y="64" width="15.6" height="78" rx="5.5" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2" />
+            <rect x="26.2" y="67" width="12.4" height="72" rx="4" fill="#eef4fa" stroke="#cbd5e1" stroke-width="0.8" />
+            <g fill="#dbe7f1" stroke="#94a3b8" stroke-width="0.85">
+              <circle cx="29.2" cy="79" r="3.7" /><circle cx="35.6" cy="79" r="3.7" />
+              <circle cx="29.2" cy="94" r="3.7" /><circle cx="35.6" cy="94" r="3.7" />
+              <circle cx="29.2" cy="109" r="3.7" /><circle cx="35.6" cy="109" r="3.7" />
+              <circle cx="29.2" cy="124" r="3.7" /><circle cx="35.6" cy="124" r="3.7" />
+            </g>
+            <g stroke="#64748b" stroke-width="0.7" stroke-linecap="round">
+              <path d="M29.2,75.8 L29.2,82.2 M26,79 L32.4,79 M35.6,75.8 L35.6,82.2 M32.4,79 L38.8,79" />
+              <path d="M29.2,90.8 L29.2,97.2 M26,94 L32.4,94 M35.6,90.8 L35.6,97.2 M32.4,94 L38.8,94" />
+              <path d="M29.2,105.8 L29.2,112.2 M26,109 L32.4,109 M35.6,105.8 L35.6,112.2 M32.4,109 L38.8,109" />
+              <path d="M29.2,120.8 L29.2,127.2 M26,124 L32.4,124 M35.6,120.8 L35.6,127.2 M32.4,124 L38.8,124" />
+            </g>
+            <g stroke="#94a3b8" stroke-width="1" stroke-linecap="round">
+              <line x1="27" y1="69.5" x2="37.8" y2="69.5" /><line x1="27" y1="136.5" x2="37.8" y2="136.5" />
+            </g>
+          </g>
+          <g class="bus-roof-skylights">
+            <rect x="25.4" y="150" width="14" height="34" rx="3.6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.1" />
+            <rect x="27.4" y="153" width="10" height="28" rx="2.4" fill="#bae6fd" opacity="0.72" stroke="#64748b" stroke-width="0.7" />
+            <line x1="32.4" y1="153" x2="32.4" y2="181" stroke="#64748b" stroke-width="0.8" />
+            <path d="M28.6,178 L36.4,156" stroke="#ffffff" stroke-width="1.3" opacity="0.75" />
+            <rect x="29.6" y="148.6" width="5.6" height="2.1" rx="1" fill="#475569" />
+            <rect x="25.4" y="196" width="14" height="34" rx="3.6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.1" />
+            <rect x="27.4" y="199" width="10" height="28" rx="2.4" fill="#bae6fd" opacity="0.72" stroke="#64748b" stroke-width="0.7" />
+            <line x1="32.4" y1="199" x2="32.4" y2="227" stroke="#64748b" stroke-width="0.8" />
+            <path d="M28.6,224 L36.4,202" stroke="#ffffff" stroke-width="1.3" opacity="0.75" />
+            <rect x="29.6" y="194.6" width="5.6" height="2.1" rx="1" fill="#475569" />
+          </g>
+        </g>` : `
+        <g class="bus-roof-equipment">
+          <rect x="24.6" y="72" width="15.6" height="66" rx="5" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
+          <g stroke="#b6c2cf" stroke-width="1.6" stroke-linecap="round">
+            <line x1="28" y1="84" x2="36.8" y2="84" />
+            <line x1="28" y1="91" x2="36.8" y2="91" />
+            <line x1="28" y1="98" x2="36.8" y2="98" />
+            <line x1="28" y1="110" x2="36.8" y2="110" />
+            <line x1="28" y1="117" x2="36.8" y2="117" />
+            <line x1="28" y1="124" x2="36.8" y2="124" />
+          </g>
+          <rect x="25.4" y="150" width="14" height="34" rx="3.6" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
+          <rect x="27.8" y="154" width="9.2" height="26" rx="2" fill="#e8eef4" />
+          <rect x="25.4" y="196" width="14" height="34" rx="3.6" fill="#ffffff" stroke="#b6c2cf" stroke-width="1.1" />
+          <rect x="27.8" y="200" width="9.2" height="26" rx="2" fill="#e8eef4" />
+        </g>`}
 
+        ${replicaDetails}
+        ${brand ? `<text class="bus-roof-brand" x="21.6" y="152" font-size="${Math.max(5.4, Math.min(8.4, 168 / Math.max(1, brand.length * 0.78))).toFixed(2)}" font-weight="900" letter-spacing="1.6" text-anchor="middle" fill="${brandColor}" font-family="Arial, sans-serif" transform="rotate(-90 21.6 152)">${brand}</text>` : ''}
         <!-- traseira: vidro, tampa do motor, lanternas e para-choque -->
         <rect class="bus-rear-window" x="15" y="256" width="34" height="9" rx="2" fill="#17263b" />
         <rect class="bus-engine-cover" x="14" y="267" width="36" height="19" rx="2" fill="${upper}" stroke="#0f172a" stroke-width="0.8" opacity="0.96" />
@@ -6338,33 +6712,255 @@ function getDetailedBusSvg(options) {
   return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
 }
 
-function getTremLiverySvg(letreiroText) {
+function tremLiveryOptions(letreiroText, replica = false) {
   // Carro Trem das metropolitanas: azul-marinho, detalhes laranja.
-  return getDetailedBusSvg({
+  return {
     upper: '#0b2f6b', lower: '#f8fafc', roof: '#eef2f7', accent: '#f97316',
     signText: letreiroText || 'TREM', signColor: '#ff7a1a',
-    brand: 'TREM', brandColor: '#0b2f6b', diagonalAccents: true
-  });
+    brand: 'TREM METROPOLITANO', brandColor: '#0b2f6b',
+    diagonalAccents: true, replica
+  };
+}
+function getTremLiverySvg(letreiroText, replica = false) {
+  return getDetailedBusSvg(tremLiveryOptions(letreiroText, replica));
 }
 
 // Municipal de Ibirité (foto do Fagner): azul na parte de cima e branco
 // na parte de baixo, faixa discreta e letreiro laranja com a linha.
-function getMunicipalIbiriteLiverySvg(letreiroText) {
-  return getDetailedBusSvg({
+function municipalIbiriteLiveryOptions(letreiroText, replica = false) {
+  return {
     upper: '#1976c9', lower: '#ffffff', roof: '#eaf4fd', accent: '#f5c518',
     signText: letreiroText || 'IBIRITÉ', signColor: '#ff7a1a',
-    brand: 'IBIRITÉ', brandColor: '#1976c9'
-  });
+    brand: 'IBIRITÉ', brandColor: '#1976c9', replica
+  };
+}
+function getMunicipalIbiriteLiverySvg(letreiroText, replica = false) {
+  return getDetailedBusSvg(municipalIbiriteLiveryOptions(letreiroText, replica));
 }
 
 // Belo Horizonte (BHTRANS): azul BHTrans já existente no código, com
 // faixa clara/amarela e letreiro da linha.
-function getBhtransLiverySvg(letreiroText) {
-  return getDetailedBusSvg({
+function bhtransLiveryOptions(letreiroText, replica = false) {
+  return {
     upper: '#1d5fa7', lower: '#f8fafc', roof: '#e8eff7', accent: '#f5c518',
     signText: letreiroText || 'BHTRANS', signColor: '#ffb020',
-    brand: 'BHTRANS', brandColor: '#1d5fa7'
-  });
+    brand: 'BHTRANS', brandColor: '#1d5fa7', replica
+  };
+}
+function getBhtransLiverySvg(letreiroText, replica = false) {
+  return getDetailedBusSvg(bhtransLiveryOptions(letreiroText, replica));
+}
+
+// Resolve a pintura (empresa/cor) uma única vez para a vista de cima
+// e para a vista de frente usarem exatamente as mesmas cores/nome.
+function resolveBusLiveryOptions(bodyColor, stripeColor, categoryKey = 'urbano',
+    letreiroText = 'EXECUTIVO', replica = false, roofName = '') {
+  const meta = getModelMeta(categoryKey);
+  if (categoryKey === 'municipal_ibirite') return municipalIbiriteLiveryOptions(letreiroText, replica);
+  if (categoryKey === 'bhtrans') return bhtransLiveryOptions(letreiroText, replica);
+  if (categoryKey === 'metropolitano_trem') return tremLiveryOptions(letreiroText, replica);
+
+  // Presets especiais escolhidos no Modo Livre abrem com a pintura deles.
+  const body = safeBusColor(bodyColor, '#dc2626');
+  const stripe = safeBusColor(stripeColor, '#ffffff');
+  if (body.toLowerCase() === '#1976c9' && stripe.toLowerCase() === '#ffffff') {
+    return municipalIbiriteLiveryOptions(letreiroText, replica);
+  }
+  if (body.toLowerCase() === '#1d5fa7' && stripe.toLowerCase() === '#e2e8f0') {
+    return bhtransLiveryOptions(letreiroText, replica);
+  }
+  if (body.toLowerCase() === '#2a1974' && stripe.toLowerCase() === '#ea7302') {
+    return tremLiveryOptions(letreiroText, replica);
+  }
+
+  // Mesmo modelo bonito, na cor escolhida: lateral na cor do ônibus,
+  // saia branca embaixo, teto claro e faixa na cor do detalhe.
+  const isWhiteBody = body.toLowerCase() === '#ffffff';
+  const isBlackBody = body.toLowerCase() === '#000000';
+  const brandByCategory = {
+    move: 'MOVE', metropolitano: 'METROPOLITANO',
+    rodoviario: replica ? 'GONTIJO' : 'RODOVIÁRIO'
+  };
+  return {
+    upper: body,
+    lower: isWhiteBody ? '#e2e8f0' : '#f8fafc',
+    roof: isBlackBody ? '#2b3440' : lightenBusColor(body, 0.82),
+    accent: stripe.toLowerCase() === body.toLowerCase() ? '#f8fafc' : stripe,
+    signText: String(letreiroText || '').startsWith('Urbano') ? 'URBANO' : letreiroText,
+    signColor: '#ffb020',
+    brand: brandByCategory[meta.id] || roofName || 'ÔNIBUS DO FAGNER',
+    brandColor: isWhiteBody ? '#64748b' : body,
+    variant: meta.id === 'rodoviario' ? 'rodoviario' : 'urbano',
+    replica
+  };
+}
+
+// ============================================================
+// FRENTE COMPLETA DO ÔNIBUS (vista "🚌 Frente")
+// Desenho frontal detalhado na mesma pintura do carro: letreiro
+// com o número da linha em destaque e o destino menor, para-brisa
+// dividido com limpadores, retrovisores com braço, faróis, grade,
+// placa, nome da empresa e a porta do lado DIREITO do motorista
+// (que, olhando de frente, aparece do lado esquerdo da imagem).
+// ============================================================
+function getBusFrontSvg(bodyColor, stripeColor, categoryKey = 'urbano',
+    letreiroText = 'EXECUTIVO', roofName = '') {
+  const o = resolveBusLiveryOptions(
+    bodyColor, stripeColor, categoryKey, letreiroText, true, roofName);
+  const upper = safeBusColor(o.upper, '#1976c9');
+  const lower = safeBusColor(o.lower, '#f8fafc');
+  const accent = safeBusColor(o.accent, '#f5c518');
+  const signColor = safeBusColor(o.signColor, '#ff7a1a');
+  const company = escapeBusSvgText(o.roofName || o.brand || '');
+  const companyColor = safeBusColor(o.brandColor, upper);
+  const sign = parseBusSignText(o.signText || 'ÔNIBUS');
+  const isCoach = o.variant === 'rodoviario';
+
+  const destLines = (() => {
+    const text = sign.destination || '';
+    if (!text) return [];
+    if (text.length <= 16) return [text];
+    const words = text.split(' ');
+    let a = '', b = '';
+    for (const w of words) {
+      if ((a + ' ' + w).trim().length <= 16) a = (a + ' ' + w).trim();
+      else b = (b + ' ' + w).trim();
+    }
+    return [a, b].filter(Boolean);
+  })();
+  const signSvg = sign.number
+    ? `<text class="front-sign-number" x="228" y="150" font-size="${Math.min(60, 205 / Math.max(1, sign.number.length * 0.62)).toFixed(1)}"  font-weight="900" letter-spacing="2" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(sign.number)}</text>` +
+      destLines.map((line, idx) => {
+        const size = Math.max(18, Math.min(30, 168 / Math.max(1, line.length * 0.58)));
+        const y = destLines.length > 1 ? 128 + idx * 36 : 146;
+        return `<text class="front-sign-destination" x="408" y="${y}" font-size="${size.toFixed(1)}" font-weight="800" letter-spacing="1" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(line)}</text>`;
+      }).join('')
+    : `<text class="front-sign-destination" x="320" y="146" font-size="${Math.max(24, Math.min(46, 430 / Math.max(1, (sign.destination || 'ÔNIBUS').length * 0.58))).toFixed(1)}" font-weight="900" letter-spacing="2" text-anchor="middle" fill="${signColor}" font-family="Arial, sans-serif">${escapeBusSvgText(sign.destination || 'ÔNIBUS')}</text>`;
+
+  const svgContent = `
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 640" width="640" height="640">
+      <defs>
+        <linearGradient id="frontGlass" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#2b4a6b" />
+          <stop offset="0.45" stop-color="#16283e" />
+          <stop offset="1" stop-color="#0d1a2b" />
+        </linearGradient>
+        <clipPath id="frontBodyClip">
+          <path d="M118,96 Q118,62 158,58 L482,58 Q522,62 522,96 L528,470 Q528,516 486,522 L154,522 Q112,516 112,470 Z" />
+        </clipPath>
+      </defs>
+
+      <!-- sombra no asfalto -->
+      <ellipse cx="320" cy="566" rx="248" ry="34" fill="rgba(2,6,23,0.5)" />
+
+      <!-- rodas -->
+      <g fill="#0b1220">
+        <rect x="128" y="486" width="62" height="78" rx="14" />
+        <rect x="450" y="486" width="62" height="78" rx="14" />
+      </g>
+      <g fill="#475569">
+        <rect x="146" y="512" width="26" height="26" rx="8" />
+        <rect x="468" y="512" width="26" height="26" rx="8" />
+      </g>
+
+      <!-- retrovisores com braço -->
+      <g class="front-mirrors">
+        <path d="M122,210 C88,196 66,168 60,132" fill="none" stroke="#111827" stroke-width="11" stroke-linecap="round" />
+        <path d="M518,210 C552,196 574,168 580,132" fill="none" stroke="#111827" stroke-width="11" stroke-linecap="round" />
+        <rect x="34" y="104" width="48" height="96" rx="16" fill="#111827" />
+        <rect x="558" y="104" width="48" height="96" rx="16" fill="#111827" />
+        <rect x="43" y="114" width="30" height="76" rx="11" fill="#5b7b9d" />
+        <rect x="567" y="114" width="30" height="76" rx="11" fill="#5b7b9d" />
+        <path d="M48,182 L68,122" stroke="#dbeafe" stroke-width="6" opacity="0.7" stroke-linecap="round" />
+        <path d="M572,182 L592,122" stroke="#dbeafe" stroke-width="6" opacity="0.7" stroke-linecap="round" />
+      </g>
+
+      <!-- carroceria -->
+      <path class="front-body" d="M118,96 Q118,62 158,58 L482,58 Q522,62 522,96 L528,470 Q528,516 486,522 L154,522 Q112,516 112,470 Z" fill="${lower}" />
+      <g clip-path="url(#frontBodyClip)">
+        <rect x="104" y="52" width="432" height="196" fill="${upper}" />
+        <path d="M104,392 C220,352 300,430 420,392 C470,376 510,386 536,372 L536,430 C430,466 330,398 220,438 C170,456 130,448 104,458 Z" fill="${accent}" opacity="0.95" />
+        <path d="M104,430 C230,392 320,468 536,408 L536,452 C400,506 250,438 104,492 Z" fill="${upper}" opacity="0.92" />
+        ${o.diagonalAccents ? `<polygon points="104,300 190,258 190,282 104,324" fill="${accent}" />
+        <polygon points="536,300 450,258 450,282 536,324" fill="${accent}" />` : ''}
+        <!-- porta do lado direito do motorista (esquerda de quem olha) -->
+        <g class="front-door-right">
+          <rect x="112" y="238" width="58" height="252" fill="${lower}" stroke="#0f172a" stroke-width="4" />
+          <rect x="118" y="248" width="46" height="164" rx="8" fill="url(#frontGlass)" stroke="#0f172a" stroke-width="3" />
+          <path d="M124,404 L146,258 L158,258 L140,404 Z" fill="#7dd3fc" opacity="0.22" />
+          <line x1="141" y1="238" x2="141" y2="490" stroke="#0f172a" stroke-width="4" />
+          <line x1="112" y1="408" x2="170" y2="408" stroke="#0f172a" stroke-width="3" opacity="0.7" />
+          <rect x="126" y="452" width="30" height="10" rx="5" fill="#f5c518" />
+        </g>
+        <!-- janela lateral do motorista (direita de quem olha) -->
+        <rect x="472" y="238" width="56" height="96" rx="10" fill="url(#frontGlass)" stroke="#0f172a" stroke-width="4" />
+      </g>
+
+      <!-- teto e letreiro: número em destaque + destino menor -->
+      <path d="M150,62 Q320,44 490,62 L486,84 Q320,68 154,84 Z" fill="${safeBusColor(o.roof, '#eef4fa')}" />
+      <rect class="front-destination-sign" x="140" y="88" width="360" height="84" rx="14" fill="#0b0f16" stroke="#334155" stroke-width="4" />
+      ${signSvg}
+      <g fill="#f59e0b">
+        <circle cx="196" cy="76" r="6" /><circle cx="320" cy="70" r="6" /><circle cx="444" cy="76" r="6" />
+      </g>
+
+      <!-- para-brisa dividido, motorista e passageiros -->
+      <path class="front-windshield" d="M142,190 L498,190 L492,336 Q320,352 148,336 Z" fill="url(#frontGlass)" stroke="#020617" stroke-width="7" />
+      <line x1="320" y1="190" x2="320" y2="344" stroke="#020617" stroke-width="10" />
+      <path d="M168,202 L262,202 L226,330 L156,326 Z" fill="#7dd3fc" opacity="0.20" />
+      <path d="M392,202 L472,202 L452,286 L368,334 Z" fill="#bae6fd" opacity="0.16" />
+      <!-- motorista (lado esquerdo do ônibus = direita da imagem) -->
+      <g class="front-driver" opacity="0.92">
+        <circle cx="414" cy="262" r="24" fill="#1f2937" />
+        <path d="M378,336 Q384,292 414,290 Q444,292 450,336 Z" fill="#1f2937" />
+        <circle cx="414" cy="322" r="34" fill="none" stroke="#0b1220" stroke-width="10" />
+        <line x1="414" y1="322" x2="414" y2="352" stroke="#0b1220" stroke-width="8" />
+      </g>
+      <g stroke="#020617" stroke-width="7" stroke-linecap="round">
+        <line x1="218" y1="338" x2="262" y2="238" />
+        <line x1="422" y1="338" x2="378" y2="238" />
+      </g>
+      <g stroke="#e2e8f0" stroke-width="2.6" opacity="0.75" stroke-linecap="round">
+        <line x1="224" y1="330" x2="262" y2="248" />
+        <line x1="416" y1="330" x2="378" y2="248" />
+      </g>
+
+      <!-- nome da empresa abaixo do para-brisa -->
+      ${company ? `<text class="front-company" x="324" y="384" font-size="${Math.max(17, Math.min(31, 252 / Math.max(1, company.length * 0.82))).toFixed(1)}" font-weight="900" letter-spacing="3" text-anchor="middle" fill="${companyColor}" font-family="Arial, sans-serif">${company}</text>` : ''}
+      <g transform="translate(482 372)">
+        <rect x="-19" y="-19" width="38" height="38" rx="7" fill="#2563eb" />
+        <text x="0" y="13" font-size="32" font-weight="800" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif">♿</text>
+      </g>
+
+      <!-- faróis, grade, placa e para-choque -->
+      <g class="front-headlights">
+        <ellipse cx="176" cy="448" rx="58" ry="34" fill="#fef08a" opacity="0.28" />
+        <ellipse cx="464" cy="448" rx="58" ry="34" fill="#fef08a" opacity="0.28" />
+        <rect x="176" y="414" width="92" height="58" rx="18" fill="#111827" />
+        <rect x="372" y="414" width="92" height="58" rx="18" fill="#111827" />
+        <circle cx="204" cy="443" r="19" fill="#fff7cc" stroke="#f59e0b" stroke-width="5" />
+        <circle cx="240" cy="443" r="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="4" />
+        <circle cx="400" cy="443" r="14" fill="#fef3c7" stroke="#f59e0b" stroke-width="4" />
+        <circle cx="436" cy="443" r="19" fill="#fff7cc" stroke="#f59e0b" stroke-width="5" />
+        <rect x="184" y="478" width="34" height="15" rx="6" fill="#fb923c" />
+        <rect x="422" y="478" width="34" height="15" rx="6" fill="#fb923c" />
+      </g>
+      <g class="front-grille" stroke="#334155" stroke-width="6" stroke-linecap="round">
+        <line x1="282" y1="424" x2="358" y2="424" />
+        <line x1="282" y1="442" x2="358" y2="442" />
+        <line x1="282" y1="460" x2="358" y2="460" />
+      </g>
+      <circle cx="320" cy="442" r="17" fill="${accent}" stroke="#0f172a" stroke-width="4" />
+      <text x="320" y="451" font-size="19" font-weight="900" text-anchor="middle" fill="#0f172a" font-family="Arial, sans-serif">B</text>
+      <path class="front-bumper" d="M112,492 L528,492 L526,522 Q320,540 114,522 Z" fill="#1f2937" />
+      <path d="M116,500 L524,500" stroke="${accent}" stroke-width="5" />
+      <rect x="272" y="502" width="96" height="30" rx="6" fill="#f8fafc" stroke="#334155" stroke-width="3" />
+      <text x="320" y="524" font-size="21" font-weight="800" text-anchor="middle" fill="#1e3a8a" font-family="Arial, sans-serif">BUS-2026</text>
+      ${isCoach ? `<rect x="196" y="356" width="248" height="10" rx="5" fill="${accent}" opacity="0.9" />` : ''}
+      <path d="M118,96 Q118,62 158,58 L482,58 Q522,62 522,96 L528,470 Q528,516 486,522 L154,522 Q112,516 112,470 Z" fill="none" stroke="#0f172a" stroke-width="5" />
+    </svg>
+  `;
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svgContent.trim());
 }
 
 // Ônibus do jogador maior no celular/tablet (só Modo Livre); no
@@ -7579,7 +8175,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) honk();
 });
 
-function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroText, prefixCode = '', opacity = '1') {
+function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroText, prefixCode = '', opacity = '1', replica = false, roofName = '') {
   const wrap = document.createElement('div');
   wrap.className = 'bus-marker-wrap';
   wrap.style.opacity = opacity;
@@ -7589,7 +8185,7 @@ function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroTex
 
   const img = document.createElement('img');
   img.className = 'bus-marker-img';
-  img.src = getBusSvg(bodyColor, stripeColor, categoryKey, letreiroText);
+  img.src = getBusSvg(bodyColor, stripeColor, categoryKey, letreiroText, replica, roofName);
   img.dataset.real = '1';
 
   const turnSignal = document.createElement('div');
@@ -7617,7 +8213,8 @@ function updateBusMarkerIcon(modelOverride = null, colorKeyOverride = null) {
   const el = busMarker.getElement();
   const imgEl = el.querySelector('.bus-marker-img');
   if (imgEl) {
-    imgEl.src = getBusSvg(preset.bodyColor, preset.stripeColor, chosenModel, activeLetreiroText);
+    imgEl.src = getBusSvg(preset.bodyColor, preset.stripeColor, chosenModel, activeLetreiroText, currentGameMode === 'free', String(preset.name || '').toUpperCase());
+    if (currentViewMode === 'front' && typeof updateFrontViewImage === 'function') updateFrontViewImage();
     imgEl.dataset.real = '1';
   }
   const tagEl = el.querySelector('.bus-prefix-tag');
@@ -7868,7 +8465,7 @@ document.getElementById('btnStartLineMode').addEventListener('click', () => {
   } else {
     currentVehicleType = chosenCategory;
   }
-  activeLetreiroText = (lineData.nome || modelMeta.name).slice(0, 22);
+  activeLetreiroText = (lineData.nome || modelMeta.name).slice(0, 34);
 
   const isRodoviarioModel = modelMeta.category === 'rodoviario' || (lineData.tipo || '').toLowerCase() === 'rodoviario';
   lineCruiseKmh = isRodoviarioModel ? 150 : 120;
@@ -9891,7 +10488,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   const modelMeta = getModelMeta(chosenFreeCategory);
   playerBusPrefix = '';
   currentVehicleType = chosenFreeCategory;
-  activeLetreiroText = modelMeta.name.slice(0, 22);
+  activeLetreiroText = 'MODO LIVRE';
   activePresetKey = document.getElementById('selectColorFree').value || 'vermelho';
   // Modo Livre abre na luz da hora real do aparelho. O botão no menu
   // ainda permite trocar para dia/noite manual e voltar ao horário real.
@@ -9957,6 +10554,7 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   let targetCoords = [-43.941879, -19.913783];
   let foundSearchedLocation = false;
   const destinationEntry = readFreePlaceEntry(document.getElementById('inputFreeDestination'));
+  if (destinationEntry.name) activeLetreiroText = destinationEntry.name.slice(0, 34);
   const destinationQuery = destinationEntry.name;
   const stopEntries = readFreeStopEntries();
   let gpsRouteReady = false;
@@ -10247,43 +10845,10 @@ function mostrarRelatorioFinal() {
   });
 }
 
-function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano', letreiroText = 'EXECUTIVO') {
-  const meta = getModelMeta(categoryKey);
-  if (categoryKey === 'municipal_ibirite') return getMunicipalIbiriteLiverySvg(letreiroText);
-  if (categoryKey === 'bhtrans') return getBhtransLiverySvg(letreiroText);
-  if (categoryKey === 'metropolitano_trem') return getTremLiverySvg(letreiroText);
-
-  // Presets especiais escolhidos no Modo Livre abrem com a pintura deles.
-  const body = safeBusColor(bodyColor, '#dc2626');
-  const stripe = safeBusColor(stripeColor, '#ffffff');
-  if (body.toLowerCase() === '#1976c9' && stripe.toLowerCase() === '#ffffff') {
-    return getMunicipalIbiriteLiverySvg(letreiroText);
-  }
-  if (body.toLowerCase() === '#1d5fa7' && stripe.toLowerCase() === '#e2e8f0') {
-    return getBhtransLiverySvg(letreiroText);
-  }
-  if (body.toLowerCase() === '#2a1974' && stripe.toLowerCase() === '#ea7302') {
-    return getTremLiverySvg(letreiroText);
-  }
-
-  // Mesmo modelo bonito, na cor escolhida: lateral na cor do ônibus,
-  // saia branca embaixo, teto claro e faixa na cor do detalhe.
-  const isWhiteBody = body.toLowerCase() === '#ffffff';
-  const isBlackBody = body.toLowerCase() === '#000000';
-  const brandByCategory = {
-    move: 'MOVE', metropolitano: 'METROPOLITANO', rodoviario: 'RODOVIÁRIO'
-  };
-  return getDetailedBusSvg({
-    upper: body,
-    lower: isWhiteBody ? '#e2e8f0' : '#f8fafc',
-    roof: isBlackBody ? '#2b3440' : lightenBusColor(body, 0.82),
-    accent: stripe.toLowerCase() === body.toLowerCase() ? '#f8fafc' : stripe,
-    signText: String(letreiroText || '').startsWith('Urbano') ? 'URBANO' : letreiroText,
-    signColor: '#ffb020',
-    brand: brandByCategory[meta.id] || '',
-    brandColor: isWhiteBody ? '#64748b' : body,
-    variant: meta.id === 'rodoviario' ? 'rodoviario' : 'urbano'
-  });
+function getBusSvg(bodyColor, stripeColor, categoryKey = 'urbano',
+    letreiroText = 'EXECUTIVO', replica = false, roofName = '') {
+  return getDetailedBusSvg(resolveBusLiveryOptions(
+    bodyColor, stripeColor, categoryKey, letreiroText, replica, roofName));
 }
 
 // ============================================================
@@ -10347,7 +10912,9 @@ function initMap(startCoords) {
     currentVehicleType,
     activeLetreiroText,
     prefixForMarker,
-    '1'
+    '1',
+    currentGameMode === 'free',
+    String(preset.name || '').toUpperCase()
   );
 
   busMarker = new maplibregl.Marker({
@@ -11480,6 +12047,8 @@ function gameLoop(now) {
 
     if (freeStopLocked) {
       currentSpeedKmh = 0;
+      freeReverseWaitSec = 0;
+      freeReverseEngaged = false;
     } else {
       if (keysPressed.Up || keysPressed.Down) {
         // Pedal dele manda: suspende redução/retomada de curva.
@@ -11487,7 +12056,8 @@ function gameLoop(now) {
         if (keysPressed.Down) freeCurveSlowTimer = 0;
       }
       const cruiseStep = freeCruiseControlStepKmh(
-        { speedKmh: currentSpeedKmh, engaged: freeCruiseEngaged },
+        { speedKmh: currentSpeedKmh, engaged: freeCruiseEngaged,
+          reverseWaitSec: freeReverseWaitSec, reverseEngaged: freeReverseEngaged },
         {
           acceleratePressed: Boolean(keysPressed.Up),
           brakePressed: Boolean(keysPressed.Down),
@@ -11496,10 +12066,13 @@ function gameLoop(now) {
           slowActive: freeCurveSlowActive,
           recovering: freeCurveRecovering,
           engineOn: freeEngineOn,
+          reverseAllowed: !freeGps.dwell,
           deltaTime
         });
       currentSpeedKmh = cruiseStep.speedKmh;
       freeCruiseEngaged = cruiseStep.engaged;
+      freeReverseWaitSec = cruiseStep.reverseWaitSec || 0;
+      freeReverseEngaged = Boolean(cruiseStep.reverseEngaged);
       if (freeCurveRecovering && !keysPressed.Up && !keysPressed.Down &&
           currentSpeedKmh >= freeCruise - 0.05) {
         freeCurveRecovering = false;
@@ -11603,6 +12176,7 @@ function gameLoop(now) {
   // Visão "Motorista" = câmera baixa, dentro do ônibus, olhando para a frente
   // (a mesma câmera serve aos dois módulos: linha e livre)
   const isDriverView = currentViewMode === 'driver';
+  const isFrontView = currentViewMode === 'front';
 
   const rawTargetBearing = currentGameMode === 'line' ? smoothHeading : vehicleHeading;
   const cameraDiffDeg = normalizeSignedAngle(rawTargetBearing - currentCameraBearing);
@@ -11664,7 +12238,7 @@ function gameLoop(now) {
   // Esconde o ônibus e o letreiro na visão do motorista, porque a câmera está dentro dele
   const busEl = busMarker ? busMarker.getElement() : null;
   if (busEl) {
-    const busDisplay = isDriverView ? 'none' : '';
+    const busDisplay = (isDriverView || isFrontView) ? 'none' : '';
     if (busEl.style.display !== busDisplay) busEl.style.display = busDisplay;
   }
   if (letreiroMarker && letreiroMarker.getElement().style.display !== 'none') {
@@ -11679,7 +12253,7 @@ function gameLoop(now) {
   // Sensação de câmera (teste reversível): só deslocamentos pequenos e
   // suaves sobre a câmera aprovada. Na Rota inteira preta não entra;
   // ao voltar, recomeça da base aprovada e transiciona de novo.
-  if (currentViewMode === 'overview') {
+  if (currentViewMode === 'overview' || isFrontView) {
     cameraFeelState = createCameraFeelState();
     cameraFeelState.previousSpeedKmh = currentSpeedKmh;
   } else {
@@ -11715,7 +12289,7 @@ function gameLoop(now) {
     ? cameraFeelClamp(
         DRIVER_LOOKAHEAD_METERS + cameraFeelState.lookaheadOffsetMeters, 13, 20)
     : cameraFeelClamp(cameraFeelState.lookaheadOffsetMeters, 0, 10);
-  const desiredCamera = {
+  let desiredCamera = {
     center: cameraFeelLookaheadMeters > 0.01
       ? offsetLngLatAhead(
           renderLng, renderLat, cameraFeelBearing, cameraFeelLookaheadMeters)
@@ -11730,6 +12304,22 @@ function gameLoop(now) {
         (isDriverView ? 0.40 : 0.26),
       (isDriverView ? ZOOM_NEAR_LEVEL : farZoomLevelForMode()) + 0.16)
   };
+  if (isFrontView) {
+    // Câmera à frente do ônibus, olhando para ele: centro adiante
+    // no rumo da viagem e bearing invertido. O desenho frontal
+    // detalhado fica sobreposto; a rua real continua atrás.
+    desiredCamera = {
+      center: offsetLngLatAhead(
+        renderLng, renderLat, rawTargetBearing, FRONT_CAMERA_AHEAD_METERS),
+      bearing: (currentCameraBearing + 180) % 360,
+      pitch: 64,
+      zoom: ZOOM_FRONT_LEVEL
+    };
+    const shift = Math.max(-26, Math.min(26, -cameraDiffDeg * 1.2));
+    const lean = Math.max(-3, Math.min(3, cameraDiffDeg * 0.12));
+    frontViewOverlay.style.setProperty('--front-shift', shift.toFixed(1) + 'px');
+    frontViewOverlay.style.setProperty('--front-lean', lean.toFixed(2) + 'deg');
+  }
   updateRealBusScale(renderLat, playerBusSizeMultiplier());
   if (currentViewMode !== 'overview' && shouldUpdateCamera(desiredCamera, lastAppliedCamera)) {
     map.jumpTo(desiredCamera);
@@ -11775,24 +12365,36 @@ function fitWholeRouteOnMap() {
 }
 
 function setViewMode(mode) {
-  const nextMode = (mode === 'driver' || mode === 'overview') ? mode : 'far';
+  const nextMode = (mode === 'driver' || mode === 'overview' || mode === 'front')
+    ? mode : 'far';
   if (nextMode === 'overview' && currentViewMode !== 'overview') {
-    routeMapPreviousViewMode = currentViewMode === 'driver' ? 'driver' : 'far';
+    routeMapPreviousViewMode = previousViewModeOrFar(currentViewMode);
+  }
+  if (nextMode === 'front' && currentViewMode !== 'front' &&
+      currentViewMode !== 'overview') {
+    frontPreviousViewMode = previousViewModeOrFar(currentViewMode);
   }
   currentViewMode = nextMode;
   currentZoomLevel = currentViewMode === 'driver'
     ? ZOOM_NEAR_LEVEL
-    : farZoomLevelForMode();
+    : (currentViewMode === 'front' ? ZOOM_FRONT_LEVEL : farZoomLevelForMode());
   document.getElementById('btnZoomNear')?.classList.toggle('active', currentViewMode === 'driver');
   document.getElementById('btnZoomFar')?.classList.toggle('active', currentViewMode === 'far');
+  document.getElementById('btnZoomFront')?.classList.toggle('active', currentViewMode === 'front');
   document.getElementById('btnZoomRoute')?.classList.toggle('active', currentViewMode === 'overview');
   document.getElementById('btnRouteOverviewTop')?.classList.toggle('active', currentViewMode === 'overview');
   if (currentViewMode === 'overview') {
     // Tela preta esquemática: não enquadra o satélite nem baixa tiles
     // novos para mostrar a rota. A viagem segue atrás do overlay.
+    closeFrontView();
     openRouteMap();
+  } else if (currentViewMode === 'front') {
+    closeRouteMap();
+    openFrontView();
+    lastAppliedCamera = null; // câmera vai para a frente do ônibus
   } else {
     closeRouteMap();
+    closeFrontView();
     lastAppliedCamera = null; // câmera retoma o ônibus na vista aprovada
   }
 }
@@ -11805,6 +12407,10 @@ document.getElementById('btnZoomNear').addEventListener('pointerdown', (e) => {
 document.getElementById('btnZoomFar').addEventListener('pointerdown', (e) => {
   e.stopPropagation();
   setViewMode('far');
+});
+document.getElementById('btnZoomFront')?.addEventListener('pointerdown', (e) => {
+  e.stopPropagation();
+  setViewMode('front');
 });
 
 document.getElementById('btnZoomRoute')?.addEventListener('pointerdown', (e) => {
