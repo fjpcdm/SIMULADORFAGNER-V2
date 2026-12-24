@@ -2058,23 +2058,28 @@ const cssStyles = `
   body.touch-device .free-signal-bar {
     left: 2vw;
     width: clamp(160px, 43vmin, 235px);
-    bottom: calc(clamp(160px, 43vmin, 235px) + 30px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(clamp(160px, 43vmin, 235px) + 38px + env(safe-area-inset-bottom, 0px));
   }
   @media (max-height: 520px) {
     body.touch-device .free-signal-bar {
       width: clamp(138px, 50vmin, 192px);
-      bottom: calc(clamp(138px, 50vmin, 192px) + 24px + env(safe-area-inset-bottom, 0px));
+      bottom: calc(clamp(138px, 50vmin, 192px) + 32px + env(safe-area-inset-bottom, 0px));
     }
   }
   .btn-free-signal {
     pointer-events: auto;
-    width: 46px;
-    height: 40px;
+    width: 58px;
+    height: 50px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
     border-radius: 12px;
     border: 1.5px solid rgba(148, 163, 184, 0.55);
     background: rgba(15, 23, 42, 0.72);
     color: rgba(226, 232, 240, 0.85);
-    font-size: 1.15rem;
+    font-size: 1.3rem;
     font-weight: 900;
     line-height: 1;
     cursor: pointer;
@@ -2084,6 +2089,14 @@ const cssStyles = `
     user-select: none;
   }
   .btn-free-signal:active { transform: scale(0.94); }
+  .btn-free-signal .signal-arrow { line-height: 0.95; }
+  .btn-free-signal .signal-label {
+    font-size: 0.58rem;
+    font-weight: 900;
+    letter-spacing: 0.08em;
+    line-height: 1;
+    opacity: 0.92;
+  }
   .btn-free-signal.suggested {
     border-color: rgba(251, 191, 36, 0.95);
     color: #fbbf24;
@@ -4418,11 +4431,12 @@ function clearDrivingInputsForPause() {
     el.classList.remove('pressed');
   });
   // Se ele estava segurando o freio já parado/esperando a ré, ao
-  // continuar o ônibus não arranca sozinho: a espera fica guardada
-  // e só volta a contar quando ele pressionar o freio de novo.
+  // continuar o ônibus não arranca sozinho. A fase do freio fica
+  // guardada; a contagem da ré só volta ao pressionar de novo.
   if (currentGameMode === 'free' && hadBrakePressed &&
       (Math.abs(currentSpeedKmh) <= 0.05 || freeReverseWaitSec > 0 ||
-       freeReverseEngaged)) {
+       freeReverseEngaged || freeReverseArmed ||
+       freeReverseReleasePending)) {
     freeCruiseEngaged = false;
   }
 }
@@ -5089,6 +5103,8 @@ function setFreeEngineOn(on) {
   freeEngineOn = Boolean(on);
   freeReverseWaitSec = 0;
   freeReverseEngaged = false;
+  freeReverseArmed = false;
+  freeReverseReleasePending = false;
   freeBrakeDecelKmhPerSec = 0;
   if (freeEngineOn) {
     initAudio();
@@ -5134,11 +5150,11 @@ freeSignalBar.id = 'freeSignalBar';
 freeSignalBar.innerHTML = `
   <button class="btn-free-signal" id="btnFreeSignalLeft" type="button"
     title="Seta esquerda (Q): reduz para a curva à esquerda"
-    aria-label="Seta esquerda: reduz para a curva à esquerda">⬅</button>
+    aria-label="Seta esquerda: reduz para a curva à esquerda"><span class="signal-arrow">⬅</span><span class="signal-label">ESQ</span></button>
   <div class="free-curve-tendency" id="freeCurveTendency" aria-live="polite"></div>
   <button class="btn-free-signal" id="btnFreeSignalRight" type="button"
     title="Seta direita (E): reduz para a curva à direita"
-    aria-label="Seta direita: reduz para a curva à direita">➡</button>`;
+    aria-label="Seta direita: reduz para a curva à direita"><span class="signal-arrow">➡</span><span class="signal-label">DIR</span></button>`;
 document.body.appendChild(freeSignalBar);
 
 let lastFreeSignalUiKey = '';
@@ -5526,8 +5542,10 @@ let isAutopilotMoving = false;
 let holdBoostActive = false;
 let freeCruiseEngaged = false; // cruzeiro de 129 armado no Modo Livre
 let freeEngineOn = false; // ignição do Modo Livre: nasce DESLIGADO e parado
-let freeReverseWaitSec = 0; // espera parado no freio antes de engatar a ré
-let freeReverseEngaged = false; // ré só depois da espera completa
+let freeReverseWaitSec = 0; // espera na segunda pressão do freio antes da ré
+let freeReverseEngaged = false; // ré só depois de soltar, apertar de novo e esperar
+let freeReverseArmed = false; // já freou, parou e soltou: próxima pressão pode armar a ré
+let freeReverseReleasePending = false; // primeira pressão parou: precisa soltar antes da ré
 let freeBrakeDecelKmhPerSec = 0; // força atual do freio (entra progressiva)
 let freeLaunchPhase = 'done'; // arrancada calma: 'to40' → 'hold40' → 'done'
 let freeLaunchHoldSec = 0; // tempo segurando a faixa dos 40 km/h
@@ -5544,7 +5562,7 @@ const FREE_MAX_SPEED_KMH = 200;
 let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
 const MAX_REVERSE_SPEED_KMH = -15; // ré de manobra, segura
-const FREE_REVERSE_WAIT_SEC = 2.5; // parado e pressionado por ~2,5 s antes da ré
+const FREE_REVERSE_WAIT_SEC = 2.0; // segunda pressão, já parado, por ~2 s antes da ré
 // Freio do Modo Livre: firme, mas progressivo e sem tranco. A força
 // entra aos poucos (limite de jerk), cresce com a velocidade inicial e
 // alivia perto de zero para o ônibus assentar parado, sem freada brusca.
@@ -5796,6 +5814,9 @@ const FREE_TAP_DECAY_PER_SEC = 7.6;
 // no impulso, que tem teto de acúmulo): apertar sem parar não fecha a curva.
 const FREE_TAP_INSTANT_COOLDOWN_MS = 180;
 let freeTapInstantCooldownUntil = 0;
+let lastFreeTapDir = 0;
+let lastFreeTapAtMs = -Infinity;
+let lastFreeTapStrength = 0;
 
 function freeTapTurnDeg(speedKmh) {
   return freeSteerRateCapDegPerSec(speedKmh) * FREE_TAP_TURN_MULTIPLIER / FREE_TAP_DECAY_PER_SEC;
@@ -5805,7 +5826,11 @@ function freeTapTurnDeg(speedKmh) {
 // volante virado, o ônibus vira proporcionalmente ao ângulo. Zona morta no
 // centro: soltou/centrou, segue firme reto na faixa, sem ficar virando.
 const FREE_WHEEL_MAX_ANGLE_DEG = 75;
-const FREE_WHEEL_DEADZONE_DEG = 6;
+// Zona morta maior: toque leve perto da lateral não comanda giro.
+// Só arrastar/segurar com intenção, passando bem do centro, vira.
+const FREE_WHEEL_DEADZONE_DEG = 15;
+const FREE_WHEEL_LIGHT_ANGLE_DEG = 34;
+const FREE_STEER_LIGHT_FRACTION = 0.38;
 let freeWheelHeld = false;
 let freeWheelHeldAngleDeg = 0;
 
@@ -5830,10 +5855,34 @@ function freeWheelTouchDirection(xNorm, yNorm) {
 // ou para baixo não girar o volante nem o ônibus.
 function freeWheelDragAngleDeg(startAngleDeg, deltaXPx, stageWidthPx) {
   const width = Math.max(1, Number(stageWidthPx) || 1);
+  // Arrastar precisa ser intencional: o mesmo deslocamento gira menos
+  // que antes, filtrando tremida/toque leve sem impedir curva firme.
   const angle = (Number(startAngleDeg) || 0) +
-    ((Number(deltaXPx) || 0) / width) * (FREE_WHEEL_MAX_ANGLE_DEG * 2);
+    ((Number(deltaXPx) || 0) / width) * 112;
   return Math.max(-FREE_WHEEL_MAX_ANGLE_DEG,
     Math.min(FREE_WHEEL_MAX_ANGLE_DEG, angle));
+}
+
+// Ângulo inicial conforme onde o dedo pousou: encostar logo depois da
+// zona lateral é toque leve e nasce dentro da zona morta; pousar bem na
+// borda já é comando firme.
+function freeWheelStartAngleDeg(dir, xNorm) {
+  const side = Math.sign(Number(dir) || 0);
+  if (!side) return 0;
+  const x = Math.min(1, Math.abs(Number(xNorm) || 0));
+  const intensity = Math.max(0, Math.min(1,
+    (x - FREE_WHEEL_SIDE_ZONE_X) / (1 - FREE_WHEEL_SIDE_ZONE_X)));
+  return side * (10 + intensity * 25);
+}
+
+// Força de um toque rápido no volante. Toque leve vira só uma correção
+// pequena; toque/arrasto firme mantém a curvinha cheia.
+function freeWheelTapStrength(maxAngleDeg) {
+  const angle = Math.abs(Number(maxAngleDeg) || 0);
+  if (angle <= FREE_WHEEL_DEADZONE_DEG + 2) return 0;
+  return Math.max(0.12, Math.min(1,
+    (angle - FREE_WHEEL_DEADZONE_DEG) /
+    (FREE_WHEEL_MAX_ANGLE_DEG - FREE_WHEEL_DEADZONE_DEG)));
 }
 
 function freeWheelSteerRateDegPerSec(wheelAngleDeg, speedKmh) {
@@ -5843,9 +5892,57 @@ function freeWheelSteerRateDegPerSec(wheelAngleDeg, speedKmh) {
   if (beyondDeadzone <= 0) return 0;
   const fraction = Math.min(1,
     beyondDeadzone / (FREE_WHEEL_MAX_ANGLE_DEG - FREE_WHEEL_DEADZONE_DEG));
-  // Leve no começo do giro, firme no fundo, sempre dentro do teto por velocidade.
-  const shaped = Math.min(1, fraction * 1.35);
+  // Curva de resposta bem macia no começo: os primeiros graus quase não
+  // tiram o ônibus da faixa; no fundo do volante, o comando é cheio.
+  const shaped = Math.pow(fraction, 1.75);
   return Math.sign(angle) * freeSteerRateCapDegPerSec(speedKmh) * shaped;
+}
+
+// Filtro da taxa de giro: comando pequeno entra devagar e some sem
+// zigue-zague; comando firme responde rápido; voltar ao centro é firme.
+function freeSteerRateStepKmh(currentRate, targetRate, deltaTime, speedKmh) {
+  const dt = Math.max(0, Math.min(0.1, Number(deltaTime) || 0));
+  const cap = freeSteerRateCapDegPerSec(speedKmh);
+  let target = Math.max(-cap, Math.min(cap, Number(targetRate) || 0));
+  if (Math.abs(target) < 1.4) target = 0;
+  const current = Math.max(-cap, Math.min(cap, Number(currentRate) || 0));
+  if (dt <= 0) return current;
+  const targetFraction = cap > 0 ? Math.abs(target) / cap : 0;
+  const responsiveness = target === 0
+    ? 15.0
+    : (targetFraction <= FREE_STEER_LIGHT_FRACTION ? 6.5 : 17.0);
+  let next = current + (target - current) *
+    (1 - Math.exp(-responsiveness * dt));
+  if (target === 0 && Math.abs(next) < 1.6) next = 0;
+  return Math.max(-cap, Math.min(cap, next));
+}
+
+// Assistência suave de faixa/traçado, só com comando leve. Ela corrige
+// poucos graus por segundo em direção à rota GPS; comando firme, erro
+// grande (saída intencional) ou longe da rota desligam a assistência.
+function freeLaneAssistRateDegPerSec(input = {}) {
+  const speedKmh = Number(input.speedKmh) || 0;
+  if (speedKmh < 5 || input.reverseEngaged) return 0;
+  const cap = freeSteerRateCapDegPerSec(speedKmh);
+  const commandRate = Number(input.commandRateDegPerSec) || 0;
+  if (Math.abs(commandRate) > cap * FREE_STEER_LIGHT_FRACTION) return 0;
+  if (input.wheelHeld && Math.abs(Number(input.wheelAngleDeg) || 0) >
+      FREE_WHEEL_LIGHT_ANGLE_DEG) return 0;
+  const distance = Number(input.distanceToRouteMeters);
+  if (!Number.isFinite(distance) || distance > 18) return 0;
+  const routeBearing = Number(input.routeBearingDeg);
+  const vehicleHeading = Number(input.vehicleHeadingDeg);
+  if (!Number.isFinite(routeBearing) || !Number.isFinite(vehicleHeading)) return 0;
+  const lateral = Number(input.lateralMeters) || 0; // positivo = à direita da rota
+  const lookahead = Math.max(16, Math.min(42, speedKmh * 0.32));
+  const correctionDeg = Math.max(-11, Math.min(11,
+    Math.atan2(-lateral, lookahead) * 180 / Math.PI));
+  const desiredHeading = routeBearing + correctionDeg;
+  const errorDeg = normalizeSignedAngle(desiredHeading - vehicleHeading);
+  if (Math.abs(errorDeg) < 1.1 && Math.abs(lateral) < 0.8) return 0;
+  if (Math.abs(errorDeg) > 27) return 0;
+  const maxAssist = speedKmh >= 70 ? 4.6 : 7.0;
+  return Math.max(-maxAssist, Math.min(maxAssist, errorDeg * 0.52));
 }
 
 const FREE_CURVE_SPEED_FACTOR = 0.85;   // na curva: 85% do cruzeiro (−15%)
@@ -6112,31 +6209,36 @@ function freeBrakeStepKmh(speedKmh, brakeDecelKmhPerSec, deltaTime) {
 }
 
 // Controle de velocidade do Modo Livre em um passo testável.
-// - Cruzeiro armado: sai do zero e mantém 129 km/h (ou o teto menor de
-//   parada/engarrafamento/curva passado em cruiseKmh).
-// - Acelerador segurado: passa de 129 e continua subindo até 200 km/h;
-//   soltou, freeCruiseStepKmh traz de volta suavemente para 129.
-// - Freio com o ônibus andando: para por completo de forma firme,
-//   progressiva e suave, sem desarmar; soltou antes, retoma o cruzeiro.
-// - Freio até zerar e segurado parado por ~2,5 s: só então engata a ré
-//   (máx. 15 km/h) e desarma o cruzeiro. Soltar antes cancela a espera.
+// - Cruzeiro armado: mantém 129 km/h (ou teto menor de rampa/parada/
+//   engarrafamento/curva passado em cruiseKmh).
+// - Acelerador segurado: sobe até o teto; soltou, volta ao cruzeiro.
+// - Freio andando: para por completo, firme, progressivo e suave.
+// - Segurar essa mesma primeira pressão NÃO engata a ré. Depois de
+//   parar, ele precisa SOLTAR o freio e apertar de novo; segurando a
+//   segunda pressão por ~2 s, só então a ré encaixa (máx. 15 km/h).
+// - Soltar durante a contagem cancela a contagem, mas continua parado
+//   e armado para apertar de novo. Acelerar cancela tudo e sai.
 function freeCruiseControlStepKmh(state, input) {
   const dt = Math.max(0, Number(input.deltaTime) || 0);
   let reverseWaitSec = Math.max(0, Number(state.reverseWaitSec) || 0);
   let reverseEngaged = Boolean(state.reverseEngaged);
+  let reverseArmed = Boolean(state.reverseArmed);
+  let reverseReleasePending = Boolean(state.reverseReleasePending);
   let brakeDecelKmhPerSec = Math.max(0,
     Number(state.brakeDecelKmhPerSec) || 0);
   const result = (speedKmh, engaged) => ({
-    speedKmh, engaged, reverseWaitSec, reverseEngaged, brakeDecelKmhPerSec
+    speedKmh, engaged, reverseWaitSec, reverseEngaged,
+    reverseArmed, reverseReleasePending, brakeDecelKmhPerSec
   });
-  // Ônibus desligado: cruzeiro desarmado, pedal não arranca nem engata ré;
-  // só freia com segurança até parar (freio pisado ajuda a parar).
+
+  // Ônibus desligado: pedal não arranca nem engata ré; só para suave.
   if (input.engineOn === false) {
     reverseWaitSec = 0;
     reverseEngaged = false;
+    reverseArmed = false;
+    reverseReleasePending = false;
     const speedNow = Number(state.speedKmh) || 0;
     if (input.brakePressed && speedNow !== 0) {
-      // Mesmo desligado, o pedal para suave e por completo; sem ré.
       const brakeStep = freeBrakeStepKmh(speedNow, brakeDecelKmhPerSec, dt);
       brakeDecelKmhPerSec = brakeStep.brakeDecelKmhPerSec;
       return result(brakeStep.speedKmh, false);
@@ -6147,6 +6249,7 @@ function freeCruiseControlStepKmh(state, input) {
       : Math.min(0, speedNow + 42 * dt);
     return result(stopped, false);
   }
+
   const cruiseKmh = Math.max(0, Number(input.cruiseKmh) || 0);
   const capKmh = Math.max(0, Number(input.capKmh) || 0);
   const reverseAllowed = input.reverseAllowed !== false;
@@ -6155,71 +6258,93 @@ function freeCruiseControlStepKmh(state, input) {
 
   if (input.brakePressed) {
     if (speedKmh > 0) {
-      // Primeiro para por completo, firme e progressivo: nenhuma ré
-      // andando para frente e nenhuma freada brusca.
+      // Primeira pressão andando: só freia até zerar, sem ré.
       const brakeStep = freeBrakeStepKmh(speedKmh, brakeDecelKmhPerSec, dt);
       speedKmh = brakeStep.speedKmh;
       brakeDecelKmhPerSec = brakeStep.brakeDecelKmhPerSec;
       reverseWaitSec = 0;
       reverseEngaged = false;
-      return result(speedKmh, engaged);
+      reverseArmed = false;
+      reverseReleasePending = speedKmh === 0;
+      return result(speedKmh, speedKmh === 0 ? false : engaged);
     }
     if (speedKmh < 0 && !reverseEngaged) {
-      // Estado herdado sem ré engatada: para por completo antes da espera.
+      // Estado herdado sem ré engatada: para por completo primeiro.
       const brakeStep = freeBrakeStepKmh(speedKmh, brakeDecelKmhPerSec, dt);
       speedKmh = brakeStep.speedKmh;
       brakeDecelKmhPerSec = brakeStep.brakeDecelKmhPerSec;
       reverseWaitSec = 0;
+      reverseArmed = false;
+      reverseReleasePending = speedKmh === 0;
       return result(speedKmh, false);
     }
-    brakeDecelKmhPerSec = 0; // zerou: força do freio já assentou
+    brakeDecelKmhPerSec = 0;
     if (!reverseAllowed) {
-      // Parada/destino manda: segura parado, sem contar espera para ré.
       reverseWaitSec = 0;
       reverseEngaged = false;
+      reverseArmed = false;
+      reverseReleasePending = false;
       return result(0, false);
     }
-    if (!reverseEngaged) {
-      // Só depois de zerado: continua pressionado por ~2,5 s parado
-      // e só então a ré encaixa. Soltar antes cancela a contagem.
-      reverseWaitSec += dt;
-      engaged = true; // soltar antes cancela a espera e retoma o cruzeiro
-      if (reverseWaitSec >= FREE_REVERSE_WAIT_SEC) {
-        reverseEngaged = true;
-        engaged = false;
-        speedKmh = Math.max(MAX_REVERSE_SPEED_KMH,
-          -FREE_REVERSE_ACCEL_KMH_PER_SEC * dt);
-      } else {
-        speedKmh = 0;
-      }
+    if (reverseEngaged) {
+      engaged = false;
+      speedKmh = Math.max(MAX_REVERSE_SPEED_KMH,
+        speedKmh - FREE_REVERSE_ACCEL_KMH_PER_SEC * dt);
       return result(speedKmh, engaged);
     }
-    engaged = false;
-    speedKmh = Math.max(MAX_REVERSE_SPEED_KMH,
-      speedKmh - FREE_REVERSE_ACCEL_KMH_PER_SEC * dt);
-    return result(speedKmh, engaged);
+    if (!reverseArmed) {
+      // Ainda é a primeira pressão (ou apertou já parado): segura o
+      // ônibus parado, mas não conta tempo para a ré. Precisa soltar.
+      reverseWaitSec = 0;
+      reverseReleasePending = true;
+      return result(0, false);
+    }
+    // Segunda pressão, depois de soltar: segurando ~2 s, a ré encaixa.
+    reverseReleasePending = false;
+    reverseWaitSec += dt;
+    if (reverseWaitSec >= FREE_REVERSE_WAIT_SEC) {
+      reverseEngaged = true;
+      reverseArmed = false;
+      reverseWaitSec = 0;
+      speedKmh = Math.max(MAX_REVERSE_SPEED_KMH,
+        -FREE_REVERSE_ACCEL_KMH_PER_SEC * dt);
+    } else {
+      speedKmh = 0;
+    }
+    return result(speedKmh, false);
   }
 
-  // Soltou o freio: cancela qualquer espera de ré ainda não engatada
-  // e zera a força progressiva para a próxima frenagem entrar macia.
-  reverseWaitSec = 0;
+  // Soltou o freio.
   brakeDecelKmhPerSec = 0;
+  if (reverseReleasePending && speedKmh === 0 && reverseAllowed &&
+      !input.acceleratePressed) {
+    // Freou, parou e soltou: fica parado e armado. Não retoma o
+    // cruzeiro sozinho, para dar tempo de apertar de novo para a ré.
+    reverseReleasePending = false;
+    reverseArmed = true;
+    reverseWaitSec = 0;
+    return result(0, false);
+  }
+  if (reverseArmed && speedKmh === 0 && !input.acceleratePressed) {
+    // Soltou durante a contagem: cancela o tempo, continua parado e
+    // armado; apertar de novo recomeça os ~2 s.
+    reverseWaitSec = 0;
+    return result(0, false);
+  }
+  reverseWaitSec = 0;
+  reverseReleasePending = false;
+
   if (input.acceleratePressed) {
-    // Acelerar cancela a ré e volta ao cruzeiro de 129.
     reverseEngaged = false;
+    reverseArmed = false;
     engaged = true;
     if (speedKmh < 0) {
       speedKmh = Math.min(cruiseKmh, speedKmh + 85 * dt);
     } else if (speedKmh > capKmh) {
-      // Teto de parada/destino/engarrafamento/curva com seta manda
-      // mesmo acelerando (na curva, redução forte mas suave).
       const capDecel = Number(input.decelKmhPerSec) > 0
         ? Number(input.decelKmhPerSec) : 85;
       speedKmh = Math.max(capKmh, speedKmh - capDecel * dt);
     } else if (speedKmh < capKmh) {
-      // Abaixo do cruzeiro usa a aceleração da fase; acima dele, o
-      // acelerador ainda empurra até o teto da rampa (que só libera
-      // os 200 depois dos 3 km), sem furar parada/curva/engarrafamento.
       const accelRate = speedKmh < cruiseKmh
         ? (Number(input.accelKmhPerSec) > 0
           ? Number(input.accelKmhPerSec) : 65)
@@ -6244,24 +6369,34 @@ function freeCruiseControlStepKmh(state, input) {
   if (speedKmh > 0) speedKmh = Math.max(0, speedKmh - 26 * dt);
   else if (speedKmh < 0) {
     speedKmh = Math.min(0, speedKmh + 26 * dt);
-    if (speedKmh === 0) reverseEngaged = false;
+    if (speedKmh === 0) {
+      reverseEngaged = false;
+      // Já soltou o freio na ré e parou: próxima pressão é a segunda.
+      reverseArmed = reverseAllowed;
+    }
   }
   return result(speedKmh, engaged);
 }
 
-function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true, reverseWaitSec = 0, reverseEngaged = false, launchActive = false, signalTargetKmh = null, rampText = '') {
+function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true, reverseWaitSec = 0, reverseEngaged = false, launchActive = false, signalTargetKmh = null, rampText = '', reverseArmed = false, reverseReleasePending = false) {
   if (mode !== 'free' || dwellActive || engineOn === false) {
     return { visible: false, suspended: false, text: '' };
   }
   if (reverseEngaged || speedKmh < -0.5) {
     return { visible: true, suspended: true, text: '◀ RÉ' };
   }
-  if (brakePressed && Math.abs(speedKmh) <= 0.05 && reverseWaitSec > 0) {
+  if (brakePressed && Math.abs(speedKmh) <= 0.05 && (reverseWaitSec > 0 || reverseArmed)) {
     const remaining = Math.max(1, Math.ceil(FREE_REVERSE_WAIT_SEC - reverseWaitSec));
     return { visible: true, suspended: true, text: `⏳ Ré em ${remaining}s` };
   }
   if (brakePressed && speedKmh > 0.05) {
     return { visible: true, suspended: true, text: '🛑 Freando' };
+  }
+  if (brakePressed && Math.abs(speedKmh) <= 0.05 && reverseReleasePending) {
+    return { visible: true, suspended: true, text: '🛑 Parado · solte o freio' };
+  }
+  if (!brakePressed && Math.abs(speedKmh) <= 0.05 && reverseArmed) {
+    return { visible: true, suspended: true, text: '🛑 Parado · freio p/ ré' };
   }
   if (!engaged) return { visible: false, suspended: false, text: '' };
   if (signalTargetKmh) {
@@ -6286,7 +6421,7 @@ function updateFreeCruiseIndicator() {
     freeEngineOn, freeReverseWaitSec, freeReverseEngaged,
     freeLaunchPhase !== 'done',
     freeSignalCurve ? freeSignalCurve.activeTargetKmh : null,
-    freeRampIndicatorText);
+    freeRampIndicatorText, freeReverseArmed, freeReverseReleasePending);
   const key = `${state.visible}|${state.suspended}|${state.text}`;
   if (key === lastFreeCruiseIndicatorText) return;
   lastFreeCruiseIndicatorText = key;
@@ -6299,36 +6434,59 @@ function updateFreeCruiseIndicator() {
   }
 }
 
-function triggerFreeTapSteer(dir, nowMs) {
+function triggerFreeTapSteer(dir, nowMs, strength = 1) {
   if (gameIsPaused() || currentGameMode !== 'free') return;
-  const cap = freeSteerRateCapDegPerSec(currentSpeedKmh);
-  const totalTurnDeg = freeTapTurnDeg(currentSpeedKmh);
-  const instantTurnDeg = totalTurnDeg * FREE_TAP_INSTANT_FRACTION;
+  const side = Math.sign(Number(dir) || 0);
+  if (!side) return;
+  const tapStrength = Math.max(0, Math.min(1, Number(strength) || 0));
+  if (tapStrength <= 0) return;
   const now = typeof nowMs === 'number' ? nowMs : performance.now();
 
-  // Arranque instantâneo: andando, o rumo já gira uma parcela do toque.
-  // Parado não gira no lugar (como antes); na ré, inverte igual ao gameLoop.
+  // Toque leve alternando de lado em seguida é tratado como tremida:
+  // cancela o impulso anterior em vez de jogar o ônibus para o outro
+  // lado. Toque firme não passa por esse filtro.
+  if (tapStrength <= 0.45 && lastFreeTapDir === -side &&
+      now - lastFreeTapAtMs <= 520) {
+    freeTapImpulseRate *= 0.18;
+    freeSteerRate *= 0.30;
+    lastFreeTapDir = side;
+    lastFreeTapAtMs = now;
+    lastFreeTapStrength = tapStrength;
+    return;
+  }
+  lastFreeTapDir = side;
+  lastFreeTapAtMs = now;
+  lastFreeTapStrength = tapStrength;
+
+  const cap = freeSteerRateCapDegPerSec(currentSpeedKmh);
+  const totalTurnDeg = freeTapTurnDeg(currentSpeedKmh) * tapStrength;
+  // Toque leve quase não tem parcela instantânea; firme mantém a resposta.
+  const instantFraction = 0.12 + (FREE_TAP_INSTANT_FRACTION - 0.12) * tapStrength;
+  const instantTurnDeg = totalTurnDeg * instantFraction;
+
   let appliedInstantDeg = 0;
   if (Math.abs(currentSpeedKmh) > 0.05 && now >= freeTapInstantCooldownUntil) {
     const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
     appliedInstantDeg = instantTurnDeg;
-    vehicleHeading = (vehicleHeading + dir * instantTurnDeg * reverseDirFactor + 360) % 360;
+    vehicleHeading = (vehicleHeading + side * instantTurnDeg * reverseDirFactor + 360) % 360;
     freeTapInstantCooldownUntil = now + FREE_TAP_INSTANT_COOLDOWN_MS;
   }
 
-  // O restante do giro (ou o giro todo, se a parcela instantânea não coube)
-  // entra como impulso suavizado.
   const impulse = (totalTurnDeg - appliedInstantDeg) * FREE_TAP_DECAY_PER_SEC;
-  // Toques repetidos somam, mas com teto de acúmulo para não fechar a curva
-  // de uma vez: no máximo ~1,7 toque "cheio" de impulso guardado.
-  const maxAccumulated = cap * FREE_TAP_TURN_MULTIPLIER * (1 - FREE_TAP_INSTANT_FRACTION) * 1.7;
+  const maxAccumulated = cap * FREE_TAP_TURN_MULTIPLIER *
+    (1 - FREE_TAP_INSTANT_FRACTION) * 1.7 *
+    (0.32 + 0.68 * tapStrength);
   freeTapImpulseRate = Math.max(-maxAccumulated,
-    Math.min(maxAccumulated, freeTapImpulseRate + dir * impulse));
-  freeSteerRate = Math.max(-cap, Math.min(cap, freeTapImpulseRate * 0.95));
+    Math.min(maxAccumulated, freeTapImpulseRate + side * impulse));
+  // Não força a taxa atual: o filtro do gameLoop entra suave e também
+  // devolve firme ao centro quando o comando acaba.
+  if (tapStrength > 0.45) {
+    freeSteerRate = Math.max(-cap,
+      Math.min(cap, freeTapImpulseRate * 0.95));
+  }
 
-  // Virando para frente: arma/renova a redução automática de 15% da curva.
-  // Parado ou em ré, nenhum efeito.
-  if (currentSpeedKmh > 5) {
+  // Só virada intencional arma a redução automática de curva.
+  if (currentSpeedKmh > 5 && tapStrength > 0.45) {
     freeCurveSlowTimer = FREE_CURVE_HOLD_SEC;
     freeCurveRecovering = false;
   }
@@ -9165,6 +9323,7 @@ function setFreeWheelAngle(deg, returning = false) {
   let startWheelAngle = 0;
   let downAtMs = 0;
   let maxDragDeg = 0;
+  let maxWheelAngleDeg = 0;
 
   const markPressed = (dir) => {
     document.getElementById('btnFreeWheelLeft')?.classList.toggle('pressed', dir < 0);
@@ -9175,6 +9334,8 @@ function setFreeWheelAngle(deg, returning = false) {
   const applyHeldAngle = (deg) => {
     freeWheelHeldAngleDeg = Math.max(-FREE_WHEEL_MAX_ANGLE_DEG,
       Math.min(FREE_WHEEL_MAX_ANGLE_DEG, deg));
+    maxWheelAngleDeg = Math.max(maxWheelAngleDeg,
+      Math.abs(freeWheelHeldAngleDeg));
     setFreeWheelAngle(freeWheelHeldAngleDeg, false);
     markPressed(Math.abs(freeWheelHeldAngleDeg) <= FREE_WHEEL_DEADZONE_DEG
       ? 0 : Math.sign(freeWheelHeldAngleDeg));
@@ -9193,7 +9354,10 @@ function setFreeWheelAngle(deg, returning = false) {
     // Segurar/arrastar já virou de forma contínua enquanto estava virado.
     // Toque em cima/embaixo não entra aqui: tapDir fica 0.
     if (heldMs < 220 && maxDragDeg < 10 && tapDir !== 0) {
-      triggerFreeTapSteer(tapDir);
+      // Força proporcional a onde ele tocou: leve corrige pouco,
+      // borda/firme mantém a curvinha intencional.
+      triggerFreeTapSteer(tapDir, undefined,
+        freeWheelTapStrength(maxWheelAngleDeg));
     }
   };
 
@@ -9204,6 +9368,7 @@ function setFreeWheelAngle(deg, returning = false) {
     activePointerId = e.pointerId;
     downAtMs = performance.now();
     maxDragDeg = 0;
+    maxWheelAngleDeg = 0;
     try { stage.setPointerCapture(e.pointerId); } catch (err) {}
     const rect = stage.getBoundingClientRect();
     stageWidthPx = Math.max(1, rect.width);
@@ -9215,7 +9380,7 @@ function setFreeWheelAngle(deg, returning = false) {
     // só para não misturar com outro dedo, mas não comanda direção.
     steeringActive = dir !== 0;
     startClientX = e.clientX;
-    startWheelAngle = dir * 28;
+    startWheelAngle = freeWheelStartAngleDeg(dir, xNorm);
     freeWheelHeld = steeringActive;
     freeWheelHeldAngleDeg = 0;
     if (steeringActive) {
@@ -11096,6 +11261,11 @@ function startFreeReturnTrip() {
   currentCameraBearing = vehicleHeading;
   currentSpeedKmh = 0;
   freeCruiseEngaged = false;
+  freeReverseWaitSec = 0;
+  freeReverseEngaged = false;
+  freeReverseArmed = false;
+  freeReverseReleasePending = false;
+  freeBrakeDecelKmhPerSec = 0;
   resetFreeRampForDeparture();
   freeReturnButton.style.display = 'none';
   drawFreeGpsRoute();
@@ -11135,6 +11305,11 @@ function serveFreePassengerPointsNear(routeMeters, radiusMeters = 150, isDestina
 function beginFreeStopDwell(name, waypointIndex = null, pointId = null, options = {}) {
   currentSpeedKmh = 0;
   freeCruiseEngaged = false;
+  freeReverseWaitSec = 0;
+  freeReverseEngaged = false;
+  freeReverseArmed = false;
+  freeReverseReleasePending = false;
+  freeBrakeDecelKmhPerSec = 0;
   resetFreeRampForDeparture();
   void pointId;
   const dwellSeconds = options.dwellSeconds || FREE_STOP_DWELL_SECONDS;
@@ -11410,6 +11585,11 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   currentSpeedKmh = 0;
   freeEngineOn = false;
   freeCruiseEngaged = false;
+  freeReverseWaitSec = 0;
+  freeReverseEngaged = false;
+  freeReverseArmed = false;
+  freeReverseReleasePending = false;
+  freeBrakeDecelKmhPerSec = 0;
   freeLaunchPhase = 'done';
   freeLaunchHoldSec = 0;
   freeRampDistanceMeters = 0;
@@ -11503,6 +11683,11 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   currentSpeedKmh = 0;
   freeEngineOn = false;
   freeCruiseEngaged = false;
+  freeReverseWaitSec = 0;
+  freeReverseEngaged = false;
+  freeReverseArmed = false;
+  freeReverseReleasePending = false;
+  freeBrakeDecelKmhPerSec = 0;
   freeLaunchPhase = 'done';
   freeLaunchHoldSec = 0;
   freeRampDistanceMeters = 0;
@@ -11593,6 +11778,11 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, 
   } else {
     freeEngineOn = false;
     freeCruiseEngaged = false;
+    freeReverseWaitSec = 0;
+    freeReverseEngaged = false;
+    freeReverseArmed = false;
+    freeReverseReleasePending = false;
+    freeBrakeDecelKmhPerSec = 0;
     freeLaunchPhase = 'done';
     freeLaunchHoldSec = 0;
     freeRampDistanceMeters = 0;
@@ -11677,6 +11867,11 @@ function exitGame() {
   currentSpeedKmh = 0;
   freeEngineOn = false;
   freeCruiseEngaged = false;
+  freeReverseWaitSec = 0;
+  freeReverseEngaged = false;
+  freeReverseArmed = false;
+  freeReverseReleasePending = false;
+  freeBrakeDecelKmhPerSec = 0;
   freeLaunchPhase = 'done';
   freeLaunchHoldSec = 0;
   freeRampDistanceMeters = 0;
@@ -13045,6 +13240,11 @@ function gameLoop(now) {
         freeStopLocked = dwellTick.locked;
         currentSpeedKmh = 0;
         freeCruiseEngaged = false;
+        freeReverseWaitSec = 0;
+        freeReverseEngaged = false;
+        freeReverseArmed = false;
+        freeReverseReleasePending = false;
+        freeBrakeDecelKmhPerSec = 0;
         updateFreeStopDwellBanner();
       }
     }
@@ -13053,6 +13253,8 @@ function gameLoop(now) {
       currentSpeedKmh = 0;
       freeReverseWaitSec = 0;
       freeReverseEngaged = false;
+      freeReverseArmed = false;
+      freeReverseReleasePending = false;
       freeBrakeDecelKmhPerSec = 0;
     } else {
       if (keysPressed.Up || keysPressed.Down) {
@@ -13063,6 +13265,8 @@ function gameLoop(now) {
       const cruiseStep = freeCruiseControlStepKmh(
         { speedKmh: currentSpeedKmh, engaged: freeCruiseEngaged,
           reverseWaitSec: freeReverseWaitSec, reverseEngaged: freeReverseEngaged,
+          reverseArmed: freeReverseArmed,
+          reverseReleasePending: freeReverseReleasePending,
           brakeDecelKmhPerSec: freeBrakeDecelKmhPerSec },
         {
           acceleratePressed: Boolean(keysPressed.Up),
@@ -13087,6 +13291,8 @@ function gameLoop(now) {
       freeCruiseEngaged = cruiseStep.engaged;
       freeReverseWaitSec = cruiseStep.reverseWaitSec || 0;
       freeReverseEngaged = Boolean(cruiseStep.reverseEngaged);
+      freeReverseArmed = Boolean(cruiseStep.reverseArmed);
+      freeReverseReleasePending = Boolean(cruiseStep.reverseReleasePending);
       freeBrakeDecelKmhPerSec = cruiseStep.brakeDecelKmhPerSec || 0;
       if (freeCurveRecovering && !keysPressed.Up && !keysPressed.Down &&
           currentSpeedKmh >= freeCruise - 0.05) {
@@ -13106,31 +13312,58 @@ function gameLoop(now) {
       freeGps.tripStats.maxSpeedKmh = absSpeed;
     }
 
-    // Direção do Modo Livre: setas do computador por toque (impulso que
-    // decai) + volante do celular/tablet livre e contínuo enquanto ele
-    // mantiver virado. Soltou/centrou o volante (zona morta), o giro zera
-    // de forma decidida e o ônibus segue firme reto na faixa.
+    // Direção do Modo Livre: toque leve é filtrado para não fazer
+    // zigue-zague; comando firme nas laterais continua mandando.
+    // Com rota GPS e comando leve, uma assistência suave ajuda a
+    // manter faixa/traçado sem tirar o controle dele.
     freeTapImpulseRate *= Math.exp(-FREE_TAP_DECAY_PER_SEC * deltaTime);
     if (Math.abs(freeTapImpulseRate) < 1.2) freeTapImpulseRate = 0;
 
     const wheelRate = freeWheelHeld
       ? freeWheelSteerRateDegPerSec(freeWheelHeldAngleDeg, currentSpeedKmh) : 0;
-    if (wheelRate !== 0 && currentSpeedKmh > 5) {
-      // Virando com o volante: mantém a redução automática de 15%.
+    const steerCap = freeSteerRateCapDegPerSec(currentSpeedKmh);
+    const commandRate = Math.max(-steerCap,
+      Math.min(steerCap, freeTapImpulseRate + wheelRate));
+    if (currentSpeedKmh > 5 &&
+        Math.abs(commandRate) > steerCap * FREE_STEER_LIGHT_FRACTION) {
+      // Só virada intencional mantém a redução automática de curva.
       freeCurveSlowTimer = FREE_CURVE_HOLD_SEC;
       freeCurveRecovering = false;
     }
 
-    // Teto de giro conforme a velocidade, para não sair do traçado.
-    const steerCap = freeSteerRateCapDegPerSec(currentSpeedKmh);
-    const rawTargetRate = Math.max(-steerCap,
-      Math.min(steerCap, freeTapImpulseRate + wheelRate));
-    const steerResponsiveness = freeWheelHeld ? 20.0 : 48.0;
-    freeSteerRate += (rawTargetRate - freeSteerRate) * (1 - Math.exp(-steerResponsiveness * deltaTime));
-    freeSteerRate = Math.max(-steerCap, Math.min(steerCap, freeSteerRate));
-    if (rawTargetRate === 0 && Math.abs(freeSteerRate) < 2.5) {
-      freeSteerRate = 0;
+    let laneAssistRate = 0;
+    if (freeEngineOn && freeGps.active && !freeGps.dwell &&
+        Array.isArray(freeGps.coords) && freeGps.coords.length > 1) {
+      const routeHere = coordAtFreeGpsProgress(freeGps.progressMeters);
+      const lookaheadMeters = Math.max(16,
+        Math.min(42, Math.abs(currentSpeedKmh) * 0.32));
+      const routeAhead = coordAtFreeGpsProgress(
+        freeGps.progressMeters + lookaheadMeters);
+      if (routeHere && routeAhead) {
+        const cosLat = Math.max(0.1, Math.cos(busLat * Math.PI / 180));
+        const dx = (busLng - routeHere.coord[0]) * 111320 * cosLat;
+        const dy = (busLat - routeHere.coord[1]) * 111320;
+        const routeRad = routeAhead.bearing * Math.PI / 180;
+        const lateralMeters = dx * Math.cos(routeRad) -
+          dy * Math.sin(routeRad);
+        laneAssistRate = freeLaneAssistRateDegPerSec({
+          speedKmh: currentSpeedKmh,
+          commandRateDegPerSec: commandRate,
+          wheelHeld: freeWheelHeld,
+          wheelAngleDeg: freeWheelHeldAngleDeg,
+          distanceToRouteMeters: freeGps.distanceToRouteMeters,
+          lateralMeters,
+          routeBearingDeg: routeAhead.bearing,
+          vehicleHeadingDeg: vehicleHeading,
+          reverseEngaged: freeReverseEngaged
+        });
+      }
     }
+
+    const rawTargetRate = Math.max(-steerCap,
+      Math.min(steerCap, commandRate + laneAssistRate));
+    freeSteerRate = freeSteerRateStepKmh(
+      freeSteerRate, rawTargetRate, deltaTime, currentSpeedKmh);
 
     if (absSpeed > 0.05) {
       const reverseDirFactor = currentSpeedKmh < -0.5 ? -1 : 1;
