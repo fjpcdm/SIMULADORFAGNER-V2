@@ -5801,13 +5801,13 @@ function freeSteerRateCapDegPerSec(speedKmh) {
   return 52 - 26 * ((absSpeed - 20) / 60);
 }
 
-// Curva só com toque (Modo Livre), com resposta imediata e leve: cada toque
-// gira um tanto fixo — ~17,8° até 20 km/h (manobra) e ~8,9° a 80+ km/h,
-// para a curva sair sem precisar tocar muitas vezes, sem sair do traçado.
-// 55% do giro é aplicado NA HORA no rumo do ônibus ("toquei, virou") e o
-// restante vem pelo impulso, que decai rápido (exp(-7,6·t) no gameLoop),
-// então o giro total do toque é ~2,6 × teto / 7,6.
-const FREE_TAP_TURN_MULTIPLIER = 2.6;
+// Curva só com toque (Modo Livre), com resposta imediata: um toque claro
+// gira um tanto fixo — ~21,2° até 20 km/h (manobra) e ~10,6° a 80+ km/h,
+// o bastante para perceber a virada e iniciar curva/mudança de faixa sem
+// precisar segurar ou arrastar. 55% do giro é aplicado NA HORA no rumo do
+// ônibus ("toquei, virou") e o restante vem pelo impulso, que decai rápido
+// (exp(-7,6·t) no gameLoop), então o giro total do toque é ~3,1 × teto / 7,6.
+const FREE_TAP_TURN_MULTIPLIER = 3.1;
 const FREE_TAP_INSTANT_FRACTION = 0.55;
 const FREE_TAP_DECAY_PER_SEC = 7.6;
 // Toques mais rápidos que isso não repetem a parcela instantânea (ela entra
@@ -5858,31 +5858,34 @@ function freeWheelDragAngleDeg(startAngleDeg, deltaXPx, stageWidthPx) {
   // Arrastar precisa ser intencional: o mesmo deslocamento gira menos
   // que antes, filtrando tremida/toque leve sem impedir curva firme.
   const angle = (Number(startAngleDeg) || 0) +
-    ((Number(deltaXPx) || 0) / width) * 112;
+    ((Number(deltaXPx) || 0) / width) * 132;
   return Math.max(-FREE_WHEEL_MAX_ANGLE_DEG,
     Math.min(FREE_WHEEL_MAX_ANGLE_DEG, angle));
 }
 
 // Ângulo inicial conforme onde o dedo pousou: encostar logo depois da
-// zona lateral é toque leve e nasce dentro da zona morta; pousar bem na
-// borda já é comando firme.
+// zona lateral ainda é toque leve e nasce perto da zona morta; pousar na
+// lateral de verdade já nasce como comando claro, para um toque virar sem
+// precisar segurar ou arrastar muito.
 function freeWheelStartAngleDeg(dir, xNorm) {
   const side = Math.sign(Number(dir) || 0);
   if (!side) return 0;
   const x = Math.min(1, Math.abs(Number(xNorm) || 0));
   const intensity = Math.max(0, Math.min(1,
     (x - FREE_WHEEL_SIDE_ZONE_X) / (1 - FREE_WHEEL_SIDE_ZONE_X)));
-  return side * (10 + intensity * 25);
+  return side * (16 + intensity * 49);
 }
 
-// Força de um toque rápido no volante. Toque leve vira só uma correção
-// pequena; toque/arrasto firme mantém a curvinha cheia.
+// Força de um toque rápido no volante. A raiz suaviza a diferença entre
+// lateral e borda: toque claro já entrega a maior parte da curvinha, mas
+// encostar de leve na entrada da zona continua sendo só uma correção.
 function freeWheelTapStrength(maxAngleDeg) {
   const angle = Math.abs(Number(maxAngleDeg) || 0);
   if (angle <= FREE_WHEEL_DEADZONE_DEG + 2) return 0;
-  return Math.max(0.12, Math.min(1,
+  const fraction = Math.max(0, Math.min(1,
     (angle - FREE_WHEEL_DEADZONE_DEG) /
     (FREE_WHEEL_MAX_ANGLE_DEG - FREE_WHEEL_DEADZONE_DEG)));
+  return Math.max(0.12, Math.min(1, Math.pow(fraction, 0.55)));
 }
 
 function freeWheelSteerRateDegPerSec(wheelAngleDeg, speedKmh) {
@@ -5892,9 +5895,9 @@ function freeWheelSteerRateDegPerSec(wheelAngleDeg, speedKmh) {
   if (beyondDeadzone <= 0) return 0;
   const fraction = Math.min(1,
     beyondDeadzone / (FREE_WHEEL_MAX_ANGLE_DEG - FREE_WHEEL_DEADZONE_DEG));
-  // Curva de resposta bem macia no começo: os primeiros graus quase não
-  // tiram o ônibus da faixa; no fundo do volante, o comando é cheio.
-  const shaped = Math.pow(fraction, 1.75);
+  // Resposta mais livre depois da zona morta: comando claro vira de forma
+  // perceptível já no toque, sem perder a maciez dos primeiros graus.
+  const shaped = Math.pow(fraction, 1.2);
   return Math.sign(angle) * freeSteerRateCapDegPerSec(speedKmh) * shaped;
 }
 
