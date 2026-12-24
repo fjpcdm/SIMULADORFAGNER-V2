@@ -1810,8 +1810,8 @@ const cssStyles = `
 
   .free-touch-side .btn-horn {
     pointer-events: auto;
-    margin-bottom: 18px;
   }
+  .free-touch-side { align-items: center; }
 
   .free-pedals-col {
     display: flex;
@@ -1862,50 +1862,133 @@ const cssStyles = `
 
 
 
-  /* Ignição do Modo Livre: botão grande e claro, acima dos controles.
-     Desligado = verde chamando para ligar; ligado = escuro/vermelho. */
-  .btn-free-ignition {
-    position: fixed;
-    left: 50%;
-    bottom: calc(192px + env(safe-area-inset-bottom, 0px));
-    transform: translateX(-50%);
-    z-index: 1000001;
-    display: none;
+  /* Ignição do Modo Livre: botão discreto L/D logo acima da buzina.
+     L = ligar (verde, chamando), D = desligar (escuro/vermelho). */
+  .free-horn-col {
+    display: flex;
+    flex-direction: column;
     align-items: center;
     gap: 8px;
-    min-height: 52px;
-    padding: 12px 24px;
-    border-radius: 999px;
+    pointer-events: none;
+  }
+  .free-horn-col .btn-horn { pointer-events: auto; }
+  .btn-free-ignition {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+    padding: 0;
+    border-radius: 50%;
     border: 2px solid rgba(187, 247, 208, 0.95);
     background: linear-gradient(180deg, #16a34a, #15803d);
     color: #ffffff;
-    font-size: 1.05rem;
+    font-size: 1rem;
     font-weight: 900;
-    letter-spacing: 0.01em;
     cursor: pointer;
-    box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.3);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255,255,255,0.3);
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     user-select: none;
-    white-space: nowrap;
+    pointer-events: auto;
   }
   .btn-free-ignition.visible { display: inline-flex; }
-  .btn-free-ignition:active { transform: translateX(-50%) scale(0.97); }
+  .btn-free-ignition:active { transform: scale(0.94); }
   .btn-free-ignition.engine-on {
     border-color: rgba(254, 202, 202, 0.85);
     background: linear-gradient(180deg, rgba(51, 65, 85, 0.96), rgba(15, 23, 42, 0.96));
     color: #fecaca;
-    min-height: 46px;
-    padding: 9px 20px;
-    font-size: 0.95rem;
   }
   @media (prefers-reduced-motion: no-preference) {
     .btn-free-ignition:not(.engine-on) { animation: freeIgnitionPulse 1.6s ease-in-out infinite; }
   }
   @keyframes freeIgnitionPulse {
-    0%, 100% { box-shadow: 0 10px 26px rgba(0,0,0,0.55), 0 0 0 0 rgba(34,197,94,0.55); }
-    50% { box-shadow: 0 10px 26px rgba(0,0,0,0.55), 0 0 0 10px rgba(34,197,94,0); }
+    0%, 100% { box-shadow: 0 6px 16px rgba(0,0,0,0.55), 0 0 0 0 rgba(34,197,94,0.55); }
+    50% { box-shadow: 0 6px 16px rgba(0,0,0,0.55), 0 0 0 8px rgba(34,197,94,0); }
   }
+
+  /* Setas (pisca) do Modo Livre: botões discretos e separados acima do
+     volante (celular/tablet) ou acima das setas de direção (computador),
+     com a indicação discreta da tendência da curva entre eles. */
+  .free-signal-bar {
+    position: fixed;
+    z-index: 1000001;
+    display: none;
+    align-items: flex-end;
+    justify-content: space-between;
+    pointer-events: none;
+    left: calc(50% - 118px);
+    width: 190px;
+    bottom: calc(196px + env(safe-area-inset-bottom, 0px));
+  }
+  .free-signal-bar.visible { display: flex; }
+  body.touch-device .free-signal-bar {
+    left: 2vw;
+    width: clamp(160px, 43vmin, 235px);
+    bottom: calc(clamp(160px, 43vmin, 235px) + 30px + env(safe-area-inset-bottom, 0px));
+  }
+  @media (max-height: 520px) {
+    body.touch-device .free-signal-bar {
+      width: clamp(138px, 50vmin, 192px);
+      bottom: calc(clamp(138px, 50vmin, 192px) + 24px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+  .btn-free-signal {
+    pointer-events: auto;
+    width: 46px;
+    height: 40px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(148, 163, 184, 0.55);
+    background: rgba(15, 23, 42, 0.72);
+    color: rgba(226, 232, 240, 0.85);
+    font-size: 1.15rem;
+    font-weight: 900;
+    line-height: 1;
+    cursor: pointer;
+    box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  .btn-free-signal:active { transform: scale(0.94); }
+  .btn-free-signal.suggested {
+    border-color: rgba(251, 191, 36, 0.95);
+    color: #fbbf24;
+    box-shadow: 0 0 0 3px rgba(251, 191, 36, 0.25), 0 5px 14px rgba(0,0,0,0.5);
+  }
+  .btn-free-signal.active {
+    background: linear-gradient(180deg, #f59e0b, #d97706);
+    border-color: #fde68a;
+    color: #1c1005;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn-free-signal.active { animation: freeSignalBlink 0.9s steps(2, start) infinite; }
+    .btn-free-signal.suggested:not(.active) { animation: freeSignalSuggest 1.4s ease-in-out infinite; }
+  }
+  @keyframes freeSignalBlink {
+    0%, 55% { filter: brightness(1.25); }
+    56%, 100% { filter: brightness(0.72); }
+  }
+  @keyframes freeSignalSuggest {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(251,191,36,0.18), 0 5px 14px rgba(0,0,0,0.5); }
+    50% { box-shadow: 0 0 0 6px rgba(251,191,36,0.38), 0 5px 14px rgba(0,0,0,0.5); }
+  }
+  .free-curve-tendency {
+    display: none;
+    max-width: 104px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid rgba(251, 191, 36, 0.55);
+    color: #fde68a;
+    font-size: 0.68rem;
+    font-weight: 800;
+    text-align: center;
+    line-height: 1.25;
+    pointer-events: none;
+  }
+  .free-curve-tendency.visible { display: block; }
 
   .alert-toast {
     position: fixed;
@@ -4541,24 +4624,27 @@ document.getElementById('btnFrontClose')?.addEventListener('pointerdown', (e) =>
 });
 
 
-// Botão de ignição do Modo Livre: o ônibus nasce parado e desligado;
-// só anda depois que ele toca em "Ligar o ônibus". Pode desligar no
-// meio do caminho e ligar de novo quando quiser.
-const freeIgnitionButton = document.createElement('button');
-freeIgnitionButton.type = 'button';
-freeIgnitionButton.id = 'btnFreeIgnition';
-freeIgnitionButton.className = 'btn-free-ignition';
-freeIgnitionButton.textContent = '🔑 Ligar o ônibus';
-document.body.appendChild(freeIgnitionButton);
+// Botão de ignição do Modo Livre: discreto, logo acima da buzina,
+// com L = ligar e D = desligar. O ônibus nasce parado e desligado;
+// só anda depois que ele toca em L. Pode desligar (D) no meio do
+// caminho e ligar de novo quando quiser. Há um botão no layout de
+// toque e outro no de computador; os dois ficam sempre sincronizados.
+function freeIgnitionButtons() {
+  return Array.from(document.querySelectorAll('.btn-free-ignition'));
+}
 
 function updateFreeIgnitionButton() {
   const inFreeGame = currentGameMode === 'free' &&
     typeof setupModal !== 'undefined' && setupModal.style.display === 'none';
-  freeIgnitionButton.classList.toggle('visible', inFreeGame);
-  freeIgnitionButton.classList.toggle('engine-on', freeEngineOn);
-  freeIgnitionButton.textContent = freeEngineOn
-    ? '⏻ Desligar o ônibus' : '🔑 Ligar o ônibus';
-  freeIgnitionButton.setAttribute('aria-pressed', freeEngineOn ? 'true' : 'false');
+  for (const btn of freeIgnitionButtons()) {
+    btn.classList.toggle('visible', inFreeGame);
+    btn.classList.toggle('engine-on', freeEngineOn);
+    btn.textContent = freeEngineOn ? 'D' : 'L';
+    btn.title = freeEngineOn ? 'D — Desligar o ônibus' : 'L — Ligar o ônibus';
+    btn.setAttribute('aria-label', freeEngineOn
+      ? 'D: desligar o ônibus' : 'L: ligar o ônibus');
+    btn.setAttribute('aria-pressed', freeEngineOn ? 'true' : 'false');
+  }
 }
 
 function setFreeEngineOn(on) {
@@ -4568,7 +4654,12 @@ function setFreeEngineOn(on) {
   freeReverseEngaged = false;
   if (freeEngineOn) {
     initAudio();
-    // Ligou: cruzeiro de 129 assume, como pedido.
+    // Ligou: arrancada calma primeiro até 40 km/h (segura um pouco
+    // nessa faixa), depois o cruzeiro de 129 assume como já estava.
+    // Religando já rápido, não força baixar para 40.
+    freeLaunchPhase = currentSpeedKmh < FREE_LAUNCH_TARGET_KMH - 1
+      ? 'to40' : 'done';
+    freeLaunchHoldSec = 0;
     freeCruiseEngaged = true;
     if (!tripTimerInterval) startTripTimer();
     if (typeof freeGps !== 'undefined' && freeGps.tripStats &&
@@ -4576,21 +4667,92 @@ function setFreeEngineOn(on) {
       freeGps.tripStats.startedAtMs = Date.now();
     }
   } else {
-    // Desligou: cruzeiro desarma e o som do motor para na hora;
-    // a velocidade cai com segurança no passo do gameLoop.
+    // Desligou: cruzeiro desarma, seta apaga e o som do motor para
+    // na hora; a velocidade cai com segurança no passo do gameLoop.
     freeCruiseEngaged = false;
+    freeLaunchPhase = 'done';
+    freeLaunchHoldSec = 0;
+    freeTurnSignal = 0;
+    freeSignalCurve = null;
     updateEngineSound(0, false, false);
   }
   updateFreeIgnitionButton();
+  updateFreeTurnSignalUI(true);
   updateFreeCruiseIndicator();
   return freeEngineOn;
 }
 
-freeIgnitionButton.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  e.stopPropagation();
-  setFreeEngineOn(!freeEngineOn);
-});
+// Setas (pisca) do Modo Livre: botões discretos e separados acima do
+// volante, com a tendência da curva indicada entre eles. Acionar a
+// seta da curva reduz a velocidade o suficiente para fazê-la tranquila;
+// sem acionar, o comportamento continua o de sempre.
+const freeSignalBar = document.createElement('div');
+freeSignalBar.className = 'free-signal-bar';
+freeSignalBar.id = 'freeSignalBar';
+freeSignalBar.innerHTML = `
+  <button class="btn-free-signal" id="btnFreeSignalLeft" type="button"
+    title="Seta esquerda (Q): reduz para a curva à esquerda"
+    aria-label="Seta esquerda: reduz para a curva à esquerda">⬅</button>
+  <div class="free-curve-tendency" id="freeCurveTendency" aria-live="polite"></div>
+  <button class="btn-free-signal" id="btnFreeSignalRight" type="button"
+    title="Seta direita (E): reduz para a curva à direita"
+    aria-label="Seta direita: reduz para a curva à direita">➡</button>`;
+document.body.appendChild(freeSignalBar);
+
+let lastFreeSignalUiKey = '';
+function updateFreeTurnSignalUI(force = false) {
+  const inFreeGame = currentGameMode === 'free' &&
+    typeof setupModal !== 'undefined' && setupModal.style.display === 'none';
+  const turn = inFreeGame ? freeUpcomingTurn : null;
+  const suggestedDir = turn && turn.distanceMeters <= 320
+    ? (turn.isRight ? 1 : -1) : 0;
+  let tendencyText = '';
+  if (inFreeGame && freeSignalCurve && freeSignalCurve.activeTargetKmh) {
+    tendencyText = `${freeTurnSignal < 0 ? '↰' : '↱'} curva segura ↓${Math.round(freeSignalCurve.activeTargetKmh)}`;
+  } else if (suggestedDir !== 0) {
+    const dist = Math.max(0, Math.round(turn.distanceMeters / 10) * 10);
+    tendencyText = `${suggestedDir < 0 ? '↰' : '↱'} curva em ${dist} m`;
+  }
+  const key = `${inFreeGame}|${freeTurnSignal}|${suggestedDir}|${tendencyText}`;
+  if (!force && key === lastFreeSignalUiKey) return;
+  lastFreeSignalUiKey = key;
+  freeSignalBar.classList.toggle('visible', inFreeGame);
+  const leftBtn = document.getElementById('btnFreeSignalLeft');
+  const rightBtn = document.getElementById('btnFreeSignalRight');
+  if (leftBtn) {
+    leftBtn.classList.toggle('active', freeTurnSignal === -1);
+    leftBtn.classList.toggle('suggested', suggestedDir === -1);
+    leftBtn.setAttribute('aria-pressed', freeTurnSignal === -1 ? 'true' : 'false');
+  }
+  if (rightBtn) {
+    rightBtn.classList.toggle('active', freeTurnSignal === 1);
+    rightBtn.classList.toggle('suggested', suggestedDir === 1);
+    rightBtn.setAttribute('aria-pressed', freeTurnSignal === 1 ? 'true' : 'false');
+  }
+  const tendencyEl = document.getElementById('freeCurveTendency');
+  if (tendencyEl) {
+    tendencyEl.textContent = tendencyText;
+    tendencyEl.classList.toggle('visible', Boolean(tendencyText));
+  }
+}
+
+function setFreeTurnSignal(dir) {
+  if (currentGameMode !== 'free') return 0;
+  // Tocar na mesma seta desliga; tocar na outra troca o lado.
+  freeTurnSignal = freeTurnSignal === dir ? 0 : dir;
+  freeSignalCurve = null;
+  if (freeTurnSignal === 0) freeCurveRecovering = true;
+  updateFreeTurnSignalUI(true);
+  return freeTurnSignal;
+}
+
+for (const [id, dir] of [['btnFreeSignalLeft', -1], ['btnFreeSignalRight', 1]]) {
+  document.getElementById(id)?.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setFreeTurnSignal(dir);
+  });
+}
 
 let bottomCockpitBar = document.createElement('div');
 bottomCockpitBar.className = 'bottom-cockpit-bar';
@@ -4633,7 +4795,10 @@ bottomCockpitBar.innerHTML = `
           <svg viewBox="0 0 24 24"><path d="M12 19.5c-.6 0-1.2-.3-1.5-.9L3.7 7.4c-.7-1.1.1-2.6 1.5-2.6h13.6c1.4 0 2.2 1.5 1.5 2.6l-6.8 11.2c-.3.6-.9.9-1.5.9z"/></svg>
         </button>
       </div>
-      <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
+      <div class="free-horn-col">
+        <button class="btn-free-ignition" type="button" title="L — Ligar o ônibus" aria-label="L: ligar o ônibus">L</button>
+        <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
+      </div>
     </div>
     <div class="free-touch-controls" aria-label="Volante e pedais do Modo Livre">
       <div class="free-wheel-stage" id="freeWheelStage" aria-label="Volante: toque ou arraste pelas laterais para virar">
@@ -4651,7 +4816,10 @@ bottomCockpitBar.innerHTML = `
         <button class="free-steer-zone free-steer-right" id="btnFreeWheelRight" type="button" title="Toque ou arraste a lateral direita para virar" aria-label="Virar à direita"></button>
       </div>
       <div class="free-touch-side">
-        <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
+        <div class="free-horn-col">
+          <button class="btn-free-ignition" type="button" title="L — Ligar o ônibus" aria-label="L: ligar o ônibus">L</button>
+          <button class="btn-horn" type="button" aria-label="Buzina" title="Buzina (H)">📯</button>
+        </div>
         <div class="free-pedals-col">
           <button class="free-pedal-btn free-pedal-accel" id="btnFreePedalAccel" type="button" title="Acelerar">▲ ACE</button>
           <button class="free-pedal-btn free-pedal-brake" id="btnFreePedalBrake" type="button" title="Freio / Ré">▼ FRE</button>
@@ -4661,6 +4829,13 @@ bottomCockpitBar.innerHTML = `
   </div>
 `;
 document.body.appendChild(bottomCockpitBar);
+for (const btn of freeIgnitionButtons()) {
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setFreeEngineOn(!freeEngineOn);
+  });
+}
 
 // Celular/tablet (ponteiro grosso/toque): Modo Livre com volante + pedais.
 // Computador (mouse/teclado): mantém as 4 setas em cruz.
@@ -4909,6 +5084,11 @@ let freeCruiseEngaged = false; // cruzeiro de 129 armado no Modo Livre
 let freeEngineOn = false; // ignição do Modo Livre: nasce DESLIGADO e parado
 let freeReverseWaitSec = 0; // espera parado no freio antes de engatar a ré
 let freeReverseEngaged = false; // ré só depois da espera completa
+let freeLaunchPhase = 'done'; // arrancada calma: 'to40' → 'hold40' → 'done'
+let freeLaunchHoldSec = 0; // tempo segurando a faixa dos 40 km/h
+let freeTurnSignal = 0; // seta acionada: -1 esquerda, 0 nenhuma, 1 direita
+let freeSignalCurve = null; // curva travada pela seta (alvo seguro)
+let freeUpcomingTurn = null; // tendência da curva à frente (rota GPS)
 let lastFreeCruiseIndicatorText = '';
 
 const CRUISE_TARGET_KMH = 129;
@@ -4918,6 +5098,10 @@ let cruiseSpeedKmh = CRUISE_TARGET_KMH;
 let boostSpeedKmh = 140;
 const MAX_REVERSE_SPEED_KMH = -15; // ré de manobra, segura
 const FREE_REVERSE_WAIT_SEC = 2; // parado no freio por ~2 s antes da ré
+const FREE_LAUNCH_TARGET_KMH = 40; // arrancada calma ao ligar o ônibus
+const FREE_LAUNCH_HOLD_SEC = 2.5; // segura um pouco nos 40 antes do cruzeiro
+const FREE_LAUNCH_ACCEL_KMH_PER_SEC = 14; // sobe devagar até os 40
+const FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC = 36; // redução forte e suave p/ curva
 
 let playerYieldTimer = 0;
 
@@ -5279,18 +5463,121 @@ function freeCurveTargetKmh(cruiseKmh) {
 // Um passo do cruzeiro do Modo Livre (só para frente; ré/parado como antes).
 // slowActive: virando agora → alvo 85%. recovering: acabou a curva →
 // reacelera suave até o cruzeiro. Sem os dois, comportamento original.
-function freeCruiseStepKmh(speedKmh, cruiseKmh, slowActive, recovering, deltaTime) {
-  if (speedKmh < 0) return Math.min(cruiseKmh, speedKmh + 48 * deltaTime);
+function freeCruiseStepKmh(speedKmh, cruiseKmh, slowActive, recovering, deltaTime, opts = {}) {
+  const accelCap = Number(opts.accelKmhPerSec) > 0 ? Number(opts.accelKmhPerSec) : 48;
+  if (speedKmh < 0) return Math.min(cruiseKmh, speedKmh + accelCap * deltaTime);
   const target = slowActive ? freeCurveTargetKmh(cruiseKmh) : cruiseKmh;
   if (speedKmh > target) {
-    const decel = slowActive ? FREE_CURVE_DECEL_KMH_PER_SEC : 34;
+    const decel = Number(opts.decelKmhPerSec) > 0
+      ? Number(opts.decelKmhPerSec)
+      : (slowActive ? FREE_CURVE_DECEL_KMH_PER_SEC : 34);
     return Math.max(speedKmh - decel * deltaTime, target);
   }
   if (speedKmh < target) {
-    const accel = (!slowActive && recovering) ? FREE_CURVE_RECOVER_KMH_PER_SEC : 48;
+    const accel = (!slowActive && recovering)
+      ? Math.min(FREE_CURVE_RECOVER_KMH_PER_SEC, accelCap) : accelCap;
     return Math.min(target, speedKmh + accel * deltaTime);
   }
   return speedKmh;
+}
+
+// Arrancada calma: ao ligar, primeiro atinge 40 km/h e segura um pouco
+// nessa faixa para ele se acomodar; depois libera o cruzeiro de 129.
+// Função pura/testável. Frear pausa a contagem; cair bem abaixo dos 40
+// volta para a fase de subir.
+function freeLaunchAdvance(state, input = {}) {
+  let phase = state.phase || 'done';
+  let holdSec = Math.max(0, Number(state.holdSec) || 0);
+  const dt = Math.max(0, Number(input.deltaTime) || 0);
+  const speedKmh = Number(input.speedKmh) || 0;
+  if (!input.engineOn || phase === 'done') {
+    return { phase: 'done', holdSec: 0, active: false, targetKmh: null };
+  }
+  if (phase === 'to40' && speedKmh >= FREE_LAUNCH_TARGET_KMH - 0.5) {
+    phase = 'hold40';
+    holdSec = 0;
+  }
+  if (phase === 'hold40') {
+    if (speedKmh < FREE_LAUNCH_TARGET_KMH - 6) {
+      phase = 'to40';
+      holdSec = 0;
+    } else if (!input.brakePressed) {
+      holdSec += dt;
+      if (holdSec >= FREE_LAUNCH_HOLD_SEC) {
+        return { phase: 'done', holdSec: 0, active: false, targetKmh: null };
+      }
+    }
+  }
+  return { phase, holdSec, active: true, targetKmh: FREE_LAUNCH_TARGET_KMH };
+}
+
+// Velocidade segura da curva conforme o quanto ela vira: curva leve
+// pode ir mais rápido; curva fechada pede bem devagar.
+function freeSignalCurveTargetKmh(turnDeltaDeg) {
+  const angle = Math.abs(Number(turnDeltaDeg) || 0);
+  return Math.round(Math.max(18, Math.min(55, 72 - angle * 0.48)));
+}
+
+// Seta + curva: só reduz quando ele aciona a seta correspondente.
+// Com rota GPS, trava na curva indicada e desliga sozinha depois dela.
+// Sem rota, vale enquanto ele estiver virando para o lado da seta.
+// Função pura/testável.
+function freeSignalCurveStep(state, input = {}) {
+  const dt = Math.max(0, Number(input.deltaTime) || 0);
+  let signalDir = Number(state.signalDir) || 0;
+  let curve = state.curve || null;
+  const idle = (justFinished) => ({
+    signalDir, curve: null, activeTargetKmh: null, justFinished: Boolean(justFinished)
+  });
+  if (!input.engineOn || signalDir === 0) {
+    const wasActive = Boolean(curve && curve.activeTargetKmh);
+    if (!input.engineOn) signalDir = 0;
+    return idle(wasActive);
+  }
+  const progress = Number.isFinite(input.progressMeters)
+    ? Number(input.progressMeters) : null;
+  // Curva já travada: mantém a redução até passar dela, depois a seta
+  // desliga sozinha e o cruzeiro retoma.
+  if (curve && curve.cornerProgressMeters != null && progress != null) {
+    if (progress > curve.cornerProgressMeters + 40) {
+      signalDir = 0;
+      return idle(true);
+    }
+    curve = { ...curve, ageSec: (curve.ageSec || 0) + dt };
+    if (curve.ageSec > 60) { signalDir = 0; return idle(true); }
+    return { signalDir, curve, activeTargetKmh: curve.activeTargetKmh, justFinished: false };
+  }
+  const turn = input.turn;
+  if (turn && Number.isFinite(turn.distanceMeters) &&
+      turn.distanceMeters <= 450 &&
+      (turn.isRight ? 1 : -1) === signalDir) {
+    curve = {
+      dir: signalDir,
+      activeTargetKmh: freeSignalCurveTargetKmh(turn.turnDelta),
+      cornerProgressMeters: progress != null
+        ? progress + Math.max(0, turn.distanceMeters) : null,
+      ageSec: 0,
+      idleSec: 0
+    };
+    return { signalDir, curve, activeTargetKmh: curve.activeTargetKmh, justFinished: false };
+  }
+  // Sem curva da rota à frente: se ele está virando para o lado da
+  // seta, reduz conforme o giro; parou de virar, a seta desliga.
+  const steerRate = Number(input.steerRateDegPerSec) || 0;
+  if (Math.sign(steerRate) === signalDir && Math.abs(steerRate) >= 3) {
+    const target = Math.round(Math.max(25, Math.min(50, 56 - Math.abs(steerRate) * 0.9)));
+    curve = { dir: signalDir, activeTargetKmh: target,
+      cornerProgressMeters: null, ageSec: 0, idleSec: 0 };
+    return { signalDir, curve, activeTargetKmh: target, justFinished: false };
+  }
+  if (curve && curve.cornerProgressMeters == null) {
+    const idleSec = (curve.idleSec || 0) + dt;
+    if (idleSec > 0.9) { signalDir = 0; return idle(true); }
+    curve = { ...curve, idleSec };
+    return { signalDir, curve, activeTargetKmh: curve.activeTargetKmh, justFinished: false };
+  }
+  // Seta ligada aguardando a curva aparecer: ainda sem redução extra.
+  return { signalDir, curve: null, activeTargetKmh: null, justFinished: false };
 }
 
 // Controle de velocidade do Modo Livre em um passo testável.
@@ -5373,10 +5660,15 @@ function freeCruiseControlStepKmh(state, input) {
     if (speedKmh < 0) {
       speedKmh = Math.min(cruiseKmh, speedKmh + 85 * dt);
     } else if (speedKmh > capKmh) {
-      // Teto de parada/destino/engarrafamento manda mesmo acelerando.
-      speedKmh = Math.max(capKmh, speedKmh - 85 * dt);
+      // Teto de parada/destino/engarrafamento/curva com seta manda
+      // mesmo acelerando (na curva, redução forte mas suave).
+      const capDecel = Number(input.decelKmhPerSec) > 0
+        ? Number(input.decelKmhPerSec) : 85;
+      speedKmh = Math.max(capKmh, speedKmh - capDecel * dt);
     } else if (speedKmh < Math.min(cruiseKmh, capKmh)) {
-      speedKmh = Math.min(cruiseKmh, capKmh, speedKmh + 65 * dt);
+      const accelRate = Number(input.accelKmhPerSec) > 0
+        ? Number(input.accelKmhPerSec) : 65;
+      speedKmh = Math.min(cruiseKmh, capKmh, speedKmh + accelRate * dt);
     } else if (speedKmh >= CRUISE_TARGET_KMH && speedKmh < capKmh) {
       speedKmh = Math.min(capKmh, speedKmh + 34 * dt);
     }
@@ -5390,7 +5682,9 @@ function freeCruiseControlStepKmh(state, input) {
     }
     return result(freeCruiseStepKmh(
       speedKmh, cruiseKmh, Boolean(input.slowActive),
-      Boolean(input.recovering), dt), engaged);
+      Boolean(input.recovering), dt,
+      { accelKmhPerSec: input.accelKmhPerSec,
+        decelKmhPerSec: input.decelKmhPerSec }), engaged);
   }
 
   if (speedKmh > 0) speedKmh = Math.max(0, speedKmh - 26 * dt);
@@ -5401,7 +5695,7 @@ function freeCruiseControlStepKmh(state, input) {
   return result(speedKmh, engaged);
 }
 
-function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true, reverseWaitSec = 0, reverseEngaged = false) {
+function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, speedKmh, engineOn = true, reverseWaitSec = 0, reverseEngaged = false, launchActive = false, signalTargetKmh = null) {
   if (mode !== 'free' || dwellActive || engineOn === false) {
     return { visible: false, suspended: false, text: '' };
   }
@@ -5413,6 +5707,13 @@ function freeCruiseIndicatorState(mode, engaged, brakePressed, dwellActive, spee
     return { visible: true, suspended: true, text: `⏳ Ré em ${remaining}s` };
   }
   if (!engaged) return { visible: false, suspended: false, text: '' };
+  if (signalTargetKmh) {
+    return { visible: true, suspended: false,
+      text: `🛡️ curva ${Math.round(signalTargetKmh)}` };
+  }
+  if (launchActive) {
+    return { visible: true, suspended: false, text: '🌱 40' };
+  }
   return brakePressed
     ? { visible: true, suspended: true, text: '⏸️ 129' }
     : { visible: true, suspended: false, text: '⛴️ 129' };
@@ -5422,7 +5723,9 @@ function updateFreeCruiseIndicator() {
   const state = freeCruiseIndicatorState(
     currentGameMode, freeCruiseEngaged, Boolean(keysPressed.Down),
     Boolean(typeof freeGps !== 'undefined' && freeGps.dwell), currentSpeedKmh,
-    freeEngineOn, freeReverseWaitSec, freeReverseEngaged);
+    freeEngineOn, freeReverseWaitSec, freeReverseEngaged,
+    freeLaunchPhase !== 'done',
+    freeSignalCurve ? freeSignalCurve.activeTargetKmh : null);
   const key = `${state.visible}|${state.suspended}|${state.text}`;
   if (key === lastFreeCruiseIndicatorText) return;
   lastFreeCruiseIndicatorText = key;
@@ -8173,6 +8476,9 @@ document.querySelectorAll('.btn-horn').forEach((btn) => {
 
 window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH' && !e.repeat) honk();
+  if (e.repeat || currentGameMode !== 'free') return;
+  if (e.code === 'KeyQ') setFreeTurnSignal(-1);
+  if (e.code === 'KeyE') setFreeTurnSignal(1);
 });
 
 function createBusMarkerElement(bodyColor, stripeColor, categoryKey, letreiroText, prefixCode = '', opacity = '1', replica = false, roofName = '') {
@@ -10523,6 +10829,11 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   currentSpeedKmh = 0;
   freeEngineOn = false;
   freeCruiseEngaged = false;
+  freeLaunchPhase = 'done';
+  freeLaunchHoldSec = 0;
+  freeTurnSignal = 0;
+  freeSignalCurve = null;
+  freeUpcomingTurn = null;
   isAutopilotMoving = false;
   holdBoostActive = false;
   isLineFinished = false;
@@ -10609,11 +10920,17 @@ document.getElementById('btnStartFreeMode').addEventListener('click', async () =
   currentSpeedKmh = 0;
   freeEngineOn = false;
   freeCruiseEngaged = false;
+  freeLaunchPhase = 'done';
+  freeLaunchHoldSec = 0;
+  freeTurnSignal = 0;
+  freeSignalCurve = null;
+  freeUpcomingTurn = null;
   void foundSearchedLocation;
 
   if (gpsRouteReady) resetFreeTripStats(destinationQuery);
   startSimulation(targetCoords, targetCoords, chosenTimeMode === 'night', initialFreeTimePhase);
   updateFreeIgnitionButton();
+  updateFreeTurnSignalUI(true);
   // Sem mensagem de instruções ao iniciar. Só avisos úteis de verdade:
   if (gpsRouteReady && freeGps.destinationNearOrigin) {
     showAlert('⚠️ O destino parece ficar colado na origem — confira o endereço.');
@@ -10686,6 +11003,11 @@ function startSimulation(baseCoords, initialRenderCoords, startAtNight = false, 
   } else {
     freeEngineOn = false;
     freeCruiseEngaged = false;
+    freeLaunchPhase = 'done';
+    freeLaunchHoldSec = 0;
+    freeTurnSignal = 0;
+    freeSignalCurve = null;
+    freeUpcomingTurn = null;
     btnTripToggle.style.display = 'block';
     sideMinimapBox.style.display = 'flex';
     drawSideMinimap(null, []);
@@ -10757,6 +11079,11 @@ function exitGame() {
   currentSpeedKmh = 0;
   freeEngineOn = false;
   freeCruiseEngaged = false;
+  freeLaunchPhase = 'done';
+  freeLaunchHoldSec = 0;
+  freeTurnSignal = 0;
+  freeSignalCurve = null;
+  freeUpcomingTurn = null;
   updateFreeIgnitionButton();
   isAutopilotMoving = false;
   holdBoostActive = false;
@@ -12004,8 +12331,53 @@ function gameLoop(now) {
     const gpsCap = typeof jamCapKmh === 'number' ? jamCapKmh : null;
     const combinedCap = [eventSpeedCap, gpsCap].filter(v => typeof v === 'number');
     const effectiveCap = combinedCap.length ? Math.min(...combinedCap) : null;
-    const freeCap = effectiveCap !== null ? Math.min(FREE_MAX_SPEED_KMH, effectiveCap) : FREE_MAX_SPEED_KMH;
-    const freeCruise = effectiveCap !== null ? Math.min(CRUISE_TARGET_KMH, effectiveCap) : CRUISE_TARGET_KMH;
+    const freeCapBase = effectiveCap !== null ? Math.min(FREE_MAX_SPEED_KMH, effectiveCap) : FREE_MAX_SPEED_KMH;
+    const freeCruiseBase = effectiveCap !== null ? Math.min(CRUISE_TARGET_KMH, effectiveCap) : CRUISE_TARGET_KMH;
+
+    // Tendência da curva à frente (rota GPS) para indicar a seta.
+    freeUpcomingTurn = (freeGps.active && Array.isArray(freeGps.coords) &&
+      freeGps.coords.length > 2)
+      ? nextTurnOnFreeGpsRoute(freeGps.coords, freeGps.cumulativeMeters,
+          freeGps.progressMeters, 450)
+      : null;
+
+    // Seta acionada na curva: redução forte e suave só nesse caso.
+    // Sem acionar a seta, nada muda no comportamento de sempre.
+    const signalStep = freeSignalCurveStep(
+      { signalDir: freeTurnSignal, curve: freeSignalCurve },
+      {
+        engineOn: freeEngineOn,
+        turn: freeUpcomingTurn,
+        progressMeters: freeGps.active ? freeGps.progressMeters : null,
+        steerRateDegPerSec: freeSteerRate,
+        deltaTime
+      });
+    freeTurnSignal = signalStep.signalDir;
+    freeSignalCurve = signalStep.curve;
+    if (signalStep.justFinished && currentSpeedKmh > 0) {
+      freeCurveRecovering = true; // depois da curva retoma o cruzeiro
+    }
+    const signalTargetKmh = signalStep.activeTargetKmh;
+
+    // Arrancada calma ao ligar: primeiro 40 km/h, segura um pouco,
+    // depois o cruzeiro de 129 (máx. 200 acelerando) como já estava.
+    const launchStep = freeLaunchAdvance(
+      { phase: freeLaunchPhase, holdSec: freeLaunchHoldSec },
+      {
+        engineOn: freeEngineOn,
+        speedKmh: currentSpeedKmh,
+        brakePressed: Boolean(keysPressed.Down),
+        deltaTime
+      });
+    freeLaunchPhase = launchStep.phase;
+    freeLaunchHoldSec = launchStep.holdSec;
+
+    const assistTargetKmh = Math.min(
+      launchStep.active ? FREE_LAUNCH_TARGET_KMH : Infinity,
+      signalTargetKmh || Infinity);
+    const freeCruise = Math.min(freeCruiseBase, assistTargetKmh);
+    const freeCap = Math.min(freeCapBase, assistTargetKmh);
+    updateFreeTurnSignalUI();
 
     // Relógio da redução de curva: conta enquanto vira e 0,8 s depois do
     // último toque; ao zerar, marca a retomada suave na reta.
@@ -12063,8 +12435,13 @@ function gameLoop(now) {
           brakePressed: Boolean(keysPressed.Down),
           cruiseKmh: freeCruise,
           capKmh: freeCap,
-          slowActive: freeCurveSlowActive,
-          recovering: freeCurveRecovering,
+          slowActive: signalTargetKmh ? false : freeCurveSlowActive,
+          recovering: (signalTargetKmh || launchStep.active)
+            ? false : freeCurveRecovering,
+          accelKmhPerSec: launchStep.active
+            ? FREE_LAUNCH_ACCEL_KMH_PER_SEC : undefined,
+          decelKmhPerSec: signalTargetKmh
+            ? FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC : undefined,
           engineOn: freeEngineOn,
           reverseAllowed: !freeGps.dwell,
           deltaTime
@@ -12080,7 +12457,9 @@ function gameLoop(now) {
     }
 
     if (currentSpeedKmh > freeCap) {
-      currentSpeedKmh = Math.max(freeCap, currentSpeedKmh - 42 * deltaTime);
+      const capDecel = signalTargetKmh
+        ? FREE_SIGNAL_CURVE_DECEL_KMH_PER_SEC : 42;
+      currentSpeedKmh = Math.max(freeCap, currentSpeedKmh - capDecel * deltaTime);
     }
 
     const absSpeed = Math.abs(currentSpeedKmh);
