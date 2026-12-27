@@ -48,7 +48,7 @@ button{font-family:inherit}
 .toqueVirar{position:fixed;z-index:35;top:22%;bottom:0;width:38vw;display:none;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
 body.jogando .toqueVirar{display:block}
 #toqueEsq{left:0}#toqueDir{right:0}
-.toqueVirar span{position:absolute;top:46%;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:950;color:#fff;background:rgba(6,22,48,.34);border:2px solid rgba(255,255,255,.38);text-shadow:0 2px 8px #000;pointer-events:none}
+.toqueVirar span{position:absolute;top:46%;width:44px;height:44px;opacity:.75;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:950;color:#fff;background:rgba(6,22,48,.34);border:2px solid rgba(255,255,255,.38);text-shadow:0 2px 8px #000;pointer-events:none}
 #toqueEsq span{left:10px}#toqueDir span{right:10px}
 .toqueVirar.on{background:linear-gradient(90deg,rgba(56,189,248,.20),transparent)}
 #toqueDir.on{background:linear-gradient(270deg,rgba(56,189,248,.20),transparent)}
@@ -58,12 +58,13 @@ body.jogando .hud{display:block}body.jogando #menu{display:none}
 #topo{top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:none;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
 body.jogando #topo{display:flex}
 .pill{background:var(--vidro);border:1px solid var(--borda);border-radius:16px;padding:10px 14px;backdrop-filter:blur(9px);box-shadow:0 10px 24px #0008}
-#linhaInfo{max-width:min(520px,72vw);border-left:5px solid var(--ambar);font-weight:800}
+#linhaInfo{max-width:min(420px,62vw);border-left:5px solid var(--ambar);font-weight:800;padding:8px 12px}
+#dinheiro,#progresso,#btnEco{display:none!important}
 #linhaInfo b{color:var(--ambar2);font-size:19px}
 #proxParada{font-size:13px;color:#dbeafe;margin-top:3px;font-weight:700}
 #dinheiro{text-align:right;font-weight:900}#dinheiro small{display:block;color:var(--ambar2);font-weight:800;margin-top:2px}
-#passageiros{left:12px;top:calc(248px + env(safe-area-inset-top));font-weight:950;border-left:5px solid #22c55e}#passageiros small{display:block;color:#bbf7d0;font-size:11px;font-weight:800;margin-top:2px}
-#minimapa{left:12px;top:calc(96px + env(safe-area-inset-top));width:138px;height:138px;border-radius:50%;overflow:hidden;border:3px solid rgba(255,255,255,.55);box-shadow:0 12px 28px #000a;background:#0a2a52}
+#passageiros{left:12px;top:calc(206px + env(safe-area-inset-top));font-weight:950;border-left:5px solid #22c55e;padding:7px 10px;font-size:13px}#passageiros small{display:block;color:#bbf7d0;font-size:11px;font-weight:800;margin-top:2px}
+#minimapa{left:12px;top:calc(88px + env(safe-area-inset-top));width:104px;height:104px;border-radius:50%;overflow:hidden;border:3px solid rgba(255,255,255,.55);box-shadow:0 12px 28px #000a;background:#0a2a52}
 #minimapa canvas{width:100%;height:100%}
 #minimapa .norte{position:absolute;top:5px;left:50%;transform:translateX(-50%);font-size:11px;font-weight:950;color:#fff;text-shadow:0 1px 4px #000}
 #progresso{left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);width:min(430px,58vw);height:9px;border-radius:99px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);overflow:hidden}
@@ -72,17 +73,17 @@ body.jogando #topo{display:flex}
 #btnIgnicao{position:fixed;right:86px;bottom:calc(126px + env(safe-area-inset-bottom));z-index:41;width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:linear-gradient(180deg,#334155,#0f172a);color:#fff;font-size:22px;font-weight:950;cursor:pointer;box-shadow:0 10px 22px #0008;display:none;place-items:center}body.jogando #btnIgnicao{display:grid}#btnIgnicao.ligado{background:linear-gradient(180deg,#22c55e,#14532d)}#btnIgnicao small{font-size:8px;letter-spacing:.5px;margin-top:-7px}
 #botoes{right:12px;top:calc(104px + env(safe-area-inset-top));display:none;flex-direction:column;gap:9px}
 body.jogando #botoes{display:flex}
-.bbtn{width:58px;height:58px;border-radius:50%;border:1px solid var(--borda);background:var(--vidro);color:#fff;font-size:23px;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 10px 22px #0008;display:grid;place-items:center}
+.bbtn{width:48px;height:48px;border-radius:50%;border:1px solid var(--borda);background:var(--vidro);color:#fff;font-size:23px;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 10px 22px #0008;display:grid;place-items:center}
 .bbtn small{font-size:8px;font-weight:900;letter-spacing:.6px;color:#c7dcfb;margin-top:-8px}
 .bbtn:active,.bbtn.aberta{background:linear-gradient(180deg,#f59e0b,#b45309)}
 #aviso{left:50%;bottom:calc(168px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--vidro);border:1px solid var(--borda);border-radius:999px;padding:9px 18px;font-weight:900;white-space:nowrap;box-shadow:0 10px 24px #0008;backdrop-filter:blur(8px)}
-#setas{left:22px;bottom:calc(170px + env(safe-area-inset-bottom));display:none;gap:12px}body.jogando #setas{display:flex}.seta.piscando{background:linear-gradient(180deg,#fcd34d,#d97706);color:#231200;animation:pisca .55s steps(2,start) infinite}@keyframes pisca{50%{filter:brightness(.55)}}
-#volanteTouch{left:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:142px;height:142px;border-radius:50%;border:14px solid #17202e;box-shadow:inset 0 0 0 3px #5b6b82,inset 0 0 34px #000,0 14px 30px #000b;background:radial-gradient(circle,#334155 0 23%,rgba(15,23,42,.35) 24%,transparent 62%);touch-action:none}
+#setas{left:28px;bottom:calc(204px + env(safe-area-inset-bottom));display:none;gap:12px}body.jogando #setas{display:flex}.seta.piscando{background:linear-gradient(180deg,#fcd34d,#d97706);color:#231200;animation:pisca .55s steps(2,start) infinite}@keyframes pisca{50%{filter:brightness(.55)}}
+#volanteTouch{left:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:176px;height:176px;border-radius:50%;border:14px solid #17202e;box-shadow:inset 0 0 0 3px #5b6b82,inset 0 0 34px #000,0 14px 30px #000b;background:radial-gradient(circle,#334155 0 23%,rgba(15,23,42,.35) 24%,transparent 62%);touch-action:none}
 #volanteGiro{position:absolute;inset:0;border-radius:50%}
 #volanteGiro:before,#volanteGiro:after{content:"";position:absolute;background:#17202e;left:50%;top:50%;border-radius:99px}
 #volanteGiro:before{width:78%;height:14px;transform:translate(-50%,-50%)}
 #volanteGiro:after{width:14px;height:42%;transform:translate(-50%,0)}
-#velo{right:16px;bottom:calc(126px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;background:radial-gradient(circle at 50% 55%,#173763 0 56%,#071a38 59%);border:4px solid rgba(255,255,255,.42);box-shadow:0 14px 30px #000b,inset 0 0 28px #000;text-align:center}
+#velo{right:16px;bottom:calc(126px + env(safe-area-inset-bottom));width:112px;height:112px;border-radius:50%;background:radial-gradient(circle at 50% 55%,#173763 0 56%,#071a38 59%);border:4px solid rgba(255,255,255,.42);box-shadow:0 14px 30px #000b,inset 0 0 28px #000;text-align:center}
 #velo:before{content:"";position:absolute;inset:9px;border-radius:50%;border:2px dashed rgba(125,211,252,.45)}
 #agulha{position:absolute;left:50%;bottom:50%;width:5px;height:48px;margin-left:-2.5px;background:linear-gradient(#fde68a,var(--ambar));border-radius:4px;transform-origin:50% 100%;transform:rotate(-120deg);box-shadow:0 2px 6px #000}
 #veloNum{position:absolute;left:0;right:0;bottom:18px;font-size:29px;font-weight:950;line-height:1;text-shadow:0 2px 8px #000}
@@ -99,10 +100,10 @@ body.jogando #pedais{display:flex}
 @media(max-width:700px){
  #menu{background:linear-gradient(0deg,rgba(3,13,32,.93) 24%,rgba(3,13,32,.25) 72%)}
  .menuMiolo{margin-top:16vh}.paineis{grid-template-columns:1fr}
- #dinheiro{display:none}#minimapa{width:96px;height:96px;top:calc(92px + env(safe-area-inset-top))} #passageiros{top:calc(198px + env(safe-area-inset-top));padding:8px 11px;font-size:13px}
+ #dinheiro{display:none}#minimapa{width:96px;height:96px;top:calc(92px + env(safe-area-inset-top))} #passageiros{top:calc(194px + env(safe-area-inset-top));padding:7px 10px;font-size:12px}
  #velo{width:104px;height:104px;bottom:calc(118px + env(safe-area-inset-bottom));right:12px}
  #agulha{height:38px}#veloNum{font-size:24px;bottom:15px}
- #volanteTouch{width:118px;height:118px;left:12px}#setas{left:14px;bottom:calc(142px + env(safe-area-inset-bottom))}.pedal{width:68px;height:92px}
+ #volanteTouch{width:148px;height:148px;left:12px}#setas{left:20px;bottom:calc(172px + env(safe-area-inset-bottom))}.pedal{width:68px;height:92px}
  .bbtn{width:52px;height:52px}#botoes{top:calc(96px + env(safe-area-inset-top))}
  #progresso{display:none}#aviso{bottom:calc(150px + env(safe-area-inset-bottom));font-size:13px}
 }
@@ -110,7 +111,7 @@ body.jogando #pedais{display:flex}
  .menuMiolo{margin-top:8px}#menu h1{font-size:44px}.paineis{grid-template-columns:1fr 1fr;max-width:900px}
  #btnJogar{padding:14px;font-size:21px}.bbtn{width:46px;height:46px;font-size:19px}#botoes{top:calc(78px + env(safe-area-inset-top));gap:6px;display:none;grid-template-columns:46px 46px}body.jogando #botoes{display:grid}#btnEco{top:calc(78px + env(safe-area-inset-top));right:116px}#minimapa{width:96px;height:96px}
  #velo{width:104px;height:104px;bottom:calc(116px + env(safe-area-inset-bottom))}
- #volanteTouch{width:112px;height:112px}.pedal{height:88px}
+ #volanteTouch{width:142px;height:142px}.pedal{height:88px}#setas{bottom:calc(166px + env(safe-area-inset-bottom))}
 }
 </style></head><body>
 <div id="cena"></div>
@@ -680,7 +681,7 @@ function planoTex(w,h,tex,x,y,z,pai,ry,rx){const m=new THREE.Mesh(new THREE.Plan
  new THREE.MeshPhongMaterial({map:tex,shininess:42,specular:0x556677,transparent:true}));
  m.position.set(x,y,z);if(ry)m.rotation.y=ry;if(rx)m.rotation.x=rx;m.receiveShadow=true;pai.add(m);return m;}
 const bus=new THREE.Group();cena.add(bus);       // frente = +Z local; motorista à esquerda (+X), portas à direita (-X)
-const ESCALA_ONIBUS=.96; // perto do tamanho anterior: ~10,9 m x 2,48 m, ainda com folga na rua larga
+const ESCALA_ONIBUS=.87; // menor de novo: ~9,9 m x 2,24 m, proporcional e com folga na rua larga
 bus.scale.setScalar(ESCALA_ONIBUS); // cabine, portas, rodas e passageiros acompanham
 const corpo=new THREE.Group();bus.add(corpo);
 // casco com cantos suaves por camadas + saias e para-choques
@@ -1476,12 +1477,12 @@ function passo(dt){
   touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
  const proj=projetarNaRota();
  estado.lateralFaixa=proj.lateral;
- const anguloMaxDirecao=.45/(1+Math.abs(estado.vel)*.16); // meio-termo: vira claro, firme em velocidade
+ const anguloMaxDirecao=.50/(1+Math.abs(estado.vel)*.14); // leve: vira fácil, contido em velocidade
  let dirAlvo=0,modoDirecao='centro';
  if(comandoManual){
   // giro contido (menos em alta velocidade): toque simples vira p/ a curva
   // sem escapar da rua; segurar continua virando mais
-  const escalaManual=Math.abs(estado.vel)<=17?.70:Math.abs(estado.vel)<=28?.56:.43;
+  const escalaManual=Math.abs(estado.vel)<=17?.85:Math.abs(estado.vel)<=28?.70:.52;
   dirAlvo=Math.max(-1,Math.min(1,comandoManual))*escalaManual;
   modoDirecao='manual';estado.assistDir=0;
  }else if(estado.vel>1.2&&Math.abs(proj.lateral)<14&&
@@ -1495,17 +1496,17 @@ function passo(dt){
   const deltaRumo=diferencaAngulo(
    vetoresTangente(Math.min(rotaTotal,proj.prog+olhar)).heading-proj.headingRota);
   const curvatura=deltaRumo/olhar;
-  const antecipacaoCurva=Math.max(-.35,Math.min(.35,
-   .35*curvatura*6.8/Math.max(.04,Math.tan(anguloMaxDirecao))));
-  const ganho=Math.abs(estado.vel)>20?1.8:2.4; // só sem comando: não briga com o manual
-  dirAlvo=Math.max(-.55,Math.min(.55,erro*ganho+antecipacaoCurva));
+  const antecipacaoCurva=Math.max(-.28,Math.min(.28,
+   .28*curvatura*6.8/Math.max(.04,Math.tan(anguloMaxDirecao))));
+  const ganho=Math.abs(estado.vel)>20?2.2:2.6; // assistência firme, só sem comando
+  dirAlvo=Math.max(-.50,Math.min(.50,erro*ganho+antecipacaoCurva));
   if(Math.abs(proj.lateral)<.15&&Math.abs(erro)<.01&&Math.abs(curvatura)<.0004)dirAlvo=0;
   modoDirecao='faixa';estado.assistDir=dirAlvo;estado.erroRumo=erro;
  }else estado.assistDir=0;
  // Direção ESTÁVEL sem zigue-zague: mola bem acima do amortecimento crítico
  // (chega ao alvo sem oscilar nem passar do ponto, em qualquer modo).
- const rigidez=modoDirecao==='manual'?48:modoDirecao==='faixa'?26:30;
- const amortecimento=2*Math.sqrt(rigidez)*(modoDirecao==='manual'?1.20:1.55);
+ const rigidez=modoDirecao==='manual'?85:modoDirecao==='faixa'?34:34;
+ const amortecimento=2*Math.sqrt(rigidez)*(modoDirecao==='manual'?1.08:1.45); // >crítico: rápido sem oscilar
  const subPassos=Math.max(1,Math.ceil(dt/.008)),h=dt/subPassos;
  for(let i=0;i<subPassos;i++){
   const acelDir=rigidez*(dirAlvo-estado.dir)-amortecimento*estado.dirVel;
@@ -1590,7 +1591,7 @@ function passo(dt){
  // ----- movimento: firme em velocidade, vira mais devagar -----
  const anguloMax=anguloMaxDirecao;
  const giroBruto=estado.vel/6.8*Math.tan(estado.dir*anguloMax);
- const tetoGiro=Math.max(.09,Math.min(.36,3.4/Math.max(Math.abs(estado.vel),8)));
+ const tetoGiro=Math.max(.12,Math.min(.48,3.8/Math.max(Math.abs(estado.vel),8)));
  const giro=Math.max(-tetoGiro,Math.min(tetoGiro,giroBruto)); // não escapa em velocidade
  estado.heading+=giro*dt;
  estado.distanciaRodada+=Math.abs(estado.vel)*dt;
@@ -1853,7 +1854,7 @@ function soltarVirada(duracao){
  // toque curto mantém o giro por ~0,95 s (tempo de fazer a curva);
  // segurado, só um restinho e o volante volta ao centro
  const v=Math.abs(estado.vel);
- touch.impulsoRestante=duracao<300?(v>24?.20:v>14?.32:v>8?.40:.55):.08;
+ touch.impulsoRestante=duracao<300?(v>24?.16:v>14?.20:v>8?.24:.34):.08;
  clearTimeout(timerSetaVirar);
  timerSetaVirar=setTimeout(()=>{if(!touch.dir)mostrarSetaVirar(0);},
   duracao<300?620:220);}
