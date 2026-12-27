@@ -131,7 +131,7 @@ body.jogando #pedais{display:flex}
         <button id="btnAddParada" type="button">＋ Adicionar parada (opcional)</button>
         <label>PARA ONDE VOCÊ VAI</label>
         <input id="gpsDestino" value="Praça Sete de Setembro, Belo Horizonte, MG" autocomplete="off">
-        <div class="cores"><span>COR DO ÔNIBUS</span>
+        <div class="cores"><span>ÔNIBUS TREM 23120 • VARIAÇÃO</span>
           <button class="corBtn sel" data-cor="azul" title="Azul" style="background:linear-gradient(180deg,#f4f6f8 45%,#f97316 46%,#f97316 58%,#123a6d 59%)"></button>
           <button class="corBtn" data-cor="verde" title="Verde" style="background:linear-gradient(180deg,#f4f6f8 45%,#facc15 46%,#facc15 58%,#15803d 59%)"></button>
           <button class="corBtn" data-cor="vermelho" title="Vermelho" style="background:linear-gradient(180deg,#f4f6f8 45%,#f8fafc 46%,#f8fafc 58%,#b91c1c 59%)"></button>
@@ -145,7 +145,7 @@ body.jogando #pedais{display:flex}
     </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 Um toque no lado esquerdo/direito da tela (ou no volante) já vira o ônibus; segure p/ virar mais &nbsp;•&nbsp; ⌨️ cruzeiro automático 60 km/h, segure ACELERAR p/ passar de 60, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 Um toque no lado esquerdo/direito da tela ou nas laterais do volante vira fácil e estável, sem zigue-zague (topo do volante não vira); segure p/ virar mais &nbsp;•&nbsp; ⌨️ cruzeiro automático 60 km/h, segure ACELERAR p/ passar de 60, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
@@ -594,8 +594,8 @@ const texEspelho=canvasTex(256,384,(x,w,h)=>{const g=x.createLinearGradient(0,0,
  x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=10;x.beginPath();x.moveTo(-20,330);x.lineTo(180,20);x.stroke();
  x.strokeStyle='rgba(15,23,42,.55)';x.lineWidth=4;x.beginPath();x.moveTo(0,268);x.lineTo(w,268);x.stroke();});
 const M={branco:new THREE.MeshPhongMaterial({color:0xf4f6f8,shininess:55,specular:0x667788}),
- laranja:new THREE.MeshPhongMaterial({color:0xf97316,shininess:55,specular:0x775533}),
- marinho:new THREE.MeshPhongMaterial({color:0x123a6d,shininess:60,specular:0x445577}),
+ laranja:new THREE.MeshPhongMaterial({color:0xf26a1b,shininess:55,specular:0x775533}),
+ marinho:new THREE.MeshPhongMaterial({color:0x2b2a72,shininess:60,specular:0x445577}),
  vidro:new THREE.MeshPhongMaterial({color:0x102f49,shininess:130,specular:0xcfeaff,transparent:true,opacity:.92}),
  vidroCabine:new THREE.MeshPhongMaterial({color:0xbfe3ff,shininess:160,specular:0xffffff,transparent:true,opacity:.10,side:THREE.DoubleSide,depthWrite:false}),
  preto:new THREE.MeshLambertMaterial({color:0x171b21}),cinza:new THREE.MeshPhongMaterial({color:0x9aa3ad,shininess:70,specular:0x99aabb}),
@@ -628,8 +628,8 @@ const bus=new THREE.Group();cena.add(bus);       // frente = +Z local; motorista
 const corpo=new THREE.Group();bus.add(corpo);
 // casco com cantos suaves por camadas + saias e para-choques
 caixa(2.52,1.18,11.35,M.branco,0,2.34,0,corpo);
-caixa(2.52,.98,11.35,M.marinho,0,.96,0,corpo);
-caixa(2.56,.30,11.4,M.laranja,0,1.58,0,corpo);
+caixa(2.52,1.02,11.35,M.marinho,0,.94,0,corpo);
+caixa(2.56,.17,11.4,M.laranja,0,2.86,0,corpo); // faixa laranja no topo, como na foto
 caixa(2.42,.18,11.05,M.branco,0,3.0,0,corpo);
 caixa(2.34,.28,11.15,M.preto,0,.39,0,corpo);
 [-1,1].forEach(s=>{caixa(.08,.34,11.2,M.preto,s*1.27,.48,0,corpo);
@@ -648,65 +648,166 @@ planoTex(1.58,3.35,texAC,0,3.315,-.55,corpo,0,-Math.PI/2);
 // pintura lateral/frontal/traseira desenhada em canvas (janelas, portas, vincos, letreiros)
 function hexCss(n){return '#'+n.toString(16).padStart(6,'0');}
 function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
+ // Layout fiel à foto: Caio urbano TREM Metropolitano, carro 23120, linha 2130.
+ // Branco, faixa laranja no topo, janelas grandes, saia azul-marinho/roxa
+ // com grafismo geométrico, portas de vidro à direita (dianteira e traseira).
  const X=z=>frenteEsq?(5.7-z)/11.4*w:(z+5.7)/11.4*w; // z local -> pixel
+ const ZX=(a,b)=>[Math.min(X(a),X(b)),Math.abs(X(b)-X(a))];
  x.clearRect(0,0,w,h);
- const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#ffffff');g.addColorStop(.48,'#eef2f5');g.addColorStop(.52,faixa);g.addColorStop(.62,base);g.addColorStop(1,base);
- x.fillStyle=g;x.fillRect(0,0,w,h);
- // faixa diagonal discreta
- x.fillStyle=faixa;x.beginPath();x.moveTo(0,h*.50);x.lineTo(w,h*.43);x.lineTo(w,h*.56);x.lineTo(0,h*.63);x.closePath();x.fill();
- // janelas com reflexo e montantes
- for(let i=0;i<9;i++){const z=4.55-i*1.13,px=Math.min(X(z),X(z-.92)),pw=Math.abs(X(z-.92)-X(z));
-  const jg=x.createLinearGradient(px,42,px+pw,150);jg.addColorStop(0,'#315d7d');jg.addColorStop(.35,'#0d2c46');jg.addColorStop(.55,'#6ea8c9');jg.addColorStop(1,'#102f49');
-  x.fillStyle='#111827';rr(x,px-4,38,pw+8,122,13);x.fill();x.fillStyle=jg;rr(x,px,43,pw,112,10);x.fill();
-  x.fillStyle='rgba(255,255,255,.28)';x.beginPath();x.moveTo(px+pw*.18,155);x.lineTo(px+pw*.48,43);x.lineTo(px+pw*.66,43);x.lineTo(px+pw*.36,155);x.closePath();x.fill();
-  x.strokeStyle='rgba(255,255,255,.22)';x.lineWidth=3;x.beginPath();x.moveTo(px,96);x.lineTo(px+pw,96);x.stroke();}
- // janela do motorista / vigia dianteira
- const zx=frenteEsq?18:w-118;x.fillStyle='#0d2c46';rr(x,zx,48,100,142,14);x.fill();
- x.fillStyle='rgba(255,255,255,.25)';x.beginPath();x.moveTo(zx+22,190);x.lineTo(zx+58,48);x.lineTo(zx+76,48);x.lineTo(zx+40,190);x.closePath();x.fill();
- // portas de folha dupla (lado direito)
- if(comPortas)[3.62,-3.35].forEach(z=>{const px=Math.min(X(z+.58),X(z-.58)),pw=Math.abs(X(z-.58)-X(z+.58));
-  x.fillStyle='#0b2238';rr(x,px,52,pw,282,10);x.fill();
-  x.fillStyle='rgba(125,211,252,.34)';rr(x,px+7,62,pw/2-12,150,7);x.fill();rr(x,px+pw/2+5,62,pw/2-12,150,7);x.fill();
-  x.strokeStyle='#e5e7eb';x.lineWidth=5;x.strokeRect(px+3,55,pw-6,276);
-  x.beginPath();x.moveTo(px+pw/2,55);x.lineTo(px+pw/2,331);x.stroke();
-  x.fillStyle='#f8fafc';x.fillRect(px+8,238,pw-16,8);x.fillRect(px+8,286,pw-16,8);
-  x.fillStyle='#fbbf24';x.font='900 25px system-ui';x.textAlign='center';x.fillText('♿',px+pw/2,232);});
- // nome, prefixo, vincos, tampa de combustível e saias
- x.fillStyle=base;x.font='900 43px system-ui';x.textAlign='center';
- x.fillText('FAGNER TRANSPORTES',w/2,218);
- x.fillStyle='#ffffff';x.font='800 27px system-ui';x.fillText('29438',frenteEsq?w-72:72,292);
- x.strokeStyle='rgba(15,23,42,.20)';x.lineWidth=3;
- [.24,.72].forEach(f=>{x.beginPath();x.moveTo(0,h*f);x.lineTo(w,h*f);x.stroke();});
- for(let i=1;i<8;i++){x.beginPath();x.moveTo(i*w/8,h*.66);x.lineTo(i*w/8,h*.97);x.stroke();}
- x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=4;rr(x,frenteEsq?w-255:150,258,72,52,10);x.stroke();
+ // fundo branco (teto/testeira) e saia marinho/roxa
+ x.fillStyle='#f7f9fb';x.fillRect(0,0,w,h);
+ const saia=x.createLinearGradient(0,h*.46,0,h);
+ saia.addColorStop(0,base);saia.addColorStop(1,'#1d1c52');
+ x.fillStyle=saia;x.fillRect(0,h*.46,w,h*.54);
+ // grafismo geométrico roxo/lilás da saia (triângulos, como na foto)
+ const tons=['rgba(124,110,230,.55)','rgba(84,74,190,.65)','rgba(168,156,255,.38)','rgba(52,46,140,.7)'];
+ for(let i=0;i<26;i++){const gx=(i*173)%w,gy=h*.50+((i*97)%(h*.44)),t=34+(i%5)*17;
+  x.fillStyle=tons[i%4];x.beginPath();
+  x.moveTo(gx,gy);x.lineTo(gx+t,gy+t*.62);x.lineTo(gx+t*.18,gy+t);x.closePath();x.fill();}
+ // faixa laranja fina no topo, acima das janelas, de ponta a ponta
+ x.fillStyle=faixa;x.fillRect(0,16,w,30);
+ x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,46,w,4);
+ // janelas grandes entre as portas + vigia traseira pequena
+ function janela(z0,z1){const [px,pw]=ZX(z0,z1);
+  const jg=x.createLinearGradient(px,58,px+pw,178);
+  jg.addColorStop(0,'#3d6b8f');jg.addColorStop(.32,'#0d2c46');
+  jg.addColorStop(.55,'#7db1d1');jg.addColorStop(1,'#102f49');
+  x.fillStyle='#0d1420';rr(x,px-4,54,pw+8,130,12);x.fill();
+  x.fillStyle=jg;rr(x,px,59,pw,120,9);x.fill();
+  x.fillStyle='rgba(255,255,255,.26)';x.beginPath();
+  x.moveTo(px+pw*.16,179);x.lineTo(px+pw*.46,59);x.lineTo(px+pw*.64,59);
+  x.lineTo(px+pw*.34,179);x.closePath();x.fill();
+  x.strokeStyle='rgba(255,255,255,.20)';x.lineWidth=3;
+  x.beginPath();x.moveTo(px,119);x.lineTo(px+pw,119);x.stroke();}
+ // vão livre entre porta dianteira (z 4,62) e traseira (z -4,72)
+ [3.95,2.78,1.61,.44,-.73,-1.90,-3.07].forEach(z=>janela(z,z-1.02));
+ janela(-5.38,-5.64); // vigia estreita atrás da porta traseira
+ if(!comPortas){ // lado do motorista: janela dele na frente
+  janela(5.58,4.55);
+  const [px,pw]=ZX(5.58,4.55);
+  x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=4;
+  x.beginPath();x.moveTo(px+pw*.55,59);x.lineTo(px+pw*.55,179);x.stroke();}
+ // portas de folha dupla de vidro com corrimões amarelos (lado direito)
+ if(comPortas)[4.62,-4.72].forEach(z=>{const [px,pw]=ZX(z+.58,z-.58);
+  x.fillStyle='#0a1626';rr(x,px,54,pw,296,9);x.fill();
+  [-1,1].forEach(lado=>{const fx=lado<0?px+6:px+pw/2+3,fw=pw/2-9;
+   const vg=x.createLinearGradient(fx,60,fx+fw,300);
+   vg.addColorStop(0,'rgba(147,197,231,.75)');vg.addColorStop(.5,'rgba(23,54,84,.92)');
+   vg.addColorStop(1,'rgba(13,34,56,.95)');
+   x.fillStyle=vg;rr(x,fx,62,fw,272,7);x.fill();
+   // corrimões amarelos verticais e horizontais atrás do vidro
+   x.strokeStyle='#f5b301';x.lineWidth=7;x.lineCap='round';
+   x.beginPath();x.moveTo(fx+fw*.30,84);x.lineTo(fx+fw*.30,318);x.stroke();
+   x.beginPath();x.moveTo(fx+fw*.72,84);x.lineTo(fx+fw*.72,318);x.stroke();
+   x.lineWidth=6;[150,228,300].forEach(yy=>{x.beginPath();
+    x.moveTo(fx+6,yy);x.lineTo(fx+fw-6,yy);x.stroke();});});
+  x.strokeStyle='#e8edf2';x.lineWidth=5;x.strokeRect(px+2,56,pw-4,292);
+  x.beginPath();x.moveTo(px+pw/2,56);x.lineTo(px+pw/2,348);x.stroke();
+  x.fillStyle='#f2c200';x.fillRect(px+4,344,pw-8,7);}); // faixa amarela do degrau
+ // letreiro lateral 2130, logo TREM, METROPOLITANO e prefixo 23120
+ const [lx]=ZX(3.30,2.55);
+ x.fillStyle='#0b1220';rr(x,lx,196,104,46,7);x.fill();
+ x.fillStyle='#ff7a1a';x.font='900 36px system-ui';x.textAlign='center';
+ x.fillText('2130',lx+52,231);
+ const [tx]=ZX(-2.82,-4.10); // painel branco entre a roda traseira e a porta
+ x.fillStyle='#f7f9fb';x.fillRect(tx,186,169,164);
+ x.fillStyle='#1d1c52';x.font='900 38px system-ui';x.textAlign='left';
+ x.fillText('TREM',tx+14,236);
+ x.fillStyle=faixa;x.font='900 19px system-ui';
+ x.fillText('METROPOLITANO',tx+14,266);
+ x.fillStyle='#1d1c52';x.font='900 30px system-ui';
+ x.fillText('23120',tx+14,318);
+ x.fillStyle='#ff7a1a';x.font='900 26px system-ui';
+ x.fillText('⌃⌃',tx+118,318);
+ // acessibilidade perto da porta traseira e seta branca da saia
+ x.fillStyle='#1565d8';rr(x,tx+122,196,36,36,6);x.fill();
+ x.fillStyle='#fff';x.font='900 27px system-ui';x.textAlign='center';
+ x.fillText('♿',tx+140,224);
+ const [ax]=ZX(2.35,2.05);
+ x.fillStyle='rgba(255,255,255,.92)';x.beginPath();
+ x.moveTo(ax+20,252);x.lineTo(ax+42,282);x.lineTo(ax+28,282);
+ x.lineTo(ax+28,306);x.lineTo(ax+12,306);x.lineTo(ax+12,282);
+ x.lineTo(ax-2,282);x.closePath();x.fill();
+ // grade de ventilação do motor na saia e vincos
+ const [vx]=ZX(-.15,-1.05);
+ x.fillStyle='rgba(10,10,40,.55)';rr(x,vx,286,116,72,8);x.fill();
+ x.strokeStyle='rgba(200,205,255,.4)';x.lineWidth=3;
+ for(let i=0;i<6;i++){x.beginPath();x.moveTo(vx+10,298+i*11);x.lineTo(vx+106,298+i*11);x.stroke();}
+ x.strokeStyle='rgba(15,23,42,.16)';x.lineWidth=3;
+ x.beginPath();x.moveTo(0,h*.46);x.lineTo(w,h*.46);x.stroke();
  // caixas de roda
- [3.7,-3.6].forEach(z=>{const px=X(z);x.fillStyle='#090d12';x.beginPath();x.arc(px,h,74,Math.PI,0);x.fill();
-  x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=5;x.beginPath();x.arc(px,h,74,Math.PI,0);x.stroke();});
- x.fillStyle='rgba(0,0,0,.28)';x.fillRect(0,h-18,w,18);}
+ [3.7,-3.6].forEach(z=>{const px=X(z);x.fillStyle='#090d12';
+  x.beginPath();x.arc(px,h,76,Math.PI,0);x.fill();
+  x.strokeStyle='rgba(255,255,255,.4)';x.lineWidth=5;
+  x.beginPath();x.arc(px,h,76,Math.PI,0);x.stroke();});
+ x.fillStyle='rgba(0,0,0,.30)';x.fillRect(0,h-16,w,16);}
 function desenhaFrente(x,w,h,base,faixa,traseira){
- x.clearRect(0,0,w,h);const g=x.createLinearGradient(0,0,0,h);
- g.addColorStop(0,'#ffffff');g.addColorStop(.55,'#edf2f6');g.addColorStop(.62,faixa);g.addColorStop(.72,base);g.addColorStop(1,base);
- x.fillStyle=g;x.fillRect(0,0,w,h);
- x.fillStyle='#0b1220';rr(x,58,24,w-116,72,12);x.fill();
- x.fillStyle='#fbbf24';x.font='900 43px system-ui';x.textAlign='center';
- x.fillText(traseira?'MODO LIVRE':'MODO LIVRE • GPS',w/2,72);
- const jg=x.createLinearGradient(0,112,w,330);jg.addColorStop(0,'#6ea8c9');jg.addColorStop(.35,'#123a57');jg.addColorStop(.58,'#315d7d');jg.addColorStop(1,'#0b2238');
- x.fillStyle='#0a0f16';rr(x,38,108,w-76,238,26);x.fill();x.fillStyle=jg;rr(x,50,120,w-100,214,20);x.fill();
- if(!traseira){x.fillStyle='rgba(255,255,255,.24)';x.beginPath();x.moveTo(130,334);x.lineTo(285,120);x.lineTo(350,120);x.lineTo(205,334);x.closePath();x.fill();
-  x.fillStyle='#0a0f16';x.fillRect(w/2-5,112,10,232);
-  x.strokeStyle='#111827';x.lineWidth=9;x.lineCap='round';
-  [.28,.72].forEach(f=>{x.beginPath();x.moveTo(w*f,338);x.lineTo(w*f+(f<.5?-72:72),250);x.stroke();
-   x.lineWidth=13;x.beginPath();x.moveTo(w*f+(f<.5?-92:92),232);x.lineTo(w*f+(f<.5?-52:52),270);x.stroke();x.lineWidth=9;});}
- x.fillStyle=base;x.font='900 34px system-ui';x.fillText('FAGNER',w/2,392);
- x.fillStyle='#111827';rr(x,w/2-105,410,210,54,14);x.fill();
- x.fillStyle='#334155';for(let i=0;i<5;i++)x.fillRect(w/2-88,420+i*9,176,4);
- [.16,.84].forEach(f=>{x.fillStyle='#111827';rr(x,w*f-62,402,124,66,18);x.fill();
-  const fg=x.createRadialGradient(w*f-22,435,4,w*f-22,435,34);fg.addColorStop(0,'#fffbe6');fg.addColorStop(1,'#f59e0b');
-  x.fillStyle=traseira?'#dc2626':fg;x.beginPath();x.arc(w*f-24,435,27,0,7);x.fill();
-  x.fillStyle=traseira?'#7f1d1d':'#dbeafe';x.beginPath();x.arc(w*f+28,435,20,0,7);x.fill();
-  x.fillStyle='#f97316';rr(x,w*f-52,476,104,18,8);x.fill();});
- x.fillStyle='#f8fafc';rr(x,w/2-78,486,156,44,7);x.fill();x.strokeStyle='#123a6d';x.lineWidth=4;x.stroke();
- x.fillStyle='#123a6d';x.font='900 31px system-ui';x.fillText('FAG-303M',w/2,518);
+ // Frente/traseira fiéis à foto: branco, letreiro laranja 2130, para-brisa
+ // amplo, faixa laranja em V, grade preta, CAIO, METROPOLITANO e 23120.
+ x.clearRect(0,0,w,h);
+ x.fillStyle='#f7f9fb';x.fillRect(0,0,w,h);
+ x.fillStyle=faixa;x.fillRect(0,0,w,14); // filete laranja do teto
+ // letreiro eletrônico
+ x.fillStyle='#0b1220';rr(x,86,26,w-172,78,14);x.fill();
+ x.fillStyle='#ff7a1a';x.textAlign='center';
+ if(traseira){x.font='900 52px system-ui';x.fillText('2130',w/2,82);}
+ else{x.font='900 64px system-ui';x.fillText('2 1 3 0',w/2,86);}
+ // para-brisa / vigia traseira
+ const jg=x.createLinearGradient(0,120,w,350);
+ jg.addColorStop(0,'#7db1d1');jg.addColorStop(.32,'#173654');
+ jg.addColorStop(.58,'#3d6b8f');jg.addColorStop(1,'#0d2238');
+ x.fillStyle='#0a0f16';rr(x,36,116,w-72,traseira?190:238,28);x.fill();
+ x.fillStyle=jg;rr(x,48,128,w-96,traseira?166:214,20);x.fill();
+ if(!traseira){
+  x.fillStyle='rgba(255,255,255,.22)';x.beginPath();
+  x.moveTo(120,342);x.lineTo(280,128);x.lineTo(348,128);x.lineTo(196,342);
+  x.closePath();x.fill();
+  // limpadores estacionados na diagonal, como na foto
+  x.strokeStyle='#0d1420';x.lineCap='round';
+  [.30,.70].forEach(f=>{x.lineWidth=8;x.beginPath();
+   x.moveTo(w*f,344);x.lineTo(w*f+(f<.5?86:-86),196);x.stroke();
+   x.lineWidth=13;x.beginPath();
+   x.moveTo(w*f+(f<.5?58:-58),238);x.lineTo(w*f+(f<.5?112:-112),160);x.stroke();});
+  // número no para-brisa, adesivos e acessibilidade
+  x.fillStyle='rgba(255,122,26,.9)';x.font='900 44px system-ui';
+  x.textAlign='left';x.fillText('2130',86,326);
+  x.fillStyle='#e8f4ff';rr(x,432,262,54,40,6);x.fill();
+  x.fillStyle='#1565d8';x.font='900 24px system-ui';x.textAlign='center';
+  x.fillText('▦',459,292);
+  x.fillStyle='#1565d8';rr(x,500,250,64,64,9);x.fill();
+  x.fillStyle='#fff';x.font='900 48px system-ui';x.fillText('♿',532,298);}
+ // faixa laranja em V sobre a grade preta
+ const yV=traseira?330:372;
+ x.fillStyle='#10151d';x.beginPath();
+ x.moveTo(30,yV);x.lineTo(w-30,yV);x.lineTo(w-64,yV+118);
+ x.lineTo(w/2,yV+152);x.lineTo(64,yV+118);x.closePath();x.fill();
+ x.strokeStyle='rgba(255,255,255,.16)';x.lineWidth=4;
+ for(let i=0;i<4;i++){x.beginPath();
+  x.moveTo(90,yV+22+i*24);x.lineTo(w/2,yV+52+i*24);x.lineTo(w-90,yV+22+i*24);x.stroke();}
+ x.fillStyle=faixa;x.beginPath();
+ x.moveTo(24,yV+34);x.lineTo(w/2,yV+96);x.lineTo(w-24,yV+34);
+ x.lineTo(w-24,yV+78);x.lineTo(w/2,yV+140);x.lineTo(24,yV+78);
+ x.closePath();x.fill();
+ // faróis/lanternas nas pontas da faixa
+ [.13,.87].forEach(f=>{x.fillStyle='#10151d';rr(x,w*f-58,yV+18,116,58,16);x.fill();
+  const fg=x.createRadialGradient(w*f-20,yV+47,4,w*f-20,yV+47,32);
+  fg.addColorStop(0,'#fffbe6');fg.addColorStop(1,'#f5b301');
+  x.fillStyle=traseira?'#dc2626':fg;x.beginPath();x.arc(w*f-22,yV+47,25,0,7);x.fill();
+  x.fillStyle=traseira?'#7f1d1d':'#dbeafe';x.beginPath();x.arc(w*f+26,yV+47,18,0,7);x.fill();
+  x.fillStyle='#ff7a1a';rr(x,w*f-50,yV+82,100,15,7);x.fill();});
+ // CAIO, METROPOLITANO e prefixo sobre a faixa laranja
+ x.fillStyle='#3a2200';x.textAlign='center';
+ x.font='900 30px system-ui';x.fillText('C A I O',w/2,yV+90);
+ x.font='900 25px system-ui';x.textAlign='left';
+ x.fillText('METROPOLITANO',96,yV+106);
+ x.textAlign='right';x.fillText('23120',w-96,yV+106);
+ if(traseira){x.fillStyle=base;x.font='900 40px system-ui';x.textAlign='center';
+  x.fillText('TREM METROPOLITANO',w/2,yV+196);}
+ // placa e para-choque
+ x.fillStyle='#f8fafc';rr(x,w/2-80,h-96,160,46,7);x.fill();
+ x.strokeStyle='#123a6d';x.lineWidth=4;x.stroke();
+ x.fillStyle='#123a6d';x.font='900 32px system-ui';x.textAlign='center';
+ x.fillText('TREM-2130',w/2,h-63);
  x.fillStyle='#11151b';x.fillRect(0,h-42,w,42);}
 let texLateralDir,texLateralEsq,texFrente,texTras;
 function gerarPintura(baseHex,faixaHex){const base=hexCss(baseHex),faixa=hexCss(faixaHex);
@@ -714,7 +815,7 @@ function gerarPintura(baseHex,faixaHex){const base=hexCss(baseHex),faixa=hexCss(
  texLateralEsq=canvasTex(1536,384,(x,w,h)=>desenhaLateral(x,w,h,base,faixa,false,true));
  texFrente=canvasTex(640,640,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,false));
  texTras=canvasTex(640,640,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,true));}
-gerarPintura(0x123a6d,0xf97316);
+gerarPintura(0x2b2a72,0xf26a1b); // padrão: carro Trem da foto
 const lateralDir=planoTex(11.4,2.72,texLateralDir,-1.286,1.72,0,corpo,-Math.PI/2);
 const lateralEsq=planoTex(11.4,2.72,texLateralEsq,1.286,1.72,0,corpo,Math.PI/2);
 const frenteTex=planoTex(2.56,2.9,texFrente,0,1.72,5.735,corpo);
@@ -745,7 +846,7 @@ const matCubo=new THREE.MeshPhongMaterial({map:texCubo,shininess:75,specular:0xa
 cilindroEntre([-.75,.28,-5.55],[-.75,.22,-5.95],.055,M.cinza,corpo,10); // escapamento
 // portas externas de folha dupla animadas (lado direito do motorista)
 const folhasPorta=[];
-[4.62,-3.35].forEach(zCentro=>{
+[4.62,-4.72].forEach(zCentro=>{
  const abertura=new THREE.Mesh(new THREE.PlaneGeometry(1.18,2.12),
   new THREE.MeshBasicMaterial({color:0x0a1018}));
  abertura.rotation.y=-Math.PI/2;abertura.position.set(-1.293,1.48,zCentro);corpo.add(abertura);
@@ -753,8 +854,13 @@ const folhasPorta=[];
  [-1,1].forEach(lado=>{
   const folha=new THREE.Group();folha.position.set(-1.315,0,zCentro+lado*.29);corpo.add(folha);
   caixa(.045,2.10,.56,M.marinho,0,1.48,0,folha);
-  const vidro=new THREE.Mesh(new THREE.PlaneGeometry(.44,1.18),new THREE.MeshPhongMaterial({color:0x7fb6d9,shininess:140,specular:0xffffff,transparent:true,opacity:.88}));
-  vidro.rotation.y=-Math.PI/2;vidro.position.set(-.028,1.82,0);folha.add(vidro);
+  const vidro=new THREE.Mesh(new THREE.PlaneGeometry(.46,1.78),new THREE.MeshPhongMaterial({color:0x7fb6d9,shininess:140,specular:0xffffff,transparent:true,opacity:.82}));
+  vidro.rotation.y=-Math.PI/2;vidro.position.set(-.028,1.60,0);folha.add(vidro);
+  // corrimões amarelos atrás do vidro, como na foto
+  cilindroEntre([-.045,.62,-.14],[-.045,2.42,-.14],.016,M.amarelo,folha,8);
+  cilindroEntre([-.045,.62,.14],[-.045,2.42,.14],.016,M.amarelo,folha,8);
+  cilindroEntre([-.045,1.18,-.24],[-.045,1.18,.24],.014,M.amarelo,folha,8);
+  cilindroEntre([-.045,1.86,-.24],[-.045,1.86,.24],.014,M.amarelo,folha,8);
   caixa(.05,.07,.50,M.borracha,-.01,.52,0,folha);
   caixa(.05,2.10,.045,M.borracha,-.012,1.48,-lado*.27,folha);
   folhasPorta.push({grupo:folha,zBase:zCentro+lado*.29,lado,xBase:-1.315});});});
@@ -840,7 +946,7 @@ const painelFrenteTex=canvasTex(1536,448,(x,w,h)=>{ruido(x,w,h,'#2d333d',['#2026
  for(let i=0;i<6;i++){x.fillStyle=i===0?'#dc2626':'#475569';rr(x,1010+i*72,190,54,72,10);x.fill();
   x.fillStyle='#f8fafc';x.font='900 24px system-ui';x.fillText(['⚠','💡','🚪','❄','🔊','⛽'][i],1037+i*72,238);}
  x.fillStyle='rgba(255,255,255,.72)';x.font='700 24px system-ui';x.textAlign='left';
- x.fillText('FAGNER TRANSPORTES',92,408);x.fillText('29438',1320,408);});
+ x.fillText('TREM METROPOLITANO',92,408);x.fillText('23120',1320,408);});
 planoTex(2.38,.70,painelFrenteTex,0,1.29,4.745,cabine,Math.PI);
 // saídas de desembaçador e alto-falantes no topo do painel
 for(let i=0;i<9;i++)caixa(.16,.018,.035,M.borracha,-.88+i*.22,1.755,5.38,cabine);
@@ -876,7 +982,7 @@ function desenhaCluster(kmh,marcha){const x=clusterCv.getContext('2d');
  const luzes=[['◀','#22c55e'],['▶','#22c55e'],['⛽','#f59e0b'],['🌡','#38bdf8'],['🔋','#ef4444'],['🛑','#f8fafc']];
  luzes.forEach((l,i)=>{x.fillStyle='rgba(255,255,255,.08)';rr(x,318+i*38,28,32,32,7);x.fill();
   x.fillStyle=l[1];x.font='900 21px system-ui';x.textAlign='center';x.fillText(l[0],334+i*38,52);});
- x.fillStyle='#fbbf24';x.font='900 30px system-ui';x.fillText('MODO LIVRE • GPS',384,342);
+ x.fillStyle='#fbbf24';x.font='900 30px system-ui';x.fillText('2130 • MODO LIVRE',384,342);
  x.fillStyle='#0ea5e9';rr(x,650,318,72,46,10);x.fill();
  x.fillStyle='#fff';x.font='900 34px system-ui';x.fillText(marcha,686,352);
  clusterTex.needsUpdate=true;}
@@ -941,7 +1047,7 @@ planoTex(.58,.14,texEspelho,0,2.99,5.385,cabine,Math.PI);
 
 // ===== Direção / física simples =====
 const estado={pos:pontoFaixaDireita(0),heading:vetoresTangente(0).heading,
- vel:0,dir:0,camera:0,jogando:false,progresso:0,
+ vel:0,dir:0,dirVel:0,camera:0,jogando:false,progresso:0,
  cruzeiroAtivo:false,cruzeiroVel:60/3.6,paradoFreio:false,freioAnterior:false,modoFreio:null,
  reArmada:false,reContagem:0,reAtiva:false,ultimoAvisoRe:-1};
 const teclas={},touch={acel:0,freio:0,dir:0,impulsoDir:0,impulsoAte:0,impulsoRestante:0,
@@ -1096,8 +1202,8 @@ function montarFluxoPassageiros(){
  const saindo=passageirosDentro.slice(0,desembarcam);
  saindo.forEach((pessoa,i)=>{
   cena.add(pessoa);
-  const dentro=pontoPorta(-3.35,-.55,.82),limiar=pontoPorta(-3.35,.30,.18);
-  const calcada=pontoPorta(-3.35,2.35,0);
+  const dentro=pontoPorta(-4.72,-.55,.82),limiar=pontoPorta(-4.72,.30,.18);
+  const calcada=pontoPorta(-4.72,2.35,0);
   const afastar=calcada.clone();afastar.x+=Math.sin(estado.heading)*(i%2?2.6:-2.2);
   afastar.z+=Math.cos(estado.heading)*(i%2?2.6:-2.2);
   pessoa.position.copy(dentro);
@@ -1213,9 +1319,20 @@ function passo(dt){
  else if(touch.impulsoRestante>0){dirAlvo=touch.impulsoDir;
   touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
  dirAlvo=Math.max(-1,Math.min(1,dirAlvo));
- const taxaDir=dirAlvo===0?7.5:16; // toque vira na hora; soltar volta ao centro
- const mudanca=Math.max(-taxaDir*dt,Math.min(taxaDir*dt,dirAlvo-estado.dir));
- estado.dir+=mudanca;
+ // Direção ESTÁVEL sem zigue-zague: mola criticamente amortecida
+ // (amortecimento >= crítico => chega ao alvo sem oscilar nem passar do ponto).
+ // Toque simples ainda vira fácil: alvo cheio e resposta rápida, mas suave.
+ const rigidez=dirAlvo===0?46:64;              // volta firme; virar é fácil
+ const amortecimento=2*Math.sqrt(rigidez)*1.12; // > crítico: zero oscilação
+ const subPassos=Math.max(1,Math.ceil(dt/.008)),h=dt/subPassos;
+ for(let i=0;i<subPassos;i++){
+  const acelDir=rigidez*(dirAlvo-estado.dir)-amortecimento*estado.dirVel;
+  estado.dirVel+=acelDir*h;
+  estado.dir+=estado.dirVel*h;
+  if(estado.dir>1){estado.dir=1;if(estado.dirVel>0)estado.dirVel=0;}
+  if(estado.dir<-1){estado.dir=-1;if(estado.dirVel<0)estado.dirVel=0;}}
+ if(dirAlvo===0&&Math.abs(estado.dir)<.004&&Math.abs(estado.dirVel)<.03){
+  estado.dir=0;estado.dirVel=0;} // assenta no centro, sem tremida residual
  // ----- parada escolhida: aproximação guiada e atendimento -----
  if(Math.abs(estado.vel)>.5)servico.tempoViagem+=dt;
  if(estado.progresso>40||servico.tempoViagem>4)servico.armado=true;
@@ -1506,8 +1623,10 @@ $('btnAddParada').onclick=()=>{
  linha.innerHTML='<input class="gpsParada" placeholder="Parada '+(box.children.length+1)+' (opcional)" autocomplete="off"><button type="button" title="Remover parada">✕</button>';
  linha.querySelector('button').onclick=()=>linha.remove();
  box.appendChild(linha);linha.querySelector('input').focus();};
-const coresOnibus={azul:[0x123a6d,0xf97316],verde:[0x15803d,0xfacc15],
- vermelho:[0xb91c1c,0xf8fafc],amarelo:[0xeab308,0x15803d]};
+// Padrão é o carro Trem da foto (saia marinho/roxa + faixa laranja);
+// as outras opções são só variação discreta da saia/faixa, sem perder o layout.
+const coresOnibus={azul:[0x2b2a72,0xf26a1b],verde:[0x1e5c46,0xf26a1b],
+ vermelho:[0x6d1f3c,0xf26a1b],amarelo:[0x8a6d1a,0xf26a1b]};
 document.querySelectorAll('.corBtn').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.corBtn').forEach(x=>x.classList.remove('sel'));
  b.classList.add('sel');const c=coresOnibus[b.dataset.cor];
@@ -1539,14 +1658,14 @@ function mostrarSetaVirar(dir){
 function aplicarVirada(dir){
  touch.dir=dir;touch.impulsoDir=dir;
  touch.impulsoRestante=999; // enquanto segura
- if(dir)estado.dir=dir*Math.max(.82,Math.abs(estado.dir)); // já nasce virando
+ // sem salto instantâneo: a mola amortecida leva ao giro cheio rápido e estável
  mostrarSetaVirar(dir);clearTimeout(timerSetaVirar);}
 function soltarVirada(duracao){
  touch.dir=0;
  // toque curto mantém o giro por ~0,95 s (tempo de fazer a curva);
  // segurado, só um restinho e o volante volta ao centro
  const v=Math.abs(estado.vel);
- touch.impulsoRestante=duracao<300?(v>14?.62:v>8?.85:1.15):.17;
+ touch.impulsoRestante=duracao<300?(v>14?.55:v>8?.75:1.0):.14;
  clearTimeout(timerSetaVirar);
  timerSetaVirar=setTimeout(()=>{if(!touch.dir)mostrarSetaVirar(0);},
   duracao<300?980:220);}
@@ -1560,7 +1679,9 @@ function ligarVirar(el,dirDoEvento){
  const mover=e=>{const atual=ponteirosVirar.get(e.pointerId);
   if(!atual||atual.el!==el)return;
   const dir=dirDoEvento(e);
-  if(dir&&dir!==atual.dir){atual.dir=dir;aplicarVirada(dir);}};
+  if(dir!==atual.dir){atual.dir=dir;
+   if(dir)aplicarVirada(dir);
+   else{touch.dir=0;touch.impulsoRestante=0;mostrarSetaVirar(0);}}};
  const subir=e=>{const atual=ponteirosVirar.get(e.pointerId);
   if(!atual||atual.el!==el)return;
   ponteirosVirar.delete(e.pointerId);el.classList.remove('on');
@@ -1576,8 +1697,13 @@ function ligarVirar(el,dirDoEvento){
 ligarVirar($('toqueEsq'),()=>1);
 ligarVirar($('toqueDir'),()=>-1);
 ligarVirar($('volanteTouch'),e=>{
+ // Só as LATERAIS do volante viram. Topo, centro e fundo são neutros:
+ // tocar ali não vira nem troca de faixa; escorregar p/ lá neutraliza.
  const r=$('volanteTouch').getBoundingClientRect();
- return (e.clientX-r.left)<=r.width/2?1:-1;});
+ const dx=(e.clientX-r.left)/r.width-.5, dy=(e.clientY-r.top)/r.height-.5;
+ if(Math.abs(dx)<.20)return 0;          // faixa central neutra
+ if(Math.abs(dy)>.34)return 0;          // topo e fundo neutros
+ return dx<0?1:-1;});
 ligarVirar($('btnSetaEsq'),()=>1);
 ligarVirar($('btnSetaDir'),()=>-1);
 function trocarCamera(){estado.camera=(estado.camera+1)%4;
@@ -1684,7 +1810,7 @@ if(shot){const d=shot==='2'?900:620;estado.pos.copy(pontoFaixaDireita(d));
    const pessoa=criarPessoa(410+i*23);pessoa.position.copy(pontoPorta(z,afasta,0));
    pessoa.rotation.y=Math.atan2(Math.cos(estado.heading),-Math.sin(estado.heading));
    posePessoa(pessoa,'andando',1.3+i);cena.add(pessoa);});
-  [[-3.35,1.25],[-3.35,2.65]].forEach(([z,afasta],i)=>{
+  [[-4.72,1.25],[-4.72,2.65]].forEach(([z,afasta],i)=>{
    const pessoa=passageirosDentro.shift();cena.add(pessoa);
    pessoa.position.copy(pontoPorta(z,afasta,0));
    pessoa.rotation.y=Math.atan2(-Math.cos(estado.heading),Math.sin(estado.heading));
