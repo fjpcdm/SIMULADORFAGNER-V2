@@ -96,6 +96,7 @@ body.jogando #pedais{display:flex}
 .pedal.on{filter:brightness(1.5);transform:translateY(3px)}
 #btnAcel{background:linear-gradient(180deg,#22c55e,#14532d)}
 #btnFreio{background:linear-gradient(180deg,#ef4444,#7f1d1d)}
+#versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 @media(max-width:700px){
  #menu{background:linear-gradient(0deg,rgba(3,13,32,.93) 24%,rgba(3,13,32,.25) 72%)}
@@ -121,7 +122,7 @@ body.jogando #pedais{display:flex}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v curva fácil</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -147,13 +148,14 @@ body.jogando #pedais{display:flex}
     </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 Um toque no lado esquerdo/direito da tela ou nas laterais do volante vira fácil e firme na faixa, sem escapar nem zigue-zague (topo do volante não vira); sem comando, ele se mantém no centro da faixa direita e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v curva fácil: um toque no lado esquerdo/direito da tela ou nas laterais do volante vira forte para a curva (segurar faz curva fechada e ele reduz suave sozinho) e firme na reta, sem escapar nem zigue-zague (topo do volante não vira); sem comando, ele se mantém no centro da faixa direita e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
+<div class="hud" id="versaoHud">v curva fácil</div>
 <div class="hud" id="minimapa"><canvas id="minimapaCanvas" width="220" height="220"></canvas><div class="norte">N ▲</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -681,7 +683,7 @@ function planoTex(w,h,tex,x,y,z,pai,ry,rx){const m=new THREE.Mesh(new THREE.Plan
  new THREE.MeshPhongMaterial({map:tex,shininess:42,specular:0x556677,transparent:true}));
  m.position.set(x,y,z);if(ry)m.rotation.y=ry;if(rx)m.rotation.x=rx;m.receiveShadow=true;pai.add(m);return m;}
 const bus=new THREE.Group();cena.add(bus);       // frente = +Z local; motorista à esquerda (+X), portas à direita (-X)
-const ESCALA_ONIBUS=.87; // menor de novo: ~9,9 m x 2,24 m, proporcional e com folga na rua larga
+const ESCALA_ONIBUS=.79; // visivelmente menor: ~9,0 m x 2,04 m, proporcional e com folga na rua larga
 bus.scale.setScalar(ESCALA_ONIBUS); // cabine, portas, rodas e passageiros acompanham
 const corpo=new THREE.Group();bus.add(corpo);
 // casco com cantos suaves por camadas + saias e para-choques
@@ -1190,7 +1192,7 @@ planoTex(.58,.14,texEspelho,0,2.99,5.385,cabine,Math.PI);
 const estado={pos:pontoFaixaDireita(0),heading:vetoresTangente(0).heading,
  vel:0,dir:0,dirVel:0,camera:0,jogando:false,progresso:0,
  ligado:false,distanciaRodada:0,cruzeiroAtivo:false,paradoFreio:false,freioAnterior:false,modoFreio:null,
- reArmada:false,reContagem:0,reAtiva:false,ultimoAvisoRe:-1};
+ reArmada:false,reContagem:0,reAtiva:false,ultimoAvisoRe:-1,assistEspera:0,curvaReducao:false};
 const teclas={},touch={acel:0,freio:0,dir:0,impulsoDir:0,impulsoAte:0,impulsoRestante:0,
  ultimoLeveDir:0,ultimoLeveEm:0};
 const nomesCamera=['Cabine do motorista','Atrás do ônibus','Lateral','Frente do ônibus'];
@@ -1465,6 +1467,17 @@ function atualizarProgresso(proj){
  estado.lateralFaixa=proj.lateral;
  $('progressoBarra').style.width=(estado.progresso/rotaTotal*100)+'%';
  return proj;}
+// ===== Direção v curva fácil: ângulo bem maior em baixa/média velocidade =====
+function anguloMaxDirecaoPara(vel){ // rad: ~29° a 49 km/h, ~27° a 60, contido em alta
+ return Math.max(.30,Math.min(.70,.70/(1+Math.abs(vel)*.028)));}
+function escalaManualPara(vel){const v=Math.abs(vel);
+ return v<=19.5?1:v<=28?.88:.72;} // toque lateral vira cheio até ~70 km/h
+function tetoVelocidadeCurva(dir){const f=Math.abs(dir); // redução suave em curva forte
+ return f>.82?32/3.6:f>.65?40/3.6:f>.48?48/3.6:Infinity;}
+function giroPara(vel,dir){ // entre-eixos do ônibus menor + teto de giro generoso
+ const bruto=vel/5.35*Math.tan(dir*anguloMaxDirecaoPara(vel));
+ const teto=Math.max(.34,Math.min(1.02,15/Math.max(Math.abs(vel),7)));
+ return Math.max(-teto,Math.min(teto,bruto));}
 function passo(dt){
  const agora=performance.now();
  const acel=(teclas.KeyW||teclas.ArrowUp||touch.acel)?1:0;
@@ -1477,14 +1490,13 @@ function passo(dt){
   touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
  const proj=projetarNaRota();
  estado.lateralFaixa=proj.lateral;
- const anguloMaxDirecao=.50/(1+Math.abs(estado.vel)*.14); // leve: vira fácil, contido em velocidade
+ const anguloMaxDirecao=anguloMaxDirecaoPara(estado.vel); // curva fácil: ângulo bem maior
  let dirAlvo=0,modoDirecao='centro';
  if(comandoManual){
-  // giro contido (menos em alta velocidade): toque simples vira p/ a curva
-  // sem escapar da rua; segurar continua virando mais
-  const escalaManual=Math.abs(estado.vel)<=17?.85:Math.abs(estado.vel)<=28?.70:.52;
-  dirAlvo=Math.max(-1,Math.min(1,comandoManual))*escalaManual;
-  modoDirecao='manual';estado.assistDir=0;
+  // toque lateral vira FORTE e rápido; segurar faz curva fechada.
+  // Assistência de faixa desligada durante a curva manual (não briga).
+  dirAlvo=Math.max(-1,Math.min(1,comandoManual))*escalaManualPara(estado.vel);
+  modoDirecao='manual';estado.assistDir=0;estado.assistEspera=.75;
  }else if(estado.vel>1.2&&Math.abs(proj.lateral)<14&&
           servico.fase==='livre'&&porta.abertura<=.03){
   // assistência suave: mira o centro da faixa direita um pouco à frente
@@ -1496,17 +1508,21 @@ function passo(dt){
   const deltaRumo=diferencaAngulo(
    vetoresTangente(Math.min(rotaTotal,proj.prog+olhar)).heading-proj.headingRota);
   const curvatura=deltaRumo/olhar;
-  const antecipacaoCurva=Math.max(-.28,Math.min(.28,
-   .28*curvatura*6.8/Math.max(.04,Math.tan(anguloMaxDirecao))));
-  const ganho=Math.abs(estado.vel)>20?2.2:2.6; // assistência firme, só sem comando
-  dirAlvo=Math.max(-.50,Math.min(.50,erro*ganho+antecipacaoCurva));
+  const antecipacaoCurva=Math.max(-.45,Math.min(.45,
+   .45*curvatura*5.35/Math.max(.04,Math.tan(anguloMaxDirecao))));
+  // logo após soltar a curva manual, assistência volta fraca e cresce:
+  // não briga com a curva que ele acabou de fazer
+  estado.assistEspera=Math.max(0,(estado.assistEspera||0)-dt);
+  const forcaAssist=estado.assistEspera>0?.35:1;
+  const ganho=(Math.abs(estado.vel)>20?2.6:3.0)*forcaAssist;
+  dirAlvo=Math.max(-.72,Math.min(.72,(erro*ganho+antecipacaoCurva)*forcaAssist));
   if(Math.abs(proj.lateral)<.15&&Math.abs(erro)<.01&&Math.abs(curvatura)<.0004)dirAlvo=0;
   modoDirecao='faixa';estado.assistDir=dirAlvo;estado.erroRumo=erro;
  }else estado.assistDir=0;
  // Direção ESTÁVEL sem zigue-zague: mola bem acima do amortecimento crítico
  // (chega ao alvo sem oscilar nem passar do ponto, em qualquer modo).
- const rigidez=modoDirecao==='manual'?85:modoDirecao==='faixa'?34:34;
- const amortecimento=2*Math.sqrt(rigidez)*(modoDirecao==='manual'?1.08:1.45); // >crítico: rápido sem oscilar
+ const rigidez=modoDirecao==='manual'?125:modoDirecao==='faixa'?48:34;
+ const amortecimento=2*Math.sqrt(rigidez)*(modoDirecao==='manual'?1.02:1.35); // >crítico: rápido sem oscilar
  const subPassos=Math.max(1,Math.ceil(dt/.008)),h=dt/subPassos;
  for(let i=0;i<subPassos;i++){
   const acelDir=rigidez*(dirAlvo-estado.dir)-amortecimento*estado.dirVel;
@@ -1588,11 +1604,14 @@ function passo(dt){
  if(estado.vel>tetoParada)estado.vel=Math.max(tetoParada,estado.vel-6.8*dt);
  estado.vel=Math.max(-4.2,Math.min(160/3.6,estado.vel)); // ré ~15, máx. 160 km/h acelerando
  if(Math.abs(estado.vel)<.035&&!acel&&!estado.reAtiva)estado.vel=0;
- // ----- movimento: firme em velocidade, vira mais devagar -----
+ // curva forte: reduz suave sozinho p/ conseguir a curva sem escapar;
+ // soltando a direção, o automático/acelerador volta a mandar
+ const tetoCurva=tetoVelocidadeCurva(estado.dir);
+ estado.curvaReducao=estado.vel>tetoCurva;
+ if(estado.curvaReducao)estado.vel=Math.max(tetoCurva,estado.vel-3.6*dt);
+ // ----- movimento: curva fechada segurando, reta estável sem zigue-zague -----
  const anguloMax=anguloMaxDirecao;
- const giroBruto=estado.vel/6.8*Math.tan(estado.dir*anguloMax);
- const tetoGiro=Math.max(.12,Math.min(.48,3.8/Math.max(Math.abs(estado.vel),8)));
- const giro=Math.max(-tetoGiro,Math.min(tetoGiro,giroBruto)); // não escapa em velocidade
+ const giro=giroPara(estado.vel,estado.dir);
  estado.heading+=giro*dt;
  estado.distanciaRodada+=Math.abs(estado.vel)*dt;
  estado.pos.x+=Math.sin(estado.heading)*estado.vel*dt;
@@ -1851,13 +1870,13 @@ function aplicarVirada(dir){
  mostrarSetaVirar(dir);clearTimeout(timerSetaVirar);}
 function soltarVirada(duracao){
  touch.dir=0;
- // toque curto mantém o giro por ~0,95 s (tempo de fazer a curva);
+ // toque curto mantém o giro forte por ~0,5 s (tempo de fazer a curva);
  // segurado, só um restinho e o volante volta ao centro
  const v=Math.abs(estado.vel);
- touch.impulsoRestante=duracao<300?(v>24?.16:v>14?.20:v>8?.24:.34):.08;
+ touch.impulsoRestante=duracao<350?(v>24?.35:v>14?.48:.58):.10;
  clearTimeout(timerSetaVirar);
  timerSetaVirar=setTimeout(()=>{if(!touch.dir)mostrarSetaVirar(0);},
-  duracao<300?620:220);}
+  duracao<350?950:260);}
 function ligarVirar(el,dirDoEvento){
  const baixar=e=>{if(!estado.jogando)return;e.preventDefault();
   const dir=dirDoEvento(e);if(!dir)return;
@@ -2079,7 +2098,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,ESCALA_ONIBUS,nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
+window.__sim={estado,touch,bus,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v curva fácil',nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
 requestAnimationFrame(loop);
 
 </script>
