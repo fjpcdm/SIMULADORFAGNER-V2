@@ -69,6 +69,7 @@ body.jogando #topo{display:flex}
 #progresso{left:50%;top:calc(84px + env(safe-area-inset-top));transform:translateX(-50%);width:min(430px,58vw);height:9px;border-radius:99px;background:rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.25);overflow:hidden}
 #progressoBarra{height:100%;width:0;background:linear-gradient(90deg,var(--ceu),var(--ambar2));border-radius:99px}
 #btnEco{position:fixed;right:12px;top:calc(196px + env(safe-area-inset-top))}
+#btnIgnicao{position:fixed;right:86px;bottom:calc(126px + env(safe-area-inset-bottom));z-index:41;width:52px;height:52px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:linear-gradient(180deg,#334155,#0f172a);color:#fff;font-size:22px;font-weight:950;cursor:pointer;box-shadow:0 10px 22px #0008;display:none;place-items:center}body.jogando #btnIgnicao{display:grid}#btnIgnicao.ligado{background:linear-gradient(180deg,#22c55e,#14532d)}#btnIgnicao small{font-size:8px;letter-spacing:.5px;margin-top:-7px}
 #botoes{right:12px;top:calc(104px + env(safe-area-inset-top));display:none;flex-direction:column;gap:9px}
 body.jogando #botoes{display:flex}
 .bbtn{width:58px;height:58px;border-radius:50%;border:1px solid var(--borda);background:var(--vidro);color:#fff;font-size:23px;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 10px 22px #0008;display:grid;place-items:center}
@@ -145,7 +146,7 @@ body.jogando #pedais{display:flex}
     </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 Um toque no lado esquerdo/direito da tela ou nas laterais do volante vira fácil e estável, sem zigue-zague (topo do volante não vira); segure p/ virar mais &nbsp;•&nbsp; ⌨️ cruzeiro automático 60 km/h, segure ACELERAR p/ passar de 60, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 Um toque no lado esquerdo/direito da tela ou nas laterais do volante vira fácil e estável, sem zigue-zague (topo do volante não vira); segure p/ virar mais &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
@@ -168,6 +169,7 @@ body.jogando #pedais{display:flex}
 <div class="toqueVirar" id="toqueDir" aria-label="Toque para virar à direita"><span>▶</span></div>
 <div class="hud" id="volanteTouch"><div id="volanteGiro"></div></div>
 <div class="hud" id="velo"><div id="marcha">N</div><div id="agulha"></div><div id="veloNum">0</div><small>km/h</small></div>
+<button id="btnIgnicao" title="Ligar/desligar o ônibus">L<small>LIGAR</small></button>
 <div class="hud" id="pedais"><button class="pedal" id="btnFreio"><small>🛑</small>FREIO</button><button class="pedal" id="btnAcel"><small>⚡</small>ACELERAR</button></div>
 <div id="pausaEco" style="display:none;position:fixed;inset:0;z-index:60;background:rgba(3,13,32,.72);place-items:center"><div style="text-align:center;padding:24px"><div style="font-size:26px;font-weight:950;margin-bottom:14px">⏸️ Jogo pausado</div><button id="btnContinuar" style="border:0;border-radius:14px;padding:16px 26px;font-size:19px;font-weight:950;background:linear-gradient(180deg,#fde68a,#f59e0b);color:#231200;cursor:pointer">▶️ Continuar de onde estava</button></div></div>
 <div id="atribuicao">Satélite: Esri World Imagery • Ruas/prédios/rotas: © OpenStreetMap contributors (OSRM/Nominatim)</div>
@@ -629,7 +631,7 @@ const corpo=new THREE.Group();bus.add(corpo);
 // casco com cantos suaves por camadas + saias e para-choques
 caixa(2.52,1.18,11.35,M.branco,0,2.34,0,corpo);
 caixa(2.52,1.02,11.35,M.marinho,0,.94,0,corpo);
-caixa(2.56,.17,11.4,M.laranja,0,2.86,0,corpo); // faixa laranja no topo, como na foto
+caixa(2.54,.09,11.4,M.laranja,0,2.90,0,corpo); // faixa laranja fina no topo, como na foto
 caixa(2.42,.18,11.05,M.branco,0,3.0,0,corpo);
 caixa(2.34,.28,11.15,M.preto,0,.39,0,corpo);
 [-1,1].forEach(s=>{caixa(.08,.34,11.2,M.preto,s*1.27,.48,0,corpo);
@@ -641,8 +643,9 @@ caixa(2.58,.42,.22,M.preto,0,.55,5.72,corpo);caixa(2.58,.42,.22,M.preto,0,.55,-5
 const texAC=canvasTex(512,256,(x,w,h)=>{ruido(x,w,h,'#c7ccd2',['#aeb6bf','#e2e6ea'],3500,.35);
  x.fillStyle='#59636f';for(let i=0;i<9;i++){rr(x,34,28+i*23,w-68,10,5);x.fill();}
  x.strokeStyle='rgba(30,41,59,.35)';x.lineWidth=4;rr(x,12,12,w-24,h-24,22);x.stroke();});
-const ac=formaArredondada(1.72,3.55,.24,.18,M.cinza,0,3.18,-.55,corpo);ac.rotation.x=-Math.PI/2;
-planoTex(1.58,3.35,texAC,0,3.315,-.55,corpo,0,-Math.PI/2);
+const ac=formaArredondada(1.45,2.5,.16,.14,M.cinza,0,3.14,-.55,corpo);ac.rotation.x=-Math.PI/2;
+planoTex(1.32,2.32,texAC,0,3.235,-.55,corpo,0,-Math.PI/2);
+[3.4,1.2,-3.2].forEach(z=>{const pod=formaArredondada(1.05,.95,.13,.16,M.branco,0,3.13,z,corpo);pod.rotation.x=-Math.PI/2;}); // 3 caixas baixas do teto da foto
 [-3.6,2.5].forEach(z=>{const esc=formaArredondada(.78,.78,.09,.1,M.plasticoClaro,0,3.12,z,corpo);esc.rotation.x=-Math.PI/2;});
 [-.95,-.48,0,.48,.95].forEach(x=>caixa(.16,.055,.05,M.farol,x,3.08,5.73,corpo));
 // pintura lateral/frontal/traseira desenhada em canvas (janelas, portas, vincos, letreiros)
@@ -659,6 +662,9 @@ function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
  const saia=x.createLinearGradient(0,h*.46,0,h);
  saia.addColorStop(0,base);saia.addColorStop(1,'#1d1c52');
  x.fillStyle=saia;x.fillRect(0,h*.46,w,h*.54);
+ // painéis brancos da frente (ao redor da porta) e da traseira, como na foto
+ {const [fx,fw]=ZX(5.7,3.95);x.fillStyle='#f7f9fb';x.fillRect(fx,h*.46,fw,h*.54);
+  const [rx,rw]=ZX(-4.05,-5.7);x.fillRect(rx,h*.46,rw,h*.54);}
  // grafismo geométrico roxo/lilás da saia (triângulos, como na foto)
  const tons=['rgba(124,110,230,.55)','rgba(84,74,190,.65)','rgba(168,156,255,.38)','rgba(52,46,140,.7)'];
  for(let i=0;i<26;i++){const gx=(i*173)%w,gy=h*.50+((i*97)%(h*.44)),t=34+(i%5)*17;
@@ -670,8 +676,8 @@ function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
  // janelas grandes entre as portas + vigia traseira pequena
  function janela(z0,z1){const [px,pw]=ZX(z0,z1);
   const jg=x.createLinearGradient(px,58,px+pw,178);
-  jg.addColorStop(0,'#3d6b8f');jg.addColorStop(.32,'#0d2c46');
-  jg.addColorStop(.55,'#7db1d1');jg.addColorStop(1,'#102f49');
+  jg.addColorStop(0,'#2c4a63');jg.addColorStop(.32,'#081c2e');
+  jg.addColorStop(.55,'#4a708c');jg.addColorStop(1,'#0a2036');
   x.fillStyle='#0d1420';rr(x,px-4,54,pw+8,130,12);x.fill();
   x.fillStyle=jg;rr(x,px,59,pw,120,9);x.fill();
   x.fillStyle='rgba(255,255,255,.26)';x.beginPath();
@@ -833,7 +839,7 @@ const texCubo=canvasTex(256,256,(x,w,h)=>{x.fillStyle='#151a21';x.fillRect(0,0,w
  x.fillStyle=g;x.beginPath();x.arc(128,128,122,0,7);x.fill();
  x.fillStyle='#1f2937';for(let i=0;i<10;i++){const a=i/10*Math.PI*2;x.beginPath();x.arc(128+Math.cos(a)*82,128+Math.sin(a)*82,13,0,7);x.fill();}
  x.fillStyle='#cbd5e1';x.beginPath();x.arc(128,128,43,0,7);x.fill();
- x.fillStyle='#123a6d';x.font='900 48px system-ui';x.textAlign='center';x.fillText('F',128,145);});
+ x.fillStyle='#6b7280';x.beginPath();x.arc(128,128,24,0,7);x.fill();});
 const matPneu=new THREE.MeshLambertMaterial({map:texPneu});
 const matCubo=new THREE.MeshPhongMaterial({map:texCubo,shininess:75,specular:0xaabbcc});
 [[-1.13,3.7],[1.13,3.7],[-1.13,-3.6],[1.13,-3.6]].forEach(([x,z],i)=>{
@@ -1048,7 +1054,7 @@ planoTex(.58,.14,texEspelho,0,2.99,5.385,cabine,Math.PI);
 // ===== Direção / física simples =====
 const estado={pos:pontoFaixaDireita(0),heading:vetoresTangente(0).heading,
  vel:0,dir:0,dirVel:0,camera:0,jogando:false,progresso:0,
- cruzeiroAtivo:false,cruzeiroVel:60/3.6,paradoFreio:false,freioAnterior:false,modoFreio:null,
+ ligado:false,distanciaRodada:0,cruzeiroAtivo:false,paradoFreio:false,freioAnterior:false,modoFreio:null,
  reArmada:false,reContagem:0,reAtiva:false,ultimoAvisoRe:-1};
 const teclas={},touch={acel:0,freio:0,dir:0,impulsoDir:0,impulsoAte:0,impulsoRestante:0,
  ultimoLeveDir:0,ultimoLeveEm:0};
@@ -1293,9 +1299,11 @@ function aplicarCamera(dt){const h=estado.heading,p=estado.pos;
   olhar=p.clone();olhar.y=1.8;}
  else{alvoPos=p.clone().addScaledVector(direita,-11.6).addScaledVector(frente,4.4);alvoPos.y=3.4;
   olhar=p.clone().addScaledVector(frente,.8);olhar.y=1.45;}
- const fovAlvo=estado.camera===0?68:55;if(Math.abs(camera.fov-fovAlvo)>.01){camera.fov=fovAlvo;camera.updateProjectionMatrix();}
- const k=estado.camera===0?1:Math.min(1,dt*4.5);
- camera.position.lerp(alvoPos,k);camera.lookAt(olhar);}
+ // Vista FIXA igual à do início do trajeto: mesmo enquadramento a viagem
+ // inteira, sem aproximar/afastar/trocar sozinha. Só muda no botão câmera.
+ const fovFixo=estado.camera===0?68:55;
+ if(camera.fov!==fovFixo){camera.fov=fovFixo;camera.updateProjectionMatrix();}
+ camera.position.copy(alvoPos);camera.lookAt(olhar);}
 function atualizarProgresso(){
  // progresso projetado no segmento mais perto (não salta de ponto em ponto)
  let melhor=1e18,idx=0,prog=0;
@@ -1318,12 +1326,12 @@ function passo(dt){
  if(touch.dir)dirAlvo=touch.dir;
  else if(touch.impulsoRestante>0){dirAlvo=touch.impulsoDir;
   touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
- dirAlvo=Math.max(-1,Math.min(1,dirAlvo));
+ dirAlvo=Math.max(-1,Math.min(1,dirAlvo))*.86; // giro contido, sem trocar de faixa sozinho
  // Direção ESTÁVEL sem zigue-zague: mola criticamente amortecida
  // (amortecimento >= crítico => chega ao alvo sem oscilar nem passar do ponto).
  // Toque simples ainda vira fácil: alvo cheio e resposta rápida, mas suave.
- const rigidez=dirAlvo===0?46:64;              // volta firme; virar é fácil
- const amortecimento=2*Math.sqrt(rigidez)*1.12; // > crítico: zero oscilação
+ const rigidez=dirAlvo===0?30:38;              // pesada/firme; toque simples ainda vira
+ const amortecimento=2*Math.sqrt(rigidez)*1.30; // bem acima do crítico: zero zigue-zague
  const subPassos=Math.max(1,Math.ceil(dt/.008)),h=dt/subPassos;
  for(let i=0;i<subPassos;i++){
   const acelDir=rigidez*(dirAlvo-estado.dir)-amortecimento*estado.dirVel;
@@ -1355,7 +1363,7 @@ function passo(dt){
   estado.cruzeiroAtivo=false;estado.paradoFreio=true;
   if(estado.vel>.25){estado.modoFreio='parar';estado.reArmada=false;estado.reAtiva=false;}
   else if(estado.vel<-.25){estado.modoFreio='pararRe';estado.reAtiva=false;}
-  else if(estado.reArmada&&servico.fase==='livre'&&!portasAbertas){
+  else if(estado.ligado&&estado.reArmada&&servico.fase==='livre'&&!portasAbertas){
    estado.modoFreio='aguardandoRe';estado.reContagem=0;estado.ultimoAvisoRe=-1;}
   else estado.modoFreio='segurandoParado';}
  if(!freio&&estado.freioAnterior){
@@ -1384,32 +1392,36 @@ function passo(dt){
   }else if(estado.vel<0){
    estado.vel=Math.min(0,estado.vel+7.5*dt);
   }else estado.vel=0;
+ }else if(!estado.ligado){
+  estado.vel=0;estado.cruzeiroAtivo=false;estado.reAtiva=false;
+  if(acel&&agora-(estado._avisoLigar||0)>2500){estado._avisoLigar=agora;aviso('🔑 Ônibus desligado — aperte L para ligar');}
  }else if(acel){
   if(servico.fase==='aguardandoAcelerar'){servico.fase='livre';atualizarHUDPassageiros();}
   estado.reArmada=false;estado.reAtiva=false;estado.modoFreio=null;estado.paradoFreio=false;
-  estado.cruzeiroAtivo=true; // apertar ACELERAR (re)arma o cruzeiro de 60
-  const impulso=estado.vel<0?10.5:Math.max(1.6,4.6-Math.abs(estado.vel)*.10);
-  estado.vel+=impulso*dt; // sobe acima dos 60 enquanto segura
+  estado.cruzeiroAtivo=true;estado.paradoFreio=false;
+  const impulso=estado.vel<0?10.5:Math.max(1.15,3.4-Math.abs(estado.vel)*.045);
+  estado.vel=Math.min(160/3.6,estado.vel+impulso*dt); // máximo 160 km/h acelerando
  }else if(estado.cruzeiroAtivo&&!estado.paradoFreio){
-  // cruzeiro automático: acelera sozinho até 60 km/h; soltando, volta para 60
-  const alvoVel=60/3.6;
-  const taxa=estado.vel<alvoVel?2.6:1.9;
+  // automático: 49 km/h no primeiro 1 km rodado, depois 60 km/h;
+  // soltando o acelerador, volta ao automático da fase
+  const alvoVel=(estado.distanciaRodada<1000?49:60)/3.6;
+  const taxa=estado.vel<alvoVel?2.4:2.2;
   estado.vel+=Math.max(-taxa*dt,Math.min(taxa*dt,alvoVel-estado.vel));
  }else{
   estado.vel-=(.22+Math.abs(estado.vel)*.003*estado.vel)*dt*Math.sign(estado.vel||1);
   if(Math.abs(estado.vel)<.05)estado.vel=0;}
  if(estado.vel>tetoParada)estado.vel=Math.max(tetoParada,estado.vel-6.8*dt);
- estado.vel=Math.max(-4.2,Math.min(27.8,estado.vel)); // ré ~15, máx. ~100 km/h segurando ACELERAR
+ estado.vel=Math.max(-4.2,Math.min(160/3.6,estado.vel)); // ré ~15, máx. 160 km/h acelerando
  if(Math.abs(estado.vel)<.035&&!acel&&!estado.reAtiva)estado.vel=0;
  // ----- movimento: firme em velocidade, vira mais devagar -----
- const anguloMax=.64/(1+Math.abs(estado.vel)*.085);
+ const anguloMax=.52/(1+Math.abs(estado.vel)*.115);
  const giro=estado.vel/6.2*Math.tan(estado.dir*anguloMax);
- estado.heading+=Math.max(-.58,Math.min(.58,giro))*dt;
+ estado.heading+=Math.max(-.42,Math.min(.42,giro))*dt;
+ estado.distanciaRodada+=Math.abs(estado.vel)*dt;
  estado.pos.x+=Math.sin(estado.heading)*estado.vel*dt;
  estado.pos.z+=Math.cos(estado.heading)*estado.vel*dt;
  bus.position.copy(estado.pos);bus.rotation.y=estado.heading;
- corpo.rotation.z=-estado.dir*Math.min(.035,Math.abs(estado.vel)*.0016);
- corpo.position.y=Math.abs(estado.vel)>.5?Math.sin(agora*.02)*.008:0;
+ corpo.rotation.z=0;corpo.position.y=0; // sem balanço: vista estável
  rodas.forEach(r=>{r.r.rotation.x+=estado.vel*dt/.52;
   if(r.dianteira)r.piv.rotation.y=estado.dir*anguloMax;});
  volante.rotation.z=-estado.dir*2.1;
@@ -1505,7 +1517,7 @@ async function buscarLocal(q){
 function aplicarRota(coords,infoHTML){
  P=coords.map(([lo,la])=>new THREE.Vector3((lo-lon0)*mLon,0,-(la-lat0)*mLat));
  recalcularRota();construirPista();construirVerde();
- estado.pos.copy(pontoFaixaDireita(0));estado._i=0;estado.vel=0;estado.dir=0;estado.progresso=0;
+ estado.pos.copy(pontoFaixaDireita(0));estado._i=0;estado.vel=0;estado.dir=0;estado.dirVel=0;estado.progresso=0;estado.ligado=false;estado.distanciaRodada=0;estado.cruzeiroAtivo=false;estado.paradoFreio=true;atualizarBotaoIgnicao();
  estado.cruzeiroAtivo=estado.jogando;estado.paradoFreio=false;estado.reArmada=false;estado.reAtiva=false;estado.modoFreio=null;
  estado.heading=vetoresTangente(0).heading;
  bus.position.copy(estado.pos);bus.rotation.y=estado.heading;
@@ -1629,12 +1641,12 @@ const coresOnibus={azul:[0x2b2a72,0xf26a1b],verde:[0x1e5c46,0xf26a1b],
  vermelho:[0x6d1f3c,0xf26a1b],amarelo:[0x8a6d1a,0xf26a1b]};
 document.querySelectorAll('.corBtn').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.corBtn').forEach(x=>x.classList.remove('sel'));
- b.classList.add('sel');const c=coresOnibus[b.dataset.cor];
+ b.classList.add('sel');const c=coresOnibus.azul; // modelo fiel ao Trem da foto, sem trocar a pintura
  M.marinho.color.setHex(c[0]);M.laranja.color.setHex(c[1]);if(window.__repintarOnibus)window.__repintarOnibus(c[0],c[1]);});
 
 // ===== Entradas =====
 addEventListener('keydown',e=>{teclas[e.code]=true;
- if(e.code==='KeyC')trocarCamera(); if(e.code==='KeyH')buzinar();
+ if(e.code==='KeyC')trocarCamera(); if(e.code==='KeyH')buzinar(); if(e.code==='KeyL'&&estado.jogando)alternarIgnicao();
  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>teclas[e.code]=false);
 function segurar(id,prop){const el=$(id);let ponteiro=null;
@@ -1665,7 +1677,7 @@ function soltarVirada(duracao){
  // toque curto mantém o giro por ~0,95 s (tempo de fazer a curva);
  // segurado, só um restinho e o volante volta ao centro
  const v=Math.abs(estado.vel);
- touch.impulsoRestante=duracao<300?(v>14?.55:v>8?.75:1.0):.14;
+ touch.impulsoRestante=duracao<300?(v>14?.42:v>8?.58:.78):.10;
  clearTimeout(timerSetaVirar);
  timerSetaVirar=setTimeout(()=>{if(!touch.dir)mostrarSetaVirar(0);},
   duracao<300?980:220);}
@@ -1706,6 +1718,12 @@ ligarVirar($('volanteTouch'),e=>{
  return dx<0?1:-1;});
 ligarVirar($('btnSetaEsq'),()=>1);
 ligarVirar($('btnSetaDir'),()=>-1);
+function atualizarBotaoIgnicao(){const b=$('btnIgnicao');if(!b)return;b.classList.toggle('ligado',estado.ligado);b.innerHTML=estado.ligado?'D<small>DESLIGAR</small>':'L<small>LIGAR</small>';}
+function alternarIgnicao(){estado.ligado=!estado.ligado;atualizarBotaoIgnicao();
+ if(estado.ligado){estado.paradoFreio=false;estado.cruzeiroAtivo=true;
+  aviso('🔑 Ônibus ligado — automático '+(estado.distanciaRodada<1000?'49':'60')+' km/h');}
+ else{estado.cruzeiroAtivo=false;estado.reAtiva=false;aviso('🔑 Ônibus desligado');}}
+$('btnIgnicao').onclick=alternarIgnicao;
 function trocarCamera(){estado.camera=(estado.camera+1)%4;
  cabine.visible=estado.camera===0;corpo.visible=estado.camera!==0;
  aviso('📷 '+nomesCamera[estado.camera]);aplicarCamera(1);}
@@ -1721,15 +1739,16 @@ $('btnMenu').onclick=()=>{document.body.classList.remove('jogando');estado.jogan
 $('btnJogar').onclick=()=>{
  // entra dirigindo NA HORA: GPS/satélite nunca travam o JOGAR
  document.body.classList.add('jogando');estado.jogando=true;
- cabine.visible=estado.camera===0;corpo.visible=estado.camera!==0;
- estado.paradoFreio=false;estado.cruzeiroAtivo=true; // já sai acelerando sozinho até 60 km/h
+ estado.camera=0; // mesma vista do início do trajeto a viagem inteira
+ cabine.visible=true;corpo.visible=false;
+ estado.ligado=false;estado.vel=0;estado.distanciaRodada=0;
+ estado.paradoFreio=true;estado.cruzeiroAtivo=false;atualizarBotaoIgnicao();
  aplicarCamera(1);
  if(rotaTracadaChave!==chaveRota()){
-  aviso('🚌 Saindo! Traçando sua rota no GPS…');
-  tracarGPS().then(ok=>{if(ok){estado.paradoFreio=false;estado.cruzeiroAtivo=true;
-    aviso('✅ Rota pronta — cruzeiro 60 km/h, segure ACELERAR p/ ir mais rápido');}
+  aviso('🚌 Ônibus desligado — aperte L para ligar. Traçando sua rota…');
+  tracarGPS().then(ok=>{if(ok){aviso('✅ Rota pronta — aperte L para ligar (49 km/h no 1º km, depois 60)');}
    else aviso('📡 GPS não respondeu — dirigindo na rota reserva, tente traçar de novo no menu');});
- }else aviso('🚌 Modo Livre — cruzeiro 60 km/h, boa viagem, Fagner!');};
+ }else aviso('🚌 Modo Livre — ônibus desligado, aperte L para ligar. Boa viagem, Fagner!');};
 
 // ===== Layout de jogo: minimapa + botão da porta =====
 $('btnPorta').onclick=()=>{
