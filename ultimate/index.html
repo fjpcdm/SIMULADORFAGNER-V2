@@ -98,6 +98,49 @@ body.jogando #pedais{display:flex}
 #btnFreio{background:linear-gradient(180deg,#ef4444,#7f1d1d)}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
+
+/* ===== v tela limpa: só o essencial dirigindo; resto no botão ☰ ===== */
+#topo,#passageiros,#progresso,#versaoHud{display:none!important}
+#minimapa{width:84px;height:84px;top:calc(10px + env(safe-area-inset-top));left:10px;border-width:2px;opacity:.94}
+#aviso{display:none;bottom:auto;top:calc(12px + env(safe-area-inset-top));max-width:min(62vw,520px);white-space:normal;text-align:center;padding:7px 13px;font-size:13px}
+#setas{left:24px;bottom:calc(196px + env(safe-area-inset-bottom));gap:9px}
+#setas .bbtn{width:42px;height:42px;font-size:20px}
+#velo{width:94px;height:94px;right:12px;bottom:calc(122px + env(safe-area-inset-bottom))}
+#agulha{height:40px}#veloNum{font-size:25px;bottom:16px}
+.toqueVirar span{opacity:.42;width:38px;height:38px;font-size:24px}
+#btnRapido{position:fixed;z-index:56;right:10px;top:calc(10px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:1px solid var(--borda);background:rgba(6,22,48,.62);color:#fff;font-size:21px;font-weight:950;cursor:pointer;backdrop-filter:blur(8px);box-shadow:0 8px 20px #0007;display:none;place-items:center}
+body.jogando #btnRapido{display:grid}
+#painelRapido{position:fixed;z-index:57;right:10px;top:calc(62px + env(safe-area-inset-top));width:min(318px,88vw);max-height:calc(100dvh - 82px);overflow-y:auto;display:none;background:linear-gradient(160deg,rgba(8,30,66,.96),rgba(4,16,38,.96));border:1px solid var(--borda);border-radius:18px;padding:13px;box-shadow:0 20px 46px #000b;backdrop-filter:blur(12px);pointer-events:auto}
+#painelRapido.aberto{display:block}
+#painelRapido h2{margin:0 0 8px;font-size:17px}
+#infoRapida{font-size:13px;line-height:1.55;color:#dbeafe;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:9px 11px;margin-bottom:10px}
+#painelRapido #botoes{position:static!important;display:grid!important;grid-template-columns:repeat(3,1fr);gap:8px}
+#painelRapido .bbtn{width:auto;height:56px;border-radius:14px;font-size:21px}
+#painelRapido #btnEco{display:grid!important}
+.acoesRapidas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
+.acoesRapidas button,.garagemBtn{border:1px solid rgba(255,255,255,.28);border-radius:12px;padding:11px 8px;background:rgba(255,255,255,.10);color:#fff;font-weight:900;cursor:pointer}
+.acoesRapidas button.ativo{background:linear-gradient(180deg,#38bdf8,#0369a1)}
+#garagem{position:fixed;inset:0;z-index:70;display:none;place-items:center;padding:16px;background:rgba(3,13,32,.72);backdrop-filter:blur(5px)}
+#garagem.aberta{display:grid}
+.garagemCard{width:min(560px,100%);max-height:92dvh;overflow-y:auto;background:linear-gradient(160deg,rgba(10,38,82,.98),rgba(4,17,40,.98));border:1px solid rgba(245,158,11,.55);border-radius:22px;padding:20px;box-shadow:0 24px 60px #000c}
+.garagemCard h2{margin:0 0 6px;font-size:25px}.garagemCard p{color:#c7dcfb;line-height:1.5}
+.garagemGrid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:13px 0}
+.garagemGrid div{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.15);border-radius:13px;padding:10px;font-size:13px;line-height:1.5}
+.barraNivel{height:9px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;margin-top:6px}
+.barraNivel i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#22c55e,#fcd34d)}
+.missao{display:flex;justify-content:space-between;gap:10px;align-items:center;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:13px;padding:10px;margin-top:8px}
+.missao small{display:block;color:#c7dcfb;line-height:1.4;margin-top:2px}
+.missao button{flex:0 0 auto;border:0;border-radius:10px;padding:10px 12px;background:linear-gradient(180deg,#fde68a,#f59e0b);color:#231200;font-weight:950;cursor:pointer}
+.missao.ativa{border-color:#22c55e}.missao.ativa button{background:#14532d;color:#fff}
+.menuAcoes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(520px,100%);margin-top:10px}
+.menuAcoes button{border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px 6px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer}
+.menuAcoes button.ativo{background:linear-gradient(180deg,#38bdf8,#0369a1)}
+@media(max-width:700px){
+ #minimapa{width:78px;height:78px;top:calc(10px + env(safe-area-inset-top))}
+ #setas{left:20px;bottom:calc(166px + env(safe-area-inset-bottom))}
+ #velo{width:90px;height:90px;bottom:calc(116px + env(safe-area-inset-bottom))}
+ .menuAcoes{grid-template-columns:1fr 1fr 1fr}.garagemGrid{grid-template-columns:1fr 1fr}
+}
 @media(max-width:700px){
  #menu{background:linear-gradient(0deg,rgba(3,13,32,.93) 24%,rgba(3,13,32,.25) 72%)}
  .menuMiolo{margin-top:16vh}.paineis{grid-template-columns:1fr}
@@ -122,7 +165,7 @@ body.jogando #pedais{display:flex}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v curva automática</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v tela limpa</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -146,27 +189,43 @@ body.jogando #pedais{display:flex}
         <div id="gpsStatus">🧭 Calculando rota Terminal Ibirité, MG → Praça Sete de Setembro, Belo Horizonte, MG… poucos segundos</div>
       </div>
     </div>
+    <div class="menuAcoes">
+      <button id="btnGaragemMenu" type="button">🏢 Garagem</button>
+      <button id="btnChuvaMenu" type="button">🌧️ Chuva: desligada</button>
+      <button id="btnFarolMenu" type="button">💡 Farol: automático</button>
+    </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v curva automática: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão/minimapa; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v tela limpa: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão/minimapa; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v curva automática</div>
+<div class="hud" id="versaoHud">v tela limpa</div>
 <div class="hud" id="minimapa"><canvas id="minimapaCanvas" width="220" height="220"></canvas><div class="norte">N ▲</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
-<div class="hud" id="botoes">
+<button id="btnRapido" title="Mais opções" aria-label="Mais opções">☰</button>
+<aside id="painelRapido" aria-label="Opções do jogo">
+  <h2>☰ Opções</h2>
+  <div id="infoRapida">GPS, passageiros, empresa, combustível e missão aparecem aqui quando você precisar.</div>
+  <div id="botoes">
   <button class="bbtn" id="btnCamera" title="Câmera">📷<small>CÂMERA</small></button>
   <button class="bbtn" id="btnPorta" title="Porta">🚪<small>PORTA</small></button>
   <button class="bbtn" id="btnBuzina" title="Buzina">📯<small>BUZINA</small></button>
   <button class="bbtn" id="btnMenu" title="Menu">☰<small>MENU</small></button>
   <button class="bbtn" id="btnSom" title="Som do motor">🔊<small>MOTOR</small></button>
   <button class="bbtn" id="btnEco" title="Economia de bateria e internet">🔋<small>ECONOMIA</small></button>
-</div>
+  </div>
+  <div class="acoesRapidas">
+    <button id="btnGaragem" type="button">🏢 Garagem / empresa</button>
+    <button id="btnChuva" type="button">🌧️ Chuva: desligada</button>
+    <button id="btnFarol" type="button">💡 Farol: automático</button>
+    <button id="btnFecharPainel" type="button">✕ Fechar</button>
+  </div>
+</aside>
 <div class="hud" id="aviso">Cabine do motorista</div>
 <div class="hud" id="setas"><button class="bbtn seta" id="btnSetaEsq" title="Seta esquerda">⬅<small>SETA</small></button><button class="bbtn seta" id="btnSetaDir" title="Seta direita">➡<small>SETA</small></button></div>
 <div class="toqueVirar" id="toqueEsq" aria-label="Toque para virar à esquerda"><span>◀</span></div>
@@ -182,6 +241,26 @@ body.jogando #pedais{display:flex}
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
 <button id="btnResumoContinuar" style="border:0;border-radius:13px;padding:14px;font-weight:950;background:linear-gradient(180deg,#fde68a,#f59e0b);color:#231200;cursor:pointer">▶ Continuar aqui</button>
 <button id="btnResumoMenu" style="border:1px solid #ffffff55;border-radius:13px;padding:14px;font-weight:950;background:#ffffff14;color:#fff;cursor:pointer">☰ Encerrar viagem</button></div></div></div>
+<div id="garagem" role="dialog" aria-label="Garagem e empresa">
+ <div class="garagemCard">
+  <h2>🏢 Garagem da Empresa do Fagner</h2>
+  <p>Missões do Modo Livre, combustível e manutenção ficam salvos no aparelho. Se acabar, o ônibus entra em reserva e continua a viagem — nunca trava.</p>
+  <div id="garagemResumo"></div>
+  <div class="garagemGrid">
+    <div>⛽ Combustível <b id="garagemCombustivelTxt">—</b><div class="barraNivel"><i id="garagemCombustivelBarra"></i></div></div>
+    <div>🔧 Manutenção <b id="garagemManutencaoTxt">—</b><div class="barraNivel"><i id="garagemManutencaoBarra"></i></div></div>
+  </div>
+  <div class="acoesRapidas">
+    <button id="btnAbastecer" type="button">⛽ Abastecer</button>
+    <button id="btnRevisar" type="button">🔧 Fazer revisão</button>
+    <button id="btnChuvaGaragem" type="button">🌧️ Chuva: desligada</button>
+    <button id="btnFarolGaragem" type="button">💡 Farol: automático</button>
+  </div>
+  <h3 style="margin:16px 0 2px">🎯 Missões do Modo Livre</h3>
+  <div id="missoesLista"></div>
+  <button id="btnFecharGaragem" class="garagemBtn" type="button" style="width:100%;margin-top:14px">✕ Fechar garagem</button>
+ </div>
+</div>
 <div id="atribuicao">Satélite: Esri World Imagery • Ruas/prédios/rotas: © OpenStreetMap contributors (OSRM/Nominatim)</div>
 <script src="three.min.js"></script>
 <script src="rota303m.js"></script>
@@ -195,7 +274,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWi
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.96;
 $("cena").appendChild(renderer.domElement);
-cena.add(new THREE.HemisphereLight(0xd8ecff,0x5f7052,.72));
+const luzAmbiente=new THREE.HemisphereLight(0xd8ecff,0x5f7052,.72);cena.add(luzAmbiente);
 const preenchimento=new THREE.DirectionalLight(0xeaf6ff,.34);preenchimento.position.set(-120,180,-80);cena.add(preenchimento);
 const sol=new THREE.DirectionalLight(0xfff0d0,1.02); sol.castShadow=true;
 sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-0.00035;sol.shadow.normalBias=.025; sol.shadow.camera.left=-90;sol.shadow.camera.right=90;sol.shadow.camera.top=90;sol.shadow.camera.bottom=-90;sol.shadow.camera.far=500;
@@ -203,10 +282,12 @@ cena.add(sol); cena.add(sol.target);
 // sol visual + nuvens simples
 const solMesh=new THREE.Mesh(new THREE.SphereGeometry(20,16,12),new THREE.MeshBasicMaterial({color:0xfff3b0,fog:false}));
 cena.add(solMesh);
+const ceuUniforms={topo:{value:new THREE.Color(0x1a66d1)},meio:{value:new THREE.Color(0x5cadf2)},
+ horizonte:{value:new THREE.Color(0xc7e3fc)}};
 const ceuDome=new THREE.Mesh(new THREE.SphereGeometry(2600,24,14),new THREE.ShaderMaterial({
- side:THREE.BackSide,depthWrite:false,fog:false,
+ side:THREE.BackSide,depthWrite:false,fog:false,uniforms:ceuUniforms,
  vertexShader:'varying vec3 vP;void main(){vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
- fragmentShader:'varying vec3 vP;void main(){float h=normalize(vP).y;vec3 topo=vec3(.10,.40,.82);vec3 meio=vec3(.36,.68,.95);vec3 horizonte=vec3(.78,.89,.99);vec3 c=h>.28?mix(meio,topo,smoothstep(.28,.85,h)):mix(horizonte,meio,smoothstep(-.04,.28,h));gl_FragColor=vec4(c,1.0);}'}));
+ fragmentShader:'uniform vec3 topo;uniform vec3 meio;uniform vec3 horizonte;varying vec3 vP;void main(){float h=normalize(vP).y;vec3 c=h>.28?mix(meio,topo,smoothstep(.28,.85,h)):mix(horizonte,meio,smoothstep(-.04,.28,h));gl_FragColor=vec4(c,1.0);}'}));
 cena.add(ceuDome);
 const brilhoSol=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
  const g=x.createRadialGradient(128,128,4,128,128,128);g.addColorStop(0,'rgba(255,248,190,.95)');
@@ -362,7 +443,8 @@ function malhaFaixa(pontos,meiaLargura,y,deslocamento,material,escalaUV){
  if(!g)return null;const m=new THREE.Mesh(g,material);m.receiveShadow=true;return m;}
 
 // ===== Corredor limpo + colisão: distância segmento-segmento de verdade =====
-let cidadeBruta={predios:[],casas:[],ruas:[]};
+let cidadeBruta={predios:[],casas:[],ruas:[],sentidos:[]};
+let trechosContramaoPermitida=[]; // só trechos OSM verificados como mão dupla
 let obstaculosCidade=[];const gradeObstaculos=new Map();
 function distPontoSegmento(px,pz,ax,az,bx,bz){
  const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||.001;
@@ -521,8 +603,8 @@ function faixasRuas(ruas){const grupo=new THREE.Group();
  return grupo;}
 const cidadeGroup=new THREE.Group();cena.add(cidadeGroup);
 fetch('cidade_303m.json').then(r=>r.json()).then(d=>{
- cidadeBruta={predios:d.predios||[],casas:d.casas||[],ruas:d.ruas||[]};
- reconstruirCidadeFiltrada();
+ cidadeBruta={predios:d.predios||[],casas:d.casas||[],ruas:d.ruas||[],sentidos:d.sentidos||[]};
+ reconstruirCidadeFiltrada();if(typeof recalcularTrechosContramao==='function')recalcularTrechosContramao();
 }).catch(()=>{});
 // pista da rota + guia + faixas (reconstruível p/ rota GPS)
 const rotaGroup=new THREE.Group();cena.add(rotaGroup);
@@ -607,6 +689,7 @@ function construirVerde(){if(verdeGroup){cena.remove(verdeGroup);}verdeGroup=new
   new THREE.MeshLambertMaterial({color:0x707a87}),n);
  const luminaria=new THREE.InstancedMesh(new THREE.BoxGeometry(.34,.13,.72),
   new THREE.MeshLambertMaterial({color:0xd7dde5}),n);
+ window.__matLuminaria=luminaria.material;
  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),cor=new THREE.Color();
  const verdes=[0x1f5426,0x2c662f,0x37753a,0x478544,0x265c3a,0x558f45];
  const toposFio={};
@@ -843,6 +926,9 @@ const bus=new THREE.Group();cena.add(bus);       // frente = +Z local; motorista
 const ESCALA_ONIBUS=.79; // visivelmente menor: ~9,0 m x 2,04 m, proporcional e com folga na rua larga
 bus.scale.setScalar(ESCALA_ONIBUS); // cabine, portas, rodas e passageiros acompanham
 const corpo=new THREE.Group();bus.add(corpo);
+const farolOnibus=new THREE.SpotLight(0xffe9b0,0,105,.50,.58,1.15);
+farolOnibus.position.set(0,1.08,5.82);bus.add(farolOnibus);
+farolOnibus.target.position.set(0,.25,42);bus.add(farolOnibus.target);
 // casco com cantos suaves por camadas + saias e para-choques
 caixa(2.52,1.18,11.35,M.branco,0,2.34,0,corpo);
 caixa(2.52,1.02,11.35,M.marinho,0,.94,0,corpo);
@@ -1694,7 +1780,7 @@ function tetoSemBatida(){
   const rel=v.dist-estado.progresso;
   if(v.mesmoSentido){
    // só importa quem está na mesma faixa lateral do ônibus
-   const latVeiculo=CENTRO_FAIXA_DIREITA-2.3*v.faixa;
+   const latVeiculo=lateralVeiculo(v);
    const latOnibus=CENTRO_FAIXA_DIREITA+(estado.lateralFaixa||0);
    if(Math.abs(latVeiculo-latOnibus)>2.0)continue; // outra faixa: ultrapassagem livre
    const gap=rel-(v.comp/2+4.55);
@@ -1939,6 +2025,8 @@ function passo(dt){
    :'🧭 Siga a estrada • faltam '+(faltam/1000).toFixed(1).replace('.',',')+' km';
  }else{
   $('proxParada').textContent=gpsEstado==='calculando'?'🧭 Calculando rota… poucos segundos':'⚠️ Rota reserva — GPS ainda não traçou sua rota';}
+ consumirViagem(dt);
+ if($('painelRapido').classList.contains('aberto')&&agora-(estado._infoRapida||0)>700){estado._infoRapida=agora;atualizarInfoRapida();}
  atualizarTransito(dt);atualizarMotor();
  atualizarSatelite();
  const kmh=estado.vel*3.6,marcha=estado.vel<-.2?'R':(Math.abs(estado.vel)<.2?'N':'D');
@@ -1986,97 +2074,196 @@ function criarVeiculoTransito(tipo,cor){
   const piv=new THREE.Group();piv.position.set(x,.36,z);g.add(piv);
   const r=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.26,14),preto);
   r.rotation.z=Math.PI/2;r.castShadow=true;piv.add(r);rodasT.push(piv);});
- g.userData.rodas=rodasT;g.userData.comp=comp;
+ const setaMat=new THREE.MeshBasicMaterial({color:0xffb020});
+ const setaEsq=caixa(.08,.16,.06,setaMat,-(tipo==='onibus'?1.28:.94),.82,comp/2+.04);
+ const setaDir=caixa(.08,.16,.06,setaMat,(tipo==='onibus'?1.28:.94),.82,comp/2+.04);
+ setaEsq.visible=setaDir.visible=false;
+ g.userData.rodas=rodasT;g.userData.comp=comp;g.userData.setaEsq=setaEsq;g.userData.setaDir=setaDir;
  transitoGroup.add(g);return g;}
+// Sentido é explícito e imutável por veículo: +1 segue o traçado do GPS,
+// -1 só existe em trecho OSM verificado como mão dupla. Lateral é medida a
+// partir do eixo da rota, positiva para a direita do sentido do GPS.
+function recalcularTrechosContramao(){
+ trechosContramaoPermitida=[];
+ const vias=cidadeBruta.sentidos||[];
+ if(!vias.length||P.length<2||rotaTotal<240)return trechosContramaoPermitida;
+ const segmentos=[];
+ for(const via of vias)for(let i=1;i<via.pts.length;i++){
+  const a=via.pts[i-1],b=via.pts[i],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+  if(l>2)segmentos.push([a,b,!!via.maoUnica,dx/l,dz/l]);}
+ if(!segmentos.length)return trechosContramaoPermitida;
+ const grade=gradeSegmentos(segmentos,70),passoAmostra=20;
+ let inicio=null;
+ const fechar=fim=>{
+  if(inicio!==null&&fim-inicio>=180)
+   trechosContramaoPermitida.push([inicio+35,fim-35]);
+  inicio=null;};
+ for(let d=0;d<=rotaTotal;d+=passoAmostra){
+  const c=pontoNaRota(d),t=vetoresTangente(d);
+  let pertoMaoDupla=1e9,pertoMaoUnica=1e9;
+  for(const seg of segmentosPerto(grade,c.x,c.z)){
+   const paralelismo=Math.abs(seg[3]*t.frente.x+seg[4]*t.frente.z);
+   if(paralelismo<.82)continue; // rua cruzada não prova o sentido desta via
+   const dist=distPontoSegmento(c.x,c.z,seg[0][0],seg[0][1],seg[1][0],seg[1][1]);
+   if(seg[2])pertoMaoUnica=Math.min(pertoMaoUnica,dist);
+   else pertoMaoDupla=Math.min(pertoMaoDupla,dist);}
+  const maoDuplaVerificada=pertoMaoDupla<=13&&pertoMaoUnica>pertoMaoDupla+3;
+  if(maoDuplaVerificada&&inicio===null)inicio=d;
+  if(!maoDuplaVerificada&&inicio!==null)fechar(d-passoAmostra);}
+ if(inicio!==null)fechar(rotaTotal);
+ return trechosContramaoPermitida;}
+function trechoContramaoPermitido(d,margem){
+ const m=margem||0;
+ return trechosContramaoPermitida.some(([a,b])=>d>=a+m&&d<=b-m);}
+function intervaloContramaoSeguro(d,antes,depois){
+ return trechosContramaoPermitida.some(([a,b])=>d-antes>=a&&d+depois<=b);}
+function lateralVeiculo(v){
+ if(v.sentido<0)return -CENTRO_FAIXA_DIREITA; // outra mão, travada por construção
+ const faixa=Math.max(0,Math.min(1,v.faixa||0));
+ return Math.max(-.35,Math.min(CENTRO_FAIXA_DIREITA,CENTRO_FAIXA_DIREITA-2.45*faixa));}
+function headingVeiculo(v,d){
+ const h=vetoresTangente(d).heading;
+ return v.sentido<0?h+Math.PI:h;}
+function posicaoVeiculo(v){
+ const d=Math.max(0,Math.min(rotaTotal,v.dist)),t=vetoresTangente(d);
+ const pos=pontoNaRota(d).addScaledVector(t.direita,lateralVeiculo(v));
+ return {pos,heading:headingVeiculo(v,d)};}
+function auditarSentidosTransito(lista){
+ const violacoes=[];
+ for(const v of lista||veiculos){
+  if(!v.ativo||!v.g.visible)continue;
+  const lateral=lateralVeiculo(v),heading=headingVeiculo(v,v.dist);
+  const rumoRota=vetoresTangente(v.dist).heading;
+  const delta=Math.atan2(Math.sin(heading-rumoRota),Math.cos(heading-rumoRota));
+  if(v.sentido!==1&&v.sentido!==-1)violacoes.push('sentido inválido');
+  if(v.sentido>0&&(Math.abs(delta)>.001||lateral<-.351||lateral>CENTRO_FAIXA_DIREITA+.001))
+   violacoes.push('mesmo sentido fora da faixa/rumo');
+  if(v.sentido<0&&(Math.abs(Math.abs(delta)-Math.PI)>.001||
+      Math.abs(lateral+CENTRO_FAIXA_DIREITA)>.001||v.faixa!==0||
+      !trechoContramaoPermitido(v.dist)))
+   violacoes.push('fluxo contrário sem mão dupla verificada ou fora da faixa');}
+ return violacoes;}
+function recolocarVeiculo(v,inicial){
+ const base=estado.progresso||0;
+ v.faixa=0;v.faixaAlvo=0;v.ultrapassando=false;v.vel=0;
+ if(v.sentido>0){
+  const candidatos=inicial
+   ?[base+110+v.indice*105,base+520+v.indice*80,base-150-v.indice*45]
+   :[base+680+Math.random()*320,base-170-Math.random()*80];
+  const dist=candidatos.find(d=>d>35&&d<rotaTotal-35&&
+   !veiculos.some(o=>o!==v&&o.ativo&&o.sentido>0&&Math.abs(o.dist-d)<34));
+  v.ativo=dist!==undefined;if(v.ativo)v.dist=dist;
+ }else{
+  // Sem trecho de mão dupla verificado à frente, o veículo contrário
+  // simplesmente não nasce: nunca usa uma via de mão única como contramão.
+  let dist=null;
+  for(const [a,b] of trechosContramaoPermitida){
+   const candidato=Math.max(a+45,base+(inicial?300+v.indice*75:360+Math.random()*420));
+   if(candidato<=Math.min(b-45,base+1050)){dist=candidato;break;}}
+  v.ativo=dist!==null;if(v.ativo)v.dist=dist;}
+ v.g.visible=!!v.ativo;
+ if(v.ativo){const q=posicaoVeiculo(v);v.g.position.copy(q.pos);v.g.rotation.y=q.heading;}
+ return v.ativo;}
 function nascerVeiculo(i){
- const mesmoSentido=i%3!==2; // 2/3 mesmo sentido, 1/3 sentido contrário na outra mão
+ const sentido=i%3===2?-1:1; // 2/3 mesmo sentido; contrário só se a via permitir
  const tipo=i%5===4?'onibus':'carro';
  const g=criarVeiculoTransito(tipo,tipo==='onibus'?0x2b2a72:CORES_CARRO[i%CORES_CARRO.length]);
- const base=estado.progresso||0;
- const dist=mesmoSentido?base+90+i*95:base+420-i*70;
- return {g,tipo,mesmoSentido,dist:Math.max(30,Math.min(rotaTotal-30,dist)),
-  vel:0,velAlvo:(tipo==='onibus'?38:46+((i*7)%22))/3.6, // km/h naturais, sem corrida
+ return {g,tipo,indice:i,sentido,mesmoSentido:sentido>0,ativo:false,dist:60,vel:0,
+  velAlvo:(tipo==='onibus'?38:46+((i*7)%22))/3.6, // km/h naturais, sem corrida
   faixa:0,faixaAlvo:0,ultrapassando:false,comp:g.userData.comp};}
 function __resetTransito(){
  for(const v of veiculos)transitoGroup.remove(v.g);
  veiculos.length=0;
- const quantos=window.__ecoAtiva?5:9;
- for(let i=0;i<quantos;i++)veiculos.push(nascerVeiculo(i));}
+ const quantos=9; // economia só esconde parte; não muda sentidos nem faixas
+ for(let i=0;i<quantos;i++)veiculos.push(nascerVeiculo(i));
+ veiculos.forEach(v=>recolocarVeiculo(v,true));}
 window.__resetTransito=__resetTransito;
-function posicaoVeiculo(v){
- const d=Math.max(0,Math.min(rotaTotal,v.dist)),t=vetoresTangente(d);
- // mesma mão: faixa direita (+2,1); contramão proibida: outra mão fica em -2,1
- // ultrapassagem só pela esquerda do mesmo sentido: faixa 0 (centro/esquerda da sua mão)
- const lateral=v.mesmoSentido?Math.max(-.2,Math.min(CENTRO_FAIXA_DIREITA,CENTRO_FAIXA_DIREITA-2.3*v.faixa)):-CENTRO_FAIXA_DIREITA;
- const pos=pontoNaRota(d).addScaledVector(t.direita,lateral);
- return {pos,heading:v.mesmoSentido?t.heading:t.heading+Math.PI};}
 function atualizarTransito(dt){
  if(!veiculos.length)__resetTransito();
  const ecoQ=window.__ecoAtiva?5:veiculos.length;
  for(let i=0;i<veiculos.length;i++){
-  const v=veiculos[i];v.g.visible=i<ecoQ;if(i>=ecoQ)continue;
-  // recicla longe do jogador, sempre na mão certa
+  const v=veiculos[i];
+  // invariantes por construção, conferidas a cada quadro
+  v.sentido=v.sentido<0?-1:1;v.mesmoSentido=v.sentido>0;
+  v.faixa=Math.max(0,Math.min(1,v.faixa||0));
+  v.faixaAlvo=Math.max(0,Math.min(1,v.faixaAlvo||0));
+  if(v.sentido<0){v.faixa=0;v.faixaAlvo=0;v.ultrapassando=false;
+   if(v.ativo&&!trechoContramaoPermitido(v.dist))recolocarVeiculo(v,false);}
   const rel=v.dist-estado.progresso;
-  if(v.mesmoSentido&&(rel<-160||rel>1100))v.dist=Math.min(rotaTotal-40,estado.progresso+650+Math.random()*350);
-  if(!v.mesmoSentido&&(rel<-220||rel>1100))v.dist=Math.min(rotaTotal-40,estado.progresso+700+Math.random()*300);
+  if(v.ativo&&((v.sentido>0&&(rel<-190||rel>1150))||
+               (v.sentido<0&&(rel<-260||rel>1150))||
+               v.dist<30||v.dist>rotaTotal-30))
+   recolocarVeiculo(v,false); // recicla longe, sem teleporte p/ o outro extremo
+  v.g.visible=!!v.ativo&&i<ecoQ;
+  if(!v.g.visible)continue;
   let alvo=v.velAlvo;
-  // freia atrás de quem vai na frente (mesmo sentido): ônibus do jogador e outros veículos
-  if(v.mesmoSentido){
-   const obstaculos=[{dist:estado.progresso,vel:Math.max(0,estado.vel),comp:9}];
-   for(const o of veiculos)if(o!==v&&o.mesmoSentido&&Math.abs(o.faixa-v.faixa)<.5)
-    obstaculos.push({dist:o.dist,vel:o.vel,comp:o.comp});
+  if(v.sentido>0){
+   const obstaculos=[{dist:estado.progresso,vel:Math.max(0,estado.vel),comp:9,jogador:true}];
+   for(const o of veiculos)if(o!==v&&o.ativo&&o.sentido>0&&Math.abs(o.faixa-v.faixa)<.5)
+    obstaculos.push({dist:o.dist,vel:o.vel,comp:o.comp,jogador:false});
    for(const o of obstaculos){
     const gap=o.dist-v.dist-(o.comp+v.comp)/2;
     if(gap>-4&&gap<52&&!(v.ultrapassando&&v.faixa>.45)){
-     // já na faixa da esquerda ultrapassando: não trava ao lado de quem está passando
      alvo=Math.min(alvo,Math.max(0,o.vel+Math.max(0,(gap-15)*.34)));
-     if(gap<8)alvo=Math.min(alvo,o.vel); // nunca encosta
-     // ultrapassagem segura pela esquerda: só se a outra mão estiver livre
-     // naquele trecho e quem vai à frente estiver bem mais lento
+     if(gap<8)alvo=Math.min(alvo,o.vel);
      if(!v.ultrapassando&&v.faixa===0&&o.vel<v.velAlvo-2.4&&gap>7&&gap<36){
-      const contramaoLivre=!veiculos.some(o2=>!o2.mesmoSentido&&
-        o2.dist-v.dist>-40&&o2.dist-v.dist<170)
-       &&(estado.lateralFaixa||0)>-1.2; // jogador fora da faixa de ultrapassagem
-      if(contramaoLivre){v.ultrapassando=true;v.faixaAlvo=1;}}
-    }}
-   if(v.ultrapassando&&veiculos.some(o2=>!o2.mesmoSentido&&Math.abs(o2.dist-v.dist)<85)){
-    v.ultrapassando=false;v.faixaAlvo=0; // volta p/ sua faixa: regra de trânsito
-   }
+      const outraMaoLivre=intervaloContramaoSeguro(v.dist,35,265)&&
+       !veiculos.some(o2=>o2.ativo&&o2.sentido<0&&o2.dist-v.dist>-75&&o2.dist-v.dist<265)&&
+       !veiculos.some(o2=>o2!==v&&o2.ativo&&o2.ultrapassando&&Math.abs(o2.dist-v.dist)<70)&&
+       (estado.lateralFaixa||0)>-1.2;
+      if(outraMaoLivre){v.ultrapassando=true;v.faixaAlvo=1;}}}}
    if(v.ultrapassando){
-    const frenteLivre=!obstaculos.some(o=>{const gap=o.dist-v.dist-(o.comp+v.comp)/2;
-     return gap>-14&&gap<26;}); // só volta depois de passar com folga
-    if(v.faixa>.92&&frenteLivre){v.ultrapassando=false;v.faixaAlvo=0;}
-   }
-  }
-  if(!v.mesmoSentido){
+    const perigo=veiculos.some(o2=>o2.ativo&&o2.sentido<0&&
+     o2.dist-v.dist>-45&&o2.dist-v.dist<150);
+    if(perigo)v.faixaAlvo=0; // aborta e volta p/ a faixa do seu sentido
+    else if(v.faixa>.92){
+     const frenteLivre=!obstaculos.some(o=>{
+      const gap=o.dist-v.dist-(o.comp+v.comp)/2;return gap>-14&&gap<26;});
+     if(frenteLivre)v.faixaAlvo=0;}
+    if(v.faixaAlvo===0&&v.faixa<.05)v.ultrapassando=false;}
+  }else{
    const latOnibus=CENTRO_FAIXA_DIREITA+(estado.lateralFaixa||0);
    const relJogador=v.dist-estado.progresso;
-   if(latOnibus<.4&&relJogador>-8&&relJogador<75)
-    alvo=Math.min(alvo,Math.max(0,(relJogador-18)*.30)); // freia p/ não bater de frente
-   v.faixa=0;v.faixaAlvo=0; // outra mão: nunca muda de faixa, nunca contramão
+   if(latOnibus<.4&&relJogador>-8&&relJogador<85)
+    alvo=Math.min(alvo,Math.max(0,(relJogador-18)*.30));
+   const invadindo=veiculos.some(o=>o.ativo&&o.sentido>0&&o.faixa>.45&&
+    o.dist-v.dist>-12&&o.dist-v.dist<95);
+   if(invadindo)alvo=Math.min(alvo,Math.max(0,(95-Math.abs(relJogador))*.18));
   }
-  v.faixa+=(v.faixaAlvo-v.faixa)*Math.min(1,dt*.55); // troca de faixa suave, com seta visual do giro
-  v.vel+=Math.max(-4.6*dt,Math.min(1.7*dt,alvo-v.vel)); // freia firme, acelera manso
-  v.dist+=(v.mesmoSentido?1:-1)*v.vel*dt;
-  if(v.dist<25)v.dist=rotaTotal-60; if(v.dist>rotaTotal-25)v.dist=60;
+  v.faixa+=(v.faixaAlvo-v.faixa)*Math.min(1,dt*.9);
+  if(Math.abs(v.faixaAlvo-v.faixa)<.01)v.faixa=v.faixaAlvo;
+  v.vel+=Math.max(-4.6*dt,Math.min(1.7*dt,alvo-v.vel));
+  v.dist+=v.sentido*v.vel*dt; // sinal do sentido é a única fonte do deslocamento
+  if(v.dist<30||v.dist>rotaTotal-30){recolocarVeiculo(v,false);continue;}
   const {pos,heading}=posicaoVeiculo(v);
   v.g.position.copy(pos);v.g.rotation.y=heading;
+  const piscando=Math.floor(performance.now()/360)%2===0;
+  v.g.userData.setaEsq.visible=!!(v.ultrapassando&&v.faixaAlvo>v.faixa&&piscando);
+  v.g.userData.setaDir.visible=!!(v.ultrapassando&&v.faixaAlvo<v.faixa&&piscando);
   v.g.userData.rodas.forEach(r=>r.rotation.x+=v.vel*dt/.36);
  }}
 __resetTransito();
 
 // ===== Empresa / nível / resumo (salvo no aparelho) =====
-const EMPRESA=(()=>{try{return Object.assign({nivel:1,xp:0,viagens:0,km:0,passageiros:0,dinheiro:0},
- JSON.parse(localStorage.getItem('empresaFagner')||'{}'));}catch(_){return{nivel:1,xp:0,viagens:0,km:0,passageiros:0,dinheiro:0};}})();
+const EMPRESA=(()=>{const padrao={nivel:1,xp:0,viagens:0,km:0,passageiros:0,dinheiro:0,
+ combustivel:82,manutencao:88,chuva:false,farol:'auto',missaoAtual:null,missoesConcluidas:0};
+ try{return Object.assign(padrao,JSON.parse(localStorage.getItem('empresaFagner')||'{}'));}
+ catch(_){return padrao;}})();
+EMPRESA.combustivel=Math.max(0,Math.min(100,+EMPRESA.combustivel||0));
+EMPRESA.manutencao=Math.max(0,Math.min(100,+EMPRESA.manutencao||0));
+if(!['auto','ligado','desligado'].includes(EMPRESA.farol))EMPRESA.farol='auto';
 function salvarEmpresa(){try{localStorage.setItem('empresaFagner',JSON.stringify(EMPRESA));}catch(_){}
  const txt='⭐ Nível '+EMPRESA.nivel+' • Empresa do Fagner • R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',');
  document.querySelector('.nivelChip').innerHTML='⭐ Nível <b>'+EMPRESA.nivel+'</b> &nbsp;•&nbsp; Empresa do Fagner &nbsp;•&nbsp; R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',');
- $('dinheiro').innerHTML='⭐ Nível '+EMPRESA.nivel+'<small>Empresa do Fagner • R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'</small>';}
+ $('dinheiro').innerHTML='⭐ Nível '+EMPRESA.nivel+'<small>Empresa do Fagner • R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'</small>';
+ if(window.__garagemPronta)atualizarGaragemUI();}
 function mostrarResumoDestino(){
  const km=estado.distanciaRodada/1000,tempo=estado.viagem.tempo;
  const media=tempo>5?km/(tempo/3600):0;
- const ganho=Math.round((km*2.2+estado.viagem.passageiros*4.5)*100)/100;
- const xp=Math.round(km*3+estado.viagem.passageiros*6+20);
+ let ganho=Math.round((km*2.2+estado.viagem.passageiros*4.5)*100)/100;
+ let xp=Math.round(km*3+estado.viagem.passageiros*6+20);
+ const resultadoMissao=avaliarMissaoNoDestino(km,media);
+ if(resultadoMissao.concluiu){ganho+=resultadoMissao.recompensa;xp+=resultadoMissao.xp;}
  EMPRESA.viagens++;EMPRESA.km+=km;EMPRESA.passageiros+=estado.viagem.passageiros;
  EMPRESA.dinheiro+=ganho;EMPRESA.xp+=xp;
  while(EMPRESA.xp>=EMPRESA.nivel*300){EMPRESA.xp-=EMPRESA.nivel*300;EMPRESA.nivel++;}
@@ -2087,14 +2274,191 @@ function mostrarResumoDestino(){
   '⏱️ Tempo: <b>'+min+'min '+String(seg).padStart(2,'0')+'s</b> • média <b>'+Math.round(media)+' km/h</b> • máxima <b>'+Math.round(estado.viagem.velMax)+' km/h</b><br>'+
   '👥 Passageiros transportados: <b>'+estado.viagem.passageiros+'</b><br>'+
   '💰 Receita da viagem: <b>R$ '+ganho.toFixed(2).replace('.',',')+'</b> • ⭐ +'+xp+' XP<br>'+
-  '🏢 Empresa do Fagner: nível <b>'+EMPRESA.nivel+'</b> • '+EMPRESA.viagens+' viagens • '+EMPRESA.km.toFixed(0)+' km no total';
+  '🏢 Empresa do Fagner: nível <b>'+EMPRESA.nivel+'</b> • '+EMPRESA.viagens+' viagens • '+EMPRESA.km.toFixed(0)+' km no total<br>'+
+  '⛽ Combustível: <b>'+Math.round(EMPRESA.combustivel)+'%</b> • 🔧 Manutenção: <b>'+Math.round(EMPRESA.manutencao)+'%</b>'+
+  (resultadoMissao.texto?'<br>'+resultadoMissao.texto:'');
  $('resumoViagem').style.display='grid';}
 $('btnResumoContinuar').onclick=()=>{$('resumoViagem').style.display='none';
- estado.viagem={tempo:0,velMax:0,passageiros:0,inicio:Date.now()};estado.distanciaRodada=0;
+ estado.viagem={tempo:0,velMax:0,passageiros:0,inicio:Date.now()};estado.distanciaRodada=0;estado._distConsumo=0;
  aviso('✅ Acelere para sair');};
 $('btnResumoMenu').onclick=()=>{$('resumoViagem').style.display='none';
  document.body.classList.remove('jogando');estado.jogando=false;};
 salvarEmpresa();
+
+// ===== Garagem/empresa, missões, dia/noite, chuva, combustível/manutenção =====
+const MISSOES=[
+ {id:'rota',icone:'🧭',nome:'Completar a rota do Modo Livre',
+  descricao:'Chegue ao destino escolhido no GPS.',recompensa:45,xp:70},
+ {id:'passageiros',icone:'👥',nome:'Transportar passageiros',
+  descricao:'Leve pelo menos 12 passageiros nas paradas escolhidas.',recompensa:38,xp:60},
+ {id:'economia',icone:'⛽',nome:'Chegar com combustível',
+  descricao:'Termine a viagem com pelo menos 25% no tanque.',recompensa:30,xp:45},
+ {id:'pontual',icone:'⏱️',nome:'Viagem pontual e segura',
+  descricao:'Chegue ao destino com média de pelo menos 32 km/h, sem bater.',recompensa:42,xp:65}];
+function textoMissaoAtual(){
+ const m=EMPRESA.missaoAtual;if(!m)return 'Nenhuma missão ativa — escolha uma na garagem.';
+ const def=MISSOES.find(x=>x.id===m.id);
+ return (def?def.icone+' '+def.nome:m.nome)+' • alvo '+
+  (m.alvoPassageiros?m.alvoPassageiros+' passageiros':(m.alvoKm||0).toFixed(1).replace('.',',')+' km');}
+function atualizarBotoesAmbiente(){
+ const chuvaTxt=EMPRESA.chuva?'🌧️ Chuva: ligada':'🌧️ Chuva: desligada';
+ const farolTxt='💡 Farol: '+(EMPRESA.farol==='auto'?'automático':EMPRESA.farol);
+ for(const id of ['btnChuva','btnChuvaMenu','btnChuvaGaragem']){
+  const b=$(id);if(b){b.textContent=chuvaTxt;b.classList.toggle('ativo',!!EMPRESA.chuva);}}
+ for(const id of ['btnFarol','btnFarolMenu','btnFarolGaragem']){
+  const b=$(id);if(b){b.textContent=farolTxt;b.classList.toggle('ativo',EMPRESA.farol==='ligado');}}}
+function atualizarGaragemUI(){
+ if(!$('garagemResumo'))return;
+ $('garagemResumo').innerHTML=
+  '<div class="garagemGrid" style="margin-top:0">'+
+  '<div>⭐ Nível <b>'+EMPRESA.nivel+'</b> • '+EMPRESA.xp+' XP<br>💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'</div>'+
+  '<div>🚌 '+EMPRESA.viagens+' viagens • '+EMPRESA.km.toFixed(0)+' km<br>👥 '+EMPRESA.passageiros+' passageiros • 🎯 '+EMPRESA.missoesConcluidas+' missões</div></div>'+
+  '<div style="background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.45);border-radius:12px;padding:10px 12px">🎯 <b>Missão atual:</b> '+textoMissaoAtual()+'</div>';
+ $('garagemCombustivelTxt').textContent=Math.round(EMPRESA.combustivel)+'%';
+ $('garagemManutencaoTxt').textContent=Math.round(EMPRESA.manutencao)+'%';
+ $('garagemCombustivelBarra').style.width=EMPRESA.combustivel+'%';
+ $('garagemManutencaoBarra').style.width=EMPRESA.manutencao+'%';
+ $('missoesLista').innerHTML=MISSOES.map(m=>{
+  const ativa=EMPRESA.missaoAtual&&EMPRESA.missaoAtual.id===m.id;
+  return '<div class="missao'+(ativa?' ativa':'')+'"><div><b>'+m.icone+' '+m.nome+'</b>'+
+   '<small>'+m.descricao+' Recompensa: R$ '+m.recompensa.toFixed(2).replace('.',',')+' + '+m.xp+' XP.</small></div>'+
+   '<button type="button" data-missao="'+m.id+'">'+(ativa?'Ativa':'Aceitar')+'</button></div>';}).join('');
+ document.querySelectorAll('[data-missao]').forEach(b=>b.onclick=()=>aceitarMissao(b.dataset.missao));
+ atualizarBotoesAmbiente();atualizarInfoRapida();}
+function aceitarMissao(id){
+ const def=MISSOES.find(m=>m.id===id);if(!def)return;
+ EMPRESA.missaoAtual={id,nome:def.nome,alvoKm:Math.max(3,rotaTotal/1000),
+  alvoPassageiros:id==='passageiros'?12:0,aceitaEm:Date.now()};
+ salvarEmpresa();aviso('🎯 Missão aceita: '+def.nome);}
+function avaliarMissaoNoDestino(km,media){
+ const ativa=EMPRESA.missaoAtual;
+ if(!ativa)return {concluiu:false,texto:''};
+ const def=MISSOES.find(m=>m.id===ativa.id)||{nome:ativa.nome,recompensa:30,xp:45};
+ let concluiu=false;
+ if(ativa.id==='passageiros')concluiu=estado.viagem.passageiros>=(ativa.alvoPassageiros||12);
+ else if(ativa.id==='economia')concluiu=EMPRESA.combustivel>=25;
+ else if(ativa.id==='pontual')concluiu=media>=32&&km>=(ativa.alvoKm||0)*.75;
+ else concluiu=km>=(ativa.alvoKm||0)*.82;
+ if(!concluiu)return {concluiu:false,
+  texto:'🎯 Missão ainda ativa: '+def.nome+' — ela continua valendo na próxima viagem.'};
+ EMPRESA.missaoAtual=null;EMPRESA.missoesConcluidas++;
+ return {concluiu:true,recompensa:def.recompensa,xp:def.xp,
+  texto:'🎯 <b>Missão concluída:</b> '+def.nome+' • +R$ '+def.recompensa.toFixed(2).replace('.',',')+' + '+def.xp+' XP'};}
+function abrirGaragem(){estado.garagemAberta=true;atualizarGaragemUI();
+ $('garagem').classList.add('aberta');$('painelRapido').classList.remove('aberto');}
+function fecharGaragem(){estado.garagemAberta=false;$('garagem').classList.remove('aberta');
+ ultimo=performance.now();}
+function servicoGaragem(tipo){
+ const campo=tipo==='combustivel'?'combustivel':'manutencao';
+ const falta=Math.max(0,100-EMPRESA[campo]);
+ const custo=Math.round(falta*(tipo==='combustivel'?.55:.42)*100)/100;
+ EMPRESA.dinheiro=Math.max(0,Math.round((EMPRESA.dinheiro-Math.min(EMPRESA.dinheiro,custo))*100)/100);
+ EMPRESA[campo]=100;salvarEmpresa();
+ aviso(tipo==='combustivel'?'⛽ Tanque cheio — boa viagem!':'🔧 Revisão feita — ônibus pronto!');}
+function alternarChuva(){EMPRESA.chuva=!EMPRESA.chuva;salvarEmpresa();
+ atualizarAmbiente(true);aviso(EMPRESA.chuva?'🌧️ Chuva leve ligada':'☀️ Chuva desligada');}
+function alternarFarol(){
+ EMPRESA.farol=EMPRESA.farol==='auto'?'ligado':EMPRESA.farol==='ligado'?'desligado':'auto';
+ salvarEmpresa();atualizarAmbiente(true);
+ aviso('💡 Farol: '+(EMPRESA.farol==='auto'?'automático pelo horário':EMPRESA.farol));}
+for(const id of ['btnGaragem','btnGaragemMenu'])$(id).onclick=abrirGaragem;
+for(const id of ['btnChuva','btnChuvaMenu','btnChuvaGaragem'])$(id).onclick=alternarChuva;
+for(const id of ['btnFarol','btnFarolMenu','btnFarolGaragem'])$(id).onclick=alternarFarol;
+$('btnFecharGaragem').onclick=fecharGaragem;
+$('btnAbastecer').onclick=()=>servicoGaragem('combustivel');
+$('btnRevisar').onclick=()=>servicoGaragem('manutencao');
+$('btnRapido').onclick=()=>{$('painelRapido').classList.toggle('aberto');atualizarInfoRapida();};
+$('btnFecharPainel').onclick=()=>$('painelRapido').classList.remove('aberto');
+function atualizarInfoRapida(){
+ const el=$('infoRapida');if(!el)return;
+ const prox=$('proxParada')?$('proxParada').textContent:'';
+ el.innerHTML='🧭 '+prox+'<br>👥 Passageiros: <b>'+passageirosDentro.length+'/42</b> • '+
+  ($('portaStatus')?$('portaStatus').textContent:'')+'<br>'+
+  '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
+  '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
+  '🎯 '+textoMissaoAtual()+'<br><small>v tela limpa • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+// chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
+const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
+for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
+ chuvaPos[i*3+1]=Math.random()*42;chuvaPos[i*3+2]=(Math.random()-.5)*110;}
+const chuvaGeo=new THREE.BufferGeometry();
+chuvaGeo.setAttribute('position',new THREE.BufferAttribute(chuvaPos,3));
+const chuva=new THREE.Points(chuvaGeo,new THREE.PointsMaterial({color:0xbcd9ff,
+ size:.16,transparent:true,opacity:.62,depthWrite:false}));
+chuva.frustumCulled=false;chuva.visible=false;cena.add(chuva);
+function atualizarChuva(dt){
+ chuva.visible=!!EMPRESA.chuva;
+ if(!chuva.visible)return;
+ chuva.position.copy(estado.pos);chuva.rotation.y=estado.heading;
+ chuvaGeo.setDrawRange(0,window.__ecoAtiva?420:CHUVA_QTD);
+ const pos=chuvaGeo.attributes.position.array;
+ for(let i=0;i<CHUVA_QTD;i++){pos[i*3+1]-=dt*24;pos[i*3]+=dt*2.2;
+  if(pos[i*3+1]<0){pos[i*3+1]=42;pos[i*3]=(Math.random()-.5)*95;
+   pos[i*3+2]=(Math.random()-.5)*110;}}
+ chuvaGeo.attributes.position.needsUpdate=true;}
+let ultimoAmbiente=0;
+function atualizarAmbiente(forcar){
+ const agoraMs=Date.now();
+ if(!forcar&&agoraMs-ultimoAmbiente<15000)return;
+ ultimoAmbiente=agoraMs;
+ const agora=new Date(),hora=agora.getHours()+agora.getMinutes()/60;
+ // dia pelo horário real do aparelho: amanhecer/entardecer suaves
+ let dia;
+ if(hora<5.4||hora>19.2)dia=0;
+ else if(hora<7.2)dia=(hora-5.4)/1.8;
+ else if(hora>17.4)dia=1-(hora-17.4)/1.8;
+ else dia=1;
+ dia=Math.max(0,Math.min(1,dia));
+ const chuvaFator=EMPRESA.chuva?.72:1;
+ const luz=dia*chuvaFator;
+ const mistura=(noite,diaCor)=>new THREE.Color(noite).lerp(new THREE.Color(diaCor),luz);
+ ceuUniforms.topo.value.copy(mistura(0x050d24,0x1a66d1));
+ ceuUniforms.meio.value.copy(mistura(0x10264a,0x5cadf2));
+ ceuUniforms.horizonte.value.copy(mistura(0x27385c,0xc7e3fc));
+ const fundo=mistura(0x0a1830,0x8ec9ee);
+ cena.background.copy(fundo);cena.fog.color.copy(fundo);
+ cena.fog.far=(window.__ecoAtiva?850:1500)*(EMPRESA.chuva?.62:(.55+.45*dia));
+ luzAmbiente.intensity=.20+.54*luz;
+ luzAmbiente.color.copy(mistura(0x8fb4e8,0xd8ecff));
+ preenchimento.intensity=.08+.28*luz;
+ sol.intensity=.06+.98*luz;
+ solMesh.visible=dia>.04&&!EMPRESA.chuva;
+ brilhoSol.material.opacity=.15+.8*luz;
+ nuvemMat.opacity=EMPRESA.chuva?.82:.55;
+ nuvemMat.color.copy(mistura(0x53627a,0xffffff));
+ renderer.toneMappingExposure=.78+.20*luz;
+ if(window.__matLuminaria){
+  window.__matLuminaria.color.copy(mistura(0xffd98a,0xd7dde5));
+  window.__matLuminaria.emissive=new THREE.Color(dia<.45?0x8a5a00:0x000000);}
+ const farolLigado=EMPRESA.farol==='ligado'||
+  (EMPRESA.farol==='auto'&&(dia<.55||EMPRESA.chuva));
+ estado.ambiente={hora,dia,farolLigado,chuva:!!EMPRESA.chuva};
+ farolOnibus.intensity=farolLigado?2.35:0;
+ M.farol.color.setHex(farolLigado?0xfff6c8:0xd8d2b8);
+ if(typeof SAT!=='undefined')SAT.cache.forEach(m=>{
+  if(m.material)m.material.color.copy(mistura(0x7186a3,0xe8edf2));});
+ atualizarBotoesAmbiente();}
+function atualizarAmbientePeriodico(){atualizarAmbiente(false);}
+function consumirViagem(dt){
+ const atual=estado.distanciaRodada;
+ const delta=Math.max(0,atual-(estado._distConsumo??atual));
+ estado._distConsumo=atual;
+ if(delta>0&&estado.ligado){
+  const km=delta/1000;
+  EMPRESA.combustivel=Math.max(0,EMPRESA.combustivel-km*.48);
+  EMPRESA.manutencao=Math.max(0,EMPRESA.manutencao-km*.075);
+  if(performance.now()-(estado._salvouConsumo||0)>8000){
+   estado._salvouConsumo=performance.now();salvarEmpresa();}
+  if(EMPRESA.combustivel<15&&performance.now()-(estado._avisoCombustivel||0)>30000){
+   estado._avisoCombustivel=performance.now();
+   aviso('⛽ Combustível baixo — abra ☰ → Garagem para abastecer. A viagem não trava.');}}
+ // reserva/manutenção crítica só limita, nunca para a viagem
+ const tetoReserva=EMPRESA.combustivel<=0?38/3.6:
+  EMPRESA.manutencao<=5?55/3.6:Infinity;
+ if(estado.vel>tetoReserva)estado.vel=Math.max(tetoReserva,estado.vel-3.2*dt);}
+window.__garagemPronta=true;
+atualizarGaragemUI();
+
 
 // ===== Paisagem real: satélite Esri alinhado ao solo + cache por proximidade =====
 const SAT={grupo:new THREE.Group(),cache:new Map(),centro:'',avisou:false,carregados:0};
@@ -2176,8 +2540,8 @@ async function buscarLocal(q){
  guardarLocal(chave,loc);return loc;}
 function aplicarRota(coords,infoHTML){
  P=coords.map(([lo,la])=>new THREE.Vector3((lo-lon0)*mLon,0,-(la-lat0)*mLat));
- recalcularRota();construirPista();construirVerde();reconstruirCidadeFiltrada();
- estado.pos.copy(pontoFaixaDireita(0));estado._i=0;estado.vel=0;estado.dir=0;estado.dirVel=0;estado.progresso=0;estado.ligado=false;estado.distanciaRodada=0;estado.viagem={tempo:0,velMax:0,passageiros:0,inicio:Date.now()};estado.cruzeiroAtivo=false;estado.paradoFreio=true;atualizarBotaoIgnicao();if(window.__resetTransito)__resetTransito();
+ recalcularRota();trechosContramaoPermitida=[];construirPista();construirVerde();reconstruirCidadeFiltrada();
+ estado.pos.copy(pontoFaixaDireita(0));estado._i=0;estado.vel=0;estado.dir=0;estado.dirVel=0;estado.progresso=0;estado.ligado=false;estado.distanciaRodada=0;estado._distConsumo=0;estado.viagem={tempo:0,velMax:0,passageiros:0,inicio:Date.now()};estado.cruzeiroAtivo=false;estado.paradoFreio=true;atualizarBotaoIgnicao();if(window.__resetTransito)__resetTransito();
  estado.cruzeiroAtivo=estado.jogando;estado.paradoFreio=false;estado.reArmada=false;estado.reAtiva=false;estado.modoFreio=null;
  estado.heading=vetoresTangente(0).heading;
  bus.position.copy(estado.pos);bus.rotation.y=estado.heading;
@@ -2205,7 +2569,7 @@ async function carregarCidadeOSM(coords){
   const r=await fetch('https://overpass-api.de/api/interpreter',
    {method:'POST',body:'data='+encodeURIComponent(q),signal:ctrl.signal});
   clearTimeout(timer);if(!r.ok)throw new Error('overpass');
-  const d=await r.json();const ruas=[],predios=[],travessias=[];
+  const d=await r.json();const ruas=[],predios=[],travessias=[],sentidos=[];
   const larguras={motorway:14,trunk:12,primary:11,secondary:9,tertiary:8,residential:7,unclassified:7,service:5};
   for(const el of d.elements){
    if(el.type==='node'&&el.tags&&el.tags.highway==='crossing'){
@@ -2221,10 +2585,13 @@ async function carregarCidadeOSM(coords){
     const alt=parseFloat(el.tags.height)||(niv?niv*3:6);
     predios.push([Math.min(60,Math.max(3,alt)),predios.length%8,...pts.flat()]);
    }else if(el.tags&&el.tags.highway&&larguras[el.tags.highway]){
-    ruas.push([larguras[el.tags.highway],...pts.flat()]);}}
+    ruas.push([larguras[el.tags.highway],...pts.flat()]);
+    const maoUnica=['yes','true','1','-1'].includes(String(el.tags.oneway||'').toLowerCase())
+     ||/motorway/.test(el.tags.highway);
+    sentidos.push({pts,maoUnica,highway:el.tags.highway});}}
   if(!predios.length&&!ruas.length)throw new Error('vazio');
-  cidadeBruta={predios,casas:[],ruas};
-  reconstruirCidadeFiltrada();
+  cidadeBruta={predios,casas:[],ruas,sentidos};
+  reconstruirCidadeFiltrada();recalcularTrechosContramao();if(window.__resetTransito)__resetTransito();
   construirTravessias(travessias);
   statusGPS('🏙️ Cidade 3D real carregada: '+predios.length+' prédios e '+ruas.length+' ruas do OpenStreetMap ao redor da rota.');
  }catch(e){clearTimeout(timer);
@@ -3925,13 +4292,14 @@ $('btnBuzina').onclick=buzinar;
 $('btnSom').onclick=()=>{somMotor=!somMotor;if(somMotor)iniciarMotor();
  $('btnSom').innerHTML=somMotor?'🔊<small>MOTOR</small>':'🔇<small>MOTOR</small>';
  aviso(somMotor?'🔊 Som do motor ligado':'🔇 Som do motor desligado');};
-$('btnMenu').onclick=()=>{document.body.classList.remove('jogando');estado.jogando=false;};
+$('btnMenu').onclick=()=>{$('painelRapido').classList.remove('aberto');document.body.classList.remove('jogando');estado.jogando=false;};
 $('btnJogar').onclick=()=>{
  // entra dirigindo NA HORA: GPS/satélite nunca travam o JOGAR
+ $('painelRapido').classList.remove('aberto');fecharGaragem();
  document.body.classList.add('jogando');estado.jogando=true;
  estado.camera=0; // mesma vista do início do trajeto a viagem inteira
  cabine.visible=true;corpo.visible=false;
- estado.ligado=false;estado.vel=0;estado.distanciaRodada=0;
+ estado.ligado=false;estado.vel=0;estado.distanciaRodada=0;estado._distConsumo=0;
  estado.paradoFreio=true;estado.cruzeiroAtivo=false;atualizarBotaoIgnicao();
  aplicarCamera(1);
  if(rotaTracadaChave!==chaveRota()){
@@ -4073,7 +4441,7 @@ function ecoDetectar(){
  $('btnEcoMenu').textContent='🔋 Economia: '+rotulo+' ('+detalhe+') — toque p/ mudar';
  $('btnEco').title='Economia '+rotulo+': '+detalhe;
  $('btnEco').style.background=ECO.ativa?'linear-gradient(180deg,#22c55e,#14532d)':'';
- SAT.centro='';atualizarSatelite();
+ SAT.centro='';atualizarSatelite();atualizarAmbiente(true);
  return ECO;}
 function ecoAlternar(){
  ECO.modo=ECO.modo==='auto'?'ligada':ECO.modo==='ligada'?'desligada':'auto';
@@ -4100,6 +4468,8 @@ function loop(agora){requestAnimationFrame(loop);
  const fpsAlvo=ECO.ativa?(Math.abs(estado.vel)<.2&&estado.jogando?15:30):60;
  if(agora-ultimoQuadro<1000/fpsAlvo-2)return;ultimoQuadro=agora;
  const dt=Math.min(.08,(agora-ultimo)/1000);ultimo=agora;
+ atualizarAmbientePeriodico();atualizarChuva(dt);
+ if(estado.garagemAberta){renderer.render(cena,camera);return;}
  if(estado.congelado){aplicarCamera(1);atualizarSatelite();sol.position.set(estado.pos.x+180,260,estado.pos.z+120);sol.target.position.copy(estado.pos);solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);document.title='tiles:'+SAT.carregados+' centro:'+SAT.centro+' planos:'+SAT.grupo.children.map(m=>Math.round(m.position.x)+'/'+Math.round(m.position.z)+'/'+(m.visible?1:0)+'/'+(m.material.map&&m.material.map.image?m.material.map.image.width:0)).join(' ');}
  else if(estado.jogando)passo(dt);else{ // menu: câmera lenta ao redor do ônibus
   const t=agora*.00008;camera.position.set(estado.pos.x+Math.sin(t)*15.5,5,estado.pos.z+Math.cos(t)*15.5);
@@ -4108,7 +4478,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v curva automática',get gpsEstado(){return gpsEstado;},tetoSemBatida,onibusBateEmPredio,caixasSeTocam,distanciaAoCorredor,distanciaRuasCruzadas,reconstruirCidadeFiltrada,get obstaculosCidade(){return obstaculosCidade;},nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v tela limpa',auditarSentidosTransito,recalcularTrechosContramao,get trechosContramaoPermitida(){return trechosContramaoPermitida;},lateralVeiculo,headingVeiculo,atualizarAmbiente,aceitarMissao,abrirGaragem,fecharGaragem,consumirViagem,get gpsEstado(){return gpsEstado;},tetoSemBatida,onibusBateEmPredio,caixasSeTocam,distanciaAoCorredor,distanciaRuasCruzadas,reconstruirCidadeFiltrada,get obstaculosCidade(){return obstaculosCidade;},nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
 requestAnimationFrame(loop);
 
 </script>
