@@ -99,7 +99,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v pontos referência: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v livre de verdade: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -173,7 +173,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v pontos referência</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v livre de verdade</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -205,14 +205,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v pontos referência: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão e no quadro do GPS; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v livre de verdade: Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v pontos referência</div>
+<div class="hud" id="versaoHud">v livre de verdade</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -636,7 +636,7 @@ function faixasRuas(ruas){const grupo=new THREE.Group();
  ruas.forEach((r,idx)=>{const w=Math.max(3.4,r[0]/2*1.16),pts=[]; // ruas da cidade um pouco mais largas
   for(let i=1;i+1<r.length;i+=2)pts.push([r[i],r[i+1]]);
   if(pts.length<2)return;const dy=(idx%7)*.00012;
-  geosCalc.push(faixaContinua(pts,w+1.55,.0025+dy,0,1.7));
+  geosCalc.push(faixaContinua(pts,w+2.55,.0025+dy,0,1.7));
   geosAsf.push(faixaContinua(pts,w,.0045+dy,0,6));
   [w+.08,-w-.08].forEach(off=>geosMeio.push(faixaContinua(pts,.09,.006+dy,off,2)));});
  const add=(geos,mat)=>{const g=mesclarGeometrias(geos);if(!g)return;
@@ -657,7 +657,7 @@ function construirPista(){
   if(m.geometry)m.geometry.dispose();rotaGroup.remove(m);}
  // Reserva abaixo do satélite, contínua e um pouco mais larga (8,4 m),
  // no mesmo eixo do GPS: com foto real por cima, nada cobre a rua verdadeira.
- const calc=malhaFaixa(P,LARGURA_RUA/2+1.55,.0022,0,
+ const calc=malhaFaixa(P,LARGURA_RUA/2+2.55,.0022,0,
   new THREE.MeshLambertMaterial({map:texCalcada,color:0xd2ccc0}),1.7);
  if(calc)rotaGroup.add(calc);
  const pista=malhaFaixa(P,LARGURA_RUA/2,.0042,0,
@@ -932,7 +932,7 @@ function construirSemaforosPedestres(cruzamentos){
    luz.position.set(0,y,.17);luz.userData.cor=cor;g.add(luz);luzes[nome]=luz;});
   // à direita da pista, um pouco antes da travessia, virado p/ quem vem
   g.position.copy(centro).addScaledVector(v.frente,-6)
-   .addScaledVector(v.direita,LARGURA_RUA/2+1.15);
+   .addScaledVector(v.direita,LARGURA_RUA/2+1.6); // passeio, fora da pista
   g.rotation.y=v.heading+Math.PI;semaforosGroup.add(g);
   const pedestres=[];
   for(let j=0;j<2;j++){
@@ -996,7 +996,8 @@ function atualizarSemaforosPedestres(dt){
 // fora da pista). Referências vêm de POIs reais do OpenStreetMap perto da
 // rota (escola, hospital, faculdade, supermercado, praça, fórum etc.);
 // sem nome no OSM, a placa mostra só o tipo — nunca inventa nome.
-let referenciasRota=[]; // {dist,distancia,nome,tipo,icone}
+let referenciasRota=[]; // {dist,distancia,lateralPoi,lado,nome,tipo,icone}
+const LATERAL_PONTO_PASSEIO=6.05; // centro do ponto no passeio (pista até 4,2 m)
 function tipoReferenciaOSM(tags){
  if(!tags)return null;
  const a=tags.amenity||'',shop=tags.shop||'',leisure=tags.leisure||'';
@@ -1014,28 +1015,46 @@ function tipoReferenciaOSM(tags){
  if(shop==='mall')return{icone:'🏬',tipo:'Shopping'};
  if(leisure==='park'||leisure==='square'||tags.place==='square')
   return{icone:'🌳',tipo:'Praça'};
+ if(a==='bus_station'||tags.public_transport==='station')
+  return{icone:'🚌',tipo:'Terminal'};
+ if(tags.railway==='station')return{icone:'🚆',tipo:'Estação'};
+ if(tags.tourism==='museum')return{icone:'🏛️',tipo:'Museu'};
+ if(a==='theatre')return{icone:'🎭',tipo:'Teatro'};
+ if(a==='cinema')return{icone:'🎬',tipo:'Cinema'};
  if(leisure==='stadium'||leisure==='sports_centre')
   return{icone:'🏟️',tipo:'Estádio'};
  return null;}
 function registrarReferenciasOSM(pois){
- // projeta cada POI real na rota; só entra quem está perto do caminho
+ // Projeção no SEGMENTO mais perto da rota (não em vértice solto), com o
+ // lado real do lugar: mesmo lado (direita), lado oposto da rua ou em
+ // frente. Só referência fiel: com nome até 120 m da rota; sem nome só
+ // bem perto (55 m). Nada de ponto inventado longe ou fora da lógica.
  const achadas=[];
  for(const poi of pois||[]){
-  let melhor=1e18,di=0;
-  for(let i=0;i<P.length;i+=3){
-   const dd=(P[i].x-poi.x)**2+(P[i].z-poi.z)**2;
-   if(dd<melhor){melhor=dd;di=cum[i];}}
-  const distancia=Math.sqrt(melhor);
-  if(distancia>190||di<120||di>rotaTotal-90)continue;
-  achadas.push({dist:di,distancia,nome:(poi.nome||'').trim(),
+  let melhor=1e18,di=0,projX=0,projZ=0;
+  for(let i=1;i<P.length;i++){
+   const a=P[i-1],b=P[i],dx=b.x-a.x,dz=b.z-a.z,l2=dx*dx+dz*dz||.001;
+   const t=Math.max(0,Math.min(1,((poi.x-a.x)*dx+(poi.z-a.z)*dz)/l2));
+   const px=a.x+dx*t,pz=a.z+dz*t,dd=(poi.x-px)**2+(poi.z-pz)**2;
+   if(dd<melhor){melhor=dd;di=cum[i-1]+Math.sqrt(l2)*t;projX=px;projZ=pz;}}
+  const distancia=Math.sqrt(melhor),nome=(poi.nome||'').trim();
+  if(di<150||di>rotaTotal-120)continue;
+  if(distancia>(nome?120:55))continue; // longe demais: não é referência desta rua
+  const v=vetoresTangente(di);
+  const lateralPoi=(poi.x-projX)*v.direita.x+(poi.z-projZ)*v.direita.z;
+  if(Math.abs(lateralPoi)<5)continue; // centro sobre a pista: fora da lógica
+  const lado=lateralPoi>0?'direita':'oposto';
+  achadas.push({dist:di,distancia,lateralPoi,lado,nome,
    tipo:poi.tipo,icone:poi.icone});}
- achadas.sort((a,b)=>a.dist-b.dist||a.distancia-b.distancia);
+ // melhor primeiro: nomeado e perto; um ponto por trecho (~220 m)
+ achadas.sort((a,b)=>(b.nome?1:0)-(a.nome?1:0)||a.distancia-b.distancia);
  referenciasRota=[];
  for(const r of achadas){
-  if(referenciasRota.some(o=>Math.abs(o.dist-r.dist)<150&&
-     (o.nome&&r.nome?o.nome===r.nome:o.tipo===r.tipo)))continue;
+  if(referenciasRota.some(o=>Math.abs(o.dist-r.dist)<220))continue;
+  if(r.nome&&referenciasRota.some(o=>o.nome===r.nome&&Math.abs(o.dist-r.dist)<500))continue;
   referenciasRota.push(r);
-  if(referenciasRota.length>=40)break;}
+  if(referenciasRota.length>=28)break;}
+ referenciasRota.sort((a,b)=>a.dist-b.dist);
  return referenciasRota;}
 const pontosIdentificadosGroup=new THREE.Group();cena.add(pontosIdentificadosGroup);
 function construirPontosOnibusIdentificados(){
@@ -1077,42 +1096,55 @@ function construirPontosOnibusIdentificados(){
     fonte-=2;x.font='800 '+fonte+'px system-ui';}
    if(nomeRua)x.fillText(nomeRua,256,176);}
   x.font='800 27px system-ui';x.fillStyle='#bae6fd';
-  x.fillText(referencia&&rua?rua.slice(0,34):'pare aqui p/ embarcar',256,226);
+  const rodape=referencia?(referencia.lado==='oposto'
+   ?'↔ referência do outro lado da rua':(rua?rua.slice(0,34):'pare aqui p/ embarcar'))
+   :'pare aqui p/ embarcar';
+  x.fillText(rodape,256,226);
   const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;
+  // Grupo: x local = direita do motorista, z local = contra o sentido.
+  // Abrigo comprido AO LONGO da rua (z) e estreito no passeio (x):
+  // antes ele era largo na lateral e invadia acostamento/meio da pista.
   const poste=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,3.3,7),
    new THREE.MeshLambertMaterial({color:0x7d8794}));
-  poste.position.set(-1.55,1.65,0);g.add(poste);
-  const placa=new THREE.Mesh(new THREE.PlaneGeometry(1.9,.95),
+  poste.position.set(-.55,1.65,2.05);g.add(poste);
+  const placa=new THREE.Mesh(new THREE.PlaneGeometry(1.55,.82),
    new THREE.MeshBasicMaterial({map:tex}));
-  placa.position.set(-1.55,3.0,0);g.add(placa);
-  const verso=placa.clone();verso.rotation.y=Math.PI;verso.position.z=-.012;g.add(verso);
-  // abrigo simples: teto, fundo de vidro e banco (fora da pista)
-  const teto=new THREE.Mesh(new THREE.BoxGeometry(3.6,.10,1.5),
+  placa.position.set(-.55,3.0,2.05);g.add(placa);
+  const verso=placa.clone();verso.rotation.y=Math.PI;verso.position.z=2.038;g.add(verso);
+  // abrigo no passeio: teto, fundo de vidro e banco, tudo fora da pista
+  const teto=new THREE.Mesh(new THREE.BoxGeometry(1.35,.10,3.8),
    new THREE.MeshLambertMaterial({color:0x0e7490}));
-  teto.position.set(.45,2.62,-.25);teto.castShadow=true;g.add(teto);
-  const fundo=new THREE.Mesh(new THREE.PlaneGeometry(3.5,1.7),
+  teto.position.set(.15,2.62,-.2);teto.castShadow=true;g.add(teto);
+  const fundo=new THREE.Mesh(new THREE.PlaneGeometry(3.7,1.7),
    new THREE.MeshPhongMaterial({color:0x9fd3ef,transparent:true,opacity:.38,
     side:THREE.DoubleSide}));
-  fundo.position.set(.45,1.55,-.92);g.add(fundo);
-  const banco=new THREE.Mesh(new THREE.BoxGeometry(3.1,.09,.42),
+  fundo.rotation.y=Math.PI/2;fundo.position.set(.62,1.55,-.2);g.add(fundo);
+  const banco=new THREE.Mesh(new THREE.BoxGeometry(.42,.09,3.3),
    new THREE.MeshLambertMaterial({color:0x92400e}));
-  banco.position.set(.45,.62,-.62);g.add(banco);
-  for(const px of[-1.15,2.05]){
+  banco.position.set(.38,.62,-.2);g.add(banco);
+  for(const pz of[1.45,-1.85]){
    const apoio=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.62,7),
     new THREE.MeshLambertMaterial({color:0x64748b}));
-   apoio.position.set(px,1.31,-.85);g.add(apoio);}
-  // canto da rua à direita do motorista: calçada logo depois do meio-fio
+   apoio.position.set(.62,1.31,pz);g.add(apoio);}
+  // passeio à direita do motorista, com margem real: centro a 6,05 m do
+  // eixo (pista termina a 4,2 m; peça mais perto da rua fica a ~5,4 m)
   g.position.copy(pontoNaRota(d))
-   .addScaledVector(v.direita,LARGURA_RUA/2+1.15);
+   .addScaledVector(v.direita,LATERAL_PONTO_PASSEIO);
+  g.userData={dist:d,lateral:LATERAL_PONTO_PASSEIO,
+   referencia:referencia?{nome:referencia.nome,tipo:referencia.tipo,
+    lado:referencia.lado,distancia:referencia.distancia}:null};
   g.rotation.y=v.heading+Math.PI;
   pontosIdentificadosGroup.add(g);feitas++;distanciasFeitas.push(d);
   return true;};
  // primeiro os pontos nas referências reais conhecidas da rota
  for(const ref of referenciasRota){
-  if(feitas>=36)break;criarPonto(ref.dist,ref);}
- // completa com pontos comuns espaçados onde não há referência perto
- const espacamento=Math.max(520,rotaTotal/36);
- for(let d=430;d<rotaTotal-260&&feitas<36;d+=espacamento)criarPonto(d,null);
+  if(feitas>=28)break;criarPonto(ref.dist,ref);}
+ // sem referência real por perto: POUCOS pontos comuns, bem espaçados,
+ // só onde não há referência em ~700 m (nada de ponto aleatório/fora da lógica)
+ const espacamento=Math.max(950,rotaTotal/18);
+ for(let d=760;d<rotaTotal-320&&feitas<24;d+=espacamento){
+  if(referenciasRota.some(r=>Math.abs(r.dist-d)<700))continue;
+  criarPonto(d,null);}
  return feitas;}
 
 // pontos de parada: placa P + abrigo simples
@@ -1122,12 +1154,21 @@ const pontosGroup=new THREE.Group();cena.add(pontosGroup);
   return new THREE.CanvasTexture(cv);})();
  const posteG=new THREE.CylinderGeometry(.06,.06,3,6),posteM=new THREE.MeshLambertMaterial({color:0x64748b});
  const placaG=new THREE.PlaneGeometry(.85,.85),placaM=new THREE.MeshBasicMaterial({map:placaTex,side:THREE.DoubleSide});
- const tetoG=new THREE.BoxGeometry(3.4,.12,1.5),tetoM=new THREE.MeshLambertMaterial({color:0x0e7490});
- paradas.forEach((p,i)=>{if(i===0)return;const prox=pontoNaRota(Math.min(rotaTotal,cum[Math.min(P.length-1,i*9)]+10));
-  const g=new THREE.Group();const poste=new THREE.Mesh(posteG,posteM);poste.position.y=1.5;g.add(poste);
-  const placa=new THREE.Mesh(placaG,placaM);placa.position.y=2.8;g.add(placa);
-  const teto=new THREE.Mesh(tetoG,tetoM);teto.position.set(0,2.55,-.4);teto.castShadow=true;g.add(teto);
-  g.position.set(p.pos.x+5.6,0,p.pos.z);g.lookAt(p.pos.x,0,p.pos.z);pontosGroup.add(g);});})();
+ const tetoG=new THREE.BoxGeometry(1.35,.12,3.4),tetoM=new THREE.MeshLambertMaterial({color:0x0e7490});
+ paradas.forEach((p,i)=>{if(i===0)return;
+  // projeta na rota e põe no passeio à direita, nunca no acostamento/pista
+  let melhor=1e18,di=0;
+  for(let j=1;j<P.length;j++){const dd=p.pos.distanceToSquared(P[j]);
+   if(dd<melhor){melhor=dd;di=cum[j];}}
+  const v=vetoresTangente(di);
+  const g=new THREE.Group();const poste=new THREE.Mesh(posteG,posteM);
+  poste.position.set(-.55,1.5,1.9);g.add(poste);
+  const placa=new THREE.Mesh(placaG,placaM);placa.position.set(-.55,2.8,1.9);g.add(placa);
+  const teto=new THREE.Mesh(tetoG,tetoM);teto.position.set(.15,2.55,-.2);teto.castShadow=true;g.add(teto);
+  g.position.copy(pontoNaRota(di)).addScaledVector(v.direita,LATERAL_PONTO_PASSEIO);
+  g.rotation.y=v.heading+Math.PI;
+  g.userData={dist:di,lateral:LATERAL_PONTO_PASSEIO,referencia:null};
+  pontosGroup.add(g);});})();
 
 // ===== Ônibus brasileiro detalhado + cabine realista (texturas procedurais, sem assets externos) =====
 function texturaTexto(txt,sub,bg,fg){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');
@@ -1937,12 +1978,12 @@ function prepararParadasLivres(locais,legs,escala,preservar){
   const quantos=destino?0:4+((i*3)%5); // 4 a 8 esperando em cada parada escolhida
   for(let j=0;j<quantos;j++){
    const pessoa=criarPessoa(i*37+j*11);
-   pessoa.position.copy(v.pos).addScaledVector(v.ladoPorta,3.0) // calçada à direita
+   pessoa.position.copy(v.pos).addScaledVector(v.ladoPorta,3.95) // passeio à direita (6,05 m do eixo)
     .addScaledVector(v.frente,2.4-j*.72);
    pessoa.rotation.y=Math.atan2(-v.ladoPorta.x,-v.ladoPorta.z);
    posePessoa(pessoa,'parado',j);cena.add(pessoa);aguardando.push(pessoa);}
   const placa=placaParada(nome,destino);
-  placa.position.copy(v.pos).addScaledVector(v.ladoPorta,3.25).addScaledVector(v.frente,8.4); // canto da rua, à direita
+  placa.position.copy(v.pos).addScaledVector(v.ladoPorta,3.7).addScaledVector(v.frente,8.4); // passeio à direita (5,8 m do eixo)
   placa.rotation.y=v.h+Math.PI;cena.add(placa);
   paradasLivres.push({nome,dist,pos:v.pos,heading:v.h,destino,aguardando,placa,atendida:false});}
  // já sai com passageiros a bordo, para desembarcar nas paradas/destino
@@ -2169,6 +2210,14 @@ function tetoSemBatida(){
     if(seguro<teto){teto=seguro;motivo='veículo na outra mão';}}
   }}
  return {teto,motivo};}
+// ===== Modo Livre de verdade: ele passa onde quiser =====
+// Virada manual intencional = rumo já divergiu da rua do GPS e o ônibus
+// saiu do eixo da rota. Aí a assistência DESLIGA (não puxa de volta), a
+// seta acompanha o lado que ele virou e o GPS recalcula a partir dali.
+function avaliarViradaManual(erroRumo,lateral,distancia){
+ const graus=Math.abs(erroRumo)*180/Math.PI;
+ return {graus,intencional:graus>=24&&distancia>7.5,
+  forte:graus>=38&&distancia>9};}
 function passo(dt){
  const agora=performance.now();
  const acel=(teclas.KeyW||teclas.ArrowUp||touch.acel)?1:0;
@@ -2181,6 +2230,21 @@ function passo(dt){
   touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
  const proj=projetarNaRota();
  estado.lateralFaixa=proj.lateral;
+ // comando manual recente + rumo divergindo = ele escolheu outra rua
+ const erroRumoRota=diferencaAngulo(estado.heading-proj.headingRota);
+ if(comandoManual){estado._manualDir=Math.sign(comandoManual);
+  estado._manualRecenteAte=agora+2600;}
+ const virada=avaliarViradaManual(erroRumoRota,proj.lateral,proj.distancia);
+ if(!estado._livreManual&&agora<(estado._manualRecenteAte||0)&&virada.intencional
+    &&Math.sign(erroRumoRota)===(estado._manualDir||0)
+    &&Math.abs(estado.vel)>2.2&&servico.fase==='livre'){
+  estado._livreManual=true;estado._livreDir=estado._manualDir||Math.sign(erroRumoRota)||1;
+  estado.saiuRotaViagem=true;estado._tempoForaRota=0;
+  aviso('🧭 Você escolheu outra rua — recalculando daqui, sem voltar atrás');}
+ if(estado._livreManual&&comandoManual)estado._livreDir=Math.sign(comandoManual);
+ // voltou sozinho p/ a rota e alinhou: assistência pode reassumir
+ if(estado._livreManual&&proj.distancia<5&&virada.graus<12&&!comandoManual)
+  estado._livreManual=false;
  let curvaAuto;
  if(agora-(estado._curvaAutoEm||0)<240&&estado._curvaAutoCache){
   curvaAuto={...estado._curvaAutoCache,
@@ -2197,9 +2261,9 @@ function passo(dt){
   // toque lateral vira FORTE e rápido; segurar faz curva fechada.
   // Assistência de faixa desligada durante a curva manual (não briga).
   dirAlvo=Math.max(-1,Math.min(1,comandoManual))*escalaManualPara(estado.vel);
-  modoDirecao='manual';estado.assistDir=0;estado.assistEspera=.75;
+  modoDirecao='manual';estado.assistDir=0;estado.assistEspera=1.6;
   mostrarSetaVirar(Math.sign(comandoManual));
- }else if(estado.vel>1.2&&Math.abs(proj.lateral)<14&&
+ }else if(estado.vel>1.2&&Math.abs(proj.lateral)<14&&!estado._livreManual&&
           servico.fase==='livre'&&porta.abertura<=.03){
   // curva automática: sem toque, segue a rota virando esquerda/direita
   // quando necessário; olhar mais curto na curva p/ não cortar a esquina
@@ -2222,7 +2286,10 @@ function passo(dt){
   // logo após soltar a curva manual, assistência volta fraca e cresce:
   // não briga com a curva que ele acabou de fazer
   estado.assistEspera=Math.max(0,(estado.assistEspera||0)-dt);
-  const forcaAssist=estado.assistEspera>0?(emCurvaAuto?.6:.35):1;
+  // logo após comando manual a ajuda é bem fraca: curva automática só
+  // ajuda, nunca força o trajeto contra o que ele acabou de comandar
+  const forcaAssist=agora<(estado._manualRecenteAte||0)?.22
+   :estado.assistEspera>0?(emCurvaAuto?.6:.35):1;
   const ganho=(Math.abs(estado.vel)>20?2.0:2.4)*forcaAssist;
   const tetoDirAuto=emCurvaAuto?.95:.6;
   dirAlvo=Math.max(-tetoDirAuto,Math.min(tetoDirAuto,(erro*ganho+antecipacaoCurva)*forcaAssist));
@@ -2235,7 +2302,9 @@ function passo(dt){
    mostrarSetaVirar(curvaAuto.dir);
   else if(!estado._ultrapassando)mostrarSetaVirar(0);
  }else{estado.assistDir=0;
-  if(!comandoManual&&!estado._ultrapassando)mostrarSetaVirar(0);}
+  // livre manual: seta segue o lado da rua que ele escolheu
+  if(estado._livreManual&&!comandoManual)mostrarSetaVirar(estado._livreDir||0);
+  else if(!comandoManual&&!estado._ultrapassando)mostrarSetaVirar(0);}
  // Direção ESTÁVEL sem zigue-zague: mola bem acima do amortecimento crítico
  // (chega ao alvo sem oscilar nem passar do ponto, em qualquer modo).
  const rigidez=modoDirecao==='manual'?125:modoDirecao==='curvaAuto'?86:modoDirecao==='faixa'?48:34;
@@ -2558,16 +2627,23 @@ function lateralVeiculo(v){
  const desvio=Math.max(0,Math.min(1,v.desvio||0)); // encosta à direita p/ abrir passagem
  return Math.max(-.35,Math.min(CENTRO_FAIXA_DIREITA+.85,
   CENTRO_FAIXA_DIREITA-2.45*faixa+.85*desvio*(1-faixa)));}
+function velocidadeAlvoFluxo(velAlvo,relJogador,velOnibus,menorGap){
+ // quem vai à frente do ônibus anda mais rápido e abre distância;
+ // só segura se houver alguém colado à frente dele (menorGap pequeno)
+ let alvo=velAlvo;
+ if(relJogador>-12&&relJogador<230&&menorGap>11)
+  alvo=Math.max(alvo,Math.min(82/3.6,Math.max(66/3.6,Math.max(0,velOnibus)+2.4)));
+ return alvo;}
 function velocidadeDestraveFila(menorGap,paradoTempo,relJogador,destravaAtivo){
  // fila parada NUNCA fica presa: com o ônibus atrás (ou no destrave),
  // cada carro desvia p/ a direita e anda devagar abrindo espaço,
  // sem encostar em quem está à frente.
  const querAbrir=(relJogador>0&&relJogador<95&&paradoTempo>1.6)||destravaAtivo;
  if(!querAbrir)return{vel:0,desviar:false};
- if(menorGap>6.5)return{vel:3.8,desviar:true};
- if(menorGap>3.4)return{vel:2.2,desviar:true};
- if(menorGap>1.6)return{vel:1.15,desviar:true};
- if(menorGap>.7)return{vel:.55,desviar:true};
+ if(menorGap>6.5)return{vel:5.6,desviar:true};
+ if(menorGap>3.4)return{vel:3.4,desviar:true};
+ if(menorGap>1.6)return{vel:1.8,desviar:true};
+ if(menorGap>.7)return{vel:.8,desviar:true};
  return{vel:0,desviar:true};}
 function headingVeiculo(v,d){
  const h=vetoresTangente(d).heading;
@@ -2593,7 +2669,7 @@ function auditarSentidosTransito(lista){
  return violacoes;}
 function recolocarVeiculo(v,inicial){
  const base=estado.progresso||0;
- v.faixa=0;v.faixaAlvo=0;v.ultrapassando=false;v.vel=0;v.desvio=0;v.desvioAlvo=0;v.paradoTempo=0;
+ v.faixa=0;v.faixaAlvo=0;v.ultrapassando=false;v.vel=(v.velAlvo||14)*.88;v.desvio=0;v.desvioAlvo=0;v.paradoTempo=0; // já nasce andando no fluxo
  if(v.sentido>0){
   const candidatos=inicial
    ?[base+110+v.indice*105,base+520+v.indice*80,base-150-v.indice*45]
@@ -2617,7 +2693,7 @@ function nascerVeiculo(i){
  const tipo=i%5===4?'onibus':'carro';
  const g=criarVeiculoTransito(tipo,tipo==='onibus'?0x2b2a72:CORES_CARRO[i%CORES_CARRO.length]);
  return {g,tipo,indice:i,sentido,mesmoSentido:sentido>0,ativo:false,dist:60,vel:0,
-  velAlvo:(tipo==='onibus'?38:46+((i*7)%22))/3.6, // km/h naturais, sem corrida
+  velAlvo:(tipo==='onibus'?52+((i*5)%8):62+((i*7)%18))/3.6, // fluxo à frente mais rápido que o automático (60), sem corrida
   faixa:0,faixaAlvo:0,ultrapassando:false,desvio:0,desvioAlvo:0,paradoTempo:0,comp:g.userData.comp};}
 function __resetTransito(){
  for(const v of veiculos)transitoGroup.remove(v.g);
@@ -2670,12 +2746,18 @@ function atualizarTransito(dt){
    // anda devagar abrindo a fila; parado há um tempo com o ônibus atrás,
    // puxa para a frente e abre espaço. Nunca encosta: para a ~6,5 m.
    const relJogador=v.dist-estado.progresso;
+   // fluxo da frente mais rápido que o ônibus: abre distância sozinho
+   if(!v.ultrapassando)
+    alvo=Math.max(alvo,velocidadeAlvoFluxo(v.velAlvo,relJogador,estado.vel,menorGap));
+   // mais lento que o ônibus e perto: encosta à direita abrindo passagem
+   if(!v.ultrapassando&&relJogador>0&&relJogador<75&&v.vel<Math.max(0,estado.vel)-.6)
+    v.desvioAlvo=1;
    if(!v.ultrapassando&&menorGap>6.5)
-    alvo=Math.max(alvo,Math.min(2.3,(menorGap-6.5)*.55));
+    alvo=Math.max(alvo,Math.min(4.2,(menorGap-6.5)*.7));
    if(relJogador>-2&&relJogador<85&&gapJogador<7&&menorGap>6.5)
-    alvo=Math.max(alvo,3.4); // abre espaço p/ o ônibus não ficar preso
+    alvo=Math.max(alvo,5.2); // abre espaço p/ o ônibus não ficar preso
    if((v.paradoTempo||0)>3.5&&relJogador>0&&relJogador<90&&menorGap>6.5)
-    alvo=Math.max(alvo,3.8);
+    alvo=Math.max(alvo,5.6);
    if(performance.now()<(estado._filaDestravaAte||0)&&relJogador>0&&relJogador<95&&menorGap>6.5)
     alvo=Math.max(alvo,v.velAlvo);
    // carro parado desvia p/ a direita e anda abrindo espaço (nunca preso)
@@ -2714,7 +2796,8 @@ function atualizarTransito(dt){
   if(Math.abs(v.faixaAlvo-v.faixa)<.01)v.faixa=v.faixaAlvo;
   v.desvio=(v.desvio||0)+((v.desvioAlvo||0)-(v.desvio||0))*Math.min(1,dt*1.15);
   if(Math.abs((v.desvioAlvo||0)-v.desvio)<.01)v.desvio=v.desvioAlvo||0;
-  v.vel+=Math.max(-4.6*dt,Math.min(1.7*dt,alvo-v.vel));
+  const taxaAcel=(v.sentido>0&&v.dist-estado.progresso>-12&&v.dist-estado.progresso<230)?2.7:1.7;
+  v.vel+=Math.max(-4.6*dt,Math.min(taxaAcel*dt,alvo-v.vel));
   v.dist+=v.sentido*v.vel*dt; // sinal do sentido é a única fonte do deslocamento
   if(v.dist<30||v.dist>rotaTotal-30){recolocarVeiculo(v,false);continue;}
   const {pos,heading}=posicaoVeiculo(v);
@@ -2894,7 +2977,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v pontos referência • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v livre de verdade • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3063,7 +3146,7 @@ function aplicarRota(coords,infoHTML,opcoes){
  recalcularRota();trechosContramaoPermitida=[];construirPista();construirVerde();reconstruirCidadeFiltrada();
  if(manter){
   // recálculo fora da rota: NÃO teleporta, não desliga, não zera a viagem
-  estado._i=0;estado.progresso=0;atualizarProgresso();
+  estado._i=0;estado.progresso=0;estado._livreManual=false;estado._tempoForaRota=0;atualizarProgresso();
   if(window.__resetTransito)__resetTransito();
  }else{
   // GPS que termina de traçar com ele já dirigindo NÃO desliga o ônibus
@@ -3101,7 +3184,12 @@ async function carregarCidadeOSM(coords){
   +'node[shop~"^(supermarket|mall)$"]'+bb+';way[shop~"^(supermarket|mall)$"]'+bb+';'
   +'node[leisure~"^(park|square|stadium|sports_centre)$"]'+bb+';'
   +'way[leisure~"^(park|square|stadium|sports_centre)$"]'+bb+';'
-  +'node[place=square]'+bb+';way[place=square]'+bb+';);out geom;';
+  +'node[place=square]'+bb+';way[place=square]'+bb+';'
+  +'node[amenity~"^(bus_station|theatre|cinema)$"]'+bb+';'
+  +'way[amenity~"^(bus_station|theatre|cinema)$"]'+bb+';'
+  +'node[public_transport=station]'+bb+';way[public_transport=station]'+bb+';'
+  +'node[railway=station]'+bb+';way[railway=station]'+bb+';'
+  +'node[tourism=museum]'+bb+';way[tourism=museum]'+bb+';);out geom;';
  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
  try{
   const r=await fetch('https://overpass-api.de/api/interpreter',
@@ -3116,11 +3204,14 @@ async function carregarCidadeOSM(coords){
     if(el.type==='node'&&el.lat!==undefined){
      rx=(el.lon-lon0)*mLon;rz=-(el.lat-lat0)*mLat;}
     else if(el.geometry&&el.geometry.length){
-     rx=0;rz=0;for(const g of el.geometry){
-      rx+=(g.lon-lon0)*mLon;rz+=-(g.lat-lat0)*mLat;}
-     rx/=el.geometry.length;rz/=el.geometry.length;}
+     // centro da caixa do lugar (média dos vértices distorce prédio grande)
+     let minx=1e18,maxx=-1e18,minz=1e18,maxz=-1e18;
+     for(const g of el.geometry){const gx=(g.lon-lon0)*mLon,gz=-(g.lat-lat0)*mLat;
+      minx=Math.min(minx,gx);maxx=Math.max(maxx,gx);
+      minz=Math.min(minz,gz);maxz=Math.max(maxz,gz);}
+     rx=(minx+maxx)/2;rz=(minz+maxz)/2;}
     if(rx!==null&&perto(rx,rz))
-     referencias.push({x:rx,z:rz,nome:(el.tags&&el.tags.name)||'',
+     referencias.push({x:rx,z:rz,nome:(el.tags&&(el.tags.name||el.tags.official_name))||'',
       tipo:refOSM.tipo,icone:refOSM.icone});}
    if(el.type==='node'&&el.tags&&el.tags.highway==='crossing'){
     travessias.push({x:(el.lon-lon0)*mLon,z:-(el.lat-lat0)*mLat});continue;}
@@ -3223,7 +3314,10 @@ $('btnGps').onclick=tracarGPS;
 // paradas restantes/destino, sem parar a viagem; se falhar, mantém o guia
 // antigo (honesto) e tenta de novo em poucos segundos.
 const FORA_ROTA_DIST=28,FORA_ROTA_TEMPO=1.2;
-function deveRecalcularForaRota(distEixo,tempoFora,vel,jogando,temGPS,emServico){
+function deveRecalcularForaRota(distEixo,tempoFora,vel,jogando,temGPS,emServico,intencional){
+ if(intencional) // ele virou outra rua de propósito: recalcula já daqui
+  return !!(jogando&&temGPS&&!emServico&&Math.abs(vel)>2.2&&
+   distEixo>7.5&&tempoFora>=.35);
  return !!(jogando&&temGPS&&!emServico&&Math.abs(vel)>2.5&&
   distEixo>FORA_ROTA_DIST&&tempoFora>=FORA_ROTA_TEMPO);}
 let recalcEmAndamento=false;
@@ -3271,7 +3365,7 @@ async function recalcularForaRota(){
   passosGPS.sort((x,y)=>x.dist-y.dist);construirPlacasRuas(passosGPS);
   prepararParadasLivres(locais,rota.legs,rotaTotal/Math.max(1,rota.distance),true);
   rotaTracadaChave=chaveRota();
-  gpsEstado='pronto';estado._tempoForaRota=0;
+  gpsEstado='pronto';estado._tempoForaRota=0;estado._livreManual=false;
   estado._recalcCooldownAte=performance.now()+8000;
   statusGPS('✅ Nova rota pronta: faltam '+(rota.distance/1000).toFixed(1).replace('.',',')
    +' km. Siga o caminho azul no quadro do GPS.');
@@ -3281,21 +3375,23 @@ async function recalcularForaRota(){
  }catch(e){
   recalcEmAndamento=false;
   gpsEstado=modoGPS?'pronto':'reserva';esconderProvisoria();
-  estado._recalcRetryEm=performance.now()+6000; // tenta de novo sozinho
+  estado._recalcRetryEm=performance.now()+4000; // tenta de novo; segue livre, sem puxar de volta
   statusGPS('⚠️ Recálculo não respondeu (internet/GPS). Mantive o guia atual — tento de novo em poucos segundos.');
   aviso('⚠️ GPS não recalculou agora — sigo o guia atual e tento de novo');
   return false;}}
 function verificarForaRota(dt,proj){
  if(!estado.jogando||!modoGPS||recalcEmAndamento)return;
  const agora=performance.now();
- if(proj.distancia<=FORA_ROTA_DIST){estado._tempoForaRota=0;return;}
+ const intencional=!!estado._livreManual;
+ if(proj.distancia<=(intencional?7.5:FORA_ROTA_DIST)){estado._tempoForaRota=0;return;}
  estado.saiuRotaViagem=true;
  estado._tempoForaRota=(estado._tempoForaRota||0)+dt;
  const emServico=servico.fase!=='livre'||porta.abertura>.03;
- if(agora<(estado._recalcCooldownAte||0))return;
+ // cooldown não segura quem virou outra rua de propósito e já está longe
+ if(agora<(estado._recalcCooldownAte||0)&&!(intencional&&proj.distancia>14))return;
  if(estado._recalcRetryEm&&agora<estado._recalcRetryEm)return;
  if(deveRecalcularForaRota(proj.distancia,estado._tempoForaRota,estado.vel,
-     estado.jogando,modoGPS,emServico)){
+     estado.jogando,modoGPS,emServico,intencional)){
   estado._tempoForaRota=0;recalcularForaRota();}}
 
 // Mudou origem/parada/destino: recalcula imediatamente (debounce curto),
@@ -3389,7 +3485,7 @@ function soltarVirada(duracao){
  const v=Math.abs(estado.vel);
  touch.impulsoRestante=duracao<350?(v>24?.35:v>14?.48:.58):.10;
  clearTimeout(timerSetaVirar);
- timerSetaVirar=setTimeout(()=>{if(!touch.dir&&!estado.curvaAutoDir)mostrarSetaVirar(0);},
+ timerSetaVirar=setTimeout(()=>{if(!touch.dir&&!estado.curvaAutoDir&&!estado._livreManual)mostrarSetaVirar(0);},
   duracao<350?950:260);}
 function ligarVirar(el,dirDoEvento){
  const baixar=e=>{if(!estado.jogando)return;e.preventDefault();
@@ -4193,6 +4289,8 @@ ultimoMinimapa=0;
 function textoManobraGPS(){
  // seta + manobra + distância p/ o topo do quadro do GPS
  const setas={'left':'⬅️','right':'➡️','slight left':'↖️','slight right':'↗️','sharp left':'⬅️','sharp right':'➡️','straight':'⬆️','uturn':'↩️'};
+ if(estado._livreManual)return {seta:(estado._livreDir||1)>0?'⬅️':'➡️',
+  texto:'Você escolheu outra rua — recalculando daqui',dist:'',rua:'🛣️ seguindo a sua escolha'};
  if(gpsEstado==='recalculando')return {seta:'🧭',texto:'Recalculando rota…',dist:'',rua:ruaAtualGPS()};
  if(gpsEstado==='calculando')return {seta:'🧭',texto:'Calculando rota…',dist:'',rua:ruaAtualGPS()};
  const alvo=paradasLivres[indiceParada]||null;
@@ -4386,7 +4484,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v pontos referência',deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v livre de verdade',avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,
