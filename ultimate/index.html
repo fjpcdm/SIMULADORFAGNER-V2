@@ -99,7 +99,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v livre de verdade: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v construções: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -173,7 +173,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v livre de verdade</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v construções</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -205,14 +205,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v livre de verdade: Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v construções: Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v livre de verdade</div>
+<div class="hud" id="versaoHud">v construções</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -368,66 +368,143 @@ function pontoFaixaDireita(d){const v=vetoresTangente(d);
 const chao=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000),new THREE.MeshLambertMaterial({color:0x7d8f6a}));
 chao.rotation.x=-Math.PI/2;chao.position.set(2600,-.6,-4400);chao.receiveShadow=true;cena.add(chao);
 // ===== Cidade real (OpenStreetMap) mesclada p/ performance =====
-const texFachada=(()=>{const cv=document.createElement('canvas');cv.width=512;cv.height=512;const x=cv.getContext('2d');
- const parede=x.createLinearGradient(0,0,512,512);parede.addColorStop(0,'#f2eadc');parede.addColorStop(.55,'#e4dac8');parede.addColorStop(1,'#d8c9b2');
+// Fachadas desenhadas por tipo: prédio, casa e comércio. O tipo vai
+// codificado em item[1] (0-7 prédio, 8-15 casa, 16-23 comércio), sem
+// mudar o formato dos polígonos reais do OpenStreetMap.
+function criarTexturaFachada(tipo){
+ const cv=document.createElement('canvas');cv.width=512;cv.height=512;
+ const x=cv.getContext('2d');
+ const bases=[['#f2eadc','#e4dac8','#d8c9b2'],['#f7ecd7','#ecd9ba','#dcc19d'],
+  ['#eef2f3','#d9e2e4','#bccdd2']][tipo]||['#f2eadc','#e4dac8','#d8c9b2'];
+ const parede=x.createLinearGradient(0,0,512,512);
+ parede.addColorStop(0,bases[0]);parede.addColorStop(.55,bases[1]);parede.addColorStop(1,bases[2]);
  x.fillStyle=parede;x.fillRect(0,0,512,512);
- // textura sutil de reboco
  for(let i=0;i<2600;i++){x.fillStyle=i%2?'rgba(120,100,75,.10)':'rgba(255,255,255,.13)';
   x.fillRect(Math.random()*512,Math.random()*512,2,2);}
- // 3 andares de janelas variadas + sacadas
- for(let andar=0;andar<3;andar++){const yy=34+andar*104;
-  x.fillStyle='rgba(105,88,66,.28)';x.fillRect(0,yy+82,512,5);
-  for(let i=0;i<6;i++){const xx=24+i*82,acesa=(i*7+andar*3)%9===0,fechada=(i+andar)%7===0;
-   x.fillStyle='#f8f5ee';x.fillRect(xx-4,yy-4,58,76);
-   const vg=x.createLinearGradient(xx,yy,xx+50,yy+68);
-   if(acesa){vg.addColorStop(0,'#fde68a');vg.addColorStop(1,'#b45309');}
-   else if(fechada){vg.addColorStop(0,'#cbd5e1');vg.addColorStop(1,'#7c8a99');}
-   else{vg.addColorStop(0,'#9fc6df');vg.addColorStop(.45,'#416b86');vg.addColorStop(1,'#1d3548');}
-   x.fillStyle=vg;x.fillRect(xx,yy,50,68);
-   x.strokeStyle='rgba(45,55,65,.72)';x.lineWidth=3;x.strokeRect(xx,yy,50,68);
-   x.beginPath();x.moveTo(xx+25,yy);x.lineTo(xx+25,yy+68);x.moveTo(xx,yy+34);x.lineTo(xx+50,yy+34);x.stroke();
-   if((i+andar)%3===0){x.fillStyle='rgba(70,80,90,.88)';x.fillRect(xx-8,yy+68,66,6);
-    x.strokeStyle='rgba(50,60,70,.75)';x.lineWidth=2;
-    for(let b=0;b<7;b++){x.beginPath();x.moveTo(xx-4+b*10,yy+52);x.lineTo(xx-4+b*10,yy+68);x.stroke();}}}}
- // térreo: portas, vitrines e toldos de lojas simples (sem nomes inventados)
- x.fillStyle='#cbbca4';x.fillRect(0,356,512,156);
- x.fillStyle='rgba(90,72,52,.35)';x.fillRect(0,356,512,7);
- const toldos=['#0e7490','#b91c1c','#15803d','#b45309'];
- for(let i=0;i<4;i++){const xx=18+i*128;
-  x.fillStyle=toldos[i];x.beginPath();x.moveTo(xx,382);x.lineTo(xx+104,382);x.lineTo(xx+94,404);x.lineTo(xx+10,404);x.closePath();x.fill();
-  x.fillStyle='rgba(255,255,255,.30)';for(let f=0;f<5;f++)x.fillRect(xx+8+f*20,384,9,17);
-  const vg=x.createLinearGradient(xx,404,xx+104,492);vg.addColorStop(0,'#a8cbdf');vg.addColorStop(.5,'#315d76');vg.addColorStop(1,'#162c3d');
-  x.fillStyle=vg;x.fillRect(xx+8,408,88,82);
-  x.strokeStyle='#3f3428';x.lineWidth=5;x.strokeRect(xx+8,408,88,82);
-  x.beginPath();x.moveTo(xx+52,408);x.lineTo(xx+52,490);x.stroke();
-  x.fillStyle='#f8fafc';x.fillRect(xx+43,444,5,18);x.fillRect(xx+56,444,5,18);}
- x.fillStyle='rgba(70,58,44,.42)';x.fillRect(0,496,512,16);
- const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;
- t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;})();
-function prismas(lista,cores){const pos=[],col=[],nor=[],uv=[];const c=new THREE.Color();
- for(const item of lista){const h=item[0],pts=[];for(let i=2;i+1<item.length;i+=2)pts.push([item[i],item[i+1]]);
-  if(pts.length<3)continue;c.setHex(cores[item[1]%cores.length]);
-  const semente=Math.abs(Math.sin((pts[0][0]*.013+pts[0][1]*.017)))*.22+.89;c.multiplyScalar(semente);
-  let cx=0,cz=0;pts.forEach(p=>{cx+=p[0];cz+=p[1];});cx/=pts.length;cz/=pts.length;
-  for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
-   // parede
-   pos.push(a[0],0,a[1],b[0],0,b[1],b[0],h,b[1], a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);
-   const nx=b[1]-a[1],nz=-(b[0]-a[0]),nl=Math.hypot(nx,nz)||1;
-   const luzParede=.90+Math.abs(nx/nl)*.10+Math.abs(nz/nl)*.05;
-   for(let k=0;k<6;k++){nor.push(nx/nl,0,nz/nl);col.push(c.r*luzParede,c.g*luzParede,c.b*luzParede);}
-   const uA=(a[0]*.71+a[1]*.29)/13,uB=(b[0]*.71+b[1]*.29)/13,vTopo=Math.max(.28,h/12.5);
-   uv.push(uA,0,uB,0,uB,vTopo,uA,0,uB,vTopo,uA,vTopo);
-   // telhado (leque)
-   pos.push(cx,h,cz,a[0],h,a[1],b[0],h,b[1]);
-   const telha=[[.62,.34,.25],[.48,.42,.40],[.70,.48,.34],[.42,.46,.50]][item[1]%4];
-   for(let k=0;k<3;k++){nor.push(0,1,0);col.push(telha[0],telha[1],telha[2]);uv.push(.5,.985);}}}
- const g=new THREE.BufferGeometry();
- g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
- g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
- g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
- g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
- const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({vertexColors:true,map:texFachada}));
- m.castShadow=true;m.receiveShadow=true;return m;}
+ const janela=(xx,yy,w,h,acesa,fechada)=>{
+  x.fillStyle='#f8f5ee';x.fillRect(xx-4,yy-4,w+8,h+8);
+  const vg=x.createLinearGradient(xx,yy,xx+w,yy+h);
+  if(acesa){vg.addColorStop(0,'#fde68a');vg.addColorStop(1,'#b45309');}
+  else if(fechada){vg.addColorStop(0,'#cbd5e1');vg.addColorStop(1,'#7c8a99');}
+  else{vg.addColorStop(0,'#9fc6df');vg.addColorStop(.45,'#416b86');vg.addColorStop(1,'#1d3548');}
+  x.fillStyle=vg;x.fillRect(xx,yy,w,h);
+  x.strokeStyle='rgba(45,55,65,.72)';x.lineWidth=3;x.strokeRect(xx,yy,w,h);
+  x.beginPath();x.moveTo(xx+w/2,yy);x.lineTo(xx+w/2,yy+h);
+  x.moveTo(xx,yy+h/2);x.lineTo(xx+w,yy+h/2);x.stroke();};
+ if(tipo===1){ // casa: faixa de telhado, janelas grandes, porta e rodapé
+  x.fillStyle='rgba(122,72,45,.92)';x.fillRect(0,0,512,42);
+  x.fillStyle='rgba(255,255,255,.18)';for(let i=0;i<16;i++)x.fillRect(i*32,38,18,5);
+  for(let i=0;i<4;i++)janela(28+i*122,92,76,118,i===2,i===0);
+  x.fillStyle='rgba(105,88,66,.28)';x.fillRect(0,238,512,6);
+  for(let i=0;i<3;i++)janela(34+i*164,282,82,104,false,i===1);
+  x.fillStyle='#6b4429';x.fillRect(226,330,62,166);
+  x.strokeStyle='#3f2a1a';x.lineWidth=5;x.strokeRect(226,330,62,166);
+  x.fillStyle='#fbbf24';x.beginPath();x.arc(276,418,5,0,7);x.fill();
+  x.fillStyle='rgba(70,58,44,.45)';x.fillRect(0,496,512,16);
+ }else if(tipo===2){ // comércio: letreiro sem nome inventado + vitrines
+  for(let i=0;i<6;i++)janela(24+i*82,42,50,68,i===4,i===1);
+  x.fillStyle='rgba(105,88,66,.30)';x.fillRect(0,132,512,6);
+  const faixas=['#0e7490','#b91c1c','#15803d','#b45309'];
+  for(let i=0;i<4;i++){const xx=14+i*128;
+   x.fillStyle=faixas[i];x.fillRect(xx,158,108,54);
+   x.fillStyle='rgba(255,255,255,.88)';x.fillRect(xx+14,176,80,9);x.fillRect(xx+28,193,52,7);
+   x.beginPath();x.moveTo(xx,224);x.lineTo(xx+108,224);x.lineTo(xx+97,248);x.lineTo(xx+11,248);x.closePath();x.fill();
+   x.fillStyle='rgba(255,255,255,.30)';for(let f=0;f<5;f++)x.fillRect(xx+8+f*20,226,9,19);
+   const vg=x.createLinearGradient(xx,248,xx+108,492);
+   vg.addColorStop(0,'#b7d9ea');vg.addColorStop(.48,'#315d76');vg.addColorStop(1,'#132838');
+   x.fillStyle=vg;x.fillRect(xx+7,254,94,238);
+   x.strokeStyle='#334155';x.lineWidth=6;x.strokeRect(xx+7,254,94,238);
+   x.beginPath();x.moveTo(xx+54,254);x.lineTo(xx+54,492);x.stroke();
+   x.fillStyle='rgba(255,255,255,.30)';x.beginPath();
+   x.moveTo(xx+18,492);x.lineTo(xx+62,254);x.lineTo(xx+82,254);x.lineTo(xx+38,492);x.closePath();x.fill();}
+  x.fillStyle='rgba(51,65,85,.55)';x.fillRect(0,496,512,16);
+ }else{ // prédio: três andares repetíveis + térreo com vitrines/toldos
+  for(let andar=0;andar<3;andar++){const yy=34+andar*104;
+   x.fillStyle='rgba(105,88,66,.28)';x.fillRect(0,yy+82,512,5);
+   for(let i=0;i<6;i++){const xx=24+i*82;
+    janela(xx,yy,50,68,(i*7+andar*3)%9===0,(i+andar)%7===0);
+    if((i+andar)%3===0){x.fillStyle='rgba(70,80,90,.88)';x.fillRect(xx-8,yy+68,66,6);
+     x.strokeStyle='rgba(50,60,70,.75)';x.lineWidth=2;
+     for(let b=0;b<7;b++){x.beginPath();x.moveTo(xx-4+b*10,yy+52);x.lineTo(xx-4+b*10,yy+68);x.stroke();}}}}
+  x.fillStyle='#cbbca4';x.fillRect(0,356,512,156);
+  x.fillStyle='rgba(90,72,52,.35)';x.fillRect(0,356,512,7);
+  const toldos=['#0e7490','#b91c1c','#15803d','#b45309'];
+  for(let i=0;i<4;i++){const xx=18+i*128;
+   x.fillStyle=toldos[i];x.beginPath();x.moveTo(xx,382);x.lineTo(xx+104,382);
+   x.lineTo(xx+94,404);x.lineTo(xx+10,404);x.closePath();x.fill();
+   x.fillStyle='rgba(255,255,255,.30)';for(let f=0;f<5;f++)x.fillRect(xx+8+f*20,384,9,17);
+   const vg=x.createLinearGradient(xx,404,xx+104,492);
+   vg.addColorStop(0,'#a8cbdf');vg.addColorStop(.5,'#315d76');vg.addColorStop(1,'#162c3d');
+   x.fillStyle=vg;x.fillRect(xx+8,408,88,82);
+   x.strokeStyle='#3f3428';x.lineWidth=5;x.strokeRect(xx+8,408,88,82);
+   x.beginPath();x.moveTo(xx+52,408);x.lineTo(xx+52,490);x.stroke();
+   x.fillStyle='#f8fafc';x.fillRect(xx+43,444,5,18);x.fillRect(xx+56,444,5,18);}
+  x.fillStyle='rgba(70,58,44,.42)';x.fillRect(0,496,512,16);}
+ const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;}
+const texFachadas=[criarTexturaFachada(0),criarTexturaFachada(1),criarTexturaFachada(2)];
+const texFachada=texFachadas[0];
+function prismas(lista,cores){
+ // Uma malha mesclada por tipo (prédio/casa/comércio): continua leve,
+ // mas cada construção ganha fachada e telhado coerentes.
+ const grupo=new THREE.Group(),porTipo=[[],[],[]];
+ for(const item of lista){
+  const tipo=Math.min(2,Math.floor(Math.max(0,item[1]||0)/8));
+  porTipo[tipo].push(item);}
+ porTipo.forEach((itens,tipo)=>{
+  if(!itens.length)return;
+  const pos=[],col=[],nor=[],uv=[],c=new THREE.Color();
+  for(const item of itens){
+   const h=item[0],pts=[];
+   for(let i=2;i+1<item.length;i+=2)pts.push([item[i],item[i+1]]);
+   if(pts.length>2&&Math.hypot(pts[0][0]-pts[pts.length-1][0],
+      pts[0][1]-pts[pts.length-1][1])<.05)pts.pop();
+   if(pts.length<3)continue;
+   c.setHex(cores[(item[1]||0)%cores.length]);
+   const semente=Math.abs(Math.sin((pts[0][0]*.013+pts[0][1]*.017)))*.22+.89;
+   c.multiplyScalar(semente);
+   let cx=0,cz=0;pts.forEach(q=>{cx+=q[0];cz+=q[1];});
+   cx/=pts.length;cz/=pts.length;
+   let raio=0;pts.forEach(q=>raio=Math.max(raio,Math.hypot(q[0]-cx,q[1]-cz)));
+   // casa ganha telhado inclinado; comércio, cobertura baixa; prédio, laje.
+   const topoCentro=h+(tipo===1?Math.min(1.9,Math.max(.65,raio*.20)):
+    tipo===2?.38:.14);
+   for(let i=0;i<pts.length;i++){
+    const a=pts[i],b=pts[(i+1)%pts.length];
+    if(Math.hypot(b[0]-a[0],b[1]-a[1])<.05)continue;
+    pos.push(a[0],0,a[1],b[0],0,b[1],b[0],h,b[1],
+             a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);
+    const nx=b[1]-a[1],nz=-(b[0]-a[0]),nl=Math.hypot(nx,nz)||1;
+    const luzParede=.90+Math.abs(nx/nl)*.10+Math.abs(nz/nl)*.05;
+    for(let k=0;k<6;k++){nor.push(nx/nl,0,nz/nl);
+     col.push(c.r*luzParede,c.g*luzParede,c.b*luzParede);}
+    const uA=(a[0]*.71+a[1]*.29)/13,uB=(b[0]*.71+b[1]*.29)/13;
+    const vTopo=tipo===1?.96:tipo===2?.72:Math.max(.30,h/12.5);
+    uv.push(uA,0,uB,0,uB,vTopo,uA,0,uB,vTopo,uA,vTopo);
+    // telhado em leque com centro elevado nas casas
+    const A=[a[0],h,a[1]],B=[b[0],h,b[1]],C=[cx,topoCentro,cz];
+    let ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2];
+    let vx=C[0]-A[0],vy=C[1]-A[1],vz=C[2]-A[2];
+    let rx=uy*vz-uz*vy,ry=uz*vx-ux*vz,rz=ux*vy-uy*vx;
+    if(ry<0){rx=-rx;ry=-ry;rz=-rz;}
+    const rl=Math.hypot(rx,ry,rz)||1;
+    pos.push(C[0],C[1],C[2],A[0],A[1],A[2],B[0],B[1],B[2]);
+    const telha=tipo===1?[[.66,.34,.22],[.58,.30,.24],[.72,.42,.28],[.50,.38,.34]][(item[1]||0)%4]:
+     tipo===2?[.38,.43,.46]:[[.62,.34,.25],[.48,.42,.40],[.70,.48,.34],[.42,.46,.50]][(item[1]||0)%4];
+    for(let k=0;k<3;k++){nor.push(rx/rl,ry/rl,rz/rl);
+     col.push(telha[0],telha[1],telha[2]);uv.push(.5,.985);}}}
+  if(!pos.length)return;
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({
+   vertexColors:true,map:texFachadas[tipo]}));
+  m.castShadow=true;m.receiveShadow=true;m.userData.tipoConstrucao=tipo;
+  m.userData.quantidade=itens.length;grupo.add(m);});
+ return grupo;}
 const texAsfalto=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
  x.fillStyle='#3a4047';x.fillRect(0,0,256,256);
  for(let i=0;i<9000;i++){x.fillStyle=['#23272d','#454c55','#59616b','#1b1f24'][i%4];x.globalAlpha=.20;
@@ -526,6 +603,25 @@ function segmentosPerto(grade,x,z){
   const v=grade.g.get((cx+i)+':'+(cz+j));if(!v)continue;
   for(const seg of v)if(!vistos.has(seg)){vistos.add(seg);out.push(seg);}}
  return out;}
+function segmentosPertoPoligono(grade,pts){
+ // Busca por toda a caixa do polígono: prédio grande cujo centro está
+ // longe, mas cuja parede invade a pista/passeio, também é detectado.
+ const vistos=new Set(),out=[];
+ let minx=1e18,maxx=-1e18,minz=1e18,maxz=-1e18;
+ for(const q of pts){minx=Math.min(minx,q[0]);maxx=Math.max(maxx,q[0]);
+  minz=Math.min(minz,q[1]);maxz=Math.max(maxz,q[1]);}
+ const cel=grade.celula;
+ let x0=Math.floor(minx/cel)-1,x1=Math.floor(maxx/cel)+1;
+ let z0=Math.floor(minz/cel)-1,z1=Math.floor(maxz/cel)+1;
+ // polígono enorme (parque/quadra): amostra a borda em vez de varrer tudo
+ if((x1-x0+1)*(z1-z0+1)>900){
+  for(const q of pts)for(const seg of segmentosPerto(grade,q[0],q[1]))
+   if(!vistos.has(seg)){vistos.add(seg);out.push(seg);}
+  return out;}
+ for(let i=x0;i<=x1;i++)for(let j=z0;j<=z1;j++){
+  const v=grade.g.get(i+':'+j);if(!v)continue;
+  for(const seg of v)if(!vistos.has(seg)){vistos.add(seg);out.push(seg);}}
+ return out;}
 function segmentosRota(){
  const segs=[];for(let i=1;i<P.length;i++)segs.push([[P[i-1].x,P[i-1].z],[P[i].x,P[i].z]]);
  return segs;}
@@ -536,8 +632,8 @@ function segmentosRuasCidade(){
   for(let i=1;i+3<r.length;i+=2)
    segs.push([[r[i],r[i+1]],[r[i+2],r[i+3]],meia]);}
  return segs;}
-let _gradeRota=null,_gradeRuas=null;
-function invalidarGradesCorredor(){_gradeRota=null;_gradeRuas=null;}
+let _gradeRota=null,_gradeRuas=null,_gradeRotaDist=null;
+function invalidarGradesCorredor(){_gradeRota=null;_gradeRuas=null;_gradeRotaDist=null;}
 function distanciaAoCorredor(x,z){
  if(!_gradeRota)_gradeRota=gradeSegmentos(segmentosRota(),24);
  let d=1e9;
@@ -586,19 +682,19 @@ function filtrarPrediosCorredor(lista,margem){
  if(!lista||!lista.length||P.length<2)return lista||[];
  if(!_gradeRota)_gradeRota=gradeSegmentos(segmentosRota(),24);
  if(!_gradeRuas)_gradeRuas=gradeSegmentos(segmentosRuasCidade(),24);
- const margemRua=1.6; // folga além da borda da rua cruzada
+ const margemRua=1.75; // passeio da rua cruzada (1,55 m) + folga
  return lista.filter(item=>{
   const pts=[];let cx=0,cz=0;
   for(let i=2;i+1<item.length;i+=2){pts.push([item[i],item[i+1]]);cx+=item[i];cz+=item[i+1];}
   if(pts.length<3)return false;cx/=pts.length;cz/=pts.length;
   // eixo da rota dentro do polígono = casa no meio da pista: fora
-  for(const seg of segmentosPerto(_gradeRota,cx,cz)){
+  for(const seg of segmentosPertoPoligono(_gradeRota,pts)){
    if(pontoNoPoligono(seg[0][0],seg[0][1],pts)||pontoNoPoligono(seg[1][0],seg[1][1],pts))
     return false;
    for(let i=0;i<pts.length;i++)
     if(distSegmentos(pts[i],pts[(i+1)%pts.length],seg[0],seg[1])<margem)return false;}
   // também fora das ruas cruzadas (não só da rota)
-  for(const seg of segmentosPerto(_gradeRuas,cx,cz)){
+  for(const seg of segmentosPertoPoligono(_gradeRuas,pts)){
    if(pontoNoPoligono(seg[0][0],seg[0][1],pts))return false;
    for(let i=0;i<pts.length;i++)
     if(distSegmentos(pts[i],pts[(i+1)%pts.length],seg[0],seg[1])<(seg[2]||3.5)+margemRua)
@@ -606,18 +702,28 @@ function filtrarPrediosCorredor(lista,margem){
   return true;});}
 function reconstruirCidadeFiltrada(){
  invalidarGradesCorredor();
- while(cidadeGroup.children.length){const m=cidadeGroup.children.pop();
-  if(m.geometry)m.geometry.dispose();cidadeGroup.remove(m);}
+ cidadeGroup.traverse(o=>{
+  if(o.geometry)o.geometry.dispose();
+  if(o.material&&o.material.dispose)o.material.dispose();});
+ while(cidadeGroup.children.length)cidadeGroup.remove(cidadeGroup.children[0]);
  if(cidadeBruta.ruas.length)cidadeGroup.add(faixasRuas(cidadeBruta.ruas));
- const margem=LARGURA_RUA/2+2.6; // pista + calçada + folga
+ // Pista até 4,2 m; passeio/ponto até ~6,75 m do eixo. Construção só
+ // começa depois disso: nunca no meio da pista, corredor ou passeio do ponto.
+ const margem=LARGURA_RUA/2+2.85;
  const prediosOk=filtrarPrediosCorredor(cidadeBruta.predios,margem);
  const casasOk=filtrarPrediosCorredor(cidadeBruta.casas,margem);
- if(prediosOk.length)cidadeGroup.add(prismas(prediosOk,
-  [0xd8cfc0,0xc9b8a3,0xb8c4cc,0xe3d5c2,0xcbb59d,0xaebfc9,0xdcc7ae,0xc4b49a]));
- if(casasOk.length)cidadeGroup.add(prismas(casasOk,
-  [0xe8dcc8,0xdcc3a5,0xcfe0e8,0xf0d9c8,0xd8e4d0,0xe5cdb4,0xd3dbe2,0xecd8b8]));
+ const coresPredio=[0xd8cfc0,0xc9b8a3,0xb8c4cc,0xe3d5c2,0xcbb59d,0xaebfc9,0xdcc7ae,0xc4b49a];
+ const coresCasa=[0xe8dcc8,0xdcc3a5,0xcfe0e8,0xf0d9c8,0xd8e4d0,0xe5cdb4,0xd3dbe2,0xecd8b8];
+ if(prediosOk.length)cidadeGroup.add(prismas(prediosOk,coresPredio));
+ if(casasOk.length)cidadeGroup.add(prismas(casasOk,coresCasa));
  registrarObstaculos([...prediosOk,...casasOk]);
- return {predios:prediosOk.length,casas:casasOk.length};}
+ const contagem={predios:prediosOk.length,casas:casasOk.length,
+  comercios:0,total:prediosOk.length+casasOk.length,
+  brutos:(cidadeBruta.predios.length+cidadeBruta.casas.length)};
+ for(const item of [...prediosOk,...casasOk])
+  if(Math.floor(Math.max(0,item[1]||0)/8)===2)contagem.comercios++;
+ cidadeGroup.userData.construcoes=contagem;
+ return contagem;}
 function mesclarGeometrias(geos){const pos=[],uv=[],nor=[];
  for(const g of geos){if(!g)continue;
   pos.push(...g.attributes.position.array);
@@ -636,7 +742,7 @@ function faixasRuas(ruas){const grupo=new THREE.Group();
  ruas.forEach((r,idx)=>{const w=Math.max(3.4,r[0]/2*1.16),pts=[]; // ruas da cidade um pouco mais largas
   for(let i=1;i+1<r.length;i+=2)pts.push([r[i],r[i+1]]);
   if(pts.length<2)return;const dy=(idx%7)*.00012;
-  geosCalc.push(faixaContinua(pts,w+2.55,.0025+dy,0,1.7));
+  geosCalc.push(faixaContinua(pts,w+1.55,.0025+dy,0,1.7));
   geosAsf.push(faixaContinua(pts,w,.0045+dy,0,6));
   [w+.08,-w-.08].forEach(off=>geosMeio.push(faixaContinua(pts,.09,.006+dy,off,2)));});
  const add=(geos,mat)=>{const g=mesclarGeometrias(geos);if(!g)return;
@@ -647,7 +753,8 @@ function faixasRuas(ruas){const grupo=new THREE.Group();
  return grupo;}
 const cidadeGroup=new THREE.Group();cena.add(cidadeGroup);
 fetch('cidade_303m.json').then(r=>r.json()).then(d=>{
- cidadeBruta={predios:d.predios||[],casas:d.casas||[],ruas:d.ruas||[],sentidos:d.sentidos||[]};
+ if(cidadeSeq>0)return; // GPS já pediu cidade da rota atual
+ cidadeBruta={predios:d.predios||[],casas:(d.casas||[]).map(c=>[c[0],8+(c[1]%8),...c.slice(2)]),ruas:d.ruas||[],sentidos:d.sentidos||[]};
  reconstruirCidadeFiltrada();if(typeof recalcularTrechosContramao==='function')recalcularTrechosContramao();
 }).catch(()=>{});
 // pista da rota + guia + faixas (reconstruível p/ rota GPS)
@@ -2977,7 +3084,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v livre de verdade • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v construções • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3160,86 +3267,299 @@ function aplicarRota(coords,infoHTML,opcoes){
  $('linhaInfo').firstChild.textContent='';
  $('linhaInfo').innerHTML=infoHTML+'<div id="proxParada">—</div>';
  SAT.centro='';esconderProvisoria();ultimoMinimapa=0;atualizarSatelite();aplicarCamera(1);}
-async function carregarCidadeOSM(coords){
- let minLo=1e9,maxLo=-1e9,minLa=1e9,maxLa=-1e9;
- coords.forEach(([lo,la])=>{minLo=Math.min(minLo,lo);maxLo=Math.max(maxLo,lo);
-  minLa=Math.min(minLa,la);maxLa=Math.max(maxLa,la);});
- const pad=.012;minLo-=pad;maxLo+=pad;minLa-=pad;maxLa+=pad;
- if(maxLo-minLo>.45||maxLa-minLa>.45){statusGPS('Rota longa: cidade 3D mantida só no trecho conhecido; satélite cobre o caminho.');return;}
- // grade de amostras da rota p/ filtrar só o corredor (~350 m)
- const celulas=new Set();
- for(let d=0;d<rotaTotal;d+=150){const p=pontoNaRota(d);
-  celulas.add(Math.round(p.x/350)+':'+Math.round(p.z/350));}
- const perto=(x,z)=>{const cx=Math.round(x/350),cz=Math.round(z/350);
-  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(celulas.has((cx+i)+':'+(cz+j)))return true;return false;};
- const bb='('+minLa+','+minLo+','+maxLa+','+maxLo+')';
- const q='[out:json][timeout:25];(way[building]'+bb+';'
-  +'way[highway]'+bb+';'
-  +'node[highway=crossing]'+bb+';'
-  +'way[footway=crossing]'+bb+';'
-  // pontos de referência reais: escola, hospital, faculdade, fórum,
-  // supermercado, praça e outros POIs conhecidos do OpenStreetMap
-  +'node[amenity~"^(school|hospital|clinic|university|college|courthouse|marketplace|library|townhall|police|fire_station|place_of_worship)$"]'+bb+';'
-  +'way[amenity~"^(school|hospital|clinic|university|college|courthouse|marketplace|library|townhall|police|fire_station|place_of_worship)$"]'+bb+';'
-  +'node[shop~"^(supermarket|mall)$"]'+bb+';way[shop~"^(supermarket|mall)$"]'+bb+';'
-  +'node[leisure~"^(park|square|stadium|sports_centre)$"]'+bb+';'
-  +'way[leisure~"^(park|square|stadium|sports_centre)$"]'+bb+';'
-  +'node[place=square]'+bb+';way[place=square]'+bb+';'
-  +'node[amenity~"^(bus_station|theatre|cinema)$"]'+bb+';'
-  +'way[amenity~"^(bus_station|theatre|cinema)$"]'+bb+';'
-  +'node[public_transport=station]'+bb+';way[public_transport=station]'+bb+';'
-  +'node[railway=station]'+bb+';way[railway=station]'+bb+';'
-  +'node[tourism=museum]'+bb+';way[tourism=museum]'+bb+';);out geom;';
- const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
- try{
-  const r=await fetch('https://overpass-api.de/api/interpreter',
-   {method:'POST',body:'data='+encodeURIComponent(q),signal:ctrl.signal});
-  clearTimeout(timer);if(!r.ok)throw new Error('overpass');
-  const d=await r.json();const ruas=[],predios=[],travessias=[],sentidos=[],referencias=[];
-  const larguras={motorway:14,trunk:12,primary:11,secondary:9,tertiary:8,residential:7,unclassified:7,service:5};
-  for(const el of d.elements){
-   const refOSM=tipoReferenciaOSM(el.tags);
-   if(refOSM){
-    let rx=null,rz=null;
-    if(el.type==='node'&&el.lat!==undefined){
-     rx=(el.lon-lon0)*mLon;rz=-(el.lat-lat0)*mLat;}
-    else if(el.geometry&&el.geometry.length){
-     // centro da caixa do lugar (média dos vértices distorce prédio grande)
-     let minx=1e18,maxx=-1e18,minz=1e18,maxz=-1e18;
-     for(const g of el.geometry){const gx=(g.lon-lon0)*mLon,gz=-(g.lat-lat0)*mLat;
+// ===== Construções reais OSM ao longo do corredor da rota =====
+// Antes, na economia a cidade nova simplesmente não baixava e, em rota
+// longa, uma consulta única gigante estourava: o Fagner ficava sem
+// construções. Agora baixa em trechos do corredor (leve na economia),
+// aplica progressivamente, deduplica e guarda em cache no aparelho.
+let cidadeSeq=0,ultimaCoordsCidade=null;
+const cidadeCacheMem=new Map();
+function classificarConstrucaoOSM(tags){
+ tags=tags||{};
+ const b=String(tags.building||tags['building:part']||'').toLowerCase();
+ const amenity=String(tags.amenity||'').toLowerCase();
+ const shop=String(tags.shop||'').toLowerCase();
+ const office=String(tags.office||'').toLowerCase();
+ const tourism=String(tags.tourism||'').toLowerCase();
+ const leisure=String(tags.leisure||'').toLowerCase();
+ const niveis=parseFloat(tags['building:levels'])||0;
+ const alturaTag=parseFloat(String(tags.height||'').replace(',','.'))||0;
+ const comercio=!!shop||!!office||
+  ['commercial','retail','office','supermarket','kiosk','warehouse','industrial',
+   'manufacture','service'].includes(b)||
+  ['restaurant','cafe','fast_food','bank','pharmacy','marketplace','cinema',
+   'theatre','fuel','car_wash','bar','pub'].includes(amenity);
+ const casa=!comercio&&(
+  ['house','detached','semidetached_house','terrace','bungalow','cabin',
+   'farm','farmhouse','hut'].includes(b)||
+  (b==='residential'&&(!niveis||niveis<=3)));
+ const tipo=comercio?2:casa?1:0;
+ let altura=alturaTag||(niveis?niveis*3:0);
+ if(!altura){
+  if(tipo===1)altura=4.2;
+  else if(tipo===2)altura=['warehouse','industrial','supermarket'].includes(b)||shop==='mall'?7.5:5.2;
+  else if(['apartments','dormitory','hotel'].includes(b)||tourism==='hotel')altura=15;
+  else if(['school','university','college','hospital'].includes(b)||
+    ['school','university','college','hospital'].includes(amenity))altura=9;
+  else if(['church','cathedral','chapel','mosque','temple'].includes(b)||
+    amenity==='place_of_worship')altura=10;
+  else if(leisure==='stadium'||leisure==='sports_centre')altura=12;
+  else altura=7;}
+ altura=Math.min(60,Math.max(3,altura));
+ return {tipo,grupo:tipo===1?'casas':'predios',altura};}
+function ehConstrucaoOSM(tags){
+ if(!tags)return false;
+ if(tags.building||tags['building:part']||tags.shop||tags.office)return true;
+ if(['school','hospital','clinic','university','college','courthouse','library',
+     'townhall','police','fire_station','place_of_worship','marketplace',
+     'bus_station','theatre','cinema','restaurant','cafe','fast_food','bank',
+     'pharmacy','fuel'].includes(tags.amenity))return true;
+ if(['hotel','museum'].includes(tags.tourism))return true;
+ if(['stadium','sports_centre'].includes(tags.leisure))return true;
+ return !!tags.industrial;}
+function geometriasElementoOSM(el){
+ // way: geometry; relation (prédio grande/multipolígono): membros outer.
+ if(el.geometry&&el.geometry.length>=3)return [el.geometry];
+ if(el.type==='relation'&&el.members){
+  const outer=el.members.filter(m=>m.geometry&&m.geometry.length>=3&&
+   (!m.role||m.role==='outer'));
+  const usar=outer.length?outer:el.members.filter(m=>m.geometry&&m.geometry.length>=3);
+  return usar.map(m=>m.geometry);}
+ return [];}
+function poligonoMetrosOSM(geom){
+ let pts=geom.map(g=>[Math.round((g.lon-lon0)*mLon*10)/10,
+  Math.round((-(g.lat-lat0)*mLat)*10)/10]);
+ pts=pts.filter((q,i)=>!i||Math.hypot(q[0]-pts[i-1][0],q[1]-pts[i-1][1])>.15);
+ if(pts.length>2&&Math.hypot(pts[0][0]-pts[pts.length-1][0],
+    pts[0][1]-pts[pts.length-1][1])<.2)pts.pop();
+ if(pts.length<3)return null;
+ let area=0;for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+  area+=a[0]*b[1]-b[0]*a[1];}
+ area=Math.abs(area/2);
+ if(area<8||area>420000)return null; // ruído ou quadra/parque disfarçado
+ if(pts.length>56){const passo=Math.ceil(pts.length/56);
+  pts=pts.filter((_,i)=>i%passo===0);}
+ return pts;}
+function distanciaPontoRota(x,z){
+ if(P.length<2)return 1e9;
+ // Grade grossa (100 m) só p/ distância ao corredor: a grade fina de
+ // 24 m não enxergava segmento a 100 m e a construção parecia longe
+ // demais, sendo descartada. Aqui 5x5 células cobrem o corredor todo.
+ if(!_gradeRotaDist)_gradeRotaDist=gradeSegmentos(segmentosRota(),100);
+ let d=1e9;const vistos=new Set();
+ const cx=Math.floor(x/100),cz=Math.floor(z/100);
+ for(const raio of [1,2,4]){
+  for(let i=cx-raio;i<=cx+raio;i++)for(let j=cz-raio;j<=cz+raio;j++){
+   const v=_gradeRotaDist.g.get(i+':'+j);if(!v)continue;
+   for(const seg of v){if(vistos.has(seg))continue;vistos.add(seg);
+    d=Math.min(d,distPontoSegmento(x,z,seg[0][0],seg[0][1],seg[1][0],seg[1][1]));}}
+  if(d<=(raio-1)*100)return d;}
+ return d;}
+function distanciaItemRota(item){
+ let d=1e9,cx=0,cz=0,n=0;
+ for(let i=2;i+1<item.length;i+=2){cx+=item[i];cz+=item[i+1];n++;
+  d=Math.min(d,distanciaPontoRota(item[i],item[i+1]));}
+ if(n)d=Math.min(d,distanciaPontoRota(cx/n,cz/n));
+ return d;}
+function limitarCidadeOSM(dados,eco){
+ const maxConstrucoes=eco?2800:5200,maxRuas=eco?1500:2800;
+ const todas=[...(dados.predios||[]),...(dados.casas||[])]
+  .map(item=>({item,d:distanciaItemRota(item)}))
+  .sort((a,b)=>a.d-b.d).slice(0,maxConstrucoes).map(o=>o.item);
+ dados.predios=todas.filter(item=>Math.floor(Math.max(0,item[1]||0)/8)!==1);
+ dados.casas=todas.filter(item=>Math.floor(Math.max(0,item[1]||0)/8)===1);
+ dados.ruas=(dados.ruas||[]).map(r=>({r,d:Math.min(
+   distanciaPontoRota(r[1],r[2]),distanciaPontoRota(r[r.length-2],r[r.length-1]))}))
+  .sort((a,b)=>a.d-b.d).slice(0,maxRuas).map(o=>o.r);
+ dados.sentidos=(dados.sentidos||[]).map(s=>({s,d:s.pts&&s.pts.length?
+   Math.min(distanciaPontoRota(s.pts[0][0],s.pts[0][1]),
+    distanciaPontoRota(s.pts[s.pts.length-1][0],s.pts[s.pts.length-1][1])):1e9}))
+  .sort((a,b)=>a.d-b.d).slice(0,maxRuas).map(o=>o.s);
+ dados.referencias=(dados.referencias||[]).slice(0,500);
+ dados.travessias=(dados.travessias||[]).slice(0,500);
+ return dados;}
+function dividirRotaCidade(coords,eco){
+ // Trechos de ~4,2 km (6 km na economia), centros p/ consulta "around"
+ // o corredor: nenhuma consulta gigante, rota longa também ganha cidade.
+ const maxTrecho=eco?6000:4200,passoCentro=eco?450:300;
+ const pts=coords.map(([lo,la])=>({lo,la,
+  x:(lo-lon0)*mLon,z:-(la-lat0)*mLat}));
+ const trechos=[];let inicio=0,distTrecho=0,ultimoCentro=0,centros=[];
+ const empurrarCentro=i=>{const q=pts[i];
+  const c=[Math.round(q.lo*1e6)/1e6,Math.round(q.la*1e6)/1e6];
+  if(!centros.length||Math.hypot(c[0]-centros[centros.length-1][0],
+      c[1]-centros[centros.length-1][1])>1e-5)centros.push(c);};
+ empurrarCentro(0);
+ for(let i=1;i<pts.length;i++){
+  const d=Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z);
+  distTrecho+=d;
+  if(distTrecho-ultimoCentro>=passoCentro){empurrarCentro(i);ultimoCentro=distTrecho;}
+  if(distTrecho>=maxTrecho&&i<pts.length-1){
+   empurrarCentro(i);trechos.push({centros,inicio,fim:i});
+   inicio=i;distTrecho=0;ultimoCentro=0;centros=[];empurrarCentro(i);}}
+ empurrarCentro(pts.length-1);
+ if(centros.length)trechos.push({centros,inicio,fim:pts.length-1});
+ return trechos.length?trechos:[{centros:[[coords[0][0],coords[0][1]]],inicio:0,fim:0}];}
+function montarConsultaCidadeOSM(centros,eco){
+ const raioPredio=eco?195:265,raioRua=eco?140:185;
+ const perto=r=>'around:'+r+','+centros.map(c=>c[1]+','+c[0]).join(',');
+ const poi='amenity~"^(school|hospital|clinic|university|college|courthouse|marketplace|library|townhall|police|fire_station|place_of_worship|bus_station|theatre|cinema)$"';
+ return '[out:json][timeout:25];('
+  +'way[building]('+perto(raioPredio)+');'
+  +'relation[building]('+perto(raioPredio)+');'
+  +'way[shop]('+perto(raioPredio)+');way[office]('+perto(raioPredio)+');'
+  +'way['+poi+']('+perto(raioPredio)+');'
+  +'way[tourism~"^(hotel|museum)$"]('+perto(raioPredio)+');'
+  +'way[leisure~"^(stadium|sports_centre)$"]('+perto(raioPredio)+');'
+  +'way[industrial]('+perto(raioPredio)+');'
+  +'way[highway]('+perto(raioRua)+');'
+  +'node[highway=crossing]('+perto(raioRua)+');'
+  +'way[footway=crossing]('+perto(raioRua)+');'
+  +'node['+poi+']('+perto(raioPredio)+');'
+  +'node[shop~"^(supermarket|mall)$"]('+perto(raioPredio)+');'
+  +'way[shop~"^(supermarket|mall)$"]('+perto(raioPredio)+');'
+  +'node[leisure~"^(park|square|stadium|sports_centre)$"]('+perto(raioPredio)+');'
+  +'way[leisure~"^(park|square|stadium|sports_centre)$"]('+perto(raioPredio)+');'
+  +'node[place=square]('+perto(raioPredio)+');way[place=square]('+perto(raioPredio)+');'
+  +'node[public_transport=station]('+perto(raioPredio)+');'
+  +'way[public_transport=station]('+perto(raioPredio)+');'
+  +'node[railway=station]('+perto(raioPredio)+');'
+  +'way[railway=station]('+perto(raioPredio)+');'
+  +'node[tourism=museum]('+perto(raioPredio)+');'
+  +'way[tourism=museum]('+perto(raioPredio)+'););out geom;';}
+function processarElementosCidade(elementos,acum){
+ const larguras={motorway:14,motorway_link:9,trunk:12,trunk_link:9,primary:11,
+  primary_link:8,secondary:9,secondary_link:8,tertiary:8,tertiary_link:7,
+  residential:7,unclassified:7,living_street:6,pedestrian:6,service:5};
+ for(const el of elementos||[]){
+  const chaveEl=el.type+':'+el.id;
+  if(acum.vistos.has(chaveEl))continue;acum.vistos.add(chaveEl);
+  const tags=el.tags||{};
+  const refOSM=tipoReferenciaOSM(tags);
+  if(refOSM){
+   let rx=null,rz=null;
+   if(el.type==='node'&&el.lat!==undefined){
+    rx=(el.lon-lon0)*mLon;rz=-(el.lat-lat0)*mLat;}
+   else{const geoms=geometriasElementoOSM(el);
+    if(geoms.length){let minx=1e18,maxx=-1e18,minz=1e18,maxz=-1e18;
+     for(const g of geoms.flat()){const gx=(g.lon-lon0)*mLon,gz=-(g.lat-lat0)*mLat;
       minx=Math.min(minx,gx);maxx=Math.max(maxx,gx);
       minz=Math.min(minz,gz);maxz=Math.max(maxz,gz);}
-     rx=(minx+maxx)/2;rz=(minz+maxz)/2;}
-    if(rx!==null&&perto(rx,rz))
-     referencias.push({x:rx,z:rz,nome:(el.tags&&(el.tags.name||el.tags.official_name))||'',
-      tipo:refOSM.tipo,icone:refOSM.icone});}
-   if(el.type==='node'&&el.tags&&el.tags.highway==='crossing'){
-    travessias.push({x:(el.lon-lon0)*mLon,z:-(el.lat-lat0)*mLat});continue;}
-   if(!el.geometry||el.geometry.length<2)continue;
-   if(el.tags&&el.tags.footway==='crossing'){
-    const meio=el.geometry[Math.floor(el.geometry.length/2)];
-    travessias.push({x:(meio.lon-lon0)*mLon,z:-(meio.lat-lat0)*mLat});continue;}
-   const pts=el.geometry.map(g=>[(g.lon-lon0)*mLon,-(g.lat-lat0)*mLat]);
-   if(!perto(pts[0][0],pts[0][1]))continue;
-   if(el.tags&&el.tags.building&&pts.length>=4){
-    const niv=parseFloat(el.tags['building:levels'])||0;
-    const alt=parseFloat(el.tags.height)||(niv?niv*3:6);
-    predios.push([Math.min(60,Math.max(3,alt)),predios.length%8,...pts.flat()]);
-   }else if(el.tags&&el.tags.highway&&larguras[el.tags.highway]){
-    ruas.push([larguras[el.tags.highway],...pts.flat()]);
-    const maoUnica=['yes','true','1','-1'].includes(String(el.tags.oneway||'').toLowerCase())
-     ||/motorway/.test(el.tags.highway);
-    sentidos.push({pts,maoUnica,highway:el.tags.highway});}}
-  if(!predios.length&&!ruas.length)throw new Error('vazio');
-  cidadeBruta={predios,casas:[],ruas,sentidos};
-  reconstruirCidadeFiltrada();recalcularTrechosContramao();if(window.__resetTransito)__resetTransito();
-  construirTravessias(travessias);
-  registrarReferenciasOSM(referencias);
-  construirPontosOnibusIdentificados(); // pontos nas referências, à direita
-  statusGPS('🏙️ Cidade 3D real carregada: '+predios.length+' prédios, '+ruas.length+' ruas e '
-   +referenciasRota.length+' pontos de referência do OpenStreetMap ao redor da rota.');
- }catch(e){clearTimeout(timer);
-  statusGPS('Cidade 3D nova não carregou (internet/limite) — mantive a conhecida e o satélite cobre a paisagem.');}}
+     rx=(minx+maxx)/2;rz=(minz+maxz)/2;}}
+   if(rx!==null&&distanciaPontoRota(rx,rz)<=360)
+    acum.referencias.push({x:Math.round(rx*10)/10,z:Math.round(rz*10)/10,
+     nome:tags.name||tags.official_name||'',tipo:refOSM.tipo,icone:refOSM.icone});}
+  if(el.type==='node'&&tags.highway==='crossing'){
+   const tx=(el.lon-lon0)*mLon,tz=-(el.lat-lat0)*mLat;
+   if(distanciaPontoRota(tx,tz)<=180)acum.travessias.push({x:tx,z:tz});
+   continue;}
+  if(tags.footway==='crossing'&&el.geometry&&el.geometry.length){
+   const meio=el.geometry[Math.floor(el.geometry.length/2)];
+   const tx=(meio.lon-lon0)*mLon,tz=-(meio.lat-lat0)*mLat;
+   if(distanciaPontoRota(tx,tz)<=180)acum.travessias.push({x:tx,z:tz});
+   continue;}
+  if(ehConstrucaoOSM(tags)){
+   const classe=classificarConstrucaoOSM(tags);
+   const cor=((Math.abs(el.id||0)%8)+classe.tipo*8);
+   for(const geom of geometriasElementoOSM(el)){
+    const pts=poligonoMetrosOSM(geom);if(!pts)continue;
+    let cx=0,cz=0;pts.forEach(q=>{cx+=q[0];cz+=q[1];});
+    cx/=pts.length;cz/=pts.length;
+    if(distanciaPontoRota(cx,cz)>430&&
+       Math.min(...pts.map(q=>distanciaPontoRota(q[0],q[1])))>330)continue;
+    acum[classe.grupo].push([classe.altura,cor,...pts.flat()]);}
+   continue;}
+  if(tags.highway&&larguras[tags.highway]&&el.geometry&&el.geometry.length>=2){
+   const pts=el.geometry.map(g=>[Math.round((g.lon-lon0)*mLon*10)/10,
+    Math.round((-(g.lat-lat0)*mLat)*10)/10])
+    .filter((q,i,a)=>!i||Math.hypot(q[0]-a[i-1][0],q[1]-a[i-1][1])>.3);
+   if(pts.length<2)continue;
+   if(Math.min(...pts.map(q=>distanciaPontoRota(q[0],q[1])))>260)continue;
+   acum.ruas.push([larguras[tags.highway],...pts.flat()]);
+   const maoUnica=['yes','true','1','-1'].includes(String(tags.oneway||'').toLowerCase())
+    ||/motorway/.test(tags.highway);
+   acum.sentidos.push({pts,maoUnica,highway:tags.highway});}}
+ return acum;}
+function chaveCidadeOSM(coords,eco){
+ // assinatura por amostras da rota: mesma rota = mesmo cache
+ const amostras=[];let dist=0,ultima=-1e9;
+ for(let i=0;i<coords.length;i++){
+  if(i)dist+=Math.hypot((coords[i][0]-coords[i-1][0])*mLon,
+   (coords[i][1]-coords[i-1][1])*mLat);
+  if(dist-ultima>=800||i===coords.length-1){
+   amostras.push(coords[i][0].toFixed(3)+','+coords[i][1].toFixed(3));ultima=dist;}}
+ const assinatura=amostras.join(';');
+ let hash=5381;for(let i=0;i<assinatura.length;i++)
+  hash=((hash<<5)+hash+assinatura.charCodeAt(i))>>>0;
+ return {chave:'cidadeOSM:v2:'+hash.toString(36)+':'+(eco?'eco':'normal'),
+  assinatura};}
+function aplicarCidadeOSM(dados,final){
+ cidadeBruta={predios:dados.predios||[],casas:dados.casas||[],
+  ruas:dados.ruas||[],sentidos:dados.sentidos||[]};
+ const contagem=reconstruirCidadeFiltrada();
+ if(typeof recalcularTrechosContramao==='function')recalcularTrechosContramao();
+ if(final){
+  if(window.__resetTransito)__resetTransito();
+  construirTravessias(dados.travessias||[]);
+  registrarReferenciasOSM(dados.referencias||[]);
+  construirPontosOnibusIdentificados();}
+ return contagem;}
+async function carregarCidadeOSM(coords){
+ if(!coords||coords.length<2)return null;
+ const seq=++cidadeSeq,eco=!!window.__ecoAtiva;ultimaCoordsCidade=coords;
+ const {chave,assinatura}=chaveCidadeOSM(coords,eco);
+ let cache=cidadeCacheMem.get(chave);
+ if(!cache){try{const bruto=localStorage.getItem(chave);
+   if(bruto){const lido=JSON.parse(bruto);
+    if(lido&&lido.assinatura===assinatura&&lido.dados)cache=lido.dados;}}catch(_){}}
+ if(cache){
+  cidadeCacheMem.set(chave,cache);
+  const contagem=aplicarCidadeOSM(cache,true);
+  statusGPS('🏙️ Construções reais do cache: '+contagem.total+
+   ' prédios/casas/comércios ao redor da rota.');
+  return contagem;}
+ const trechos=dividirRotaCidade(coords,eco);
+ const acum={predios:[],casas:[],ruas:[],sentidos:[],referencias:[],
+  travessias:[],vistos:new Set()};
+ let sucessos=0;
+ statusGPS('🏙️ Carregando construções reais ao longo da rota'+
+  (eco?' (modo leve da economia)':'')+'… trecho 1 de '+trechos.length);
+ for(let i=0;i<trechos.length;i++){
+  if(seq!==cidadeSeq)return null; // rota mais nova venceu
+  const q=montarConsultaCidadeOSM(trechos[i].centros,eco);
+  const ctrl=new AbortController();const timer=setTimeout(()=>ctrl.abort(),30000);
+  try{
+   const r=await fetch('https://overpass-api.de/api/interpreter',
+    {method:'POST',body:'data='+encodeURIComponent(q),signal:ctrl.signal});
+   clearTimeout(timer);if(!r.ok)throw new Error('overpass');
+   const d=await r.json();
+   if(seq!==cidadeSeq)return null;
+   processarElementosCidade(d.elements,acum);sucessos++;
+   limitarCidadeOSM(acum,eco);
+   const contagem=aplicarCidadeOSM(acum,i===trechos.length-1);
+   if(i<trechos.length-1)statusGPS('🏙️ Construções reais: '+contagem.total+
+    ' até aqui… trecho '+(i+2)+' de '+trechos.length);
+  }catch(e){clearTimeout(timer);
+   if(seq!==cidadeSeq)return null;
+   // trecho que falhou não apaga o que já carregou nem trava a viagem
+   if(i<trechos.length-1)statusGPS('🏙️ Um trecho da cidade não respondeu — sigo carregando o resto da rota…');}}
+ if(seq!==cidadeSeq)return null;
+ if(!sucessos||(!acum.predios.length&&!acum.casas.length&&!acum.ruas.length)){
+  statusGPS('Construções novas não carregaram (internet/limite) — mantive as conhecidas e o satélite cobre a paisagem.');
+  return null;}
+ limitarCidadeOSM(acum,eco);
+ const dados={predios:acum.predios,casas:acum.casas,ruas:acum.ruas,
+  sentidos:acum.sentidos,referencias:acum.referencias,travessias:acum.travessias};
+ const contagem=aplicarCidadeOSM(dados,true);
+ if(sucessos>=Math.ceil(trechos.length*.7)){
+  cidadeCacheMem.set(chave,dados);
+  try{const texto=JSON.stringify({assinatura,dados});
+   if(texto.length<2600000)localStorage.setItem(chave,texto);}catch(_){}}
+ statusGPS('🏙️ Construções reais carregadas: '+contagem.total+
+  ' prédios/casas/comércios, '+acum.ruas.length+' ruas e '+
+  referenciasRota.length+' pontos de referência do OpenStreetMap ao redor da rota'+
+  (sucessos<trechos.length?' (alguns trechos não responderam)':'')+'.');
+ return contagem;}
 let rotaTracadaChave='';
 function chaveRota(){return [$('gpsOrigem').value.trim(),
  ...[...document.querySelectorAll('.gpsParada')].map(i=>i.value.trim()).filter(Boolean),
@@ -3264,7 +3584,7 @@ async function tracarGPS(){
    prepararParadasLivres(c.locais,c.legs,rotaTotal/Math.max(1,c.distancia));
    rotaTracadaChave=chaveRota();
    gpsEstado='pronto';statusGPS('✅ GPS pronto (cache): '+c.a+' → '+c.b+' • '+(c.distancia/1000).toFixed(1).replace('.',',')+' km. Caminho azul no quadro do GPS e setas no chão.');
-   if(!window.__ecoAtiva)carregarCidadeOSM(c.coords);
+   carregarCidadeOSM(c.coords); // economia também carrega, em modo leve/cache
    return true;}
   const locais=await Promise.all([origem,...paradasTxt,destino].map(buscarLocal));
   if(seq!==gpsSeq)return false; // ele já mudou de novo: vale a mais nova
@@ -3295,8 +3615,7 @@ async function tracarGPS(){
    +' km • ~'+Math.round(rota.duration/60)+' min de carro. Aperte JOGAR e siga as setas azuis!');
   try{localStorage.setItem(chaveCache,JSON.stringify({coords,locais,legs:rota.legs,
    distancia:rota.distance,a:a.nome,b:b.nome,passos:passosGPS}));}catch(_){}
-  if(!window.__ecoAtiva)carregarCidadeOSM(coords);
-  else statusGPS(statusGPSAtual()+' Cidade 3D nova não baixada na economia — satélite cobre.');
+  carregarCidadeOSM(coords); // economia também carrega, em modo leve/cache
   return true;
  }catch(e){
   gpsEstado='reserva';modoGPS=false;passosGPS=[];
@@ -3370,7 +3689,7 @@ async function recalcularForaRota(){
   statusGPS('✅ Nova rota pronta: faltam '+(rota.distance/1000).toFixed(1).replace('.',',')
    +' km. Siga o caminho azul no quadro do GPS.');
   aviso('✅ Nova rota pronta — siga o caminho azul');
-  if(!window.__ecoAtiva)carregarCidadeOSM(coords);
+  carregarCidadeOSM(coords); // economia também carrega, em modo leve/cache
   recalcEmAndamento=false;return true;
  }catch(e){
   recalcEmAndamento=false;
@@ -4447,6 +4766,7 @@ function ecoDetectar(){
 function ecoAlternar(){
  ECO.modo=ECO.modo==='auto'?'ligada':ECO.modo==='ligada'?'desligada':'auto';
  try{localStorage.setItem('ecoModo',ECO.modo);}catch(_){}ecoDetectar();
+ if(ultimaCoordsCidade)carregarCidadeOSM(ultimaCoordsCidade);
  aviso('🔋 Economia '+ECO.modo+(ECO.ativa?(ECO.motivos.length?': '+ECO.motivos.join(', '):' — ligada'):' — desligada'));}
 $('btnEco').onclick=ecoAlternar;$('btnEcoMenu').onclick=ecoAlternar;
 if(navigator.getBattery)navigator.getBattery().then(b=>{ECO.bateria=b;
@@ -4484,7 +4804,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v livre de verdade',avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v construções',classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,
