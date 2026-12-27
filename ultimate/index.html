@@ -99,7 +99,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v áudio Fagner: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v Trem 29435: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -173,7 +173,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v áudio Fagner</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v Trem 29435</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -185,7 +185,7 @@ body.jogando #btnRapido{display:grid}
         <button id="btnAddParada" type="button">＋ Adicionar parada (opcional)</button>
         <label>PARA ONDE VOCÊ VAI</label>
         <input id="gpsDestino" value="Praça Sete de Setembro, Belo Horizonte, MG" autocomplete="off">
-        <div class="cores"><span>ÔNIBUS TREM 23120 • VARIAÇÃO</span>
+        <div class="cores"><span>ÔNIBUS TREM 29435 • RODAP</span>
           <button class="corBtn sel" data-cor="azul" title="Azul" style="background:linear-gradient(180deg,#f4f6f8 45%,#f97316 46%,#f97316 58%,#123a6d 59%)"></button>
           <button class="corBtn" data-cor="verde" title="Verde" style="background:linear-gradient(180deg,#f4f6f8 45%,#facc15 46%,#facc15 58%,#15803d 59%)"></button>
           <button class="corBtn" data-cor="vermelho" title="Vermelho" style="background:linear-gradient(180deg,#f4f6f8 45%,#f8fafc 46%,#f8fafc 58%,#b91c1c 59%)"></button>
@@ -204,14 +204,14 @@ body.jogando #btnRapido{display:grid}
     </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v áudio Fagner: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão e no quadro do GPS; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v Trem 29435: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão e no quadro do GPS; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v áudio Fagner</div>
+<div class="hud" id="versaoHud">v Trem 29435</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -1123,28 +1123,28 @@ planoTex(1.32,2.32,texAC,0,3.235,-.55,corpo,0,-Math.PI/2);
 // pintura lateral/frontal/traseira desenhada em canvas (janelas, portas, vincos, letreiros)
 function hexCss(n){return '#'+n.toString(16).padStart(6,'0');}
 function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
- // Layout fiel à foto: Caio urbano TREM Metropolitano, carro 23120, linha 2130.
- // Branco, faixa laranja no topo, janelas grandes, saia azul-marinho/roxa
- // com grafismo geométrico, portas de vidro à direita (dianteira e traseira).
+ // Layout fiel à foto: Caio Apache VIP VW, TREM Metropolitano 29435,
+ // letreiro RODAP, faixa laranja no teto, traseira lateral branca,
+ // saia azul-marinho com grafismo azul e 3 portas de vidro à direita.
  const X=z=>frenteEsq?(5.7-z)/11.4*w:(z+5.7)/11.4*w; // z local -> pixel
  const ZX=(a,b)=>[Math.min(X(a),X(b)),Math.abs(X(b)-X(a))];
  x.clearRect(0,0,w,h);
  // fundo branco (teto/testeira) e saia marinho/roxa
  x.fillStyle='#f7f9fb';x.fillRect(0,0,w,h);
  const saia=x.createLinearGradient(0,h*.46,0,h);
- saia.addColorStop(0,base);saia.addColorStop(1,'#1d1c52');
+ saia.addColorStop(0,base);saia.addColorStop(1,'#101d4d');
  x.fillStyle=saia;x.fillRect(0,h*.46,w,h*.54);
  // painéis brancos da frente (ao redor da porta) e da traseira, como na foto
  {const [fx,fw]=ZX(5.7,3.95);x.fillStyle='#f7f9fb';x.fillRect(fx,h*.46,fw,h*.54);
-  const [rx,rw]=ZX(-4.05,-5.7);x.fillRect(rx,h*.46,rw,h*.54);}
+  const [rx,rw]=ZX(-3.15,-5.7);x.fillRect(rx,h*.46,rw,h*.54);} // traseira branca da foto
  // grafismo geométrico roxo/lilás da saia (triângulos, como na foto)
- const tons=['rgba(124,110,230,.55)','rgba(84,74,190,.65)','rgba(168,156,255,.38)','rgba(52,46,140,.7)'];
- for(let i=0;i<26;i++){const gx=(i*173)%w,gy=h*.50+((i*97)%(h*.44)),t=34+(i%5)*17;
+ const tons=['rgba(37,99,235,.62)','rgba(29,78,216,.55)','rgba(96,165,250,.42)','rgba(30,58,138,.72)'];
+ for(let i=0;i<30;i++){const gx=(i*173)%w,gy=h*.50+((i*97)%(h*.44)),t=46+(i%5)*24;
   x.fillStyle=tons[i%4];x.beginPath();
   x.moveTo(gx,gy);x.lineTo(gx+t,gy+t*.62);x.lineTo(gx+t*.18,gy+t);x.closePath();x.fill();}
  // faixa laranja fina no topo, acima das janelas, de ponta a ponta
- x.fillStyle=faixa;x.fillRect(0,16,w,30);
- x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,46,w,4);
+ x.fillStyle=faixa;x.fillRect(0,8,w,42); // faixa laranja larga do teto
+ x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,50,w,4);
  // janelas grandes entre as portas + vigia traseira pequena
  function janela(z0,z1){const [px,pw]=ZX(z0,z1);
   const jg=x.createLinearGradient(px,58,px+pw,178);
@@ -1160,9 +1160,9 @@ function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
  // vão livre entre porta dianteira (z 4,62) e traseira (z -4,72):
  // faixa de janelas contínua escura com montantes, como na foto
  {const [bx,bw]=ZX(3.98,-4.10);x.fillStyle='#0d1420';rr(x,bx-4,54,bw+8,130,12);x.fill();}
- [3.95,2.78,1.61,.44,-.73,-1.90,-3.07].forEach((z,i)=>{janela(z,z-1.02);
+ (comPortas?[3.95,2.62,1.29,-1.22,-2.55]:[3.95,2.62,1.29,-.04,-1.37,-2.70,-4.03]).forEach((z,i)=>{janela(z,z-1.18);
   // passageiros discretos atrás do vidro (silhuetas suaves)
-  if(i%2===0){const [px,pw]=ZX(z,z-1.02),cx=px+pw*(.34+(i%3)*.16);
+  if(i%2===0){const [px,pw]=ZX(z,z-1.18),cx=px+pw*(.34+(i%3)*.16);
    x.fillStyle='rgba(12,18,28,.55)';x.beginPath();x.arc(cx,112,17,0,7);x.fill();
    x.beginPath();x.arc(cx,158,30,Math.PI,0);x.fill();
    x.fillStyle='rgba(245,179,1,.35)';x.fillRect(cx-24,142,48,10);}});
@@ -1173,7 +1173,7 @@ function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
   x.strokeStyle='rgba(255,255,255,.35)';x.lineWidth=4;
   x.beginPath();x.moveTo(px+pw*.55,59);x.lineTo(px+pw*.55,179);x.stroke();}
  // portas de folha dupla de vidro com corrimões amarelos (lado direito)
- if(comPortas)[4.62,-4.72].forEach(z=>{const [px,pw]=ZX(z+.58,z-.58);
+ if(comPortas)[4.62,-.55,-4.72].forEach(z=>{ // dianteira, meio e traseiraconst [px,pw]=ZX(z+.58,z-.58);
   x.fillStyle='#0a1626';rr(x,px,54,pw,296,9);x.fill();
   [-1,1].forEach(lado=>{const fx=lado<0?px+6:px+pw/2+3,fw=pw/2-9;
    const vg=x.createLinearGradient(fx,60,fx+fw,300);
@@ -1188,31 +1188,29 @@ function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
     x.moveTo(fx+6,yy);x.lineTo(fx+fw-6,yy);x.stroke();});});
   x.strokeStyle='#e8edf2';x.lineWidth=5;x.strokeRect(px+2,56,pw-4,292);
   x.beginPath();x.moveTo(px+pw/2,56);x.lineTo(px+pw/2,348);x.stroke();
-  x.fillStyle='#f2c200';x.fillRect(px+4,344,pw-8,7);}); // faixa amarela do degrau
- // letreiro lateral 2130, logo TREM, METROPOLITANO e prefixo 23120
- const [lx]=ZX(3.30,2.55);
- x.fillStyle='#0b1220';rr(x,lx,196,104,46,7);x.fill();
- x.fillStyle='#ff7a1a';x.font='900 36px system-ui';x.textAlign='center';
- x.fillText('2130',lx+52,231);
- const [tx]=ZX(-2.82,-4.10); // painel branco entre a roda traseira e a porta
- x.fillStyle='#f7f9fb';x.fillRect(tx,186,169,164);
- x.fillStyle='#1d1c52';x.font='900 38px system-ui';x.textAlign='left';
- x.fillText('TREM',tx+14,236);
- x.fillStyle=faixa;x.font='900 19px system-ui';
- x.fillText('METROPOLITANO',tx+14,266);
- x.fillStyle='#1d1c52';x.font='900 30px system-ui';
- x.fillText('23120',tx+14,318);
- x.fillStyle='#ff7a1a';x.font='900 26px system-ui';
- x.fillText('⌃⌃',tx+118,318);
- // acessibilidade perto da porta traseira e seta branca da saia
- x.fillStyle='#1565d8';rr(x,tx+122,196,36,36,6);x.fill();
- x.fillStyle='#fff';x.font='900 27px system-ui';x.textAlign='center';
- x.fillText('♿',tx+140,224);
- const [ax]=ZX(2.35,2.05);
- x.fillStyle='rgba(255,255,255,.92)';x.beginPath();
- x.moveTo(ax+20,252);x.lineTo(ax+42,282);x.lineTo(ax+28,282);
- x.lineTo(ax+28,306);x.lineTo(ax+12,306);x.lineTo(ax+12,282);
- x.lineTo(ax-2,282);x.closePath();x.fill();
+  x.fillStyle='#f2c200';x.fillRect(px+4,344,pw-8,7); // faixa amarela do degrau
+  // setas brancas para cima e chevrons laranja nas folhas, como na foto
+  [-1,1].forEach(lado=>{const cx=px+pw*(lado<0?.25:.75);
+   x.fillStyle='#fff';x.beginPath();x.moveTo(cx,258);x.lineTo(cx+17,282);x.lineTo(cx+7,282);
+   x.lineTo(cx+7,306);x.lineTo(cx-7,306);x.lineTo(cx-7,282);x.lineTo(cx-17,282);x.closePath();x.fill();
+   x.strokeStyle='#ff7a1a';x.lineWidth=7;x.beginPath();
+   x.moveTo(cx-15,322);x.lineTo(cx,334);x.lineTo(cx+15,322);x.stroke();});});
+ // letreiro lateral RODAP, METROPOLITANO laranja, TREM e prefixo 29435
+ const [lx]=ZX(3.05,2.15);
+ x.fillStyle='#0b1220';rr(x,lx,198,122,48,7);x.fill();
+ x.fillStyle='#ff7a1a';x.font='900 34px system-ui';x.textAlign='center';
+ x.fillText('RODAP',lx+61,233);
+ x.textAlign='left';x.fillStyle='#ff7a1a';x.font='900 25px system-ui';
+ const [mx]=ZX(1.95,.55);x.fillText('METROPOLITANO',mx,232);
+ x.fillStyle='#fff';x.font='900 34px system-ui';x.fillText('29435',mx,282);
+ const [tx]=ZX(-3.20,-4.05); // painel branco traseiro entre roda e porta
+ x.fillStyle='#f7f9fb';x.fillRect(tx,186,118,164);
+ x.fillStyle='#17265f';x.font='900 30px system-ui';x.fillText('TREM',tx+10,232);
+ x.fillStyle='#ff7a1a';x.font='900 15px system-ui';x.fillText('METROPOLITANO',tx+10,258);
+ x.fillStyle='#17265f';x.font='900 25px system-ui';x.fillText('29435',tx+10,310);
+ // acessibilidade azul perto da porta do meio
+ const [acx]=ZX(.18,-.02);x.fillStyle='#1565d8';rr(x,acx,252,38,38,6);x.fill();
+ x.fillStyle='#fff';x.font='900 28px system-ui';x.textAlign='center';x.fillText('♿',acx+19,281);
  // grade de ventilação do motor na saia e vincos
  const [vx]=ZX(-.15,-1.05);
  x.fillStyle='rgba(10,10,40,.55)';rr(x,vx,286,116,72,8);x.fill();
@@ -1228,7 +1226,7 @@ function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
  x.fillStyle='rgba(0,0,0,.30)';x.fillRect(0,h-16,w,16);}
 function desenhaFrente(x,w,h,base,faixa,traseira){
  // Frente com cara de frente e traseira com cara de traseira, fiéis à foto
- // do Caio Trem Metropolitano 23120 (linha 2130): branco, faixa laranja,
+ // do Caio Apache VIP VW Trem Metropolitano 29435 (RODAP): branco/preto,
  // saia azul-marinho, letreiro laranja e portas de vidro à direita.
  x.clearRect(0,0,w,h);
  const branco=x.createLinearGradient(0,0,0,h);
@@ -1252,14 +1250,14 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
   x.fillStyle='#123a9e';x.fillRect(cx-88,cy,176,15); // faixa azul Mercosul
   x.strokeStyle='#334155';x.lineWidth=4;rr(x,cx-88,cy,176,52,8);x.stroke();
   x.fillStyle='#111827';x.font='900 34px system-ui';x.textAlign='center';
-  x.fillText('TREM·2130',cx,cy+43);};
+  x.fillText('TREM·29435',cx,cy+43);};
  if(!traseira){
   // ===== FRENTE =====
   // letreiro eletrônico largo, embutido na testeira
   x.fillStyle='#070d16';rr(x,58,34,w-116,92,18);x.fill();
   x.strokeStyle='rgba(255,255,255,.18)';x.lineWidth=3;rr(x,58,34,w-116,92,18);x.stroke();
   x.fillStyle='#ff7a1a';x.textAlign='center';x.font='900 72px system-ui';
-  x.fillText('2 1 3 0',w/2,102);
+  x.fillText('R O D A P',w/2,102);
   // para-brisa amplo bipartido, com borracha e coluna central fina
   vidro(44,146,w-88,252,30);
   x.fillStyle='#070d16';x.fillRect(w/2-5,146,10,252);
@@ -1271,7 +1269,7 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
    x.fillStyle='#0a1220';x.beginPath();x.arc(bx,398,11,0,7);x.fill();});
   // número no para-brisa, adesivo e acessibilidade
   x.fillStyle='rgba(255,122,26,.95)';x.font='900 48px system-ui';x.textAlign='left';
-  x.fillText('2130',82,382);
+  x.fillText('RODAP',82,382);
   x.fillStyle='#e8f4ff';rr(x,w-190,300,58,44,7);x.fill();
   x.fillStyle='#1565d8';x.font='900 26px system-ui';x.textAlign='center';x.fillText('▦',w-161,332);
   x.fillStyle='#1565d8';rr(x,w-118,286,70,70,10);x.fill();
@@ -1287,12 +1285,12 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
   const gV=x.createLinearGradient(0,yG+30,0,yG+190);
   gV.addColorStop(0,'#ff8a2a');gV.addColorStop(1,'#e85d04');
   x.fillStyle=gV;x.beginPath();
-  x.moveTo(24,yG+42);x.lineTo(w/2,yG+112);x.lineTo(w-24,yG+42);
-  x.lineTo(w-24,yG+96);x.lineTo(w/2,yG+166);x.lineTo(24,yG+96);
+  x.moveTo(24,yG+86);x.lineTo(w/2,yG+104);x.lineTo(w-24,yG+86);
+  x.lineTo(w-24,yG+160);x.lineTo(w/2,yG+178);x.lineTo(24,yG+160);
   x.closePath();x.fill();
   x.fillStyle='rgba(255,255,255,.28)';x.beginPath();
-  x.moveTo(24,yG+42);x.lineTo(w/2,yG+112);x.lineTo(w-24,yG+42);
-  x.lineTo(w-24,yG+54);x.lineTo(w/2,yG+124);x.lineTo(24,yG+54);x.closePath();x.fill();
+  x.moveTo(24,yG+86);x.lineTo(w/2,yG+104);x.lineTo(w-24,yG+86);
+  x.lineTo(w-24,yG+98);x.lineTo(w/2,yG+116);x.lineTo(24,yG+98);x.closePath();x.fill();
   // conjuntos de faróis nas pontas: farol, milha e seta âmbar
   [.115,.885].forEach(f=>{const cx=w*f;
    x.fillStyle='#0a1018';rr(x,cx-66,yG+16,132,74,20);x.fill();
@@ -1305,16 +1303,19 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
    x.fillStyle='#ff7a1a';rr(x,cx-56,yG+98,112,17,8);x.fill();});
   // CAIO no centro do V, METROPOLITANO à esquerda e prefixo à direita
   x.fillStyle='#3a2200';x.textAlign='center';x.font='900 34px system-ui';
-  x.fillText('C A I O',w/2,yG+112);
-  x.font='900 27px system-ui';x.textAlign='left';x.fillText('METROPOLITANO',86,yG+134);
-  x.textAlign='right';x.fillText('23120',w-86,yG+134);
+  x.fillText('C A I O',w/2,yG+78);
+  x.font='900 27px system-ui';x.textAlign='left';x.fillText('METROPOLITANO',72,yG+142);
+  x.textAlign='right';x.fillText('29435',w-72,yG+142);
+  // logo VW no centro da faixa laranja inferior
+  x.strokeStyle='#fff';x.lineWidth=6;x.beginPath();x.arc(w/2,yG+132,30,0,7);x.stroke();
+  x.fillStyle='#fff';x.font='900 30px system-ui';x.textAlign='center';x.fillText('VW',w/2,yG+143);
   placa(w/2,h-112);
  }else{
   // ===== TRASEIRA =====
   // letreiro traseiro menor, vigia alta e faixa laranja
   x.fillStyle='#070d16';rr(x,w/2-150,36,300,76,16);x.fill();
   x.fillStyle='#ff7a1a';x.textAlign='center';x.font='900 56px system-ui';
-  x.fillText('2130',w/2,90);
+  x.fillText('RODAP',w/2,90);
   vidro(92,140,w-184,196,26);
   x.fillStyle=faixa;x.fillRect(0,356,w,34);
   x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,390,w,4);
@@ -1329,7 +1330,7 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
   x.fillStyle='#fff';x.textAlign='center';x.font='900 44px system-ui';
   x.fillText('TREM',w/2,452);
   x.fillStyle=faixa;x.font='900 28px system-ui';x.fillText('METROPOLITANO',w/2,488);
-  x.fillStyle='#fff';x.font='900 38px system-ui';x.fillText('23120',w/2,532);
+  x.fillStyle='#fff';x.font='900 38px system-ui';x.fillText('29435',w/2,532);
   // grade do motor com aletas, no centro baixo
   x.fillStyle='rgba(6,8,28,.72)';rr(x,w/2-150,556,300,104,14);x.fill();
   x.strokeStyle='rgba(210,215,255,.45)';x.lineWidth=5;
@@ -1354,7 +1355,7 @@ function gerarPintura(baseHex,faixaHex){const base=hexCss(baseHex),faixa=hexCss(
  texLateralEsq=canvasTex(1536,384,(x,w,h)=>desenhaLateral(x,w,h,base,faixa,false,true));
  texFrente=canvasTex(704,800,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,false));
  texTras=canvasTex(704,800,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,true));}
-gerarPintura(0x2b2a72,0xf26a1b); // padrão: carro Trem da foto
+gerarPintura(0x17265f,0xf26a1b); // padrão: Caio Apache VIP VW Trem 29435 da foto
 const lateralDir=planoTex(11.4,2.72,texLateralDir,-1.286,1.72,0,corpo,-Math.PI/2);
 const lateralEsq=planoTex(11.4,2.72,texLateralEsq,1.286,1.72,0,corpo,Math.PI/2);
 const frenteTex=planoTex(2.56,2.9,texFrente,0,1.72,5.735,corpo);
@@ -1403,7 +1404,7 @@ const matCubo=new THREE.MeshPhongMaterial({map:texCubo,shininess:75,specular:0xa
 cilindroEntre([-.75,.28,-5.55],[-.75,.22,-5.95],.055,M.cinza,corpo,10); // escapamento
 // portas externas de folha dupla animadas (lado direito do motorista)
 const folhasPorta=[];
-[4.62,-4.72].forEach(zCentro=>{
+[4.62,-.55,-4.72].forEach(zCentro=>{ // 3 portas animadas à direita
  const abertura=new THREE.Mesh(new THREE.PlaneGeometry(1.18,2.12),
   new THREE.MeshBasicMaterial({color:0x0a1018}));
  abertura.rotation.y=-Math.PI/2;abertura.position.set(-1.293,1.48,zCentro);corpo.add(abertura);
@@ -1503,7 +1504,7 @@ const painelFrenteTex=canvasTex(1536,448,(x,w,h)=>{ruido(x,w,h,'#2d333d',['#2026
  for(let i=0;i<6;i++){x.fillStyle=i===0?'#dc2626':'#475569';rr(x,1010+i*72,190,54,72,10);x.fill();
   x.fillStyle='#f8fafc';x.font='900 24px system-ui';x.fillText(['⚠','💡','🚪','❄','🔊','⛽'][i],1037+i*72,238);}
  x.fillStyle='rgba(255,255,255,.72)';x.font='700 24px system-ui';x.textAlign='left';
- x.fillText('TREM METROPOLITANO',92,408);x.fillText('23120',1320,408);});
+ x.fillText('TREM METROPOLITANO • RODAP',92,408);x.fillText('29435',1320,408);});
 planoTex(2.38,.70,painelFrenteTex,0,1.29,4.745,cabine,Math.PI);
 // saídas de desembaçador e alto-falantes no topo do painel
 for(let i=0;i<9;i++)caixa(.16,.018,.035,M.borracha,-.88+i*.22,1.755,5.38,cabine);
@@ -1539,7 +1540,7 @@ function desenhaCluster(kmh,marcha){const x=clusterCv.getContext('2d');
  const luzes=[['◀','#22c55e'],['▶','#22c55e'],['⛽','#f59e0b'],['🌡','#38bdf8'],['🔋','#ef4444'],['🛑','#f8fafc']];
  luzes.forEach((l,i)=>{x.fillStyle='rgba(255,255,255,.08)';rr(x,318+i*38,28,32,32,7);x.fill();
   x.fillStyle=l[1];x.font='900 21px system-ui';x.textAlign='center';x.fillText(l[0],334+i*38,52);});
- x.fillStyle='#fbbf24';x.font='900 30px system-ui';x.fillText('2130 • MODO LIVRE',384,342);
+ x.fillStyle='#fbbf24';x.font='900 30px system-ui';x.fillText('RODAP • 29435 • MODO LIVRE',384,342);
  x.fillStyle='#0ea5e9';rr(x,650,318,72,46,10);x.fill();
  x.fillStyle='#fff';x.font='900 34px system-ui';x.fillText(marcha,686,352);
  clusterTex.needsUpdate=true;}
@@ -1556,7 +1557,7 @@ const logoTex=canvasTex(256,192,(x,w,h)=>{x.clearRect(0,0,w,h);
  const g=x.createRadialGradient(128,96,8,128,96,82);g.addColorStop(0,'#38bdf8');g.addColorStop(1,'#123a6d');
  x.fillStyle=g;x.beginPath();x.ellipse(128,96,82,62,0,0,7);x.fill();
  x.strokeStyle='#fbbf24';x.lineWidth=8;x.stroke();
- x.fillStyle='#fff';x.font='900 76px system-ui';x.textAlign='center';x.fillText('F',128,124);});
+ x.fillStyle='#fff';x.font='900 76px system-ui';x.textAlign='center';x.font='900 54px system-ui';x.fillText('VW',128,118);});
 planoTex(.24,.18,logoTex,0,0,.075,volante,Math.PI);
 [-.105,.105].forEach(x=>caixa(.055,.035,.018,M.borracha,x,-.055,.07,volante));
 // coluna de direção, capas e alavancas de seta/limpador
@@ -1631,6 +1632,7 @@ const interior=new THREE.Group();bus.add(interior);interior.visible=false;
  for(const z of[3.4,1.6,-.4,-2.4,-4.4]){
   tubo([-.34,1.05,z],[-.34,2.42,z]);tubo([.34,1.05,z],[.34,2.42,z]);}
  tubo([-1.18,.55,4.62],[-1.18,2.35,4.62],.032);   // porta dianteira
+ tubo([-1.18,.55,-.55],[-1.18,2.35,-.55],.032);   // porta do meio
  tubo([-1.18,.55,-4.72],[-1.18,2.35,-4.72],.032); // porta traseira
  // teto com luminárias e saídas de ar
  add(new THREE.BoxGeometry(2.34,.07,9.8),M.plasticoClaro,0,2.72,-.55);
@@ -2730,7 +2732,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v áudio Fagner • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v Trem 29435 • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3159,7 +3161,7 @@ $('btnAddParada').onclick=()=>{
  box.appendChild(linha);linha.querySelector('input').focus();};
 // Padrão é o carro Trem da foto (saia marinho/roxa + faixa laranja);
 // as outras opções são só variação discreta da saia/faixa, sem perder o layout.
-const coresOnibus={azul:[0x2b2a72,0xf26a1b],verde:[0x1e5c46,0xf26a1b],
+const coresOnibus={azul:[0x17265f,0xf26a1b],verde:[0x1e5c46,0xf26a1b],
  vermelho:[0x6d1f3c,0xf26a1b],amarelo:[0x8a6d1a,0xf26a1b]};
 document.querySelectorAll('.corBtn').forEach(b=>b.onclick=()=>{
  document.querySelectorAll('.corBtn').forEach(x=>x.classList.remove('sel'));
@@ -4198,7 +4200,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v áudio Fagner',deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v Trem 29435',deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,
