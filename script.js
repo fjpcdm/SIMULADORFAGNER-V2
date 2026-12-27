@@ -1,4 +1,4 @@
-console.info('[Simulador] script.js versão 55 - Pausa automática ao sair do jogo e continuar de onde estava');
+console.info('[Simulador] script.js versão 61 - Modo TV/PS4 pelo navegador, com controle/volante e diagnóstico');
 // ============================================================
 // ARQUIVO: script.js
 // MOTOR DE SIMULAÇÃO - MODO TRAJETO + MODO LIVRE + GPS CURVAS + AUXILIARES (3KM/12KM) + CLIMA & ENGARRAFAMENTO
@@ -13,6 +13,106 @@ const STORAGE_KEY_STATE = 'simulador_bus_estado_v22';
 // usa menos quadros quando parado, em economia ou com a aba escondida.
 // A direção continua suave: em movimento o limite é 30 quadros/s.
 // ============================================================
+// ============================================================
+// MODO TV / PS4 (pelo navegador — o PS4 não instala o app)
+// Ativa com ?ps4=1 no link, pelo botão discreto no menu ou sozinho
+// quando o navegador se identifica como PlayStation. Interface
+// grande para TV, economia ligada por padrão nesse modo e suporte
+// a controle/volante pela Gamepad API quando o navegador expõe.
+// Se a API não existir ou o volante não aparecer, o jogo continua
+// pelo controle como teclado/setas e o diagnóstico avisa sem inventar.
+// PS4_PURE_START (funções puras, testáveis sem navegador)
+function ps4ModeFromSearch(search) {
+  try {
+    const params = new URLSearchParams(String(search || ''));
+    if (params.has('ps4')) return params.get('ps4') !== '0';
+    if (params.has('tv')) return params.get('tv') !== '0';
+  } catch (e) {}
+  return null;
+}
+function ps4IsPlayStationBrowser(userAgent) {
+  return /PlayStation|PS4|PS5/i.test(String(userAgent || ''));
+}
+function ps4NormalizeAxis(value, deadzone = 0.12) {
+  const raw = Math.max(-1, Math.min(1, Number(value) || 0));
+  const dz = Math.max(0, Math.min(0.6, Number(deadzone) || 0));
+  if (Math.abs(raw) <= dz) return 0;
+  const scaled = (Math.abs(raw) - dz) / (1 - dz);
+  // Curva suave: centro macio para não zigue-zaguear, fim firme.
+  return Math.sign(raw) * Math.pow(scaled, 1.25);
+}
+function ps4AnalogPressed(value, wasPressed) {
+  const v = Math.max(0, Math.min(1, Number(value) || 0));
+  // Histerese: liga em 0,18 e só solta abaixo de 0,08, para o pedal
+  // não ficar piscando e quebrar a sequência freio -> soltar -> ré.
+  return wasPressed ? v >= 0.08 : v >= 0.18;
+}
+// Lê um retrato do controle (axes/buttons) e devolve comandos do jogo.
+// Mapeamento padrão (DualShock/volante comum): eixo 0 direção,
+// L2/R2 pedais analógicos, L1/R1 setas, Quadrado buzina,
+// Triângulo ignição, Círculo vistas, Options pausa, Share diagnóstico,
+// X confirma/acelera, direcional como setas do teclado.
+function ps4MapGamepad(snapshot, previous = {}) {
+  const axes = Array.isArray(snapshot && snapshot.axes) ? snapshot.axes : [];
+  const buttons = Array.isArray(snapshot && snapshot.buttons)
+    ? snapshot.buttons : [];
+  const btnValue = (i) => {
+    const b = buttons[i];
+    if (!b) return 0;
+    return typeof b === 'number' ? b : (Number(b.value) || (b.pressed ? 1 : 0));
+  };
+  const btnDown = (i) => btnValue(i) >= 0.5;
+  const steerAxis = ps4NormalizeAxis(axes[0], 0.12);
+  // Alguns volantes expõem pedais como eixos 1/2 (repouso em +1).
+  const axisPedal = (i) => {
+    const raw = Number(axes[i]);
+    if (!Number.isFinite(raw)) return 0;
+    return Math.max(0, Math.min(1, (1 - raw) / 2));
+  };
+  const accelValue = Math.max(btnValue(7), axisPedal(2) > 0.55 ? axisPedal(2) : 0);
+  const brakeValue = Math.max(btnValue(6), axisPedal(1) > 0.55 ? axisPedal(1) : 0);
+  const state = {
+    steerAxis,
+    accelValue,
+    brakeValue,
+    up: ps4AnalogPressed(accelValue, previous.up) || btnDown(12),
+    down: ps4AnalogPressed(brakeValue, previous.down) || btnDown(13),
+    left: steerAxis <= -0.45 || btnDown(14),
+    right: steerAxis >= 0.45 || btnDown(15),
+    confirm: btnDown(0),
+    view: btnDown(1),
+    horn: btnDown(2),
+    ignition: btnDown(3),
+    signalLeft: btnDown(4),
+    signalRight: btnDown(5),
+    diagnostic: btnDown(8),
+    pause: btnDown(9),
+    pressedButtons: buttons
+      .map((b, i) => (btnValue(i) >= 0.18 ? i : -1))
+      .filter((i) => i >= 0)
+  };
+  const edges = {};
+  for (const key of ['up', 'down', 'left', 'right', 'confirm', 'view',
+    'horn', 'ignition', 'signalLeft', 'signalRight', 'diagnostic', 'pause']) {
+    edges[key] = Boolean(state[key] && !previous[key]);
+  }
+  return { state, edges };
+}
+function ps4NextViewMode(current) {
+  const order = ['driver', 'far', 'front', 'overview'];
+  const idx = order.indexOf(current);
+  return order[(idx + 1) % order.length] || 'far';
+}
+// PS4_PURE_END
+let ps4ModeEnabled = (() => {
+  const fromUrl = ps4ModeFromSearch(
+    typeof location !== 'undefined' ? location.search : '');
+  if (fromUrl !== null) return fromUrl;
+  return ps4IsPlayStationBrowser(
+    typeof navigator !== 'undefined' ? navigator.userAgent : '');
+})();
+let ps4SteerAxis = 0;
+
 const ECONOMY_CACHE_PREFIX = 'simulador_bus_cache_v1:';
 const ECONOMY_MEMORY_CACHE = new Map();
 let economyManualEnabled = (() => {
@@ -92,7 +192,9 @@ function economyAutoEnabled() {
 }
 
 function economyModeEnabled() {
-  return Boolean(economyManualEnabled || economyAutoEnabled());
+  // No modo TV/PS4 a economia nasce ligada: o navegador do console é
+  // fraco e a TV não precisa de quadro extra para dirigir bem.
+  return Boolean(ps4ModeEnabled || economyManualEnabled || economyAutoEnabled());
 }
 
 function economyAutoReason() {
@@ -179,9 +281,11 @@ function updateEconomyButton() {
   if (!btn) return;
   const enabled = economyModeEnabled();
   btn.classList.toggle('fast', enabled);
-  btn.textContent = economyAutoEnabled() && !economyManualEnabled
-    ? `🔋 Economia: automática (${economyAutoReason()})`
-    : `🔋 Economia: ${enabled ? 'ligada' : 'desligada'}`;
+  btn.textContent = ps4ModeEnabled && !economyManualEnabled && !economyAutoEnabled()
+    ? '🔋 Economia: ligada (modo TV/PS4)'
+    : (economyAutoEnabled() && !economyManualEnabled
+      ? `🔋 Economia: automática (${economyAutoReason()})`
+      : `🔋 Economia: ${enabled ? 'ligada' : 'desligada'}`);
   btn.title = enabled
     ? 'Menos quadros, mapa mais leve e consultas reaproveitadas do cache'
     : 'Ligar economia de bateria e internet';
@@ -4427,6 +4531,8 @@ function clearDrivingInputsForPause() {
   holdBoostActive = false;
   freeWheelHeld = false;
   freeWheelHeldAngleDeg = 0;
+  ps4SteerAxis = 0;
+  if (typeof ps4ClearPadInputs === 'function') ps4ClearPadInputs();
   document.querySelectorAll('.pressed').forEach((el) => {
     el.classList.remove('pressed');
   });
@@ -13392,9 +13498,16 @@ function gameLoop(now) {
 
     const wheelRate = freeWheelHeld
       ? freeWheelSteerRateDegPerSec(freeWheelHeldAngleDeg, currentSpeedKmh) : 0;
+    // Volante/controle do PS4: eixo analógico entra pela mesma curva
+    // aprovada do volante de toque (zona morta + resposta macia), sem
+    // mudar direção de celular/computador.
+    const ps4WheelRate = ps4SteerAxis
+      ? freeWheelSteerRateDegPerSec(
+          ps4SteerAxis * FREE_WHEEL_MAX_ANGLE_DEG, currentSpeedKmh)
+      : 0;
     const steerCap = freeSteerRateCapDegPerSec(currentSpeedKmh);
     const commandRate = Math.max(-steerCap,
-      Math.min(steerCap, freeTapImpulseRate + wheelRate));
+      Math.min(steerCap, freeTapImpulseRate + wheelRate + ps4WheelRate));
     if (currentSpeedKmh > 5 &&
         Math.abs(commandRate) > steerCap * FREE_STEER_LIGHT_FRACTION) {
       // Só virada intencional mantém a redução automática de curva.
@@ -13793,3 +13906,385 @@ window.addEventListener('keyup', (e) => {
     if (!keysPressed.Left) setFreeWheelAngle(0, true);
   }
 });
+
+
+// ============================================================
+// MODO TV / PS4 — interface grande, controle/volante e diagnóstico
+// Honesto: o PS4 não instala este app. O teste é abrir o link com
+// ?ps4=1 no Navegador de Internet do PS4. Se o navegador expuser o
+// controle/volante pela Gamepad API, ele dirige; se não expuser, o
+// diagnóstico mostra isso e o DualShock ainda navega como teclado.
+// ============================================================
+const ps4Style = document.createElement('style');
+ps4Style.textContent = `
+  body.ps4-mode .setup-modal-overlay { padding: 4vh 4vw; }
+  body.ps4-mode .setup-card { width: min(1120px, 94vw); max-width: 94vw; max-height: 92vh; padding: 34px 40px; }
+  body.ps4-mode .setup-card h2 { font-size: 2.5rem; margin-bottom: 22px; }
+  body.ps4-mode .btn-mode-select, body.ps4-mode .btn-start-sim,
+  body.ps4-mode .btn-back-menu, body.ps4-mode .btn-add-stop,
+  body.ps4-mode .btn-save-free-route { min-height: 68px; font-size: 1.4rem; padding: 16px 22px; }
+  body.ps4-mode .form-group label { font-size: 1.2rem; }
+  body.ps4-mode .form-group select, body.ps4-mode .form-group input,
+  body.ps4-mode .free-saved-routes input { font-size: 1.25rem; padding: 14px 16px; min-height: 58px; }
+  body.ps4-mode .mobile-top-bar { font-size: 1.3rem; padding: 14px 18px; gap: 18px; }
+  body.ps4-mode .hud { width: 380px; font-size: 1.15rem; }
+  body.ps4-mode .hud button { min-height: 54px; font-size: 1.1rem; }
+  body.ps4-mode .speedometer-container { font-size: 2rem; padding: 16px 22px; }
+  body.ps4-mode .game-pause-card { transform: scale(1.35); }
+  body.ps4-mode .btn-free-signal { width: 84px; height: 68px; font-size: 1.2rem; }
+  body.ps4-mode .btn-pause-game { font-size: 1.15rem; padding: 14px 20px; }
+  body.ps4-mode :focus { outline: 4px solid #f59e0b !important; outline-offset: 3px; }
+  body.ps4-mode.touch-device .free-touch-controls { display: none !important; }
+  body.ps4-mode.touch-device .free-desktop-controls { display: flex !important; }
+  .ps4-menu-button { width: 100%; margin-top: 14px; min-height: 52px; border-radius: 14px;
+    border: 1px solid rgba(125,211,252,.55); background: rgba(8,47,73,.72);
+    color: #e0f2fe; font-size: 1rem; font-weight: 700; cursor: pointer; }
+  .ps4-diagnostic { position: fixed; left: 18px; bottom: 18px; z-index: 10050;
+    width: min(520px, calc(100vw - 36px)); max-height: 72vh; overflow: auto;
+    background: rgba(2,6,23,.92); color: #e2e8f0; border: 1px solid rgba(245,158,11,.65);
+    border-radius: 18px; padding: 16px 18px; font-size: 1rem; line-height: 1.45;
+    box-shadow: 0 18px 50px rgba(0,0,0,.5); display: none; }
+  .ps4-diagnostic.visible { display: block; }
+  .ps4-diagnostic h3 { margin: 0 0 8px; font-size: 1.35rem; color: #fbbf24; }
+  .ps4-diagnostic code { color: #7dd3fc; word-break: break-word; }
+  .ps4-diagnostic .ps4-axis-row { display: grid; grid-template-columns: 92px 1fr 58px;
+    gap: 10px; align-items: center; margin: 5px 0; }
+  .ps4-diagnostic .ps4-axis-track { height: 14px; background: #1e293b; border-radius: 999px; position: relative; }
+  .ps4-diagnostic .ps4-axis-fill { position: absolute; top: 0; bottom: 0; background: #f59e0b; border-radius: 999px; }
+  .ps4-float-button { position: fixed; left: 18px; top: 18px; z-index: 10049; display: none;
+    min-height: 52px; padding: 10px 16px; border-radius: 999px; border: 1px solid rgba(245,158,11,.7);
+    background: rgba(2,6,23,.85); color: #fde68a; font-size: 1rem; font-weight: 800; cursor: pointer; }
+  body.ps4-mode .ps4-float-button { display: inline-flex; align-items: center; }
+`;
+document.head.appendChild(ps4Style);
+
+const ps4DiagnosticPanel = document.createElement('section');
+ps4DiagnosticPanel.className = 'ps4-diagnostic';
+ps4DiagnosticPanel.id = 'ps4DiagnosticPanel';
+ps4DiagnosticPanel.setAttribute('aria-live', 'polite');
+document.body.appendChild(ps4DiagnosticPanel);
+
+const ps4FloatButton = document.createElement('button');
+ps4FloatButton.type = 'button';
+ps4FloatButton.className = 'ps4-float-button';
+ps4FloatButton.id = 'btnPs4Diagnostic';
+ps4FloatButton.textContent = '🎮 PS4/TV: diagnóstico';
+document.body.appendChild(ps4FloatButton);
+
+const ps4MenuButton = document.createElement('button');
+ps4MenuButton.type = 'button';
+ps4MenuButton.className = 'ps4-menu-button';
+ps4MenuButton.id = 'btnTogglePs4Mode';
+document.getElementById('cardMainMenu')?.appendChild(ps4MenuButton);
+
+let ps4DiagnosticVisible = false;
+let ps4PadConnected = false;
+let ps4PadId = '';
+let ps4PadMapping = '';
+let ps4PadState = {};
+let ps4PadPrevButtons = [];
+let ps4PadOwned = { Up: false, Down: false, Left: false, Right: false };
+let ps4LastAction = 'nenhuma ainda';
+let ps4PollTimer = null;
+let ps4LastDiagnosticAtMs = 0;
+
+function ps4GamepadApiAvailable() {
+  return Boolean(navigator && typeof navigator.getGamepads === 'function');
+}
+function ps4ReadGamepad() {
+  if (!ps4GamepadApiAvailable()) return null;
+  try {
+    const pads = navigator.getGamepads() || [];
+    for (const pad of pads) {
+      if (pad && pad.connected) return pad;
+    }
+  } catch (e) {}
+  return null;
+}
+function ps4ClearPadInputs() {
+  for (const key of ['Up', 'Down', 'Left', 'Right']) {
+    if (ps4PadOwned[key]) keysPressed[key] = false;
+    ps4PadOwned[key] = false;
+  }
+  ps4SteerAxis = 0;
+  ps4PadState = {};
+  ps4PadPrevButtons = [];
+}
+function ps4SetOwnedKey(key, pressed) {
+  if (pressed && !ps4PadOwned[key]) {
+    ps4PadOwned[key] = true;
+    if (key === 'Up') {
+      handleAccelerate();
+      if (currentGameMode === 'free' && freeEngineOn) freeCruiseEngaged = true;
+    }
+    keysPressed[key] = true;
+  } else if (!pressed && ps4PadOwned[key]) {
+    ps4PadOwned[key] = false;
+    keysPressed[key] = false;
+  }
+}
+function ps4VisibleFocusables() {
+  const root = gameIsPaused()
+    ? gamePauseOverlay
+    : (setupModal.style.display !== 'none' ? setupModal : null);
+  if (!root) return [];
+  return Array.from(root.querySelectorAll(
+    'button, select, input, a[href], [tabindex]')).filter((el) => {
+    if (el.disabled || el.type === 'hidden') return false;
+    const rect = el.getBoundingClientRect();
+    return rect.width > 0 && rect.height > 0 &&
+      getComputedStyle(el).visibility !== 'hidden';
+  });
+}
+function ps4MoveMenuFocus(dir) {
+  const items = ps4VisibleFocusables();
+  if (!items.length) return false;
+  const current = items.indexOf(document.activeElement);
+  const next = current < 0
+    ? (dir > 0 ? 0 : items.length - 1)
+    : (current + dir + items.length) % items.length;
+  items[next].focus({ preventScroll: false });
+  ps4LastAction = 'foco do menu';
+  return true;
+}
+function ps4ConfirmMenuFocus() {
+  const items = ps4VisibleFocusables();
+  const el = items.includes(document.activeElement)
+    ? document.activeElement : items[0];
+  if (!el) return false;
+  el.focus({ preventScroll: false });
+  if (el.tagName === 'BUTTON' || el.tagName === 'A') el.click();
+  ps4LastAction = 'confirmar (X)';
+  return true;
+}
+function ps4BackMenu() {
+  const back = Array.from(setupModal.querySelectorAll('.btn-back-menu'))
+    .find((el) => el.getBoundingClientRect().height > 0);
+  if (back) { back.click(); ps4LastAction = 'voltar (Círculo)'; return true; }
+  return false;
+}
+function ps4AxisBarHtml(label, value) {
+  const v = Math.max(-1, Math.min(1, Number(value) || 0));
+  const left = v < 0 ? 50 + v * 50 : 50;
+  const width = Math.abs(v) * 50;
+  return `<div class="ps4-axis-row"><span>${label}</span>` +
+    `<span class="ps4-axis-track"><span class="ps4-axis-fill" ` +
+    `style="left:${left}%;width:${width}%"></span></span>` +
+    `<strong>${v.toFixed(2)}</strong></div>`;
+}
+function ps4RenderDiagnostic(pad, mapped) {
+  const now = performance.now();
+  if (!ps4DiagnosticVisible || now - ps4LastDiagnosticAtMs < 120) return;
+  ps4LastDiagnosticAtMs = now;
+  const api = ps4GamepadApiAvailable();
+  const axes = pad && Array.isArray(pad.axes) ? pad.axes : [];
+  const state = mapped ? mapped.state : {};
+  const status = !api
+    ? '⚠️ Este navegador não expõe a Gamepad API. Use o DualShock como teclado: direcional navega, X confirma e as setas dirigem.'
+    : (pad
+      ? '✅ Controle/volante detectado. Mexa no volante e nos pedais para ver os valores mudarem.'
+      : '⏳ Nenhum controle detectado ainda. Conecte por USB, aperte qualquer botão do controle/volante e confira aqui.');
+  ps4DiagnosticPanel.innerHTML = `
+    <h3>🎮 Diagnóstico PS4/TV</h3>
+    <p>${status}</p>
+    <p><strong>Aparelho:</strong> <code>${pad ? String(pad.id || 'sem nome').slice(0, 90) : '—'}</code><br>
+    <strong>Mapeamento:</strong> ${pad ? (pad.mapping || 'não padrão') : '—'} ·
+    <strong>Última ação:</strong> ${ps4LastAction}</p>
+    ${ps4AxisBarHtml('Direção', state.steerAxis || 0)}
+    ${ps4AxisBarHtml('Eixo 1', axes[1] || 0)}
+    ${ps4AxisBarHtml('Eixo 2', axes[2] || 0)}
+    <p><strong>Acelerador R2:</strong> ${Math.round((state.accelValue || 0) * 100)}% ·
+    <strong>Freio L2:</strong> ${Math.round((state.brakeValue || 0) * 100)}%<br>
+    <strong>Botões apertados:</strong> ${(state.pressedButtons || []).join(', ') || 'nenhum'}</p>
+    <p><strong>Comandos:</strong> volante/direcional dirige · R2 acelera · L2 freia
+    (ré: freia, solta e aperta L2 de novo segurando) · L1/R1 setas ·
+    Quadrado buzina · Triângulo liga/desliga · Círculo troca a vista ·
+    Options pausa · Share mostra/esconde este painel.</p>
+    <p><strong>No PS4:</strong> abra o Navegador de Internet e digite o link do
+    simulador com <code>?ps4=1</code> no final. Não é instalação: roda no navegador.</p>`;
+}
+function ps4SetDiagnosticVisible(visible) {
+  ps4DiagnosticVisible = Boolean(visible);
+  ps4DiagnosticPanel.classList.toggle('visible', ps4DiagnosticVisible);
+  ps4LastDiagnosticAtMs = 0;
+  ps4RenderDiagnostic(ps4ReadGamepad(), null);
+}
+function ps4ApplyPad(mapped, pad) {
+  const { state, edges } = mapped;
+  const inMenu = setupModal.style.display !== 'none';
+  const paused = gameIsPaused();
+  const dpad = {
+    left: state.pressedButtons.includes(14),
+    right: state.pressedButtons.includes(15),
+    up: state.pressedButtons.includes(12),
+    down: state.pressedButtons.includes(13)
+  };
+  const dpadEdge = (key, index) => state.pressedButtons.includes(index) &&
+    !ps4PadPrevButtons.includes(index);
+
+  if (edges.diagnostic) {
+    ps4SetDiagnosticVisible(!ps4DiagnosticVisible);
+    ps4LastAction = 'diagnóstico (Share)';
+  }
+
+  if (inMenu) {
+    ps4ClearPadInputs();
+    if (dpadEdge('down', 13) || dpadEdge('right', 15)) ps4MoveMenuFocus(1);
+    if (dpadEdge('up', 12) || dpadEdge('left', 14)) ps4MoveMenuFocus(-1);
+    if (edges.confirm) ps4ConfirmMenuFocus();
+    if (edges.view) ps4BackMenu();
+    return;
+  }
+
+  if (paused) {
+    ps4ClearPadInputs();
+    if (edges.pause || edges.confirm) {
+      resumeGame();
+      ps4LastAction = 'continuar de onde estava';
+    }
+    return;
+  }
+
+  if (!isGameSessionActiveForPause()) {
+    ps4ClearPadInputs();
+    return;
+  }
+
+  ps4SteerAxis = currentGameMode === 'free' ? state.steerAxis : 0;
+  if (currentGameMode === 'free' && !freeWheelHeld) {
+    setFreeWheelAngle(ps4SteerAxis * 55, ps4SteerAxis === 0);
+  }
+  ps4SetOwnedKey('Up', state.up);
+  ps4SetOwnedKey('Down', state.down);
+  ps4SetOwnedKey('Left', state.left);
+  ps4SetOwnedKey('Right', state.right);
+  if (currentGameMode === 'free') {
+    if (dpadEdge('left', 14)) triggerFreeTapSteer(-1);
+    if (dpadEdge('right', 15)) triggerFreeTapSteer(1);
+  }
+  if (edges.horn) { honk(); ps4LastAction = 'buzina (Quadrado)'; }
+  if (edges.signalLeft) { setFreeTurnSignal(-1); ps4LastAction = 'seta esquerda (L1)'; }
+  if (edges.signalRight) { setFreeTurnSignal(1); ps4LastAction = 'seta direita (R1)'; }
+  if (edges.ignition && currentGameMode === 'free') {
+    setFreeEngineOn(!freeEngineOn);
+    ps4LastAction = freeEngineOn ? 'ligar (Triângulo)' : 'desligar (Triângulo)';
+  }
+  if (edges.view) {
+    setViewMode(ps4NextViewMode(currentViewMode));
+    ps4LastAction = 'trocar vista (Círculo)';
+  }
+  if (edges.pause) {
+    pauseGame('manual');
+    ps4LastAction = 'pausar (Options)';
+  }
+  if (state.up) ps4LastAction = 'acelerar';
+  else if (state.down) ps4LastAction = 'frear';
+  else if (Math.abs(state.steerAxis) > 0.2) ps4LastAction = 'direção';
+}
+function ps4PollGamepad() {
+  const pad = ps4ReadGamepad();
+  ps4PadConnected = Boolean(pad);
+  ps4PadId = pad ? String(pad.id || '') : '';
+  ps4PadMapping = pad ? String(pad.mapping || '') : '';
+  if (!pad) {
+    if (ps4PadState && Object.keys(ps4PadState).length) ps4ClearPadInputs();
+    ps4RenderDiagnostic(null, null);
+    return;
+  }
+  const mapped = ps4MapGamepad(
+    { axes: Array.from(pad.axes || []),
+      buttons: Array.from(pad.buttons || []).map((b) => ({
+        value: Number(b.value) || 0, pressed: Boolean(b.pressed)
+      })) },
+    ps4PadState);
+  ps4ApplyPad(mapped, pad);
+  ps4PadPrevButtons = mapped.state.pressedButtons.slice();
+  ps4PadState = mapped.state;
+  ps4RenderDiagnostic(pad, mapped);
+}
+function ps4StartPolling() {
+  if (ps4PollTimer) return;
+  ps4PollTimer = setInterval(ps4PollGamepad, 33);
+}
+function ps4UpdateMenuButton() {
+  ps4MenuButton.textContent = ps4ModeEnabled
+    ? '🎮 Modo TV/PS4: ligado (toque para desligar)'
+    : '🎮 Modo TV/PS4: desligado (TV, controle e volante)';
+  ps4MenuButton.setAttribute('aria-pressed', ps4ModeEnabled ? 'true' : 'false');
+}
+function setPs4ModeEnabled(enabled, silent = false) {
+  ps4ModeEnabled = Boolean(enabled);
+  document.body.classList.toggle('ps4-mode', ps4ModeEnabled);
+  try {
+    const url = new URL(location.href);
+    if (ps4ModeEnabled) url.searchParams.set('ps4', '1');
+    else url.searchParams.delete('ps4');
+    history.replaceState(null, '', url.toString());
+  } catch (e) {}
+  try {
+    if (typeof map !== 'undefined' && map &&
+        typeof map.setPixelRatio === 'function') {
+      map.setPixelRatio(economyModeEnabled() ? 1
+        : Math.min(window.devicePixelRatio || 1, 1.5));
+    }
+  } catch (e) {}
+  updateEconomyButton();
+  ps4UpdateMenuButton();
+  if (ps4ModeEnabled) {
+    ps4StartPolling();
+    ps4SetDiagnosticVisible(true);
+    const first = document.getElementById('btnSelectFreeMode') ||
+      document.getElementById('btnSelectLineMode');
+    if (setupModal.style.display !== 'none' && first) {
+      setTimeout(() => first.focus({ preventScroll: true }), 60);
+    }
+  } else {
+    ps4SetDiagnosticVisible(false);
+    ps4ClearPadInputs();
+  }
+  if (!silent && typeof showAlert === 'function') {
+    showAlert(ps4ModeEnabled
+      ? '🎮 Modo TV/PS4 ligado: economia ativa e diagnóstico na tela'
+      : '🎮 Modo TV/PS4 desligado');
+  }
+}
+ps4MenuButton.addEventListener('click', () => setPs4ModeEnabled(!ps4ModeEnabled));
+ps4FloatButton.addEventListener('click', () =>
+  ps4SetDiagnosticVisible(!ps4DiagnosticVisible));
+window.addEventListener('gamepadconnected', (event) => {
+  ps4PadConnected = true;
+  ps4PadId = event.gamepad ? String(event.gamepad.id || '') : '';
+  ps4StartPolling();
+  if (ps4ModeEnabled) ps4SetDiagnosticVisible(true);
+  if (typeof showAlert === 'function') {
+    showAlert('🎮 Controle/volante detectado pelo navegador');
+  }
+});
+window.addEventListener('gamepaddisconnected', () => {
+  ps4PadConnected = false;
+  ps4ClearPadInputs();
+  ps4RenderDiagnostic(null, null);
+});
+// Controle do PS4 como teclado: no menu, setas movem o foco e
+// Enter/Espaço confirma. Durante a viagem, as setas já dirigem.
+window.addEventListener('keydown', (e) => {
+  if (!ps4ModeEnabled || setupModal.style.display === 'none') return;
+  const editing = /INPUT|SELECT|TEXTAREA/.test(
+    document.activeElement ? document.activeElement.tagName : '');
+  if (e.code === 'ArrowDown' || (!editing && e.code === 'ArrowRight')) {
+    e.preventDefault();
+    keysPressed.Down = false; keysPressed.Right = false;
+    ps4MoveMenuFocus(1);
+  } else if (e.code === 'ArrowUp' || (!editing && e.code === 'ArrowLeft')) {
+    e.preventDefault();
+    keysPressed.Up = false; keysPressed.Left = false;
+    ps4MoveMenuFocus(-1);
+  } else if (!editing && (e.code === 'Enter' || e.code === 'Space')) {
+    e.preventDefault();
+    ps4ConfirmMenuFocus();
+  } else if (e.code === 'Escape') {
+    ps4BackMenu();
+  }
+});
+if (ps4ModeEnabled) setPs4ModeEnabled(true, true);
+else ps4UpdateMenuButton();
