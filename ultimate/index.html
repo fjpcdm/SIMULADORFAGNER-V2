@@ -680,7 +680,7 @@ function planoTex(w,h,tex,x,y,z,pai,ry,rx){const m=new THREE.Mesh(new THREE.Plan
  new THREE.MeshPhongMaterial({map:tex,shininess:42,specular:0x556677,transparent:true}));
  m.position.set(x,y,z);if(ry)m.rotation.y=ry;if(rx)m.rotation.x=rx;m.receiveShadow=true;pai.add(m);return m;}
 const bus=new THREE.Group();cena.add(bus);       // frente = +Z local; motorista à esquerda (+X), portas à direita (-X)
-const ESCALA_ONIBUS=.88; // um pouco menor: ~10,0 m x 2,27 m, mais folga na rua
+const ESCALA_ONIBUS=.96; // perto do tamanho anterior: ~10,9 m x 2,48 m, ainda com folga na rua larga
 bus.scale.setScalar(ESCALA_ONIBUS); // cabine, portas, rodas e passageiros acompanham
 const corpo=new THREE.Group();bus.add(corpo);
 // casco com cantos suaves por camadas + saias e para-choques
@@ -1476,12 +1476,12 @@ function passo(dt){
   touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
  const proj=projetarNaRota();
  estado.lateralFaixa=proj.lateral;
- const anguloMaxDirecao=.44/(1+Math.abs(estado.vel)*.20); // firme em velocidade
+ const anguloMaxDirecao=.45/(1+Math.abs(estado.vel)*.16); // meio-termo: vira claro, firme em velocidade
  let dirAlvo=0,modoDirecao='centro';
  if(comandoManual){
   // giro contido (menos em alta velocidade): toque simples vira p/ a curva
   // sem escapar da rua; segurar continua virando mais
-  const escalaManual=Math.abs(estado.vel)<=17?.55:Math.abs(estado.vel)<=28?.40:.30;
+  const escalaManual=Math.abs(estado.vel)<=17?.70:Math.abs(estado.vel)<=28?.56:.43;
   dirAlvo=Math.max(-1,Math.min(1,comandoManual))*escalaManual;
   modoDirecao='manual';estado.assistDir=0;
  }else if(estado.vel>1.2&&Math.abs(proj.lateral)<14&&
@@ -1495,17 +1495,17 @@ function passo(dt){
   const deltaRumo=diferencaAngulo(
    vetoresTangente(Math.min(rotaTotal,proj.prog+olhar)).heading-proj.headingRota);
   const curvatura=deltaRumo/olhar;
-  const antecipacaoCurva=Math.max(-.5,Math.min(.5,
-   .5*curvatura*6.8/Math.max(.04,Math.tan(anguloMaxDirecao))));
-  const ganho=Math.abs(estado.vel)>20?1.8:2.4;
+  const antecipacaoCurva=Math.max(-.35,Math.min(.35,
+   .35*curvatura*6.8/Math.max(.04,Math.tan(anguloMaxDirecao))));
+  const ganho=Math.abs(estado.vel)>20?1.8:2.4; // só sem comando: não briga com o manual
   dirAlvo=Math.max(-.55,Math.min(.55,erro*ganho+antecipacaoCurva));
   if(Math.abs(proj.lateral)<.15&&Math.abs(erro)<.01&&Math.abs(curvatura)<.0004)dirAlvo=0;
   modoDirecao='faixa';estado.assistDir=dirAlvo;estado.erroRumo=erro;
  }else estado.assistDir=0;
  // Direção ESTÁVEL sem zigue-zague: mola bem acima do amortecimento crítico
  // (chega ao alvo sem oscilar nem passar do ponto, em qualquer modo).
- const rigidez=modoDirecao==='manual'?38:modoDirecao==='faixa'?26:30;
- const amortecimento=2*Math.sqrt(rigidez)*(modoDirecao==='manual'?1.35:1.55);
+ const rigidez=modoDirecao==='manual'?48:modoDirecao==='faixa'?26:30;
+ const amortecimento=2*Math.sqrt(rigidez)*(modoDirecao==='manual'?1.20:1.55);
  const subPassos=Math.max(1,Math.ceil(dt/.008)),h=dt/subPassos;
  for(let i=0;i<subPassos;i++){
   const acelDir=rigidez*(dirAlvo-estado.dir)-amortecimento*estado.dirVel;
@@ -1590,7 +1590,7 @@ function passo(dt){
  // ----- movimento: firme em velocidade, vira mais devagar -----
  const anguloMax=anguloMaxDirecao;
  const giroBruto=estado.vel/6.8*Math.tan(estado.dir*anguloMax);
- const tetoGiro=Math.max(.07,Math.min(.30,2.6/Math.max(Math.abs(estado.vel),8)));
+ const tetoGiro=Math.max(.09,Math.min(.36,3.4/Math.max(Math.abs(estado.vel),8)));
  const giro=Math.max(-tetoGiro,Math.min(tetoGiro,giroBruto)); // não escapa em velocidade
  estado.heading+=giro*dt;
  estado.distanciaRodada+=Math.abs(estado.vel)*dt;
@@ -1853,7 +1853,7 @@ function soltarVirada(duracao){
  // toque curto mantém o giro por ~0,95 s (tempo de fazer a curva);
  // segurado, só um restinho e o volante volta ao centro
  const v=Math.abs(estado.vel);
- touch.impulsoRestante=duracao<300?(v>24?.18:v>14?.30:v>8?.40:.55):.06;
+ touch.impulsoRestante=duracao<300?(v>24?.20:v>14?.32:v>8?.40:.55):.08;
  clearTimeout(timerSetaVirar);
  timerSetaVirar=setTimeout(()=>{if(!touch.dir)mostrarSetaVirar(0);},
   duracao<300?620:220);}
