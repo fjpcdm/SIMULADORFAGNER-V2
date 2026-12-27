@@ -122,7 +122,7 @@ body.jogando #pedais{display:flex}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v sem batida</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v curva automática</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -148,14 +148,14 @@ body.jogando #pedais{display:flex}
     </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v sem batida: um toque no lado esquerdo/direito da tela ou nas laterais do volante vira forte para a curva (segurar faz curva fechada e ele reduz suave sozinho) e firme na reta, sem escapar nem zigue-zague (topo do volante não vira); sem comando, ele se mantém no centro da faixa direita e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v curva automática: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão/minimapa; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v sem batida</div>
+<div class="hud" id="versaoHud">v curva automática</div>
 <div class="hud" id="minimapa"><canvas id="minimapaCanvas" width="220" height="220"></canvas><div class="norte">N ▲</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -225,7 +225,10 @@ const paradas=R.paradas.map(p=>({nome:p.nome,pos:new THREE.Vector3((p.coordenada
 let cum=[0],rotaTotal=0;
 function recalcularRota(){cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+P[i].distanceTo(P[i-1]));rotaTotal=cum[cum.length-1];}
 recalcularRota();
-function pontoNaRota(d){d=Math.max(0,Math.min(rotaTotal,d));let i=1;while(cum[i]<d)i++;
+function pontoNaRota(d){d=Math.max(0,Math.min(rotaTotal,d));
+ let lo=1,hi=cum.length-1;while(lo<hi){const mid=(lo+hi)>>1;
+  if(cum[mid]<d)lo=mid+1;else hi=mid;}
+ const i=Math.max(1,lo);
  const t=(d-cum[i-1])/Math.max(.001,cum[i]-cum[i-1]);return P[i-1].clone().lerp(P[i],t);}
 // Rua um pouco mais larga (8,4 m), no mesmo eixo real GPS/OSM do satélite.
 const LARGURA_RUA=8.4, CENTRO_FAIXA_DIREITA=2.1; // centro da faixa direita
@@ -541,21 +544,30 @@ function construirPista(){
  const guia=malhaFaixa(P,1.55,.055,CENTRO_FAIXA_DIREITA,new THREE.MeshBasicMaterial({
   color:0x0284c7,transparent:true,opacity:.42,depthWrite:false}),6);
  if(guia){guia.renderOrder=3;rotaGroup.add(guia);}
- const setas=[];
- for(let d=18;d<rotaTotal-8;d+=30){
+ const setas=[],setasCurva=[];
+ for(let d=18;d<rotaTotal-8;d+=22){
   const c=pontoNaRota(d),adiante=pontoNaRota(Math.min(rotaTotal,d+4));
   const dx=adiante.x-c.x,dz=adiante.z-c.z,l=Math.hypot(dx,dz)||1;
   const ux=dx/l,uz=dz/l,px=-uz,pz=ux; // p = direita
   const cx=c.x+px*CENTRO_FAIXA_DIREITA,cz=c.z+pz*CENTRO_FAIXA_DIREITA;
-  setas.push(cx+ux*3.1,.068,cz+uz*3.1,
-             cx-ux*1.9-px*1.25,.068,cz-uz*1.9-pz*1.25,
-             cx-ux*1.9+px*1.25,.068,cz-uz*1.9+pz*1.25);}
- if(setas.length){const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(setas,3));
+  const deltaCurva=diferencaAngulo(
+   vetoresTangente(Math.min(rotaTotal,d+34)).heading-vetoresTangente(d).heading);
+  const emCurva=Math.abs(deltaCurva)>.16;
+  const alvo=emCurva?setasCurva:setas,esc=emCurva?1.55:1;
+  const lado=emCurva?-Math.sign(deltaCurva)*1.15:0;
+  alvo.push(cx+ux*3.1*esc+px*lado,.072,cz+uz*3.1*esc+pz*lado,
+             cx-ux*1.9*esc-px*1.25*esc,.072,cz-uz*1.9*esc-pz*1.25*esc,
+             cx-ux*1.9*esc+px*1.25*esc,.072,cz-uz*1.9*esc+pz*1.25*esc);}
+ const malhaSetas=(lista,cor)=>{
+  if(!lista.length)return;
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(lista,3));
   g.computeVertexNormals();
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({
-   color:0x38bdf8,transparent:true,opacity:.96,depthWrite:false}));
-  m.renderOrder=4;rotaGroup.add(m);}
+   color:cor,transparent:true,opacity:.96,depthWrite:false}));
+  m.renderOrder=4;rotaGroup.add(m);};
+ malhaSetas(setas,0x38bdf8);
+ malhaSetas(setasCurva,0xf59e0b);
  // origem (verde) e destino (bandeira) bem visíveis no mapa
  const marcador=(d,cor,rotulo)=>{
   const c=pontoFaixaDireita(d),g=new THREE.Group();
@@ -1338,6 +1350,7 @@ const estado={pos:pontoFaixaDireita(0),heading:vetoresTangente(0).heading,
  vel:0,dir:0,dirVel:0,camera:0,jogando:false,progresso:0,
  ligado:false,distanciaRodada:0,cruzeiroAtivo:false,paradoFreio:false,freioAnterior:false,modoFreio:null,
  reArmada:false,reContagem:0,reAtiva:false,ultimoAvisoRe:-1,assistEspera:0,curvaReducao:false,
+ curvaAutoDir:0,curvaAutoDist:Infinity,curvaAutoForca:0,curvaAutoFonte:'',
  viagem:{tempo:0,velMax:0,passageiros:0,inicio:0}};
 const teclas={},touch={acel:0,freio:0,dir:0,impulsoDir:0,impulsoAte:0,impulsoRestante:0,
  ultimoLeveDir:0,ultimoLeveEm:0};
@@ -1621,6 +1634,38 @@ function escalaManualPara(vel){const v=Math.abs(vel);
  return v<=19.5?1:v<=28?.88:.72;} // toque lateral vira cheio até ~70 km/h
 function tetoVelocidadeCurva(dir){const f=Math.abs(dir); // redução suave em curva forte
  return f>.82?32/3.6:f>.65?40/3.6:f>.48?48/3.6:Infinity;}
+
+// ===== Curva automática: GPS + geometria da rota =====
+// dir +1 = esquerda, -1 = direita (mesma convenção do toque/teclado).
+// Detecta a próxima virada necessária antes dela e durante a curva,
+// para virar sozinho seguindo a rota e acender a seta certa na tela.
+function detectarCurvaAutomatica(prog,vel){
+ const v=Math.abs(vel||0);
+ const horizonte=Math.max(55,Math.min(125,34+v*5.2));
+ const rumoAtual=vetoresTangente(Math.min(rotaTotal,prog)).heading;
+ let geo=null;
+ for(let d=8;d<=horizonte;d+=6){
+  const delta=diferencaAngulo(
+   vetoresTangente(Math.min(rotaTotal,prog+d)).heading-rumoAtual);
+  if(Math.abs(delta)>.13){
+   const deltaTotal=diferencaAngulo(
+    vetoresTangente(Math.min(rotaTotal,prog+d+38)).heading-rumoAtual);
+   geo={dir:Math.sign(deltaTotal||delta),dist:d,
+    forca:Math.min(1,Math.abs(deltaTotal)/1.25),fonte:'rota'};
+   break;}}
+ let gps=null;
+ if(typeof modoGPS!=='undefined'&&modoGPS&&typeof passosGPS!=='undefined'){
+  for(const passo of passosGPS){
+   const faltam=passo.dist-prog;
+   if(faltam<-18)continue;
+   if(faltam>150)break;
+   const mod=passo.mod||'';
+   const dir=/left/.test(mod)?1:/right/.test(mod)?-1:mod==='uturn'?1:0;
+   if(dir){gps={dir,dist:Math.max(0,faltam),
+     forca:/sharp|uturn/.test(mod)?1:/slight/.test(mod)?.45:.8,fonte:'gps'};break;}}}
+ if(gps&&(!geo||gps.dist<geo.dist+35))
+  return {dir:gps.dir,dist:gps.dist,forca:Math.max(gps.forca,geo?geo.forca:0),fonte:'gps'};
+ return geo||{dir:0,dist:Infinity,forca:0,fonte:''};}
 function giroPara(vel,dir){ // entre-eixos do ônibus menor + teto de giro generoso
  const bruto=vel/5.35*Math.tan(dir*anguloMaxDirecaoPara(vel));
  const teto=Math.max(.34,Math.min(1.02,15/Math.max(Math.abs(vel),7)));
@@ -1678,6 +1723,16 @@ function passo(dt){
   touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
  const proj=projetarNaRota();
  estado.lateralFaixa=proj.lateral;
+ let curvaAuto;
+ if(agora-(estado._curvaAutoEm||0)<240&&estado._curvaAutoCache){
+  curvaAuto={...estado._curvaAutoCache,
+   dist:Math.max(0,estado._curvaAutoCache.dist-(proj.prog-estado._curvaAutoProg))};
+ }else{
+  curvaAuto=detectarCurvaAutomatica(proj.prog,estado.vel);
+  estado._curvaAutoCache=curvaAuto;estado._curvaAutoEm=agora;
+  estado._curvaAutoProg=proj.prog;}
+ estado.curvaAutoDir=curvaAuto.dir;estado.curvaAutoDist=curvaAuto.dist;
+ estado.curvaAutoForca=curvaAuto.forca;estado.curvaAutoFonte=curvaAuto.fonte;
  const anguloMaxDirecao=anguloMaxDirecaoPara(estado.vel); // curva fácil: ângulo bem maior
  let dirAlvo=0,modoDirecao='centro';
  if(comandoManual){
@@ -1685,32 +1740,43 @@ function passo(dt){
   // Assistência de faixa desligada durante a curva manual (não briga).
   dirAlvo=Math.max(-1,Math.min(1,comandoManual))*escalaManualPara(estado.vel);
   modoDirecao='manual';estado.assistDir=0;estado.assistEspera=.75;
+  mostrarSetaVirar(Math.sign(comandoManual));
  }else if(estado.vel>1.2&&Math.abs(proj.lateral)<14&&
           servico.fase==='livre'&&porta.abertura<=.03){
-  // assistência suave: mira o centro da faixa direita um pouco à frente
-  // (pure pursuit) + metade da curvatura da rua, p/ segurar firme na curva
-  const olhar=Math.max(12,Math.min(42,10+Math.abs(estado.vel)));
+  // curva automática: sem toque, segue a rota virando esquerda/direita
+  // quando necessário; olhar mais curto na curva p/ não cortar a esquina
+  const emCurvaAuto=curvaAuto.dir!==0&&curvaAuto.dist<95;
+  const olhar=emCurvaAuto
+   ?Math.max(12,Math.min(26,10+Math.abs(estado.vel)*.85))
+   :Math.max(12,Math.min(42,10+Math.abs(estado.vel)));
   const alvoFaixa=pontoFaixaDireita(Math.min(rotaTotal,proj.prog+olhar));
   const rumoDesejado=Math.atan2(alvoFaixa.x-estado.pos.x,alvoFaixa.z-estado.pos.z);
   const erro=diferencaAngulo(rumoDesejado-estado.heading);
   const deltaRumo=diferencaAngulo(
    vetoresTangente(Math.min(rotaTotal,proj.prog+olhar)).heading-proj.headingRota);
   const curvatura=deltaRumo/olhar;
-  const antecipacaoCurva=Math.max(-.45,Math.min(.45,
-   .45*curvatura*5.35/Math.max(.04,Math.tan(anguloMaxDirecao))));
+  const tetoAntecipacao=emCurvaAuto?.78:.45;
+  const antecipacaoCurva=Math.max(-tetoAntecipacao,Math.min(tetoAntecipacao,
+   (emCurvaAuto?.85:.45)*curvatura*5.35/Math.max(.04,Math.tan(anguloMaxDirecao))));
   // logo após soltar a curva manual, assistência volta fraca e cresce:
   // não briga com a curva que ele acabou de fazer
   estado.assistEspera=Math.max(0,(estado.assistEspera||0)-dt);
-  const forcaAssist=estado.assistEspera>0?.35:1;
-  const ganho=(Math.abs(estado.vel)>20?2.0:2.4)*forcaAssist; // assistência suave, sem caçar a faixa
-  dirAlvo=Math.max(-.6,Math.min(.6,(erro*ganho+antecipacaoCurva)*forcaAssist));
-  if(Math.abs(proj.lateral)<.35&&Math.abs(erro)<.035)dirAlvo*=.35; // zona morta fina: reta quieta
+  const forcaAssist=estado.assistEspera>0?(emCurvaAuto?.6:.35):1;
+  const ganho=(Math.abs(estado.vel)>20?2.0:2.4)*forcaAssist;
+  const tetoDirAuto=emCurvaAuto?.95:.6;
+  dirAlvo=Math.max(-tetoDirAuto,Math.min(tetoDirAuto,(erro*ganho+antecipacaoCurva)*forcaAssist));
+  if(!emCurvaAuto&&Math.abs(proj.lateral)<.35&&Math.abs(erro)<.035)dirAlvo*=.35;
   if(Math.abs(proj.lateral)<.15&&Math.abs(erro)<.01&&Math.abs(curvatura)<.0004)dirAlvo=0;
-  modoDirecao='faixa';estado.assistDir=dirAlvo;estado.erroRumo=erro;
- }else estado.assistDir=0;
+  modoDirecao=emCurvaAuto?'curvaAuto':'faixa';estado.assistDir=dirAlvo;estado.erroRumo=erro;
+  const limiarSeta=Math.max(60,Math.abs(estado.vel)*4.2);
+  if(curvaAuto.dir&&curvaAuto.dist<=limiarSeta&&!estado._ultrapassando)
+   mostrarSetaVirar(curvaAuto.dir);
+  else if(!estado._ultrapassando)mostrarSetaVirar(0);
+ }else{estado.assistDir=0;
+  if(!comandoManual&&!estado._ultrapassando)mostrarSetaVirar(0);}
  // Direção ESTÁVEL sem zigue-zague: mola bem acima do amortecimento crítico
  // (chega ao alvo sem oscilar nem passar do ponto, em qualquer modo).
- const rigidez=modoDirecao==='manual'?125:modoDirecao==='faixa'?48:34;
+ const rigidez=modoDirecao==='manual'?125:modoDirecao==='curvaAuto'?86:modoDirecao==='faixa'?48:34;
  const amortecimento=2*Math.sqrt(rigidez)*(modoDirecao==='manual'?1.22:1.5); // mais estável, sem oscilar // >crítico: rápido sem oscilar
  const subPassos=Math.max(1,Math.ceil(dt/.008)),h=dt/subPassos;
  for(let i=0;i<subPassos;i++){
@@ -1807,7 +1873,8 @@ function passo(dt){
     v.dist-estado.progresso>-8&&v.dist-estado.progresso<55);
    if(ultrapassando&&!estado._ultrapassando){estado._ultrapassando=true;
     mostrarSetaVirar(1);aviso('⬅ Ultrapassando pela esquerda — volte à faixa quando passar');}
-   if(!ultrapassando&&estado._ultrapassando){estado._ultrapassando=false;mostrarSetaVirar(0);}
+   if(!ultrapassando&&estado._ultrapassando){estado._ultrapassando=false;
+    mostrarSetaVirar(estado.curvaAutoDir&&estado.curvaAutoDist<80?estado.curvaAutoDir:0);}
    if(tb.teto<.4&&agora-(estado._avisoBatida||0)>4000){estado._avisoBatida=agora;
     aviso('🛑 '+(tb.motivo==='veículo na outra mão'
      ?'Veículo vindo na outra mão — volte para a sua faixa'
@@ -1865,7 +1932,10 @@ function passo(dt){
   const faltam=Math.max(0,rotaTotal-estado.progresso);
   $('proxParada').textContent=faltam<60?'🏁 Você chegou ao destino!':
    proxPasso?('🧭 '+(setas[proxPasso.mod]||'⬆️')+' '+(proxPasso.nome||'continue')
-    +' • '+Math.round(proxPasso.dist-estado.progresso)+' m • faltam '+(faltam/1000).toFixed(1).replace('.',',')+' km')
+    +' • '+Math.round(proxPasso.dist-estado.progresso)+' m'
+    +(estado.curvaAutoDir&&estado.curvaAutoDist<95
+      ?' • '+(estado.curvaAutoDir>0?'⬅':'➡')+' curva automática':'')
+    +' • faltam '+(faltam/1000).toFixed(1).replace('.',',')+' km')
    :'🧭 Siga a estrada • faltam '+(faltam/1000).toFixed(1).replace('.',',')+' km';
  }else{
   $('proxParada').textContent=gpsEstado==='calculando'?'🧭 Calculando rota… poucos segundos':'⚠️ Rota reserva — GPS ainda não traçou sua rota';}
@@ -2317,7 +2387,7 @@ function soltarVirada(duracao){
  const v=Math.abs(estado.vel);
  touch.impulsoRestante=duracao<350?(v>24?.35:v>14?.48:.58):.10;
  clearTimeout(timerSetaVirar);
- timerSetaVirar=setTimeout(()=>{if(!touch.dir)mostrarSetaVirar(0);},
+ timerSetaVirar=setTimeout(()=>{if(!touch.dir&&!estado.curvaAutoDir)mostrarSetaVirar(0);},
   duracao<350?950:260);}
 function ligarVirar(el,dirDoEvento){
  const baixar=e=>{if(!estado.jogando)return;e.preventDefault();
@@ -3920,6 +3990,13 @@ function desenharMinimapa(agora){
   if(x>4&&x<W-4&&y>4&&y<H-4){g.fillStyle=pr.destino?'#f97316':'#fcd34d';
    g.beginPath();g.arc(x,y,pr.destino?5:4,0,7);g.fill();
    g.strokeStyle='#fff';g.lineWidth=1.5;g.stroke();}}
+ if(estado.curvaAutoDir&&isFinite(estado.curvaAutoDist)&&estado.curvaAutoDist<220){
+  const pc=pontoNaRota(Math.min(rotaTotal,estado.progresso+estado.curvaAutoDist));
+  const cx=px(pc),cy=pz(pc);
+  if(cx>8&&cx<W-8&&cy>8&&cy<H-8){
+   g.strokeStyle='#f59e0b';g.lineWidth=3;g.beginPath();g.arc(cx,cy,10,0,7);g.stroke();
+   g.fillStyle='#f59e0b';g.font='900 15px system-ui';g.textAlign='center';
+   g.fillText(estado.curvaAutoDir>0?'⬅':'➡',cx,cy+5);}}
  g.save();g.translate(W/2,H/2);g.rotate(Math.atan2(Math.sin(estado.heading),-Math.cos(estado.heading))+Math.PI);
  g.fillStyle='#f59e0b';g.strokeStyle='#fff';g.lineWidth=2;g.beginPath();
  g.moveTo(0,-13);g.lineTo(8,10);g.lineTo(0,5);g.lineTo(-8,10);g.closePath();g.fill();g.stroke();g.restore();
@@ -4031,7 +4108,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v sem batida',get gpsEstado(){return gpsEstado;},tetoSemBatida,onibusBateEmPredio,caixasSeTocam,distanciaAoCorredor,distanciaRuasCruzadas,reconstruirCidadeFiltrada,get obstaculosCidade(){return obstaculosCidade;},nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v curva automática',get gpsEstado(){return gpsEstado;},tetoSemBatida,onibusBateEmPredio,caixasSeTocam,distanciaAoCorredor,distanciaRuasCruzadas,reconstruirCidadeFiltrada,get obstaculosCidade(){return obstaculosCidade;},nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
 requestAnimationFrame(loop);
 
 </script>
