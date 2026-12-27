@@ -45,6 +45,14 @@ button{font-family:inherit}
 .controlesDica{margin-top:12px;color:#dbeafe;font-size:13px;text-shadow:0 2px 8px #000}
 .hud{position:fixed;z-index:20;display:none;pointer-events:none}
 #pedais,#volanteTouch,#botoes,#setas{z-index:40;pointer-events:auto}
+.toqueVirar{position:fixed;z-index:35;top:22%;bottom:0;width:38vw;display:none;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none}
+body.jogando .toqueVirar{display:block}
+#toqueEsq{left:0}#toqueDir{right:0}
+.toqueVirar span{position:absolute;top:46%;width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:950;color:#fff;background:rgba(6,22,48,.34);border:2px solid rgba(255,255,255,.38);text-shadow:0 2px 8px #000;pointer-events:none}
+#toqueEsq span{left:10px}#toqueDir span{right:10px}
+.toqueVirar.on{background:linear-gradient(90deg,rgba(56,189,248,.20),transparent)}
+#toqueDir.on{background:linear-gradient(270deg,rgba(56,189,248,.20),transparent)}
+.toqueVirar.on span{background:linear-gradient(180deg,#fcd34d,#d97706);color:#231200}
 #pedais button,#botoes button,#setas button{pointer-events:auto;touch-action:none}
 body.jogando .hud{display:block}body.jogando #menu{display:none}
 #topo{top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;display:none;justify-content:space-between;align-items:flex-start;gap:10px;pointer-events:none}
@@ -137,7 +145,7 @@ body.jogando #pedais{display:flex}
     </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 Volante só nas laterais e pedais na tela &nbsp;•&nbsp; ⌨️ cruzeiro automático 60 km/h, segure ACELERAR p/ passar de 60, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 Um toque no lado esquerdo/direito da tela (ou no volante) já vira o ônibus; segure p/ virar mais &nbsp;•&nbsp; ⌨️ cruzeiro automático 60 km/h, segure ACELERAR p/ passar de 60, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
@@ -156,6 +164,8 @@ body.jogando #pedais{display:flex}
 </div>
 <div class="hud" id="aviso">Cabine do motorista</div>
 <div class="hud" id="setas"><button class="bbtn seta" id="btnSetaEsq" title="Seta esquerda">⬅<small>SETA</small></button><button class="bbtn seta" id="btnSetaDir" title="Seta direita">➡<small>SETA</small></button></div>
+<div class="toqueVirar" id="toqueEsq" aria-label="Toque para virar à esquerda"><span>◀</span></div>
+<div class="toqueVirar" id="toqueDir" aria-label="Toque para virar à direita"><span>▶</span></div>
 <div class="hud" id="volanteTouch"><div id="volanteGiro"></div></div>
 <div class="hud" id="velo"><div id="marcha">N</div><div id="agulha"></div><div id="veloNum">0</div><small>km/h</small></div>
 <div class="hud" id="pedais"><button class="pedal" id="btnFreio"><small>🛑</small>FREIO</button><button class="pedal" id="btnAcel"><small>⚡</small>ACELERAR</button></div>
@@ -205,6 +215,14 @@ function recalcularRota(){cum=[0];for(let i=1;i<P.length;i++)cum.push(cum[i-1]+P
 recalcularRota();
 function pontoNaRota(d){d=Math.max(0,Math.min(rotaTotal,d));let i=1;while(cum[i]<d)i++;
  const t=(d-cum[i-1])/Math.max(.001,cum[i]-cum[i-1]);return P[i-1].clone().lerp(P[i],t);}
+// Faixa da direita: centro a 1,75 m do eixo real da rua (mão brasileira).
+function vetoresTangente(d){const a=pontoNaRota(Math.max(0,d-3)),b=pontoNaRota(Math.min(rotaTotal,d+3));
+ const dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz)||1;
+ return {frente:new THREE.Vector3(dx/l,0,dz/l),
+         direita:new THREE.Vector3(-dz/l,0,dx/l),
+         heading:Math.atan2(dx,dz)};}
+function pontoFaixaDireita(d){const v=vetoresTangente(d);
+ return pontoNaRota(d).addScaledVector(v.direita,1.75);}
 // chão
 const chao=new THREE.Mesh(new THREE.PlaneGeometry(16000,16000),new THREE.MeshLambertMaterial({color:0x7d8f6a}));
 chao.rotation.x=-Math.PI/2;chao.position.set(2600,-.6,-4400);chao.receiveShadow=true;cena.add(chao);
@@ -284,57 +302,138 @@ const texCalcada=(()=>{const cv=document.createElement('canvas');cv.width=cv.hei
  for(let i=0;i<=256;i+=64){x.beginPath();x.moveTo(i,0);x.lineTo(i,256);x.stroke();
   x.beginPath();x.moveTo(0,i);x.lineTo(256,i);x.stroke();}
  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
-function faixasRuas(ruas){const pos=[],uv=[],calc=[],uvC=[],meio=[];
- for(const r of ruas){const w=r[0]/2;for(let i=1;i+3<r.length;i+=2){
-  const ax=r[i],az=r[i+1],bx=r[i+2],bz=r[i+3],dx=bx-ax,dz=bz-az,l=Math.hypot(dx,dz);if(l<.5)continue;
-  const ux=dx/l,uz=dz/l,px=-uz,pz=ux;
-  const quad=(arr,off,meia,y)=>arr.push(ax+px*(off-meia),y,az+pz*(off-meia),bx+px*(off-meia),y,bz+pz*(off-meia),
-   bx+px*(off+meia),y,bz+pz*(off+meia),ax+px*(off-meia),y,az+pz*(off-meia),
-   bx+px*(off+meia),y,bz+pz*(off+meia),ax+px*(off+meia),y,az+pz*(off+meia));
-  quad(calc,0,w+1.75,.012);quad(pos,0,w,.026);
-  quad(meio,w+.10,.10,.038);quad(meio,-w-.10,.10,.038);
-  uv.push(ax/9,az/9,bx/9,bz/9,bx/9,bz/9,ax/9,az/9,bx/9,bz/9,ax/9,az/9);
-  uvC.push(ax/1.7,az/1.7,bx/1.7,bz/1.7,bx/1.7,bz/1.7,ax/1.7,az/1.7,bx/1.7,bz/1.7,ax/1.7,az/1.7);}}
- const grupo=new THREE.Group();
- const mk=(arr,uvArr,mat)=>{if(!arr.length)return;const g=new THREE.BufferGeometry();
-  g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();
-  if(uvArr)g.setAttribute('uv',new THREE.Float32BufferAttribute(uvArr,2));
+
+// Faixa contínua sobre o eixo real (OSM/OSRM): junção em mitra nas curvas,
+// sem buraco, sem cortar a esquina e sem invadir o lote vizinho como as
+// fitas independentes por segmento faziam.
+function faixaContinua(pontos,meiaLargura,y,deslocamento,escalaUV){
+ const pts=[];
+ for(const q of pontos){const x=Array.isArray(q)?q[0]:q.x,z=Array.isArray(q)?q[1]:q.z;
+  if(!pts.length||Math.hypot(x-pts[pts.length-1][0],z-pts[pts.length-1][1])>.35)pts.push([x,z]);}
+ if(pts.length<2)return null;
+ const off=deslocamento||0,pos=[],uv=[],pares=[];let dist=0;
+ const normal=(a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1;
+  return [-dz/l,dx/l];}; // direita do sentido de viagem
+ const par=(pt,n,escala)=>{const cx=pt[0]+n[0]*off,cz=pt[1]+n[1]*off,w=meiaLargura*escala;
+  return [[cx-n[0]*w,cz-n[1]*w],[cx+n[0]*w,cz+n[1]*w]];};
+ for(let i=0;i<pts.length;i++){
+  if(i)dist+=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);
+  const nEnt=i?normal(pts[i-1],pts[i]):null;
+  const nSai=i<pts.length-1?normal(pts[i],pts[i+1]):null;
+  if(nEnt&&nSai){
+   let mx=nEnt[0]+nSai[0],mz=nEnt[1]+nSai[1];const ml=Math.hypot(mx,mz);
+   const coseno=Math.max(-1,Math.min(1,nEnt[0]*nSai[0]+nEnt[1]*nSai[1]));
+   if(ml<.55||coseno<.42){ // curva fechada: bisel com os dois pares, sem ponta invadindo
+    pares.push({par:par(pts[i],nEnt,1),dist});
+    pares.push({par:par(pts[i],nSai,1),dist});
+    continue;}
+   mx/=ml;mz/=ml;
+   const escala=Math.min(1.55,1/Math.max(.45,(mx*nEnt[0]+mz*nEnt[1])));
+   pares.push({par:par(pts[i],[mx,mz],escala),dist});
+  }else pares.push({par:par(pts[i],nEnt||nSai,1),dist});}
+ const esc=escalaUV||6;
+ for(let i=1;i<pares.length;i++){const a=pares[i-1],b=pares[i];
+  pos.push(a.par[0][0],y,a.par[0][1],b.par[1][0],y,b.par[1][1],b.par[0][0],y,b.par[0][1],
+           a.par[0][0],y,a.par[0][1],a.par[1][0],y,a.par[1][1],b.par[1][0],y,b.par[1][1]);
+  const vA=a.dist/esc,vB=b.dist/esc;
+  uv.push(0,vA,1,vB,0,vB,0,vA,1,vA,1,vB);}
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ g.computeVertexNormals();return g;}
+function malhaFaixa(pontos,meiaLargura,y,deslocamento,material,escalaUV){
+ const g=faixaContinua(pontos,meiaLargura,y,deslocamento,escalaUV);
+ if(!g)return null;const m=new THREE.Mesh(g,material);m.receiveShadow=true;return m;}
+// Prédio/casa que invade o corredor da rota sai de cena (a rua real manda).
+function filtrarPrediosCorredor(lista,margem){
+ if(!lista||!lista.length||P.length<2)return lista||[];
+ const amostras=[];let acumulado=0;
+ for(let i=0;i<P.length;i++){
+  if(i)acumulado+=P[i].distanceTo(P[i-1]);
+  if(i===0||i===P.length-1||acumulado>=2){amostras.push(P[i]);acumulado=0;}}
+ const celula=18,grade=new Map();
+ amostras.forEach(pt=>{const k=Math.floor(pt.x/celula)+':'+Math.floor(pt.z/celula);
+  if(!grade.has(k))grade.set(k,[]);grade.get(k).push(pt);});
+ const perto=(x,z)=>{const cx=Math.floor(x/celula),cz=Math.floor(z/celula);
+  for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   const v=grade.get((cx+i)+':'+(cz+j));if(!v)continue;
+   for(const pt of v)if(Math.hypot(x-pt.x,z-pt.z)<margem)return true;}
+  return false;};
+ return lista.filter(item=>{
+  let cx=0,cz=0,n=0;const pts=[];
+  for(let i=2;i+1<item.length;i+=2){cx+=item[i];cz+=item[i+1];n++;
+   pts.push([item[i],item[i+1]]);}
+  for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];
+   if(perto(a[0],a[1])||perto((a[0]+b[0])/2,(a[1]+b[1])/2))return false;}
+  return !(n&&perto(cx/n,cz/n));});}
+function mesclarGeometrias(geos){const pos=[],uv=[],nor=[];
+ for(const g of geos){if(!g)continue;
+  pos.push(...g.attributes.position.array);
+  uv.push(...g.attributes.uv.array);
+  nor.push(...g.attributes.normal.array);g.dispose();}
+ if(!pos.length)return null;
+ const g=new THREE.BufferGeometry();
+ g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+ g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));
+ return g;}
+function faixasRuas(ruas){const grupo=new THREE.Group();
+ const geosCalc=[],geosAsf=[],geosMeio=[];
+ // Abaixo do satélite: onde há foto real, quem aparece é a rua de verdade;
+ // o desenho contínuo é reserva fiel ao eixo OSM quando não há tile.
+ ruas.forEach((r,idx)=>{const w=r[0]/2,pts=[];
+  for(let i=1;i+1<r.length;i+=2)pts.push([r[i],r[i+1]]);
+  if(pts.length<2)return;const dy=(idx%7)*.00012;
+  geosCalc.push(faixaContinua(pts,w+1.35,.0025+dy,0,1.7));
+  geosAsf.push(faixaContinua(pts,w,.0045+dy,0,6));
+  [w+.08,-w-.08].forEach(off=>geosMeio.push(faixaContinua(pts,.09,.006+dy,off,2)));});
+ const add=(geos,mat)=>{const g=mesclarGeometrias(geos);if(!g)return;
   const m=new THREE.Mesh(g,mat);m.receiveShadow=true;grupo.add(m);};
- mk(calc,uvC,new THREE.MeshLambertMaterial({map:texCalcada,color:0xcfc9bd}));
- mk(pos,uv,new THREE.MeshLambertMaterial({map:texAsfalto,color:0xb9bec6}));
- mk(meio,null,new THREE.MeshLambertMaterial({color:0xd8d3c8}));
+ add(geosCalc,new THREE.MeshLambertMaterial({map:texCalcada,color:0xcfc9bd}));
+ add(geosAsf,new THREE.MeshLambertMaterial({map:texAsfalto,color:0xb9bec6}));
+ add(geosMeio,new THREE.MeshLambertMaterial({color:0xd8d3c8}));
  return grupo;}
 const cidadeGroup=new THREE.Group();cena.add(cidadeGroup);
 fetch('cidade_303m.json').then(r=>r.json()).then(d=>{
  cidadeGroup.add(faixasRuas(d.ruas));
- cidadeGroup.add(prismas(d.predios,[0xd8cfc0,0xc9b8a3,0xb8c4cc,0xe3d5c2,0xcbb59d,0xaebfc9,0xdcc7ae,0xc4b49a]));
- cidadeGroup.add(prismas(d.casas,[0xe8dcc8,0xdcc3a5,0xcfe0e8,0xf0d9c8,0xd8e4d0,0xe5cdb4,0xd3dbe2,0xecd8b8]));
+ cidadeGroup.add(prismas(filtrarPrediosCorredor(d.predios,6.4),[0xd8cfc0,0xc9b8a3,0xb8c4cc,0xe3d5c2,0xcbb59d,0xaebfc9,0xdcc7ae,0xc4b49a]));
+ cidadeGroup.add(prismas(filtrarPrediosCorredor(d.casas,6.4),[0xe8dcc8,0xdcc3a5,0xcfe0e8,0xf0d9c8,0xd8e4d0,0xe5cdb4,0xd3dbe2,0xecd8b8]));
 }).catch(()=>{});
 // pista da rota + guia + faixas (reconstruível p/ rota GPS)
 const rotaGroup=new THREE.Group();cena.add(rotaGroup);
-function construirPista(){while(rotaGroup.children.length){const m=rotaGroup.children.pop();m.geometry.dispose();rotaGroup.remove(m);}
- const pos=[],dash=[],guia=[],uvP=[],bordas=[],calc=[],uvC=[];
- for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b.x-a.x,dz=b.z-a.z,l=Math.hypot(dx,dz);if(l<.5)continue;
-  const ux=dx/l,uz=dz/l,px=-uz,pz=ux;
-  const quad=(arr,w,y)=>arr.push(a.x+px*w,y,a.z+pz*w,b.x+px*w,y,b.z+pz*w,b.x-px*w,y,b.z-pz*w,
-                                 a.x+px*w,y,a.z+pz*w,b.x-px*w,y,b.z-pz*w,a.x-px*w,y,a.z-pz*w);
-  quad(pos,4.6,.045);quad(calc,6.55,.024); // calçada larga (quad usa meia-largura a partir do eixo)
-  uvC.push(7.5,cum[i]/1.7,7.5,cum[i+1]/1.7,0,cum[i+1]/1.7,7.5,cum[i]/1.7,0,cum[i+1]/1.7,0,cum[i]/1.7);
-  uvP.push(1.5,cum[i]/6,1.5,cum[i+1]/6,0,cum[i+1]/6,1.5,cum[i]/6,0,cum[i+1]/6,0,cum[i]/6);
-  [-4.28,4.28].forEach(off=>{const cx1=a.x+px*off,cz1=a.z+pz*off,cx2=b.x+px*off,cz2=b.z+pz*off;
-   bordas.push(cx1+px*.09,.058,cz1+pz*.09,cx2+px*.09,.058,cz2+pz*.09,cx2-px*.09,.058,cz2-pz*.09,
-               cx1+px*.09,.058,cz1+pz*.09,cx2-px*.09,.058,cz2-pz*.09,cx1-px*.09,.058,cz1-pz*.09);});
-  const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
-  if(cum[i]%14<l)dash.push(mx+px*.14,.06,mz+pz*.14,mx+ux*3+px*.14,.06,mz+uz*3+pz*.14,mx+ux*3-px*.14,.06,mz+uz*3-pz*.14,
-                            mx+px*.14,.06,mz+pz*.14,mx+ux*3-px*.14,.06,mz+uz*3-pz*.14,mx-px*.14,.06,mz-pz*.14);
-  if(cum[i]%46<l)guia.push(mx+ux*3.4,.07,mz+uz*3.4,mx-ux*2.2-uz*1.8,.07,mz-uz*2.2+ux*1.8,mx-ux*2.2+uz*1.8,.07,mz-uz*2.2-ux*1.8);}
- const mk=(arr,cor)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(arr,3));g.computeVertexNormals();
-  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:cor}));rotaGroup.add(m);return m;};
- const calcMesh=mk(calc,0xbfb9ad);calcMesh.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvC,2));
- calcMesh.material=new THREE.MeshLambertMaterial({map:texCalcada,color:0xd2ccc0});calcMesh.receiveShadow=true;
- const pistaMesh=mk(pos,0x2b3138);pistaMesh.geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvP,2));
- pistaMesh.material=new THREE.MeshLambertMaterial({map:texAsfalto,color:0xaeb4bc});pistaMesh.receiveShadow=true;
- mk(bordas,0xe8edf2);mk(dash,0xf8fafc);mk(guia,0x38bdf8);}
+function construirPista(){
+ while(rotaGroup.children.length){const m=rotaGroup.children.pop();
+  if(m.geometry)m.geometry.dispose();rotaGroup.remove(m);}
+ // Reserva abaixo do satélite, contínua e na largura de uma rua comum (7 m):
+ // com foto real por cima, nada cobre a rua verdadeira.
+ const calc=malhaFaixa(P,5.05,.0022,0,
+  new THREE.MeshLambertMaterial({map:texCalcada,color:0xd2ccc0}),1.7);
+ if(calc)rotaGroup.add(calc);
+ const pista=malhaFaixa(P,3.5,.0042,0,
+  new THREE.MeshLambertMaterial({map:texAsfalto,color:0xaeb4bc}),6);
+ if(pista)rotaGroup.add(pista);
+ [3.58,-3.58].forEach(off=>{const meio=malhaFaixa(P,.09,.0058,off,
+  new THREE.MeshLambertMaterial({color:0xd8d3c8}),2);if(meio)rotaGroup.add(meio);});
+ // Guia translúcida na faixa da direita (centro a 1,75 m do eixo), sobre a
+ // rua real sem escondê-la; setas apontando no sentido da viagem.
+ const guia=malhaFaixa(P,1.18,.055,1.75,new THREE.MeshBasicMaterial({
+  color:0x38bdf8,transparent:true,opacity:.24,depthWrite:false}),6);
+ if(guia){guia.renderOrder=3;rotaGroup.add(guia);}
+ const setas=[];
+ for(let d=24;d<rotaTotal-8;d+=38){
+  const c=pontoNaRota(d),adiante=pontoNaRota(Math.min(rotaTotal,d+4));
+  const dx=adiante.x-c.x,dz=adiante.z-c.z,l=Math.hypot(dx,dz)||1;
+  const ux=dx/l,uz=dz/l,px=-uz,pz=ux; // p = direita
+  const cx=c.x+px*1.75,cz=c.z+pz*1.75;
+  setas.push(cx+ux*3.1,.068,cz+uz*3.1,
+             cx-ux*1.9-px*1.25,.068,cz-uz*1.9-pz*1.25,
+             cx-ux*1.9+px*1.25,.068,cz-uz*1.9+pz*1.25);}
+ if(setas.length){const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(setas,3));
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({
+   color:0x7dd3fc,transparent:true,opacity:.88,depthWrite:false}));
+  m.renderOrder=4;rotaGroup.add(m);}}
 construirPista();
 // árvores e postes ao longo da rota (instanciados)
 let verdeGroup=null;
@@ -362,7 +461,7 @@ function construirVerde(){if(verdeGroup){cena.remove(verdeGroup);}verdeGroup=new
   const dx=p2.x-p.x,dz=p2.z-p.z,l=Math.hypot(dx,dz)||1,px=-dz/l,pz=dx/l,lado=i%2?1:-1;
   const r1=pseudo(i),r2=pseudo(i+500),r3=pseudo(i+1000);
   // árvore fora da pista/calçada, tamanho e forma variados
-  const ax=p.x+px*(8.8+r1*2.6)*lado,az=p.z+pz*(8.8+r1*2.6)*lado,esc=.78+r2*.72;
+  const ax=p.x+px*(9.6+r1*2.4)*lado,az=p.z+pz*(9.6+r1*2.4)*lado,esc=.78+r2*.72;
   e.set(0,r3*Math.PI*2,(r1-.5)*.07);q.setFromEuler(e);
   m4.compose(new THREE.Vector3(ax,1.18*esc,az),q,new THREE.Vector3(esc,esc,esc));
   tronco.setMatrixAt(i,m4);
@@ -374,7 +473,7 @@ function construirVerde(){if(verdeGroup){cena.remove(verdeGroup);}verdeGroup=new
   // esconde instâncias não usadas de cada tipo
   copas.forEach((c,t)=>{if(t!==tipo){m4.compose(new THREE.Vector3(0,-50,0),q,new THREE.Vector3(.001,.001,.001));c.setMatrixAt(i,m4);}});
   // poste do lado oposto, com braço para a pista e luminária
-  const qx=p.x-px*6.9*lado,qz=p.z-pz*6.9*lado;
+  const qx=p.x-px*7.5*lado,qz=p.z-pz*7.5*lado;
   e.set(0,0,0);q.setFromEuler(e);
   m4.compose(new THREE.Vector3(qx,3.6,qz),q,new THREE.Vector3(1,1,1));poste.setMatrixAt(i,m4);
   const angBraco=Math.atan2(px*lado,pz*lado);
@@ -425,7 +524,7 @@ function construirPlacasRuas(passos){
    new THREE.MeshBasicMaterial({map:tex}));
   placa.position.y=2.95;g.add(placa);
   const verso=placa.clone();verso.rotation.y=Math.PI;verso.position.z=-.012;g.add(verso);
-  g.position.set(p.x+ladoX*6.9,0,p.z+ladoZ*6.9);g.rotation.y=h+Math.PI;
+  g.position.set(p.x+ladoX*5.4,0,p.z+ladoZ*5.4);g.rotation.y=h+Math.PI;
   placasGroup.add(g);feitas++;}}
 function construirTravessias(pontos){
  limparGrupo(travessiasGroup);if(!pontos||!pontos.length)return;
@@ -841,11 +940,11 @@ formaArredondada(.66,.19,.06,.05,M.preto,0,2.99,5.44,cabine);
 planoTex(.58,.14,texEspelho,0,2.99,5.385,cabine,Math.PI);
 
 // ===== Direção / física simples =====
-const estado={pos:P[0].clone(),heading:Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z),
+const estado={pos:pontoFaixaDireita(0),heading:vetoresTangente(0).heading,
  vel:0,dir:0,camera:0,jogando:false,progresso:0,
  cruzeiroAtivo:false,cruzeiroVel:60/3.6,paradoFreio:false,freioAnterior:false,modoFreio:null,
  reArmada:false,reContagem:0,reAtiva:false,ultimoAvisoRe:-1};
-const teclas={},touch={acel:0,freio:0,dir:0,impulsoDir:0,impulsoAte:0,
+const teclas={},touch={acel:0,freio:0,dir:0,impulsoDir:0,impulsoAte:0,impulsoRestante:0,
  ultimoLeveDir:0,ultimoLeveEm:0};
 const nomesCamera=['Cabine do motorista','Atrás do ônibus','Lateral','Frente do ônibus'];
 let avisoTimer=0;
@@ -956,10 +1055,9 @@ function placaParada(nome,destino){
  const placaVerso=placa.clone();placaVerso.rotation.y=Math.PI;placaVerso.position.z=-.012;g.add(placaVerso);
  return g;}
 function vetoresRota(dist){
- const pos=pontoNaRota(dist),adiante=pontoNaRota(Math.min(rotaTotal,dist+12));
- const h=Math.atan2(adiante.x-pos.x,adiante.z-pos.z);
- return {pos,h,frente:new THREE.Vector3(Math.sin(h),0,Math.cos(h)),
-  ladoPorta:new THREE.Vector3(-Math.cos(h),0,Math.sin(h))};}
+ const v=vetoresTangente(dist);
+ return {pos:pontoNaRota(dist).addScaledVector(v.direita,1.75),
+  h:v.heading,frente:v.frente,ladoPorta:v.direita};}
 function prepararParadasLivres(locais,legs,escala){
  limparPassageiros();
  paradasLivres.forEach(par=>{if(par.placa)cena.remove(par.placa);});
@@ -977,12 +1075,12 @@ function prepararParadasLivres(locais,legs,escala){
   const quantos=destino?0:4+((i*3)%5); // 4 a 8 esperando em cada parada escolhida
   for(let j=0;j<quantos;j++){
    const pessoa=criarPessoa(i*37+j*11);
-   pessoa.position.copy(v.pos).addScaledVector(v.ladoPorta,5.35)
+   pessoa.position.copy(v.pos).addScaledVector(v.ladoPorta,3.65)
     .addScaledVector(v.frente,2.4-j*.72);
    pessoa.rotation.y=Math.atan2(-v.ladoPorta.x,-v.ladoPorta.z);
    posePessoa(pessoa,'parado',j);cena.add(pessoa);aguardando.push(pessoa);}
   const placa=placaParada(nome,destino);
-  placa.position.copy(v.pos).addScaledVector(v.ladoPorta,6.1).addScaledVector(v.frente,8.4);
+  placa.position.copy(v.pos).addScaledVector(v.ladoPorta,4.35).addScaledVector(v.frente,8.4);
   placa.rotation.y=v.h+Math.PI;cena.add(placa);
   paradasLivres.push({nome,dist,pos:v.pos,heading:v.h,destino,aguardando,placa,atendida:false});}
  // já sai com passageiros a bordo, para desembarcar nas paradas/destino
@@ -1112,9 +1210,10 @@ function passo(dt){
  const dirTeclado=((teclas.KeyA||teclas.ArrowLeft)?1:0)-((teclas.KeyD||teclas.ArrowRight)?1:0);
  let dirAlvo=dirTeclado;
  if(touch.dir)dirAlvo=touch.dir;
- else if(agora<touch.impulsoAte)dirAlvo=touch.impulsoDir;
+ else if(touch.impulsoRestante>0){dirAlvo=touch.impulsoDir;
+  touch.impulsoRestante-=dt;} // impulso em tempo de jogo: aparelho lento também vira
  dirAlvo=Math.max(-1,Math.min(1,dirAlvo));
- const taxaDir=dirAlvo===0?6.8:4.9; // volta ao centro mais firme do que vira
+ const taxaDir=dirAlvo===0?7.5:16; // toque vira na hora; soltar volta ao centro
  const mudanca=Math.max(-taxaDir*dt,Math.min(taxaDir*dt,dirAlvo-estado.dir));
  estado.dir+=mudanca;
  // ----- parada escolhida: aproximação guiada e atendimento -----
@@ -1186,8 +1285,9 @@ function passo(dt){
  estado.vel=Math.max(-4.2,Math.min(27.8,estado.vel)); // ré ~15, máx. ~100 km/h segurando ACELERAR
  if(Math.abs(estado.vel)<.035&&!acel&&!estado.reAtiva)estado.vel=0;
  // ----- movimento: firme em velocidade, vira mais devagar -----
- const anguloMax=.52/(1+Math.abs(estado.vel)*.16);
- estado.heading+=estado.vel/6.4*Math.tan(estado.dir*anguloMax)*dt;
+ const anguloMax=.64/(1+Math.abs(estado.vel)*.085);
+ const giro=estado.vel/6.2*Math.tan(estado.dir*anguloMax);
+ estado.heading+=Math.max(-.58,Math.min(.58,giro))*dt;
  estado.pos.x+=Math.sin(estado.heading)*estado.vel*dt;
  estado.pos.z+=Math.cos(estado.heading)*estado.vel*dt;
  bus.position.copy(estado.pos);bus.rotation.y=estado.heading;
@@ -1288,9 +1388,9 @@ async function buscarLocal(q){
 function aplicarRota(coords,infoHTML){
  P=coords.map(([lo,la])=>new THREE.Vector3((lo-lon0)*mLon,0,-(la-lat0)*mLat));
  recalcularRota();construirPista();construirVerde();
- estado.pos.copy(P[0]);estado._i=0;estado.vel=0;estado.dir=0;estado.progresso=0;
+ estado.pos.copy(pontoFaixaDireita(0));estado._i=0;estado.vel=0;estado.dir=0;estado.progresso=0;
  estado.cruzeiroAtivo=estado.jogando;estado.paradoFreio=false;estado.reArmada=false;estado.reAtiva=false;estado.modoFreio=null;
- estado.heading=Math.atan2(P[1].x-P[0].x,P[1].z-P[0].z);
+ estado.heading=vetoresTangente(0).heading;
  bus.position.copy(estado.pos);bus.rotation.y=estado.heading;
  $('linhaInfo').firstChild.textContent='';
  $('linhaInfo').innerHTML=infoHTML+'<div id="proxParada">—</div>';
@@ -1337,7 +1437,7 @@ async function carregarCidadeOSM(coords){
   while(cidadeGroup.children.length){const m=cidadeGroup.children.pop();
    m.geometry.dispose();cidadeGroup.remove(m);}
   cidadeGroup.add(faixasRuas(ruas));
-  cidadeGroup.add(prismas(predios,[0xd8cfc0,0xc9b8a3,0xb8c4cc,0xe3d5c2,0xcbb59d,0xaebfc9,0xdcc7ae,0xc4b49a]));
+  cidadeGroup.add(prismas(filtrarPrediosCorredor(predios,6.4),[0xd8cfc0,0xc9b8a3,0xb8c4cc,0xe3d5c2,0xcbb59d,0xaebfc9,0xdcc7ae,0xc4b49a]));
   construirTravessias(travessias);
   statusGPS('🏙️ Cidade 3D real carregada: '+predios.length+' prédios e '+ruas.length+' ruas do OpenStreetMap ao redor da rota.');
  }catch(e){clearTimeout(timer);
@@ -1429,36 +1529,57 @@ function segurar(id,prop){const el=$(id);let ponteiro=null;
  el.addEventListener('touchend',e=>{e.preventDefault();touch[prop]=0;el.classList.remove('on');},{passive:false});
  el.addEventListener('contextmenu',e=>e.preventDefault());}
 segurar('btnAcel','acel');segurar('btnFreio','freio');
-// volante touch: só laterais comandam; topo/centro/baixo não viram
-(function(){const el=$('volanteTouch');let ativo=null,inicio=0,claroDir=0,bloqueado=false;
- function zona(e){const r=el.getBoundingClientRect();
-  const dx=((e.clientX-r.left)/r.width-.5)*2,dy=((e.clientY-r.top)/r.height-.5)*2;
-  if(Math.abs(dx)<.34||Math.abs(dy)>.68)return null; // centro, topo e fundo: nada
-  const dir=dx<0?1:-1,forca=Math.min(1,.18+Math.abs(dx)*.95);
-  return {dir,forca,claro:Math.abs(dx)>=.62};}
- el.addEventListener('pointerdown',e=>{e.preventDefault();ativo=e.pointerId;
-  inicio=performance.now();bloqueado=false;claroDir=0;
+// Direção por toque simples: um toque curto em qualquer lado da tela, no
+// volante ou nas setas vira forte na hora (impulso p/ fazer a curva);
+// segurar vira mais; soltar volta ao centro. Sem zona morta nem filtro.
+const ponteirosVirar=new Map();let timerSetaVirar=0;
+function mostrarSetaVirar(dir){
+ $('btnSetaEsq').classList.toggle('piscando',dir>0);
+ $('btnSetaDir').classList.toggle('piscando',dir<0);}
+function aplicarVirada(dir){
+ touch.dir=dir;touch.impulsoDir=dir;
+ touch.impulsoRestante=999; // enquanto segura
+ if(dir)estado.dir=dir*Math.max(.82,Math.abs(estado.dir)); // já nasce virando
+ mostrarSetaVirar(dir);clearTimeout(timerSetaVirar);}
+function soltarVirada(duracao){
+ touch.dir=0;
+ // toque curto mantém o giro por ~0,95 s (tempo de fazer a curva);
+ // segurado, só um restinho e o volante volta ao centro
+ const v=Math.abs(estado.vel);
+ touch.impulsoRestante=duracao<300?(v>14?.62:v>8?.85:1.15):.17;
+ clearTimeout(timerSetaVirar);
+ timerSetaVirar=setTimeout(()=>{if(!touch.dir)mostrarSetaVirar(0);},
+  duracao<300?980:220);}
+function ligarVirar(el,dirDoEvento){
+ const baixar=e=>{if(!estado.jogando)return;e.preventDefault();
+  const dir=dirDoEvento(e);if(!dir)return;
+  ponteirosVirar.set(e.pointerId,{dir,inicio:performance.now(),el});
+  el.classList.add('on');
   try{el.setPointerCapture(e.pointerId);}catch(_){}
-  const z=zona(e);if(!z){touch.dir=0;return;}
-  if(z.claro){ // toque claro na lateral: vira na hora, mesmo soltando rápido
-   claroDir=z.dir;touch.dir=z.dir*Math.max(.72,z.forca);
-   touch.impulsoDir=z.dir;touch.impulsoAte=inicio+540;
-  }else{ // toque leve: filtrado; alternado rápido = tremida, cancela
-   if(touch.ultimoLeveDir===-z.dir&&inicio-touch.ultimoLeveEm<380){
-    touch.dir=0;touch.impulsoDir=0;touch.impulsoAte=0;bloqueado=true;
-   }else touch.dir=z.dir*.22;
-   touch.ultimoLeveDir=z.dir;touch.ultimoLeveEm=inicio;}});
- el.addEventListener('pointermove',e=>{if(e.pointerId!==ativo||bloqueado)return;
-  const z=zona(e);
-  if(!z){touch.dir=0;touch.impulsoAte=0;bloqueado=true;return;} // escorregou p/ topo/centro: neutraliza até soltar
-  if(claroDir&&z.dir!==claroDir){touch.dir=0;touch.impulsoAte=0;bloqueado=true;return;}
-  touch.dir=z.claro?z.dir*Math.max(.72,z.forca):z.dir*.30;});
- const fim=e=>{if(e.pointerId!==ativo)return;ativo=null;touch.dir=0;
-  // toque claro e rápido mantém o giro por instantes; segurado, para ao soltar
-  if(!(claroDir&&performance.now()-inicio<280))touch.impulsoAte=0;
-  claroDir=0;bloqueado=false;};
- el.addEventListener('pointerup',fim);el.addEventListener('pointercancel',fim);
- el.addEventListener('contextmenu',e=>e.preventDefault());})();
+  aplicarVirada(dir);};
+ const mover=e=>{const atual=ponteirosVirar.get(e.pointerId);
+  if(!atual||atual.el!==el)return;
+  const dir=dirDoEvento(e);
+  if(dir&&dir!==atual.dir){atual.dir=dir;aplicarVirada(dir);}};
+ const subir=e=>{const atual=ponteirosVirar.get(e.pointerId);
+  if(!atual||atual.el!==el)return;
+  ponteirosVirar.delete(e.pointerId);el.classList.remove('on');
+  const restantes=[...ponteirosVirar.values()];
+  if(restantes.length)aplicarVirada(restantes[restantes.length-1].dir);
+  else soltarVirada(performance.now()-atual.inicio);};
+ el.addEventListener('pointerdown',baixar);
+ el.addEventListener('pointermove',mover);
+ el.addEventListener('pointerup',subir);
+ el.addEventListener('pointercancel',subir);
+ el.addEventListener('lostpointercapture',subir);
+ el.addEventListener('contextmenu',e=>e.preventDefault());}
+ligarVirar($('toqueEsq'),()=>1);
+ligarVirar($('toqueDir'),()=>-1);
+ligarVirar($('volanteTouch'),e=>{
+ const r=$('volanteTouch').getBoundingClientRect();
+ return (e.clientX-r.left)<=r.width/2?1:-1;});
+ligarVirar($('btnSetaEsq'),()=>1);
+ligarVirar($('btnSetaDir'),()=>-1);
 function trocarCamera(){estado.camera=(estado.camera+1)%4;
  cabine.visible=estado.camera===0;corpo.visible=estado.camera!==0;
  aviso('📷 '+nomesCamera[estado.camera]);aplicarCamera(1);}
@@ -1498,8 +1619,7 @@ function alternarSeta(lado){setaAtiva=setaAtiva===lado?'':lado;
  $('btnSetaEsq').classList.toggle('piscando',setaAtiva==='esq');
  $('btnSetaDir').classList.toggle('piscando',setaAtiva==='dir');
  aviso(setaAtiva?(lado==='esq'?'⬅ Seta esquerda ligada':'➡ Seta direita ligada'):'Setas desligadas');}
-$('btnSetaEsq').onclick=()=>alternarSeta('esq');
-$('btnSetaDir').onclick=()=>alternarSeta('dir');
+// botões de seta ligados em ligarVirar(): toque neles vira o ônibus
 let ultimoMinimapa=0;
 function desenharMinimapa(agora){
  if(!document.body.classList.contains('jogando')||agora-ultimoMinimapa<180)return;
@@ -1535,7 +1655,7 @@ addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updat
  renderer.setSize(innerWidth,innerHeight);});
 // modo prévia p/ screenshot: ?shot=1 cabine, ?shot=2 atrás (ponto bonito da rota)
 const shot=new URLSearchParams(location.search).get('shot');
-if(shot){const d=shot==='2'?900:620;estado.pos.copy(pontoNaRota(d));
+if(shot){const d=shot==='2'?900:620;estado.pos.copy(pontoFaixaDireita(d));
  const p2=pontoNaRota(d+30);estado.heading=Math.atan2(p2.x-estado.pos.x,p2.z-estado.pos.z);
  estado.vel=shot==='3'?0:11;estado.camera=shot==='2'?1:(shot==='3'?4:0);
  estado.progresso=d;estado._i=P.findIndex((_,i)=>cum[i]>=d);$('progressoBarra').style.width=(d/rotaTotal*100)+'%';
@@ -1546,12 +1666,12 @@ if(shot){const d=shot==='2'?900:620;estado.pos.copy(pontoNaRota(d));
   limparPassageiros();paradasLivres=[];indiceParada=0;
   const v=vetoresRota(d),aguardando=[];
   for(let j=0;j<2;j++){const pessoa=criarPessoa(310+j*17);
-   pessoa.position.copy(v.pos).addScaledVector(v.ladoPorta,5.35)
+   pessoa.position.copy(v.pos).addScaledVector(v.ladoPorta,3.65)
     .addScaledVector(v.frente,7.0-j*.85);
    pessoa.rotation.y=Math.atan2(-v.ladoPorta.x,-v.ladoPorta.z);
    posePessoa(pessoa,'parado',j);cena.add(pessoa);aguardando.push(pessoa);}
   const placa=placaParada('Parada escolhida',false);
-  placa.position.copy(v.pos).addScaledVector(v.ladoPorta,6.1).addScaledVector(v.frente,8.4);
+  placa.position.copy(v.pos).addScaledVector(v.ladoPorta,4.35).addScaledVector(v.frente,8.4);
   placa.rotation.y=v.h+Math.PI;cena.add(placa);
   const alvoShot={nome:'Parada escolhida',dist:d,pos:v.pos,heading:v.h,
    destino:false,aguardando,placa,atendida:false};
@@ -1616,7 +1736,7 @@ ecoDetectar();
 // pausa automática ao sair/minimizar; continua do mesmo ponto, velocidade e segundo
 let pausadoEco=false;
 function pausarEco(){if(!estado.jogando||pausadoEco)return;pausadoEco=true;
- touch.acel=0;touch.freio=0;touch.dir=0;
+ touch.acel=0;touch.freio=0;touch.dir=0;touch.impulsoAte=0;touch.impulsoRestante=0;ponteirosVirar.clear();
  $('pausaEco').style.display='grid';}
 function continuarEco(){pausadoEco=false;$('pausaEco').style.display='none';ultimo=performance.now();}
 $('btnContinuar').onclick=continuarEco;
@@ -1628,7 +1748,7 @@ function loop(agora){requestAnimationFrame(loop);
  if(pausadoEco){ultimo=agora;return;}
  const fpsAlvo=ECO.ativa?(Math.abs(estado.vel)<.2&&estado.jogando?15:30):60;
  if(agora-ultimoQuadro<1000/fpsAlvo-2)return;ultimoQuadro=agora;
- const dt=Math.min(.05,(agora-ultimo)/1000);ultimo=agora;
+ const dt=Math.min(.08,(agora-ultimo)/1000);ultimo=agora;
  if(estado.congelado){aplicarCamera(1);atualizarSatelite();sol.position.set(estado.pos.x+180,260,estado.pos.z+120);sol.target.position.copy(estado.pos);solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);document.title='tiles:'+SAT.carregados+' centro:'+SAT.centro+' planos:'+SAT.grupo.children.map(m=>Math.round(m.position.x)+'/'+Math.round(m.position.z)+'/'+(m.visible?1:0)+'/'+(m.material.map&&m.material.map.image?m.material.map.image.width:0)).join(' ');}
  else if(estado.jogando)passo(dt);else{ // menu: câmera lenta ao redor do ônibus
   const t=agora*.00008;camera.position.set(estado.pos.x+Math.sin(t)*17,5.5,estado.pos.z+Math.cos(t)*17);
@@ -1637,6 +1757,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
+window.__sim={estado,touch,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
 requestAnimationFrame(loop);
 
 </script>
