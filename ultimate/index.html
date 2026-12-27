@@ -99,7 +99,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v Trem 29435: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v inicia: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -173,7 +173,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v Trem 29435</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v inicia</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -203,15 +203,16 @@ body.jogando #btnRapido{display:grid}
       <button id="btnFarolMenu" type="button">💡 Farol: automático</button>
     </div>
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
+    <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v Trem 29435: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão e no quadro do GPS; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v inicia: ele vira esquerda/direita AUTOMATICAMENTE nas curvas da rota, com a seta piscando na tela e setas âmbar no chão e no quadro do GPS; seu toque sobrepõe na hora e, soltando, ele volta a seguir a rota firme, sem escapar nem zigue-zague (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v Trem 29435</div>
+<div class="hud" id="versaoHud">v inicia</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -272,6 +273,13 @@ body.jogando #btnRapido{display:grid}
  </div>
 </div>
 <div id="atribuicao">Satélite: Esri World Imagery • Ruas/prédios/rotas: © OpenStreetMap contributors (OSRM/Nominatim)</div>
+<script>
+window.__bootOk=false;
+window.__mostrarErroBoot=function(msg){try{var m=document.getElementById('menu');if(m)m.style.display='block';document.body.classList.remove('jogando');var e=document.getElementById('bootErro');if(e){e.style.display='block';e.innerHTML='⚠️ O jogo encontrou um problema ao iniciar ('+String(msg||'erro').slice(0,140)+'). O menu continua aberto: toque em JOGAR de novo ou recarregue a página. Se persistir, feche e abra o link outra vez.';}var g=document.getElementById('gpsStatus');if(g)g.textContent='⚠️ Problema ao iniciar — menu aberto, toque em JOGAR ou recarregue.';}catch(_){}};
+window.addEventListener('error',function(ev){if(!window.__bootOk)window.__mostrarErroBoot(ev.message);});
+window.addEventListener('unhandledrejection',function(ev){if(!window.__bootOk)window.__mostrarErroBoot(ev.reason&&ev.reason.message||ev.reason);});
+document.addEventListener('DOMContentLoaded',function(){var b=document.getElementById('btnJogar');if(b)b.addEventListener('click',function(){if(!window.__bootOk){window.__mostrarErroBoot('ainda carregando');setTimeout(function(){if(!window.__bootOk)location.reload();},1800);}});});
+</script>
 <script src="three.min.js"></script>
 <script src="rota303m.js"></script>
 <script>
@@ -279,7 +287,7 @@ body.jogando #btnRapido{display:grid}
 const $=id=>document.getElementById(id);
 const cena=new THREE.Scene(); cena.background=new THREE.Color(0x8ec9ee); cena.fog=new THREE.Fog(0x8ec9ee,430,1700) // neblina longe e azulada: nunca véu cinza na tela;
 const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.05,4000);
-const renderer=new THREE.WebGLRenderer({antialias:true});
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e){window.__mostrarErroBoot('WebGL indisponível neste aparelho/navegador');throw e;}
 renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.96;
@@ -2732,7 +2740,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v Trem 29435 • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v inicia • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3973,7 +3981,7 @@ $('btnSom').onclick=()=>{somMotor=!somMotor;if(somMotor)iniciarMotor();
  $('btnSom').innerHTML=somMotor?'🔊<small>MOTOR</small>':'🔇<small>MOTOR</small>';
  aviso(somMotor?'🔊 Som do motor ligado':'🔇 Som do motor desligado');};
 $('btnMenu').onclick=()=>{$('painelRapido').classList.remove('aberto');document.body.classList.remove('jogando');estado.jogando=false;};
-$('btnJogar').onclick=()=>{
+$('btnJogar').onclick=()=>{try{
  // entra dirigindo NA HORA: GPS/satélite nunca travam o JOGAR
  $('painelRapido').classList.remove('aberto');fecharGaragem();
  document.body.classList.add('jogando');estado.jogando=true;
@@ -3986,7 +3994,7 @@ $('btnJogar').onclick=()=>{
   aviso('🚌 Ônibus desligado — aperte L para ligar. Traçando sua rota…');
   tracarGPS().then(ok=>{if(ok){aviso('✅ Rota pronta — aperte L para ligar (49 km/h no 1º km, depois 60)');}
    else aviso('📡 GPS não respondeu — dirigindo na rota reserva, tente traçar de novo no menu');});
- }else aviso('🚌 Modo Livre — ônibus desligado, aperte L para ligar. Boa viagem, Fagner!');};
+ }else aviso('🚌 Modo Livre — ônibus desligado, aperte L para ligar. Boa viagem, Fagner!');}catch(e){document.body.classList.add('jogando');estado.jogando=true;aviso('🚌 Entrou no jogo — aperte L para ligar');}};
 
 // ===== Layout de jogo: minimapa + botão da porta =====
 $('btnPorta').onclick=()=>{
@@ -4134,7 +4142,7 @@ if(shot){const d=shot==='2'?900:620;estado.pos.copy(pontoFaixaDireita(d));
 bus.position.copy(estado.pos);bus.rotation.y=estado.heading;aplicarCamera(1);
 
 // ===== Economia automática: bateria, internet e aparelho fraco =====
-const ECO={modo:localStorage.getItem('ecoModo')||'auto',ativa:false,motivos:[],bateria:null};
+const ECO={modo:(()=>{try{return localStorage.getItem('ecoModo')||'auto';}catch(_){return 'auto';}})(),ativa:false,motivos:[],bateria:null};
 window.__ecoAtiva=false;
 function ecoDetectar(){
  const m=[],c=navigator.connection||{};
@@ -4162,7 +4170,7 @@ function ecoDetectar(){
  return ECO;}
 function ecoAlternar(){
  ECO.modo=ECO.modo==='auto'?'ligada':ECO.modo==='ligada'?'desligada':'auto';
- localStorage.setItem('ecoModo',ECO.modo);ecoDetectar();
+ try{localStorage.setItem('ecoModo',ECO.modo);}catch(_){}ecoDetectar();
  aviso('🔋 Economia '+ECO.modo+(ECO.ativa?(ECO.motivos.length?': '+ECO.motivos.join(', '):' — ligada'):' — desligada'));}
 $('btnEco').onclick=ecoAlternar;$('btnEcoMenu').onclick=ecoAlternar;
 if(navigator.getBattery)navigator.getBattery().then(b=>{ECO.bateria=b;
@@ -4200,13 +4208,13 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v Trem 29435',deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v inicia',deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,
  textoManobraGPS,atualizarVisibilidadeCamera,interior,
  get locaisRotaAtual(){return locaisRotaAtual;},auditarSentidosTransito,recalcularTrechosContramao,get trechosContramaoPermitida(){return trechosContramaoPermitida;},lateralVeiculo,headingVeiculo,atualizarAmbiente,aceitarMissao,abrirGaragem,fecharGaragem,consumirViagem,get gpsEstado(){return gpsEstado;},tetoSemBatida,buzinar,ENGINE_B64,onibusBateEmPredio,caixasSeTocam,distanciaAoCorredor,distanciaRuasCruzadas,reconstruirCidadeFiltrada,get obstaculosCidade(){return obstaculosCidade;},nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
 requestAnimationFrame(loop);
-
+window.__bootOk=true;var __be=document.getElementById('bootErro');if(__be)__be.style.display='none';
 </script>
 </body></html>
