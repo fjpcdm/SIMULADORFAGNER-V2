@@ -121,7 +121,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v plotagem letreiro: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v opção 4: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -196,7 +196,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v plotagem letreiro</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v opção 4</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -249,14 +249,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v plotagem letreiro: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v opção 4: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v plotagem letreiro</div>
+<div class="hud" id="versaoHud">v opção 4</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -366,7 +366,7 @@ $("cena").appendChild(renderer.domElement);
 const luzAmbiente=new THREE.HemisphereLight(0xd8ecff,0x5f7052,.72);cena.add(luzAmbiente);
 const preenchimento=new THREE.DirectionalLight(0xeaf6ff,.34);preenchimento.position.set(-120,180,-80);cena.add(preenchimento);
 const sol=new THREE.DirectionalLight(0xfff0d0,1.02); sol.castShadow=true;
-sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-0.00035;sol.shadow.normalBias=.025; sol.shadow.camera.left=-90;sol.shadow.camera.right=90;sol.shadow.camera.top=90;sol.shadow.camera.bottom=-90;sol.shadow.camera.far=500;
+sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-0.00028;sol.shadow.normalBias=.04; sol.shadow.camera.near=20;sol.shadow.camera.left=-78;sol.shadow.camera.right=78;sol.shadow.camera.top=78;sol.shadow.camera.bottom=-78;sol.shadow.camera.far=520;
 cena.add(sol); cena.add(sol.target);
 // sol visual + nuvens simples
 const solMesh=new THREE.Mesh(new THREE.SphereGeometry(20,16,12),new THREE.MeshBasicMaterial({color:0xfff3b0,fog:false}));
@@ -485,23 +485,44 @@ function criarTexturaFachada(tipo){
    x.beginPath();x.moveTo(xx+52,408);x.lineTo(xx+52,490);x.stroke();
    x.fillStyle='#f8fafc';x.fillRect(xx+43,444,5,18);x.fillRect(xx+56,444,5,18);}
   x.fillStyle='rgba(70,58,44,.42)';x.fillRect(0,496,512,16);}
- // nível da rua: pilastras, letreiro sem nome inventado, portas, persianas,
- // ar-condicionado, rodapé e sombra de contato — como ver da calçada
- x.fillStyle='rgba(60,48,36,.55)';x.fillRect(0,478,512,34);
- x.fillStyle='rgba(255,255,255,.20)';x.fillRect(0,478,512,4);
+ // Opção 4, nível da rua: pilastras, placa SEM nome inventado (só faixas
+ // e símbolo genérico), vitrine com prateleiras, porta, toldo e rodapé.
+ x.fillStyle='rgba(60,48,36,.62)';x.fillRect(0,478,512,34);
+ x.fillStyle='rgba(255,255,255,.22)';x.fillRect(0,478,512,4);
  for(let i=0;i<5;i++){const xx=8+i*126;x.fillStyle='rgba(90,72,52,.34)';x.fillRect(xx,132,10,364);
   x.fillStyle='rgba(255,255,255,.22)';x.fillRect(xx+10,132,3,364);}
  if(tipo!==1){const letreiro=['#164e63','#7f1d1d','#14532d','#713f12'][tipo%4];
-  x.fillStyle=letreiro;x.fillRect(18,140,476,34);
-  x.fillStyle='rgba(255,255,255,.88)';x.fillRect(52,152,150,9);x.fillRect(330,152,110,9);
-  x.fillStyle='rgba(255,255,255,.35)';x.fillRect(52,166,88,5);x.fillRect(330,166,64,5);}
- for(let i=0;i<4;i++){const xx=34+i*128; // porta de vidro com maçaneta no térreo
-  x.fillStyle='rgba(10,28,42,.88)';rr(x,xx+34,414,42,78,4);x.fill();
-  x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=3;rr(x,xx+34,414,42,78,4);x.stroke();
-  x.fillStyle='#e5e7eb';x.fillRect(xx+66,448,4,18);
-  x.fillStyle='rgba(226,232,240,.92)';rr(x,xx+78,300,38,28,4);x.fill(); // caixa de ar
-  x.strokeStyle='rgba(71,85,105,.8)';x.lineWidth=2;rr(x,xx+78,300,38,28,4);x.stroke();
-  x.beginPath();x.arc(xx+97,314,9,0,7);x.stroke();}
+  x.fillStyle='rgba(0,0,0,.28)';x.fillRect(22,146,476,34); // sombra da placa
+  x.fillStyle=letreiro;rr(x,18,138,476,38,5);x.fill();
+  x.strokeStyle='rgba(255,255,255,.65)';x.lineWidth=3;rr(x,21,141,470,32,4);x.stroke();
+  x.fillStyle='rgba(255,255,255,.92)';x.beginPath();x.arc(48,157,11,0,7);x.fill();
+  x.fillStyle=letreiro;x.beginPath();x.arc(48,157,6,0,7);x.fill();
+  x.fillStyle='rgba(255,255,255,.90)';x.fillRect(72,149,150,9);x.fillRect(330,149,110,9);
+  x.fillStyle='rgba(255,255,255,.38)';x.fillRect(72,164,88,5);x.fillRect(330,164,64,5);
+  for(let i=0;i<4;i++){const xx=20+i*128;
+   // interior da vitrine: prateleiras e volumes abstratos, sem marca/nome
+   x.fillStyle='rgba(255,244,214,.20)';x.fillRect(xx+12,420,84,58);
+   for(let pr=0;pr<3;pr++){const yy=434+pr*17;
+    x.fillStyle='rgba(255,255,255,.48)';x.fillRect(xx+16,yy,76,3);
+    for(let obj=0;obj<5;obj++){x.fillStyle=['rgba(245,158,11,.72)','rgba(56,189,248,.68)','rgba(248,250,252,.72)','rgba(34,197,94,.62)'][(obj+pr+i)%4];
+     x.fillRect(xx+20+obj*15,yy-10,9,10);}}
+   // porta de vidro dupla, bandeira superior, maçanetas e degrau
+   x.fillStyle='rgba(8,25,40,.92)';rr(x,xx+38,404,46,88,4);x.fill();
+   x.strokeStyle='rgba(255,255,255,.62)';x.lineWidth=3;rr(x,xx+38,404,46,88,4);x.stroke();
+   x.beginPath();x.moveTo(xx+61,404);x.lineTo(xx+61,492);x.moveTo(xx+38,424);x.lineTo(xx+84,424);x.stroke();
+   x.fillStyle='#f8fafc';x.fillRect(xx+54,446,4,20);x.fillRect(xx+65,446,4,20);
+   x.fillStyle='rgba(71,85,105,.85)';x.fillRect(xx+32,492,58,6);
+   x.fillStyle='rgba(226,232,240,.94)';rr(x,xx+86,300,34,26,4);x.fill(); // caixa de ar
+   x.strokeStyle='rgba(71,85,105,.85)';x.lineWidth=2;rr(x,xx+86,300,34,26,4);x.stroke();
+   x.beginPath();x.arc(xx+103,313,8,0,7);x.stroke();
+   for(let g=0;g<3;g++){x.beginPath();x.moveTo(xx+92,304+g*7);x.lineTo(xx+114,304+g*7);x.stroke();}}}
+ else{ // casa: portão/grade e caminho, sem placa de comércio
+  x.fillStyle='rgba(51,65,85,.88)';x.fillRect(330,386,112,106);
+  x.strokeStyle='rgba(226,232,240,.72)';x.lineWidth=3;
+  for(let i=0;i<7;i++){x.beginPath();x.moveTo(340+i*15,392);x.lineTo(340+i*15,486);x.stroke();}
+  x.beginPath();x.moveTo(330,416);x.lineTo(442,416);x.moveTo(330,462);x.lineTo(442,462);x.stroke();
+  x.fillStyle='rgba(120,96,70,.55)';x.beginPath();x.moveTo(356,512);x.lineTo(372,492);
+  x.lineTo(402,492);x.lineTo(424,512);x.closePath();x.fill();}
  x.strokeStyle='rgba(70,58,44,.38)';x.lineWidth=3;
  for(let yy=150;yy<500;yy+=58){x.beginPath();x.moveTo(0,yy);x.lineTo(512,yy);x.stroke();}
  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;
@@ -513,6 +534,15 @@ function prismas(lista,cores){
  // Uma malha mesclada por tipo (prédio/casa/comércio): continua leve,
  // mas cada construção ganha fachada e telhado coerentes.
  const grupo=new THREE.Group(),porTipo=[[],[],[]];
+ // Opção 4: detalhes térreos 3D mesclados (toldo/placa/vitrine/porta/
+ // pilastra) + sombra de contato no chão. Poucas malhas, sem nome inventado.
+ const sombraPos=[],detPos=[],detCol=[],detNor=[];
+ const quadDetalhe=(a,b,c,d,cor,nx,ny,nz)=>{
+  detPos.push(...a,...b,...c,...a,...c,...d);
+  for(let k=0;k<6;k++){detCol.push(cor[0],cor[1],cor[2]);detNor.push(nx,ny,nz);}};
+ const quadVertical=(a,b,y0,y1,off,ox,oz,cor)=>{
+  quadDetalhe([a[0]+ox*off,y0,a[1]+oz*off],[b[0]+ox*off,y0,b[1]+oz*off],
+   [b[0]+ox*off,y1,b[1]+oz*off],[a[0]+ox*off,y1,a[1]+oz*off],cor,ox,0,oz);};
  for(const item of lista){
   const tipo=Math.min(2,Math.floor(Math.max(0,item[1]||0)/8));
   porTipo[tipo].push(item);}
@@ -534,6 +564,15 @@ function prismas(lista,cores){
    // casa ganha telhado inclinado; comércio, cobertura baixa; prédio, laje.
    const topoCentro=h+(tipo===1?Math.min(1.9,Math.max(.65,raio*.20)):
     tipo===2?.38:.14);
+   // sombra de contato: pegada levemente expandida, deslocada para longe
+   // do sol (+x/+z); fica no chão mesmo na economia, sem custo de shadow map
+   const sombraPts=pts.map(q=>{const dx=q[0]-cx,dz=q[1]-cz,l=Math.hypot(dx,dz)||1;
+    return [q[0]+dx/l*.55-.55,q[1]+dz/l*.55-.38];});
+   for(let i=0;i<sombraPts.length;i++){const a=sombraPts[i],b=sombraPts[(i+1)%sombraPts.length];
+    sombraPos.push(cx-.55,.060,cz-.38,a[0],.060,a[1],b[0],.060,b[1]);}
+   const distCentroRota=(typeof distanciaAoCorredor==='function')?
+    distanciaAoCorredor(cx,cz):999;
+   const pertoRua=distCentroRota-raio<=(window.__ecoAtiva?48:78);
    for(let i=0;i<pts.length;i++){
     const a=pts[i],b=pts[(i+1)%pts.length];
     if(Math.hypot(b[0]-a[0],b[1]-a[1])<.05)continue;
@@ -547,6 +586,42 @@ function prismas(lista,cores){
     const uA=(a[0]*.71+a[1]*.29)/13,uB=(b[0]*.71+b[1]*.29)/13;
     const vTopo=tipo===1?.96:tipo===2?.72:Math.max(.30,h/12.5);
     uv.push(uA,0,uB,0,uB,vTopo,uA,0,uB,vTopo,uA,vTopo);
+    // térreo 3D só perto da rua e fora do corredor: o filtro já mantém a
+    // parede a >=7,05 m do eixo; toldo avança 0,78 m e não invade a pista
+    const compParede=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(tipo!==1&&pertoRua&&h>=3.4&&compParede>=5){
+     const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
+     if(distanciaAoCorredor(mx,mz)<=(window.__ecoAtiva?52:82)){
+      let ox=nx/nl,oz=nz/nl;
+      if(ox*(mx-cx)+oz*(mz-cz)<0){ox=-ox;oz=-oz;}
+      if(pontoNoPoligono(mx+ox*.45,mz+oz*.45,pts)){ox=-ox;oz=-oz;}
+      const paleta=[[.04,.36,.45],[.62,.12,.12],[.08,.45,.24],[.70,.42,.08]];
+      const corBase=paleta[Math.abs(item[1]||0)%4];
+      const corClara=corBase.map(v=>Math.min(1,v+.34));
+      const passoSeg=window.__ecoAtiva?4.2:3.1;
+      const nSeg=Math.max(1,Math.min(10,Math.floor(compParede/passoSeg)));
+      const pontoSeg=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+      // placa saliente sem nome: faixa colorida + barras claras genéricas
+      quadVertical(pontoSeg(.03),pontoSeg(.97),3.16,3.82,.10,ox,oz,corBase);
+      for(let k=0;k<nSeg;k++){
+       const t0=k/nSeg,t1=(k+1)/nSeg,pa=pontoSeg(t0+.018),pb=pontoSeg(t1-.018);
+       quadVertical(pontoSeg(t0+.16/nSeg),pontoSeg(t1-.16/nSeg),3.43,3.54,.125,ox,oz,[.96,.97,.98]);
+       // vitrine de vidro com reflexo diagonal simples e caixilhos
+       quadVertical(pa,pb,.16,2.52,.045,ox,oz,k%2?[.10,.25,.36]:[.14,.32,.44]);
+       quadVertical(pa,pontoSeg(t0+.035),.12,2.58,.07,ox,oz,[.82,.84,.82]);
+       quadVertical(pontoSeg(t1-.035),pb,.12,2.58,.07,ox,oz,[.82,.84,.82]);
+       // toldo inclinado listrado, projetando sombra sobre a vitrine
+       quadDetalhe([pa[0]+ox*.08,3.04,pa[1]+oz*.08],[pb[0]+ox*.08,3.04,pb[1]+oz*.08],
+        [pb[0]+ox*.78,2.70,pb[1]+oz*.78],[pa[0]+ox*.78,2.70,pa[1]+oz*.78],
+        k%2?corClara:corBase,ox*.55,.84,oz*.55);}
+      // porta dupla central, mais escura e um pouco à frente do vidro
+      const larguraPorta=Math.min(.30,1.7/compParede);
+      quadVertical(pontoSeg(.5-larguraPorta/2),pontoSeg(.5+larguraPorta/2),
+       .10,2.38,.085,ox,oz,[.04,.12,.20]);
+      quadVertical(pontoSeg(.492),pontoSeg(.508),.10,2.38,.105,ox,oz,[.90,.92,.94]);
+      // pilastras nas extremidades da fachada
+      quadVertical(pontoSeg(0),pontoSeg(Math.min(.05,.34/compParede)),0,3.92,.075,ox,oz,[.84,.79,.70]);
+      quadVertical(pontoSeg(1-Math.min(.05,.34/compParede)),pontoSeg(1),0,3.92,.075,ox,oz,[.84,.79,.70]);}}
     // telhado em leque com centro elevado nas casas
     const A=[a[0],h,a[1]],B=[b[0],h,b[1]],C=[cx,topoCentro,cz];
     let ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2];
@@ -569,6 +644,21 @@ function prismas(lista,cores){
    vertexColors:true,map:texFachadas[tipo]}));
   m.castShadow=true;m.receiveShadow=true;m.userData.tipoConstrucao=tipo;
   m.userData.quantidade=itens.length;grupo.add(m);});
+ if(sombraPos.length){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(sombraPos,3));
+  const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x102016,
+   transparent:true,opacity:.20,depthWrite:false}));
+  m.renderOrder=2;m.userData.sombraContato=true;grupo.add(m);}
+ if(detPos.length){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(detPos,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(detNor,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(detCol,3));
+  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({
+   vertexColors:true,side:THREE.DoubleSide}));
+  m.castShadow=true;m.receiveShadow=true;m.userData.detalhesTerreo=true;grupo.add(m);}
+ grupo.userData.opcao4={detalhes:detPos.length/18,sombras:sombraPos.length/9};
  return grupo;}
 const texAsfalto=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
  x.fillStyle='#3a4047';x.fillRect(0,0,256,256);
@@ -3511,7 +3601,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v plotagem letreiro • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v opção 4 • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3571,8 +3661,11 @@ function atualizarAmbiente(forcar){
  farolOnibus.intensity=farolLigado?2.35:0;
  M.farol.color.setHex(farolLigado?0xfff6c8:0xd8d2b8);
  if(typeof SAT!=='undefined')SAT.cache.forEach(m=>{
-  if(m.material){m.material.color.copy(mistura(0x7186a3,0xffffff));
-   if(dia>.65)m.material.color.multiplyScalar(1.05);}}); // foto real viva de dia, escurece à noite
+  if(m.material){const corFoto=mistura(0x7186a3,0xffffff);
+   if(dia>.65)corFoto.multiplyScalar(1.05);
+   // emissive mantém a foto viva; diffuse recebe a sombra dos prédios/ônibus
+   m.material.color.copy(corFoto).multiplyScalar(.42);
+   if(m.material.emissive)m.material.emissive.copy(corFoto).multiplyScalar(.72);}});
  atualizarBotoesAmbiente();}
 function atualizarAmbientePeriodico(){atualizarAmbiente(false);}
 function consumirViagem(dt){
@@ -3623,30 +3716,48 @@ function atualizarSatelite(){
   const frenteX=Math.round(Math.sin(estado.heading||0)),frenteY=-Math.round(Math.cos(estado.heading||0));
   const deslocamentos=[];
   for(let dx=-raio;dx<=raio;dx++)for(let dy=-raio;dy<=raio;dy++)deslocamentos.push([dx,dy]);
-  if(z===19)for(let k=-raio;k<=raio;k++)
-   deslocamentos.push(frenteX!==0?[frenteX*(raio+1),k]:[k,frenteY*(raio+1)]);
+  if(z===19){const fileiras=window.__ecoAtiva?1:2; // pré-carga à frente
+   for(let f=1;f<=fileiras;f++)for(let k=-raio;k<=raio;k++)
+    deslocamentos.push(frenteX!==0?[frenteX*(raio+f),k]:[k,frenteY*(raio+f)]);}
+  // baixa primeiro o miolo e o caminho à frente; entorno depois
+  deslocamentos.sort((a,b)=>(Math.hypot(a[0],a[1])-(a[0]*frenteX-a[1]*frenteY)*.35)-
+   (Math.hypot(b[0],b[1])-(b[0]*frenteX-b[1]*frenteY)*.35));
   for(const [dx,dy] of deslocamentos){
    const x=tx+dx,yy=ty+dy,k=z+'/'+x+'/'+yy;visiveis.add(k);
    if(SAT.cache.has(k)){const m=SAT.cache.get(k);m.visible=!!m.userData.carregado;continue;}
    const b=tileLimites(x,yy,z);
    const larg=(b.lonL-b.lonO)*mLon,alt=(b.latN-b.latS)*mLat;
    const tex=texLoader.load(baseTiles+z+'/'+yy+'/'+x+(baseTiles==='tiles/'?'.jpg':''),
-    t=>{t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.encoding=THREE.sRGBEncoding;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;
+    t=>{t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.encoding=THREE.sRGBEncoding;
+     t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;
+     t.generateMipmaps=true;t.needsUpdate=true;
      SAT.carregados++;const m=SAT.cache.get(k);if(m){m.userData.carregado=true;m.visible=true;}},
     undefined,
-    ()=>{const m=SAT.cache.get(k);if(m)m.visible=false;
+    ()=>{const m=SAT.cache.get(k);
+     if(m){SAT.grupo.remove(m);if(m.material.map)m.material.map.dispose();
+      m.material.dispose();m.geometry.dispose();SAT.cache.delete(k);} // tenta de novo ao avançar
      if(z===18&&!SAT.avisou){SAT.avisou=true;
       if(estado.jogando)aviso('📡 Sem internet p/ satélite — paisagem simples por enquanto');}});
-   const mat=new THREE.MeshBasicMaterial({map:tex,color:0xffffff,toneMapped:false,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}); // foto real sem o véu do tone mapping
+   tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+   const diaSat=(estado.ambiente&&typeof estado.ambiente.dia==='number')?estado.ambiente.dia:1;
+   const corSat=new THREE.Color(0x7186a3).lerp(new THREE.Color(0xffffff),diaSat);
+   if(diaSat>.65)corSat.multiplyScalar(1.05);
+   // Opção 4: foto Esri no chão recebendo sombra real (Lambert), sem véu
+   // do tone mapping e sem apagar a imagem: emissive + diffuse moderado
+   const mat=new THREE.MeshLambertMaterial({map:tex,emissiveMap:tex,
+    color:corSat.clone().multiplyScalar(.42),
+    emissive:corSat.clone().multiplyScalar(.72),toneMapped:false,
+    polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1});
    const plano=new THREE.Mesh(new THREE.PlaneGeometry(larg,alt),mat);
-   plano.rotation.x=-Math.PI/2;plano.frustumCulled=false;plano.visible=false;plano.renderOrder=1;
+   plano.rotation.x=-Math.PI/2;plano.frustumCulled=false;plano.visible=false;
+   plano.renderOrder=1;plano.receiveShadow=true;
    plano.position.set(((b.lonO+b.lonL)/2-lon0)*mLon,y,-(((b.latN+b.latS)/2)-lat0)*mLat);
    SAT.grupo.add(plano);SAT.cache.set(k,plano);}}
  SAT.cache.forEach((m,k)=>{if(!visiveis.has(k))m.visible=false;});
- if(SAT.cache.size>560){for(const [k,m] of SAT.cache){if(!visiveis.has(k)){
+ if(SAT.cache.size>720){for(const [k,m] of SAT.cache){if(!visiveis.has(k)){
    SAT.grupo.remove(m);if(m.material.map)m.material.map.dispose();
    m.material.dispose();m.geometry.dispose();SAT.cache.delete(k);
-   if(SAT.cache.size<=420)break;}}}
+   if(SAT.cache.size<=540)break;}}}
 }
 // ===== GPS real: Nominatim (busca) + OSRM (rota) + Overpass (cidade 3D) =====
 let modoGPS=false,passosGPS=[],gpsEstado='reserva';pontosGroup.visible=false;
@@ -5583,7 +5694,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v plotagem letreiro',projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v opção 4',projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
