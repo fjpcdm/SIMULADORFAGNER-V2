@@ -121,7 +121,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v satélite real: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v alta resolução: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -195,7 +195,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v satélite real</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v alta resolução</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -248,14 +248,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v satélite real: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v alta resolução: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v satélite real</div>
+<div class="hud" id="versaoHud">v alta resolução</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -357,7 +357,7 @@ let renderer;try{renderer=new THREE.WebGLRenderer({antialias:true});}catch(e1){
  try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power',failIfMajorPerformanceCaveat:false});window.__erroOpcionalBoot('WebGL leve: '+(e1&&e1.message||e1));}
  catch(e){window.__mostrarErroBoot('WebGL indisponível neste aparelho/navegador');throw e;}}
 try{renderer.domElement.addEventListener('webglcontextlost',function(ev){ev.preventDefault();window.__erroOpcionalBoot('WebGL context lost');});renderer.domElement.addEventListener('webglcontextrestored',function(){window.__limparErroBoot();});}catch(_){}
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.5)); renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight); // alta resolução sem passar de 2x
 renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=.96;
 $("cena").appendChild(renderer.domElement);
@@ -415,8 +415,8 @@ chao.rotation.x=-Math.PI/2;chao.position.set(2600,-.6,-4400);chao.receiveShadow=
 // codificado em item[1] (0-7 prédio, 8-15 casa, 16-23 comércio), sem
 // mudar o formato dos polígonos reais do OpenStreetMap.
 function criarTexturaFachada(tipo){
- const cv=document.createElement('canvas');cv.width=512;cv.height=512;
- const x=cv.getContext('2d');
+ const cv=document.createElement('canvas');cv.width=1024;cv.height=1024; // fachada em alta resolução
+ const x=cv.getContext('2d');x.scale(2,2);
  const bases=[['#f2eadc','#e4dac8','#d8c9b2'],['#f7ecd7','#ecd9ba','#dcc19d'],
   ['#eef2f3','#d9e2e4','#bccdd2']][tipo]||['#f2eadc','#e4dac8','#d8c9b2'];
  const parede=x.createLinearGradient(0,0,512,512);
@@ -483,9 +483,28 @@ function criarTexturaFachada(tipo){
    x.beginPath();x.moveTo(xx+52,408);x.lineTo(xx+52,490);x.stroke();
    x.fillStyle='#f8fafc';x.fillRect(xx+43,444,5,18);x.fillRect(xx+56,444,5,18);}
   x.fillStyle='rgba(70,58,44,.42)';x.fillRect(0,496,512,16);}
+ // nível da rua: pilastras, letreiro sem nome inventado, portas, persianas,
+ // ar-condicionado, rodapé e sombra de contato — como ver da calçada
+ x.fillStyle='rgba(60,48,36,.55)';x.fillRect(0,478,512,34);
+ x.fillStyle='rgba(255,255,255,.20)';x.fillRect(0,478,512,4);
+ for(let i=0;i<5;i++){const xx=8+i*126;x.fillStyle='rgba(90,72,52,.34)';x.fillRect(xx,132,10,364);
+  x.fillStyle='rgba(255,255,255,.22)';x.fillRect(xx+10,132,3,364);}
+ if(tipo!==1){const letreiro=['#164e63','#7f1d1d','#14532d','#713f12'][tipo%4];
+  x.fillStyle=letreiro;x.fillRect(18,140,476,34);
+  x.fillStyle='rgba(255,255,255,.88)';x.fillRect(52,152,150,9);x.fillRect(330,152,110,9);
+  x.fillStyle='rgba(255,255,255,.35)';x.fillRect(52,166,88,5);x.fillRect(330,166,64,5);}
+ for(let i=0;i<4;i++){const xx=34+i*128; // porta de vidro com maçaneta no térreo
+  x.fillStyle='rgba(10,28,42,.88)';rr(x,xx+34,414,42,78,4);x.fill();
+  x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=3;rr(x,xx+34,414,42,78,4);x.stroke();
+  x.fillStyle='#e5e7eb';x.fillRect(xx+66,448,4,18);
+  x.fillStyle='rgba(226,232,240,.92)';rr(x,xx+78,300,38,28,4);x.fill(); // caixa de ar
+  x.strokeStyle='rgba(71,85,105,.8)';x.lineWidth=2;rr(x,xx+78,300,38,28,4);x.stroke();
+  x.beginPath();x.arc(xx+97,314,9,0,7);x.stroke();}
+ x.strokeStyle='rgba(70,58,44,.38)';x.lineWidth=3;
+ for(let yy=150;yy<500;yy+=58){x.beginPath();x.moveTo(0,yy);x.lineTo(512,yy);x.stroke();}
  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;
  t.wrapS=t.wrapT=THREE.RepeatWrapping;
- t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;}
+ t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t;}
 const texFachadas=[criarTexturaFachada(0),criarTexturaFachada(1),criarTexturaFachada(2)];
 const texFachada=texFachadas[0];
 function prismas(lista,cores){
@@ -520,8 +539,9 @@ function prismas(lista,cores){
              a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);
     const nx=b[1]-a[1],nz=-(b[0]-a[0]),nl=Math.hypot(nx,nz)||1;
     const luzParede=.90+Math.abs(nx/nl)*.10+Math.abs(nz/nl)*.05;
+    const ao=[.58,1,1,.58,1,1]; // sombra de contato no térreo, topo claro
     for(let k=0;k<6;k++){nor.push(nx/nl,0,nz/nl);
-     col.push(c.r*luzParede,c.g*luzParede,c.b*luzParede);}
+     col.push(c.r*luzParede*ao[k],c.g*luzParede*ao[k],c.b*luzParede*ao[k]);}
     const uA=(a[0]*.71+a[1]*.29)/13,uB=(b[0]*.71+b[1]*.29)/13;
     const vTopo=tipo===1?.96:tipo===2?.72:Math.max(.30,h/12.5);
     uv.push(uA,0,uB,0,uB,vTopo,uA,0,uB,vTopo,uA,vTopo);
@@ -1784,11 +1804,17 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
  x.fillStyle=traseira?'#dc2626':'#f5b301';
  [.10,.90].forEach(f=>{rr(x,w*f-42,h-42,84,16,8);x.fill();});}
 let texLateralDir,texLateralEsq,texFrente,texTras;
+function canvasTexAlta(w,h,desenhar){ // mesma arte, o dobro de pixels
+ const cv=document.createElement('canvas');cv.width=w*2;cv.height=h*2;
+ const x=cv.getContext('2d');x.scale(2,2);desenhar(x,w,h);
+ const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;
+ t.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t;}
 function gerarPintura(baseHex,faixaHex){const base=hexCss(baseHex),faixa=hexCss(faixaHex);
- texLateralDir=canvasTex(1536,384,(x,w,h)=>desenhaLateral(x,w,h,base,faixa,true,false));
- texLateralEsq=canvasTex(1536,384,(x,w,h)=>desenhaLateral(x,w,h,base,faixa,false,true));
- texFrente=canvasTex(704,800,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,false));
- texTras=canvasTex(704,800,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,true));}
+ texLateralDir=canvasTexAlta(1536,384,(x,w,h)=>desenhaLateral(x,w,h,base,faixa,true,false));
+ texLateralEsq=canvasTexAlta(1536,384,(x,w,h)=>desenhaLateral(x,w,h,base,faixa,false,true));
+ texFrente=canvasTexAlta(704,800,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,false));
+ texTras=canvasTexAlta(704,800,(x,w,h)=>desenhaFrente(x,w,h,base,faixa,true));}
 gerarPintura(0x2e2a8f,0xf26a1b); // padrão: Caio Apache VIP OF-1721L roxo/laranja das fotos
 const lateralDir=planoTex(11.4,2.72,texLateralDir,-1.286,1.72,0,corpo,-Math.PI/2);
 const lateralEsq=planoTex(11.4,2.72,texLateralEsq,1.286,1.72,0,corpo,Math.PI/2);
@@ -1812,6 +1838,45 @@ const trasTex=planoTex(2.56,2.9,texTras,0,1.72,-5.735,corpo,Math.PI);
 caixa(1.55,.30,.06,M.preto,0,.78,5.77,corpo);  // grade inferior dianteira
 caixa(1.15,.42,.06,M.preto,0,.86,-5.77,corpo); // grade do motor traseira
 for(let i=0;i<4;i++)caixa(1.02,.035,.02,M.cinza,0,.72+i*.10,-5.81,corpo);
+// ===== Fidelidade às fotos: volumes e detalhes 3D do Apache VIP =====
+{ // para-brisa levemente inclinado e curvo sobre a arte frontal
+ const parabrisa=new THREE.Mesh(new THREE.PlaneGeometry(2.18,1.02,12,1),
+  new THREE.MeshPhongMaterial({color:0x9fd0ea,shininess:180,specular:0xffffff,transparent:true,opacity:.20,side:THREE.DoubleSide}));
+ const pos=parabrisa.geometry.attributes.position;
+ for(let i=0;i<pos.count;i++){const px=pos.getX(i);pos.setZ(i,.10*(1-(px/1.09)**2));}
+ parabrisa.geometry.computeVertexNormals();
+ parabrisa.position.set(0,2.18,5.78);parabrisa.rotation.x=-.10;corpo.add(parabrisa);
+ caixa(.045,1.02,.05,M.preto,0,2.18,5.86,corpo); // coluna central
+ [-1,1].forEach(s=>{ // limpadores 3D estacionados na diagonal
+  cilindroEntre([s*.38,1.72,5.88],[s*.72,2.42,5.86],.018,M.preto,corpo,8);
+  cilindroEntre([s*.58,2.18,5.88],[s*.86,2.62,5.85],.026,M.borracha,corpo,8);});
+ // caixa do letreiro saliente e testeira arredondada
+ formaArredondada(2.05,.42,.10,.08,M.preto,0,2.86,5.76,corpo);
+ const testeira=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,2.42,18),M.branco);
+ testeira.rotation.z=Math.PI/2;testeira.position.set(0,3.02,5.58);corpo.add(testeira);
+ const testeiraT=testeira.clone();testeiraT.position.z=-5.58;corpo.add(testeiraT);
+ // pilares das janelas, faixa laranja e luzes laterais de posição
+ [-1,1].forEach(s=>{
+  caixa(.035,.09,11.25,M.laranja,s*1.30,2.88,0,corpo);
+  caixa(.03,.05,11.25,M.preto,s*1.30,1.52,0,corpo);
+  [5.15,3.95,2.62,1.29,-.04,-1.37,-2.70,-4.03,-5.30].forEach(z=>
+   caixa(.035,.92,.07,M.preto,s*1.30,2.22,z,corpo));
+  [4.9,1.8,-1.8,-4.9].forEach(z=>caixa(.04,.07,.18,M.laranja,s*1.31,.72,z,corpo));
+  // tampa do tanque, respiros e vincos da saia roxa
+  const tampa=new THREE.Mesh(new THREE.CylinderGeometry(.14,.14,.025,20),M.cinza);
+  tampa.rotation.z=Math.PI/2;tampa.position.set(s*1.31,.82,-2.15);corpo.add(tampa);
+  for(let i=0;i<5;i++)caixa(.025,.035,.72,M.preto,s*1.31,.62+i*.09,-.55,corpo);});
+ // grade frontal em malha e para-choque com degrau central
+ const texGrade=canvasTex(256,128,(x,w,h)=>{x.fillStyle='#0b1017';x.fillRect(0,0,w,h);
+  x.strokeStyle='rgba(210,220,230,.55)';x.lineWidth=2;
+  for(let i=-h;i<w;i+=12){x.beginPath();x.moveTo(i,0);x.lineTo(i+h,h);x.stroke();
+   x.beginPath();x.moveTo(i+h,0);x.lineTo(i,h);x.stroke();}},4,2);
+ planoTex(1.72,.42,texGrade,0,.96,5.83,corpo);
+ caixa(.72,.07,.16,M.cinza,0,.38,5.84,corpo);
+ // borrachas das portas e soleiras amarelas mais marcadas
+ [4.62,-.55,-4.72].forEach(z=>{caixa(.05,.06,1.22,M.amarelo,-1.34,.43,z,corpo);
+  caixa(.04,2.14,.05,M.borracha,-1.33,1.48,z-.60,corpo);
+  caixa(.04,2.14,.05,M.borracha,-1.33,1.48,z+.60,corpo);});}
 window.__pinturaAtual=[0x2e2a8f,0xf26a1b];
 function atualizarLetreiroOnibus(info){
  LETREIRO_ONIBUS={codigo:String((info&&info.codigo)||'MODO LIVRE').toUpperCase(),
@@ -3369,7 +3434,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v satélite real • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v alta resolução • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3471,7 +3536,7 @@ function atualizarSatelite(){
  const visiveis=new Set(),baseTiles=new URLSearchParams(location.search).get('tiles')==='local'
   ?'tiles/':'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/';
  // [zoom, raio em tiles, altura]: miolo z19 bem nítido, entorno z18 leve
- for(const [z,raio,y] of (window.__ecoAtiva?[[18,3,.020]]:[[18,3,.020],[19,2,.032]])){
+ for(const [z,raio,y] of (window.__ecoAtiva?[[18,2,.020],[19,1,.032]]:[[18,3,.020],[19,2,.032]])){ // z19 nítido perto do ônibus; z20 vem vazio aqui
   const [tx,ty]=tileXY(lon,lat,z);
   for(let dx=-raio;dx<=raio;dx++)for(let dy=-raio;dy<=raio;dy++){
    const x=tx+dx,yy=ty+dy,k=z+'/'+x+'/'+yy;visiveis.add(k);
@@ -3479,7 +3544,7 @@ function atualizarSatelite(){
    const b=tileLimites(x,yy,z);
    const larg=(b.lonL-b.lonO)*mLon,alt=(b.latN-b.latS)*mLat;
    const tex=texLoader.load(baseTiles+z+'/'+yy+'/'+x+(baseTiles==='tiles/'?'.jpg':''),
-    t=>{t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.encoding=THREE.sRGBEncoding;
+    t=>{t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.encoding=THREE.sRGBEncoding;t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;t.generateMipmaps=true;
      SAT.carregados++;const m=SAT.cache.get(k);if(m){m.userData.carregado=true;m.visible=true;}},
     undefined,
     ()=>{const m=SAT.cache.get(k);if(m)m.visible=false;
@@ -3491,10 +3556,10 @@ function atualizarSatelite(){
    plano.position.set(((b.lonO+b.lonL)/2-lon0)*mLon,y,-(((b.latN+b.latS)/2)-lat0)*mLat);
    SAT.grupo.add(plano);SAT.cache.set(k,plano);}}
  SAT.cache.forEach((m,k)=>{if(!visiveis.has(k))m.visible=false;});
- if(SAT.cache.size>190){for(const [k,m] of SAT.cache){if(!visiveis.has(k)){
+ if(SAT.cache.size>270){for(const [k,m] of SAT.cache){if(!visiveis.has(k)){
    SAT.grupo.remove(m);if(m.material.map)m.material.map.dispose();
    m.material.dispose();m.geometry.dispose();SAT.cache.delete(k);
-   if(SAT.cache.size<=130)break;}}}
+   if(SAT.cache.size<=180)break;}}}
 }
 // ===== GPS real: Nominatim (busca) + OSRM (rota) + Overpass (cidade 3D) =====
 let modoGPS=false,passosGPS=[],gpsEstado='reserva';pontosGroup.visible=false;
@@ -5366,7 +5431,7 @@ function ecoDetectar(){
  ECO.motivos=m;
  ECO.ativa=ECO.modo==='ligada'||(ECO.modo==='auto'&&m.length>0);
  window.__ecoAtiva=ECO.ativa;
- renderer.setPixelRatio(ECO.ativa?1:Math.min(devicePixelRatio,1.5));
+ renderer.setPixelRatio(ECO.ativa?Math.min(devicePixelRatio,1.25):Math.min(devicePixelRatio,2));
  renderer.setSize(innerWidth,innerHeight);
  sol.castShadow=!ECO.ativa;renderer.shadowMap.enabled=!ECO.ativa;
  cena.traverse(o=>{if(o.material)o.material.needsUpdate=true;});
@@ -5419,7 +5484,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v satélite real',projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v alta resolução',projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
