@@ -1,5 +1,5 @@
 {
-  "descricao": "Linhas do Simulador Ultimate do Fagner. Cada linha tem ida e volta como lista de ruas/endereços na ordem em que o ônibus passa. Para adicionar outra linha, copie um item de \"linhas\" e troque codigo, nome, origem, destino, ida e volta.",
+  "descricao": "Linhas do Simulador Ultimate do Fagner. Cada linha tem ida e volta como lista de ruas/endereços na ordem em que o ônibus passa e, quando cadastrados, pontos (paradas reais com nome e coordenadas) em pontos.ida e pontos.volta. Para adicionar outra linha, copie um item de \"linhas\" e troque codigo, nome, origem, destino, ida, volta e pontos.",
   "linhas": [
     {
       "codigo": "301C",
@@ -27,8 +27,567 @@
         "Rua Rio Grande do Sul, Centro, Belo Horizonte, MG"
       ],
       "nome": "301C - Terminal Ibirité / BH via Amazonas",
-      "observacoes": "Ida e volta pelas mesmas ruas, conferido em 2026-12-27 com a lista passada pelo Fagner, com o trajeto já cadastrado da 301C no projeto (468 pontos, 68 pontos de parada, cerca de 44,0 km ida e volta) e com os nomes de rua do OSRM/OpenStreetMap sobre esse trajeto. Correções de nome: 'AV. PINHEIRO' é Avenida dos Pinheiros (Ibirité); 'PRACA PAPA JOAO XXII' na volta é a mesma Praça Papa João XXIII da ida; 'RUA VISCONDE DE IBITURUNA' é Avenida Visconde de Ibituruna (Barreiro). Rua Cabo Valério dos Santos foi confirmada na volta, entre a Avenida Afonso Vaz de Melo e a Rua Bráulio Gomes Nogueira. Ruas citadas pelo Fagner que não apareceram no trajeto cadastrado nem na sequência de ruas do OSRM, por isso ficaram fora da ida/volta até confirmação dele (podem ser variante/atendimento): Avenida Tereza Cristina, Rua Francisco de Assis e Rua Araguari. Trechos curtos de ligação que o GPS usa entre uma rua e outra (ex.: Avenida do Canal, Viaduto Engenheiro Andrade Pinto, Praça Raul Soares) não foram listados porque não estavam na lista do Fagner.",
+      "observacoes": "Ida e volta pelas mesmas ruas, conferido em 2026-12-27 com a lista passada pelo Fagner, com o trajeto já cadastrado da 301C no projeto (468 pontos, 68 pontos de parada, cerca de 44,0 km ida e volta) e com os nomes de rua do OSRM/OpenStreetMap sobre esse trajeto. Correções de nome: 'AV. PINHEIRO' é Avenida dos Pinheiros (Ibirité); 'PRACA PAPA JOAO XXII' na volta é a mesma Praça Papa João XXIII da ida; 'RUA VISCONDE DE IBITURUNA' é Avenida Visconde de Ibituruna (Barreiro). Rua Cabo Valério dos Santos foi confirmada na volta, entre a Avenida Afonso Vaz de Melo e a Rua Bráulio Gomes Nogueira. Ruas citadas pelo Fagner que não apareceram no trajeto cadastrado nem na sequência de ruas do OSRM, por isso ficaram fora da ida/volta até confirmação dele (podem ser variante/atendimento): Avenida Tereza Cristina, Rua Francisco de Assis e Rua Araguari. Trechos curtos de ligação que o GPS usa entre uma rua e outra (ex.: Avenida do Canal, Viaduto Engenheiro Andrade Pinto, Praça Raul Soares) não foram listados porque não estavam na lista do Fagner. Pontos cadastrados: os 68 pontos reais do dados_rotas.js foram incluídos em pontos.ida (34) e pontos.volta (35, retorno compartilhado); no jogo eles ficam no passeio à direita do motorista, com embarque e desembarque. Pontos cadastrados: os 68 pontos reais do dados_rotas.js foram incluídos em pontos.ida (34) e pontos.volta (35, retorno compartilhado); no jogo eles ficam no passeio à direita do motorista, com embarque e desembarque.",
       "origem": "Terminal Ibirité, MG",
+      "pontos": {
+        "fonte": "Pontos reais já cadastrados no projeto (dados_rotas.js, linha 301C, 68 pontos nomeados em sequência ida+volta). Ida: Terminal Ibirité até o Ponto de Retorno na Av. Olegário Maciel (34 pontos). Volta: do retorno até o Terminal Ibirité - Plataforma D (35 pontos, retorno compartilhado). Nome de cada ponto é a referência cadastrada; o cadastro não traz a rua de cada ponto, por isso nenhum nome de rua foi inventado.",
+        "ida": [
+          {
+            "coordenadas": [
+              -44.066205,
+              -20.01776
+            ],
+            "nome": "Terminal Ibirité - Ponto Inicial",
+            "referencia": "Terminal Ibirité - Ponto Inicial"
+          },
+          {
+            "coordenadas": [
+              -44.062642,
+              -20.005446
+            ],
+            "nome": "Estamparia Vila Ideal",
+            "referencia": "Estamparia Vila Ideal"
+          },
+          {
+            "coordenadas": [
+              -44.06129,
+              -20.004354
+            ],
+            "nome": "Escola Vila Ideal",
+            "referencia": "Escola Vila Ideal"
+          },
+          {
+            "coordenadas": [
+              -44.060048,
+              -20.00332
+            ],
+            "nome": "APAE",
+            "referencia": "APAE"
+          },
+          {
+            "coordenadas": [
+              -44.054351,
+              -19.998606
+            ],
+            "nome": "Moto Escola Ciganos",
+            "referencia": "Moto Escola Ciganos"
+          },
+          {
+            "coordenadas": [
+              -44.05067,
+              -19.997078
+            ],
+            "nome": "Igreja Santo Antônio",
+            "referencia": "Igreja Santo Antônio"
+          },
+          {
+            "coordenadas": [
+              -44.049733,
+              -19.995922
+            ],
+            "nome": "Pizzaria Bigode - SENTIDO OPOSTO",
+            "referencia": "Pizzaria Bigode - SENTIDO OPOSTO"
+          },
+          {
+            "coordenadas": [
+              -44.048488,
+              -19.995515
+            ],
+            "nome": "Leão da Serra - Sentido Oposto",
+            "referencia": "Leão da Serra - Sentido Oposto"
+          },
+          {
+            "coordenadas": [
+              -44.04566,
+              -19.994373
+            ],
+            "nome": "Dep. Portela Tirol",
+            "referencia": "Dep. Portela Tirol"
+          },
+          {
+            "coordenadas": [
+              -44.045051,
+              -19.991293
+            ],
+            "nome": "Quadra de areia",
+            "referencia": "Quadra de areia"
+          },
+          {
+            "coordenadas": [
+              -44.039791,
+              -19.98708
+            ],
+            "nome": "Frango do Bolinha",
+            "referencia": "Frango do Bolinha"
+          },
+          {
+            "coordenadas": [
+              -44.036234,
+              -19.985133
+            ],
+            "nome": "Loteria",
+            "referencia": "Loteria"
+          },
+          {
+            "coordenadas": [
+              -44.034638,
+              -19.984332
+            ],
+            "nome": "Apoio",
+            "referencia": "Apoio"
+          },
+          {
+            "coordenadas": [
+              -44.028103,
+              -19.979763
+            ],
+            "nome": "Lado Oposto Ao Villefort Atacadista",
+            "referencia": "Lado Oposto Ao Villefort Atacadista"
+          },
+          {
+            "coordenadas": [
+              -44.024694,
+              -19.978022
+            ],
+            "nome": "Colégio São Paulo Da Cruz",
+            "referencia": "Colégio São Paulo Da Cruz"
+          },
+          {
+            "coordenadas": [
+              -44.019823,
+              -19.976983
+            ],
+            "nome": "Oposto A Toc Pneus",
+            "referencia": "Oposto A Toc Pneus"
+          },
+          {
+            "coordenadas": [
+              -44.016082,
+              -19.976179
+            ],
+            "nome": "Escola Estadual Rodrigues Campos",
+            "referencia": "Escola Estadual Rodrigues Campos"
+          },
+          {
+            "coordenadas": [
+              -44.013535,
+              -19.975626
+            ],
+            "nome": "Banco Itaú, Hanbai Motos",
+            "referencia": "Banco Itaú, Hanbai Motos"
+          },
+          {
+            "coordenadas": [
+              -44.013087,
+              -19.973921
+            ],
+            "nome": "Unimed Barreiro - OPOSTO",
+            "referencia": "Unimed Barreiro - OPOSTO"
+          },
+          {
+            "coordenadas": [
+              -44.01451,
+              -19.967043
+            ],
+            "nome": "Hospital Santa Rita",
+            "referencia": "Hospital Santa Rita"
+          },
+          {
+            "coordenadas": [
+              -44.015929,
+              -19.963879
+            ],
+            "nome": "Altas Horas",
+            "referencia": "Altas Horas"
+          },
+          {
+            "coordenadas": [
+              -44.017781,
+              -19.953919
+            ],
+            "nome": "Antiga Fábrica Aymore",
+            "referencia": "Antiga Fábrica Aymore"
+          },
+          {
+            "coordenadas": [
+              -44.011673,
+              -19.94947
+            ],
+            "nome": "Praça Da Vilma",
+            "referencia": "Praça Da Vilma"
+          },
+          {
+            "coordenadas": [
+              -44.004606,
+              -19.944606
+            ],
+            "nome": "Cardisel",
+            "referencia": "Cardisel"
+          },
+          {
+            "coordenadas": [
+              -43.998761,
+              -19.938093
+            ],
+            "nome": "Cefet II",
+            "referencia": "Cefet II"
+          },
+          {
+            "coordenadas": [
+              -43.989119,
+              -19.932396
+            ],
+            "nome": "Oposto Ao Expominas",
+            "referencia": "Oposto Ao Expominas"
+          },
+          {
+            "coordenadas": [
+              -43.977549,
+              -19.929732
+            ],
+            "nome": "Cefet-Mg Campus",
+            "referencia": "Cefet-Mg Campus"
+          },
+          {
+            "coordenadas": [
+              -43.967193,
+              -19.931227
+            ],
+            "nome": "Pastelaria Amazonas",
+            "referencia": "Pastelaria Amazonas"
+          },
+          {
+            "coordenadas": [
+              -43.962263,
+              -19.930656
+            ],
+            "nome": "Oposto A Unincor",
+            "referencia": "Oposto A Unincor"
+          },
+          {
+            "coordenadas": [
+              -43.955647,
+              -19.928777
+            ],
+            "nome": "Amazonas Com Martim De Carvalho 1",
+            "referencia": "Amazonas Com Martim De Carvalho 1"
+          },
+          {
+            "coordenadas": [
+              -43.952012,
+              -19.926716
+            ],
+            "nome": "Amazonas c/ Paracatu",
+            "referencia": "Amazonas c/ Paracatu"
+          },
+          {
+            "coordenadas": [
+              -43.949491,
+              -19.923597
+            ],
+            "nome": "Loja do Cruzeiro",
+            "referencia": "Loja do Cruzeiro"
+          },
+          {
+            "coordenadas": [
+              -43.944188,
+              -19.916516
+            ],
+            "nome": "SENAC - Desembarque",
+            "referencia": "SENAC - Desembarque"
+          },
+          {
+            "coordenadas": [
+              -43.943856,
+              -19.917608
+            ],
+            "nome": "Ponto de Retorno - Av Olegário Maciel",
+            "referencia": "Ponto de Retorno - Av Olegário Maciel"
+          }
+        ],
+        "volta": [
+          {
+            "coordenadas": [
+              -43.943856,
+              -19.917608
+            ],
+            "nome": "Ponto de Retorno - Av Olegário Maciel",
+            "referencia": "Ponto de Retorno - Av Olegário Maciel"
+          },
+          {
+            "coordenadas": [
+              -43.944732,
+              -19.920679
+            ],
+            "nome": "Mercado Novo",
+            "referencia": "Mercado Novo"
+          },
+          {
+            "coordenadas": [
+              -43.949334,
+              -19.924891
+            ],
+            "nome": "Colégio Santo Agostinho 6",
+            "referencia": "Colégio Santo Agostinho 6"
+          },
+          {
+            "coordenadas": [
+              -43.954512,
+              -19.927844
+            ],
+            "nome": "Orquestra Filarmônica 1",
+            "referencia": "Orquestra Filarmônica 1"
+          },
+          {
+            "coordenadas": [
+              -43.9593,
+              -19.929776
+            ],
+            "nome": "Shopping Barroca",
+            "referencia": "Shopping Barroca"
+          },
+          {
+            "coordenadas": [
+              -43.967521,
+              -19.930986
+            ],
+            "nome": "Alto Barroca",
+            "referencia": "Alto Barroca"
+          },
+          {
+            "coordenadas": [
+              -43.973677,
+              -19.92982
+            ],
+            "nome": "Antes Da Igreja Assembléia De Deus",
+            "referencia": "Antes Da Igreja Assembléia De Deus"
+          },
+          {
+            "coordenadas": [
+              -43.977511,
+              -19.929472
+            ],
+            "nome": "Bh Convention Hotel",
+            "referencia": "Bh Convention Hotel"
+          },
+          {
+            "coordenadas": [
+              -43.986513,
+              -19.931526
+            ],
+            "nome": "Parque De Exposições Da Gameleira",
+            "referencia": "Parque De Exposições Da Gameleira"
+          },
+          {
+            "coordenadas": [
+              -43.998521,
+              -19.937847
+            ],
+            "nome": "Oposto Ao Cefet Campus II",
+            "referencia": "Oposto Ao Cefet Campus II"
+          },
+          {
+            "coordenadas": [
+              -44.004821,
+              -19.944443
+            ],
+            "nome": "Oposto A Cardiesel",
+            "referencia": "Oposto A Cardiesel"
+          },
+          {
+            "coordenadas": [
+              -44.011643,
+              -19.94915
+            ],
+            "nome": "Praça Da Vilma Sentido Contagem/Betim",
+            "referencia": "Praça Da Vilma Sentido Contagem/Betim"
+          },
+          {
+            "coordenadas": [
+              -44.018085,
+              -19.953814
+            ],
+            "nome": "Estamparia Sentido Barreiro",
+            "referencia": "Estamparia Sentido Barreiro"
+          },
+          {
+            "coordenadas": [
+              -44.016262,
+              -19.957668
+            ],
+            "nome": "Inss",
+            "referencia": "Inss"
+          },
+          {
+            "coordenadas": [
+              -44.016248,
+              -19.961932
+            ],
+            "nome": "Villefort JD Industrial",
+            "referencia": "Villefort JD Industrial"
+          },
+          {
+            "coordenadas": [
+              -44.015024,
+              -19.96633
+            ],
+            "nome": "Ótica Sete (Próximo Ao Hospital Santa Rita)",
+            "referencia": "Ótica Sete (Próximo Ao Hospital Santa Rita)"
+          },
+          {
+            "coordenadas": [
+              -44.013364,
+              -19.973963
+            ],
+            "nome": "Unimed Barreiro",
+            "referencia": "Unimed Barreiro"
+          },
+          {
+            "coordenadas": [
+              -44.014436,
+              -19.975709
+            ],
+            "nome": "Lanchonete Pastelouco",
+            "referencia": "Lanchonete Pastelouco"
+          },
+          {
+            "coordenadas": [
+              -44.01624,
+              -19.973314
+            ],
+            "nome": "Magazine Luiza",
+            "referencia": "Magazine Luiza"
+          },
+          {
+            "coordenadas": [
+              -44.020539,
+              -19.974206
+            ],
+            "nome": "Via Shopping Antes Da Passarela",
+            "referencia": "Via Shopping Antes Da Passarela"
+          },
+          {
+            "coordenadas": [
+              -44.023794,
+              -19.975803
+            ],
+            "nome": "Restaurante Popular",
+            "referencia": "Restaurante Popular"
+          },
+          {
+            "coordenadas": [
+              -44.028176,
+              -19.979615
+            ],
+            "nome": "Villefort Atacadista",
+            "referencia": "Villefort Atacadista"
+          },
+          {
+            "coordenadas": [
+              -44.034529,
+              -19.984135
+            ],
+            "nome": "Oposto Apoio Tirol",
+            "referencia": "Oposto Apoio Tirol"
+          },
+          {
+            "coordenadas": [
+              -44.036356,
+              -19.98507
+            ],
+            "nome": "Após Apoio",
+            "referencia": "Após Apoio"
+          },
+          {
+            "coordenadas": [
+              -44.040101,
+              -19.986013
+            ],
+            "nome": "Paróquia Jesus Libertador",
+            "referencia": "Paróquia Jesus Libertador"
+          },
+          {
+            "coordenadas": [
+              -44.045069,
+              -19.990627
+            ],
+            "nome": "E.M. Helena Antipoff",
+            "referencia": "E.M. Helena Antipoff"
+          },
+          {
+            "coordenadas": [
+              -44.045827,
+              -19.994236
+            ],
+            "nome": "Depósito Portela, Auto Escola Ciganos",
+            "referencia": "Depósito Portela, Auto Escola Ciganos"
+          },
+          {
+            "coordenadas": [
+              -44.048317,
+              -19.995426
+            ],
+            "nome": "S. Leão da Serra",
+            "referencia": "S. Leão da Serra"
+          },
+          {
+            "coordenadas": [
+              -44.049783,
+              -19.995836
+            ],
+            "nome": "Depois Pizzaria do Bigode",
+            "referencia": "Depois Pizzaria do Bigode"
+          },
+          {
+            "coordenadas": [
+              -44.052651,
+              -19.996775
+            ],
+            "nome": "Trevo de Ibirité",
+            "referencia": "Trevo de Ibirité"
+          },
+          {
+            "coordenadas": [
+              -44.05452,
+              -19.998559
+            ],
+            "nome": "Oposto A Auto Escola Ciganos Sentido Centro De Ibirité",
+            "referencia": "Oposto A Auto Escola Ciganos Sentido Centro De Ibirité"
+          },
+          {
+            "coordenadas": [
+              -44.058202,
+              -20.001655
+            ],
+            "nome": "MartMinas Ibirité",
+            "referencia": "MartMinas Ibirité"
+          },
+          {
+            "coordenadas": [
+              -44.061269,
+              -20.004112
+            ],
+            "nome": "Escola da Vila Ideal",
+            "referencia": "Escola da Vila Ideal"
+          },
+          {
+            "coordenadas": [
+              -44.068267,
+              -20.010128
+            ],
+            "nome": "Entrada Serra Dourada",
+            "referencia": "Entrada Serra Dourada"
+          },
+          {
+            "coordenadas": [
+              -44.066414,
+              -20.017432
+            ],
+            "nome": "Terminal Ibirité - Plataforma D - Ponto Final",
+            "referencia": "Terminal Ibirité - Plataforma D - Ponto Final"
+          }
+        ]
+      },
       "volta": [
         "Rua Rio Grande do Sul, Centro, Belo Horizonte, MG",
         "Avenida Amazonas, Centro, Belo Horizonte, MG",
