@@ -1,0 +1,55 @@
+{
+  "descricao": "Linhas do Simulador Ultimate do Fagner. Cada linha tem ida e volta como lista de ruas/endereços na ordem em que o ônibus passa. Para adicionar outra linha, copie um item de \"linhas\" e troque codigo, nome, origem, destino, ida e volta.",
+  "linhas": [
+    {
+      "codigo": "301C",
+      "destino": "Rua Rio Grande do Sul, Centro, Belo Horizonte, MG",
+      "ida": [
+        "Terminal Ibirité, MG",
+        "Rodovia Renato Azevedo, Ibirité, MG",
+        "Avenida dos Pinheiros, Ibirité, MG",
+        "Rua Júlio Mesquita, Barreiro, Belo Horizonte, MG",
+        "Avenida Nélio Cerqueira, Tirol, Barreiro, Belo Horizonte, MG",
+        "Rua Lupércio Paixão, Tirol, Barreiro, Belo Horizonte, MG",
+        "Rua Antônio Eustáquio Piazza, Tirol, Barreiro, Belo Horizonte, MG",
+        "Avenida Afonso Vaz de Melo, Barreiro, Belo Horizonte, MG",
+        "Avenida Sinfrônio Brochado, Barreiro, Belo Horizonte, MG",
+        "Avenida Olinto Meireles, Barreiro, Belo Horizonte, MG",
+        "Avenida Tito Fulgêncio, Contagem, MG",
+        "Avenida General David Sarnoff, Contagem, MG",
+        "Praça Papa João XXIII, Contagem, MG",
+        "Avenida Cardeal Eugênio Pacelli, Contagem, MG",
+        "Avenida Amazonas, Belo Horizonte, MG",
+        "Avenida do Contorno, Centro, Belo Horizonte, MG",
+        "Rua dos Tupinambás, Centro, Belo Horizonte, MG",
+        "Avenida Olegário Maciel, Centro, Belo Horizonte, MG",
+        "Rua dos Goitacazes, Centro, Belo Horizonte, MG",
+        "Rua Rio Grande do Sul, Centro, Belo Horizonte, MG"
+      ],
+      "nome": "301C - Terminal Ibirité / BH via Amazonas",
+      "observacoes": "Ida e volta pelas mesmas ruas, conferido em 2026-12-27 com a lista passada pelo Fagner, com o trajeto já cadastrado da 301C no projeto (468 pontos, 68 pontos de parada, cerca de 44,0 km ida e volta) e com os nomes de rua do OSRM/OpenStreetMap sobre esse trajeto. Correções de nome: 'AV. PINHEIRO' é Avenida dos Pinheiros (Ibirité); 'PRACA PAPA JOAO XXII' na volta é a mesma Praça Papa João XXIII da ida; 'RUA VISCONDE DE IBITURUNA' é Avenida Visconde de Ibituruna (Barreiro). Rua Cabo Valério dos Santos foi confirmada na volta, entre a Avenida Afonso Vaz de Melo e a Rua Bráulio Gomes Nogueira. Ruas citadas pelo Fagner que não apareceram no trajeto cadastrado nem na sequência de ruas do OSRM, por isso ficaram fora da ida/volta até confirmação dele (podem ser variante/atendimento): Avenida Tereza Cristina, Rua Francisco de Assis e Rua Araguari. Trechos curtos de ligação que o GPS usa entre uma rua e outra (ex.: Avenida do Canal, Viaduto Engenheiro Andrade Pinto, Praça Raul Soares) não foram listados porque não estavam na lista do Fagner.",
+      "origem": "Terminal Ibirité, MG",
+      "volta": [
+        "Rua Rio Grande do Sul, Centro, Belo Horizonte, MG",
+        "Avenida Amazonas, Centro, Belo Horizonte, MG",
+        "Avenida Cardeal Eugênio Pacelli, Contagem, MG",
+        "Avenida General David Sarnoff, Contagem, MG",
+        "Avenida Tito Fulgêncio, Contagem, MG",
+        "Avenida Olinto Meireles, Barreiro, Belo Horizonte, MG",
+        "Avenida Visconde de Ibituruna, Barreiro, Belo Horizonte, MG",
+        "Avenida Afonso Vaz de Melo, Barreiro, Belo Horizonte, MG",
+        "Rua Cabo Valério dos Santos, Barreiro, Belo Horizonte, MG",
+        "Avenida Bráulio Gomes Nogueira, Tirol, Barreiro, Belo Horizonte, MG",
+        "Rua Caetano de Vasconcelos, Tirol, Barreiro, Belo Horizonte, MG",
+        "Rua Antônio Eustáquio Piazza, Tirol, Barreiro, Belo Horizonte, MG",
+        "Rua Lupércio Paixão, Tirol, Barreiro, Belo Horizonte, MG",
+        "Avenida Nélio Cerqueira, Tirol, Barreiro, Belo Horizonte, MG",
+        "Rua Júlio Mesquita, Barreiro, Belo Horizonte, MG",
+        "Avenida dos Pinheiros, Ibirité, MG",
+        "Rodovia Renato Azevedo, Ibirité, MG",
+        "Terminal Ibirité, MG"
+      ]
+    }
+  ],
+  "versao": 1
+}

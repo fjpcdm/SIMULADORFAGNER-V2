@@ -39,6 +39,23 @@ button{font-family:inherit}
 #btnJogar:active{transform:skewX(-5deg) scale(.985)}
 .paradaLinha{display:flex;gap:7px}.paradaLinha input{flex:1}.paradaLinha button{width:44px;border:0;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:18px;font-weight:900;cursor:pointer}
 #btnAddParada{border:1px dashed rgba(255,255,255,.45);background:transparent;color:#dbeafe;border-radius:12px;padding:10px;font-weight:900;cursor:pointer}
+#btnItinerario{border:1px dashed rgba(252,211,77,.65);background:rgba(245,158,11,.10);color:#fde68a;border-radius:12px;padding:10px;font-weight:900;cursor:pointer}
+#itinerarioBox{display:none;flex-direction:column;gap:8px;border:1px solid rgba(252,211,77,.38);border-radius:14px;padding:11px;background:rgba(2,12,30,.55)}
+#itinerarioBox.aberto{display:flex}
+#itinerarioBox small{color:#c7dcfb;line-height:1.45}
+#itinerarioTexto{width:100%;min-height:118px;resize:vertical;border:1px solid rgba(255,255,255,.32);border-radius:12px;padding:11px 12px;font:inherit;font-size:15px;line-height:1.45;background:rgba(2,12,30,.86);color:#fff;outline:none}
+#itinerarioTexto:focus{border-color:var(--ceu);box-shadow:0 0 0 3px rgba(56,189,248,.25)}
+#itinerarioBox .linhaBtns{margin-top:0}
+#btnConferirItinerario{background:linear-gradient(180deg,#fde68a,#d97706);color:#231200}
+#btnLimparItinerario{flex:0 0 96px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3)}
+#btnConferirItinerario:disabled{opacity:.55;cursor:wait}
+#itinerarioLista{display:none;flex-direction:column;gap:5px;font-size:13px;line-height:1.4}
+#itinerarioLista.tem{display:flex}
+#itinerarioLista .item{border-radius:9px;padding:7px 9px;background:rgba(255,255,255,.08);border-left:4px solid #38bdf8}
+#itinerarioLista .item.ok{border-left-color:#22c55e}
+#itinerarioLista .item.erro{border-left-color:#ef4444;background:rgba(127,29,29,.38)}
+#itinerarioLista .item.aviso{border-left-color:#f59e0b;background:rgba(120,53,15,.38)}
+#itinerarioLista b{color:#fde68a}
 .cores{display:flex;gap:9px;align-items:center;margin-top:2px}.cores span{font-size:11px;font-weight:900;letter-spacing:1.2px;color:var(--ambar2)}
 .gps .corBtn{flex:0 0 38px;width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.35);cursor:pointer;padding:0}
 .corBtn.sel{border-color:#fff;box-shadow:0 0 0 3px var(--ambar);transform:scale(1.12)}
@@ -99,7 +116,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v construções: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v linhas: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -173,7 +190,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v construções</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v linhas</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real de satélite.</p>
     <div class="paineis">
@@ -194,6 +211,25 @@ body.jogando #btnRapido{display:grid}
         <div class="linhaBtns">
           <button id="btnGps">🧭 Traçar rota no GPS</button>
         </div>
+        <button id="btnItinerario" type="button" aria-expanded="false">📋 Colar itinerário (lista de endereços)</button>
+        <div id="itinerarioBox">
+          <label for="linhaSelect">LINHA SALVA (linhas.json)</label>
+          <select id="linhaSelect" style="width:100%;border:1px solid rgba(255,255,255,.32);border-radius:12px;padding:11px 12px;font:inherit;font-size:15px;background:rgba(2,12,30,.86);color:#fff;outline:none"><option value="">Carregando linhas…</option></select>
+          <div class="linhaBtns">
+            <button id="btnLinhaIda" type="button">🚌 Ida</button>
+            <button id="btnLinhaVolta" type="button">🚌 Volta</button>
+            <button id="btnLinhaIdaVolta" type="button">🔁 Ida e volta</button>
+          </div>
+          <small id="linhaInfoJson">Linhas lidas do arquivo linhas.json quando publicado; sem o arquivo, usa a 301C embutida.</small>
+          <label for="itinerarioTexto">ENDEREÇOS ONDE O ÔNIBUS PASSA</label>
+          <textarea id="itinerarioTexto" placeholder="Um endereço por linha (ou separados por ;):&#10;Terminal Ibirité, MG&#10;Praça da Liberdade, Belo Horizonte, MG&#10;Praça Sete de Setembro, Belo Horizonte, MG"></textarea>
+          <small>Primeiro = origem, último = destino e os do meio = paradas, na ordem da lista. Até 45 paradas intermediárias (ida e volta de uma linha cabe).</small>
+          <div class="linhaBtns">
+            <button id="btnConferirItinerario" type="button">✅ Conferir e traçar</button>
+            <button id="btnLimparItinerario" type="button">Limpar</button>
+          </div>
+          <div id="itinerarioLista" aria-live="polite"></div>
+        </div>
         <div id="gpsStatus">🧭 Calculando rota Terminal Ibirité, MG → Praça Sete de Setembro, Belo Horizonte, MG… poucos segundos</div>
       </div>
     </div>
@@ -205,14 +241,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v construções: Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v linhas: cole a lista de endereços onde o ônibus passa em “Colar itinerário” e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v construções</div>
+<div class="hud" id="versaoHud">v linhas</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -3084,7 +3120,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v construções • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v linhas • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3247,6 +3283,221 @@ async function buscarLocal(q){
  const d=await r.json();if(!d.length)throw new Error('nao achou: '+q);
  const loc={lon:+d[0].lon,lat:+d[0].lat,nome:d[0].display_name.split(',').slice(0,2).join(',')};
  guardarLocal(chave,loc);return loc;}
+// ===== Itinerário colado: lista de endereços onde o ônibus passa =====
+// Um por linha ou separados por ; (setas também servem). Primeiro vira
+// origem, último destino e os do meio paradas, sempre na ordem colada.
+const MAX_PARADAS_ITINERARIO=45;
+const MAX_PONTOS_ITINERARIO=MAX_PARADAS_ITINERARIO+2;
+function normalizarTextoBusca(s){
+ return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  .toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();}
+function escaparHTML(s){
+ return String(s||'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function limparEnderecoItinerario(s){
+ let t=String(s||'').trim().replace(/^["'“”]+|["'“”]+$/g,'').trim();
+ t=t.replace(/^[•·*\-–—]+\s*/,'');
+ t=t.replace(/^(origem|sa[ií]da|in[ií]cio|parada\s*\d*|ponto\s*\d*|destino|final)\s*[:\-–—]\s*/i,'');
+ t=t.replace(/^\d{1,3}\s*[.)]\s*/,'');
+ t=t.replace(/^\d{1,3}\s+[-–—]\s+(?=[A-Za-zÀ-ÿ])/,'');
+ return t.replace(/\s+/g,' ').trim();}
+function parsearItinerario(texto){
+ const bruto=String(texto||'');
+ const partes=[];
+ for(const trecho of bruto.split(/\r?\n|;/)){
+  for(const pedaco of trecho.split(/\s*(?:->|→|➔|➜)\s*/)){
+   const endereco=limparEnderecoItinerario(pedaco);
+   if(endereco.length>=2)partes.push(endereco);}}
+ const pontos=[];
+ for(const endereco of partes){
+  const anterior=pontos[pontos.length-1];
+  if(!anterior||normalizarTextoBusca(anterior)!==normalizarTextoBusca(endereco))
+   pontos.push(endereco);}
+ return pontos;}
+function selecionarPontosItinerario(pontos){
+ const lista=Array.isArray(pontos)?pontos:[];
+ if(lista.length<=MAX_PONTOS_ITINERARIO)
+  return {pontos:lista,omitidos:0,total:lista.length};
+ const metade=Math.floor(MAX_PARADAS_ITINERARIO/2);
+ const selecionados=[lista[0],
+  ...lista.slice(1,1+metade),
+  ...lista.slice(lista.length-1-(MAX_PARADAS_ITINERARIO-metade),lista.length-1),
+  lista[lista.length-1]];
+ return {pontos:selecionados,omitidos:lista.length-selecionados.length,
+  total:lista.length};}
+function papelItinerario(i,total){
+ if(i===0)return 'Origem';
+ if(i===total-1)return 'Destino';
+ return 'Parada '+i;}
+// ===== Fim das funções puras do itinerário =====
+async function buscarLocalComSugestoes(q){
+ const chave=q.trim().toLowerCase();
+ if(cacheLocais.has(chave))return cacheLocais.get(chave);
+ // Sugestões já guardadas no aparelho: só usa se o nome bater de verdade
+ // com o texto colado (sem chutar outro lugar parecido).
+ const qn=normalizarTextoBusca(q);
+ if(qn.length>=5){
+  let melhor=null,melhorNota=0;
+  for(const loc of cacheLocais.values()){
+   const nome=normalizarTextoBusca(loc&&loc.nome);
+   if(!nome)continue;
+   let nota=0;
+   if(nome===qn)nota=100;
+   else if(nome.includes(qn)||qn.includes(nome))nota=80;
+   else{
+    const palavras=qn.split(' ').filter(p=>p.length>2);
+    const acertos=palavras.filter(p=>nome.includes(p)).length;
+    if(palavras.length&&acertos===palavras.length)nota=60;}
+   if(nota>melhorNota){melhorNota=nota;melhor=loc;}}
+  if(melhor&&melhorNota>=60){guardarLocal(chave,melhor);return melhor;}}
+ return buscarLocal(q);}
+function renderizarItinerario(itens,nota){
+ const box=$('itinerarioLista');if(!box)return;
+ if(!itens||!itens.length){box.className='';box.innerHTML='';return;}
+ box.className='tem';
+ let html=itens.map((item,i)=>{
+  const papel=papelItinerario(i,itens.length);
+  let detalhe='';
+  if(item.status==='ok')detalhe='✅ achado: '+escaparHTML(item.loc.nome||item.texto);
+  else if(item.status==='erro')detalhe='⚠️ não achei este endereço — os demais continuam';
+  else if(item.status==='conferindo')detalhe='⏳ conferindo no mapa…';
+  else detalhe='• aguardando conferir';
+  return '<div class="item '+item.status+'"><b>'+papel+':</b> '+
+   escaparHTML(item.texto)+'<br>'+detalhe+'</div>';}).join('');
+ if(nota)html+='<div class="item aviso">'+escaparHTML(nota)+'</div>';
+ box.innerHTML=html;}
+function preencherCamposItinerario(achados){
+ // achados já vem na ordem; se origem/destino falharam, a rota começa/
+ // termina no primeiro/último endereço que o mapa achou.
+ $('gpsOrigem').value=achados[0].texto;
+ $('gpsDestino').value=achados[achados.length-1].texto;
+ const box=$('paradasBox');box.innerHTML='';
+ achados.slice(1,-1).forEach((item,i)=>{
+  const linha=document.createElement('div');linha.className='paradaLinha';
+  linha.innerHTML='<input class="gpsParada" placeholder="Parada '+(i+1)+
+   ' (opcional)" autocomplete="off"><button type="button" title="Remover parada">✕</button>';
+  linha.querySelector('input').value=item.texto;
+  linha.querySelector('button').onclick=()=>{linha.remove();agendarGPS();};
+  box.appendChild(linha);});}
+let conferindoItinerario=false;
+async function aplicarItinerarioTexto(texto){
+ if(conferindoItinerario)return false;
+ const selecao=selecionarPontosItinerario(parsearItinerario(texto));
+ const itens=selecao.pontos.map(t=>({texto:t,status:'aguardando',loc:null}));
+ const notaLimite=selecao.omitidos?
+  '⚠️ Lista com '+selecao.total+' pontos: usei origem, '+
+  MAX_PARADAS_ITINERARIO+' paradas e destino; '+selecao.omitidos+
+  ' ponto(s) do meio ficaram fora pelo limite.':'';
+ if(itens.length<2){
+  renderizarItinerario(itens,
+   'Cole pelo menos 2 endereços: o primeiro é a origem e o último é o destino.');
+  gpsEstado='reserva';
+  statusGPS('📋 Itinerário: cole pelo menos origem e destino, um por linha ou separados por ;.');
+  return false;}
+ conferindoItinerario=true;
+ const btn=$('btnConferirItinerario');if(btn)btn.disabled=true;
+ itens.forEach(item=>item.status='conferindo');
+ renderizarItinerario(itens,notaLimite);
+ gpsEstado='calculando';
+ statusGPS('📋 Conferindo '+itens.length+' endereços do itinerário no mapa…');
+ try{
+  // Em lotes pequenos: rápido, sem perder um endereço por causa do outro.
+  for(let i=0;i<itens.length;i+=4){
+   await Promise.all(itens.slice(i,i+4).map(async item=>{
+    try{item.loc=await buscarLocalComSugestoes(item.texto);item.status='ok';}
+    catch(_){item.loc=null;item.status='erro';}}));
+   renderizarItinerario(itens,notaLimite);}
+  const achados=itens.filter(item=>item.status==='ok'&&item.loc);
+  const falhas=itens.length-achados.length;
+  if(achados.length<2){
+   gpsEstado='reserva';
+   statusGPS('⚠️ Itinerário não traçou: achei só '+achados.length+' de '+
+    itens.length+' endereços. Confira a lista — nada foi apagado.');
+   renderizarItinerario(itens,notaLimite);
+   return false;}
+  preencherCamposItinerario(achados);
+  const tracou=await tracarGPS();
+  const resumo='📋 Itinerário conferido: '+achados.length+'/'+itens.length+
+   ' endereços achados'+(falhas?', '+falhas+' não achado(s) e pulado(s)':'')+
+   (selecao.omitidos?', '+selecao.omitidos+' fora pelo limite':'')+'.';
+  renderizarItinerario(itens,[notaLimite,resumo].filter(Boolean).join(' '));
+  if(tracou)$('gpsStatus').textContent+=' '+resumo;
+  else statusGPS('⚠️ Endereços conferidos, mas a rota não traçou agora. '+resumo);
+  return tracou;
+ }finally{
+  conferindoItinerario=false;
+  if(btn)btn.disabled=false;}}
+$('btnItinerario').onclick=()=>{
+ const box=$('itinerarioBox'),aberto=box.classList.toggle('aberto');
+ $('btnItinerario').setAttribute('aria-expanded',aberto?'true':'false');
+ if(aberto)$('itinerarioTexto').focus();};
+$('btnConferirItinerario').onclick=()=>
+ aplicarItinerarioTexto($('itinerarioTexto').value);
+$('btnLimparItinerario').onclick=()=>{
+ $('itinerarioTexto').value='';renderizarItinerario([]);
+ $('itinerarioTexto').focus();};
+$('itinerarioTexto').addEventListener('input',()=>{
+ if(conferindoItinerario)return;
+ const selecao=selecionarPontosItinerario(
+  parsearItinerario($('itinerarioTexto').value));
+ const itens=selecao.pontos.map(t=>({texto:t,status:'aguardando',loc:null}));
+ renderizarItinerario(itens,selecao.omitidos?
+  '⚠️ Lista com '+selecao.total+' pontos: o limite é origem + '+
+  MAX_PARADAS_ITINERARIO+' paradas + destino; '+selecao.omitidos+
+  ' ponto(s) do meio ficariam fora.':'');});
+
+// ===== Linhas salvas (linhas.json): outras linhas entram pelo arquivo =====
+// Quando publicado junto do jogo, lê linhas.json; se o arquivo não vier
+// (ex.: abrindo o HTML solto), usa a 301C embutida abaixo, sem travar.
+const LINHAS_EMBUTIDAS={"descricao": "Linhas do Simulador Ultimate do Fagner. Cada linha tem ida e volta como lista de ruas/endereços na ordem em que o ônibus passa. Para adicionar outra linha, copie um item de \"linhas\" e troque codigo, nome, origem, destino, ida e volta.", "linhas": [{"codigo": "301C", "destino": "Rua Rio Grande do Sul, Centro, Belo Horizonte, MG", "ida": ["Terminal Ibirité, MG", "Rodovia Renato Azevedo, Ibirité, MG", "Avenida dos Pinheiros, Ibirité, MG", "Rua Júlio Mesquita, Barreiro, Belo Horizonte, MG", "Avenida Nélio Cerqueira, Tirol, Barreiro, Belo Horizonte, MG", "Rua Lupércio Paixão, Tirol, Barreiro, Belo Horizonte, MG", "Rua Antônio Eustáquio Piazza, Tirol, Barreiro, Belo Horizonte, MG", "Avenida Afonso Vaz de Melo, Barreiro, Belo Horizonte, MG", "Avenida Sinfrônio Brochado, Barreiro, Belo Horizonte, MG", "Avenida Olinto Meireles, Barreiro, Belo Horizonte, MG", "Avenida Tito Fulgêncio, Contagem, MG", "Avenida General David Sarnoff, Contagem, MG", "Praça Papa João XXIII, Contagem, MG", "Avenida Cardeal Eugênio Pacelli, Contagem, MG", "Avenida Amazonas, Belo Horizonte, MG", "Avenida do Contorno, Centro, Belo Horizonte, MG", "Rua dos Tupinambás, Centro, Belo Horizonte, MG", "Avenida Olegário Maciel, Centro, Belo Horizonte, MG", "Rua dos Goitacazes, Centro, Belo Horizonte, MG", "Rua Rio Grande do Sul, Centro, Belo Horizonte, MG"], "nome": "301C - Terminal Ibirité / BH via Amazonas", "observacoes": "Ida e volta pelas mesmas ruas, conferido em 2026-12-27 com a lista passada pelo Fagner, com o trajeto já cadastrado da 301C no projeto (468 pontos, 68 pontos de parada, cerca de 44,0 km ida e volta) e com os nomes de rua do OSRM/OpenStreetMap sobre esse trajeto. Correções de nome: 'AV. PINHEIRO' é Avenida dos Pinheiros (Ibirité); 'PRACA PAPA JOAO XXII' na volta é a mesma Praça Papa João XXIII da ida; 'RUA VISCONDE DE IBITURUNA' é Avenida Visconde de Ibituruna (Barreiro). Rua Cabo Valério dos Santos foi confirmada na volta, entre a Avenida Afonso Vaz de Melo e a Rua Bráulio Gomes Nogueira. Ruas citadas pelo Fagner que não apareceram no trajeto cadastrado nem na sequência de ruas do OSRM, por isso ficaram fora da ida/volta até confirmação dele (podem ser variante/atendimento): Avenida Tereza Cristina, Rua Francisco de Assis e Rua Araguari. Trechos curtos de ligação que o GPS usa entre uma rua e outra (ex.: Avenida do Canal, Viaduto Engenheiro Andrade Pinto, Praça Raul Soares) não foram listados porque não estavam na lista do Fagner.", "origem": "Terminal Ibirité, MG", "volta": ["Rua Rio Grande do Sul, Centro, Belo Horizonte, MG", "Avenida Amazonas, Centro, Belo Horizonte, MG", "Avenida Cardeal Eugênio Pacelli, Contagem, MG", "Avenida General David Sarnoff, Contagem, MG", "Avenida Tito Fulgêncio, Contagem, MG", "Avenida Olinto Meireles, Barreiro, Belo Horizonte, MG", "Avenida Visconde de Ibituruna, Barreiro, Belo Horizonte, MG", "Avenida Afonso Vaz de Melo, Barreiro, Belo Horizonte, MG", "Rua Cabo Valério dos Santos, Barreiro, Belo Horizonte, MG", "Avenida Bráulio Gomes Nogueira, Tirol, Barreiro, Belo Horizonte, MG", "Rua Caetano de Vasconcelos, Tirol, Barreiro, Belo Horizonte, MG", "Rua Antônio Eustáquio Piazza, Tirol, Barreiro, Belo Horizonte, MG", "Rua Lupércio Paixão, Tirol, Barreiro, Belo Horizonte, MG", "Avenida Nélio Cerqueira, Tirol, Barreiro, Belo Horizonte, MG", "Rua Júlio Mesquita, Barreiro, Belo Horizonte, MG", "Avenida dos Pinheiros, Ibirité, MG", "Rodovia Renato Azevedo, Ibirité, MG", "Terminal Ibirité, MG"]}], "versao": 1};
+let linhasSalvas=LINHAS_EMBUTIDAS.linhas||[];
+function preencherSelectLinhas(fonte){
+ const sel=$('linhaSelect');if(!sel)return;
+ sel.innerHTML=linhasSalvas.map((l,i)=>'<option value="'+i+'">'+
+  escaparHTML((l.codigo?l.codigo+' - ':'')+(l.nome||'Linha'))+'</option>').join('')
+  ||'<option value="">Nenhuma linha salva</option>';
+ const info=$('linhaInfoJson');
+ if(info)info.textContent=linhasSalvas.length+' linha(s) '+(fonte==='arquivo'
+  ?'lida(s) do linhas.json.':'embutida(s) (linhas.json não carregou).')
+  +' Escolha Ida, Volta ou Ida e volta e confira no mapa.';}
+async function carregarLinhasJson(){
+ preencherSelectLinhas('embutido');
+ try{
+  const r=await fetch('linhas.json',{cache:'no-cache',
+   signal:AbortSignal.timeout?AbortSignal.timeout(6000):undefined});
+  if(!r.ok)throw new Error('linhas');
+  const d=await r.json();
+  if(d&&Array.isArray(d.linhas)&&d.linhas.length){
+   linhasSalvas=d.linhas;preencherSelectLinhas('arquivo');}
+ }catch(_){/* mantém embutidas, sem erro na tela */}}
+function semearCacheLinha301C(){
+ // Pontos conferidos no trajeto cadastrado p/ ruas que a busca confunde:
+ // Avenida dos Pinheiros (busca acha outra em Brumadinho) e Visconde de
+ // Ibituruna (busca não acha sem o contexto certo).
+ guardarLocal('avenida dos pinheiros, ibirité, mg',
+  {lon:-44.053006,lat:-19.997220,nome:'Avenida dos Pinheiros, Ibirité'});
+ guardarLocal('avenida visconde de ibituruna, barreiro, belo horizonte, mg',
+  {lon:-44.015674,lat:-19.976049,nome:'Avenida Visconde de Ibituruna, Barreiro'});
+ guardarLocal('praça papa joão xxiii, contagem, mg',
+  {lon:-44.018394,lat:-19.952278,nome:'Praça Papa João XXIII, Contagem'});}
+function usarLinhaSalva(sentido){
+ const sel=$('linhaSelect');
+ const linha=linhasSalvas[sel?+sel.value||0:0];
+ if(!linha)return;
+ if(String(linha.codigo)==='301C')semearCacheLinha301C();
+ const ruas=sentido==='ida'?(linha.ida||[])
+  :sentido==='volta'?(linha.volta||[])
+  :[...(linha.ida||[]),...(linha.volta||[]).slice(1)];
+ if(ruas.length<2)return;
+ $('itinerarioTexto').value=ruas.join('\n');
+ $('itinerarioTexto').dispatchEvent(new Event('input'));
+ statusGPS('🚌 Linha '+(linha.codigo||'')+' '+
+  (sentido==='idavolta'?'ida e volta':sentido)+' carregada com '+ruas.length+
+  ' ruas na ordem. Toque em Conferir e traçar.');}
+$('btnLinhaIda').onclick=()=>usarLinhaSalva('ida');
+$('btnLinhaVolta').onclick=()=>usarLinhaSalva('volta');
+$('btnLinhaIdaVolta').onclick=()=>usarLinhaSalva('idavolta');
+carregarLinhasJson();
 function aplicarRota(coords,infoHTML,opcoes){
  const manter=!!(opcoes&&opcoes.manterViagem);
  P=coords.map(([lo,la])=>new THREE.Vector3((lo-lon0)*mLon,0,-(la-lat0)*mLat));
@@ -3755,7 +4006,7 @@ setTimeout(()=>{tracarGPS();},250);
 // ===== Modo Livre: paradas opcionais + cor do ônibus =====
 $('btnAddParada').onclick=()=>{
  const box=$('paradasBox');
- if(box.children.length>=5){statusGPS('Máximo de 5 paradas, igual ao nosso Modo Livre.');return;}
+ if(box.children.length>=MAX_PARADAS_ITINERARIO){statusGPS('Máximo de '+MAX_PARADAS_ITINERARIO+' paradas intermediárias.');return;}
  const linha=document.createElement('div');linha.className='paradaLinha';
  linha.innerHTML='<input class="gpsParada" placeholder="Parada '+(box.children.length+1)+' (opcional)" autocomplete="off"><button type="button" title="Remover parada">✕</button>';
  linha.querySelector('button').onclick=()=>{linha.remove();agendarGPS();};
@@ -4804,7 +5055,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v construções',classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v linhas',parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,
