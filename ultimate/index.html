@@ -122,7 +122,7 @@ body.jogando #pedais{display:flex}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 #fonteMapaHud{position:fixed;left:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:46;display:none;padding:5px 9px;border-radius:999px;background:rgba(4,20,46,.78);border:1px solid rgba(255,255,255,.38);color:#e0f2fe;font-size:11px;font-weight:900;pointer-events:none;backdrop-filter:blur(6px)}body.jogando #fonteMapaHud{display:block}
 
-/* ===== v motorista mapa: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v motorista zoom sem prefixo: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -189,7 +189,7 @@ body.jogando #btnRapido{display:grid}
  #velo{width:104px;height:104px;bottom:calc(116px + env(safe-area-inset-bottom))}
  #volanteTouch{width:142px;height:142px}.pedal{height:88px}#setas{bottom:calc(166px + env(safe-area-inset-bottom))}
 }
-#vinhetaMotorista{position:fixed;left:0;right:0;bottom:0;height:24vh;pointer-events:none;z-index:4;background:linear-gradient(to top,rgba(2,8,20,.62),rgba(2,8,20,.22) 48%,transparent);opacity:0;transition:opacity .25s}body.visaoOutroApp.motoristaOutroApp #vinhetaMotorista{opacity:1}
+#vinhetaMotorista{position:fixed;left:0;right:0;bottom:0;height:12vh;pointer-events:none;z-index:4;background:linear-gradient(to top,rgba(2,8,20,.34),rgba(2,8,20,.10) 48%,transparent);opacity:0;transition:opacity .25s}body.visaoOutroApp.motoristaOutroApp #vinhetaMotorista{opacity:1}
 </style></head><body>
 <div id="cena"></div><div id="vinhetaMotorista"></div>
 <div id="menu">
@@ -198,7 +198,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v motorista mapa • Mapa Google híbrido</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v motorista zoom sem prefixo • Mapa Google híbrido</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real do Mapa Google híbrido, com ruas e nomes na foto.</p>
     <div class="paineis">
@@ -220,7 +220,7 @@ body.jogando #btnRapido{display:grid}
         <button id="btnAddParada" type="button">＋ Adicionar parada (opcional)</button>
         <label>PARA ONDE VOCÊ VAI</label>
         <input id="gpsDestino" value="Praça Sete de Setembro, Belo Horizonte, MG" autocomplete="off">
-        <div class="cores"><span>ÔNIBUS CAIO APACHE VIP • OF-1721L • 29435</span>
+        <div class="cores"><span>ÔNIBUS CAIO APACHE VIP • OF-1721L</span>
           <button class="corBtn sel" data-cor="azul" title="Azul" style="background:linear-gradient(180deg,#f4f6f8 45%,#f97316 46%,#f97316 58%,#123a6d 59%)"></button>
           <button class="corBtn" data-cor="verde" title="Verde" style="background:linear-gradient(180deg,#f4f6f8 45%,#facc15 46%,#facc15 58%,#15803d 59%)"></button>
           <button class="corBtn" data-cor="vermelho" title="Vermelho" style="background:linear-gradient(180deg,#f4f6f8 45%,#f8fafc 46%,#f8fafc 58%,#b91c1c 59%)"></button>
@@ -251,15 +251,15 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v motorista mapa • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 60 km/h no início e 100 durante o trajeto, reduzindo nas curvas acentuadas, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v motorista zoom sem prefixo • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 60 km/h no início e 100 durante o trajeto, reduzindo nas curvas acentuadas, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v motorista mapa • Mapa Google híbrido</div>
-<div id="fonteMapaHud">🗺️ v motorista mapa • carregando mapa…</div>
+<div class="hud" id="versaoHud">v motorista zoom sem prefixo • Mapa Google híbrido</div>
+<div id="fonteMapaHud">🗺️ v motorista zoom sem prefixo • carregando mapa…</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -1918,7 +1918,7 @@ function desenharPainelLinha(x,px,py,pw,ph){
  x.fillText(itinerarioLetreiro(),px+pw/2,py+ph*.82);}
 function hexCss(n){return '#'+n.toString(16).padStart(6,'0');}
 function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
- // Layout fiel às fotos: Caio Apache VIP OF-1721/OF-1721L, prefixo 29435,
+ // Layout fiel às fotos: Caio Apache VIP OF-1721/OF-1721L, sem prefixo,
  // faixa laranja no teto, traseira lateral branca, saia roxa com
  // grafismo e 3 portas de vidro à direita. Sem nome de empresa.
  const X=z=>frenteEsq?(5.7-z)/11.4*w:(z+5.7)/11.4*w; // z local -> pixel
@@ -2002,13 +2002,11 @@ function desenhaLateral(x,w,h,base,faixa,comPortas,frenteEsq){
    x.lineTo(cx+7,306);x.lineTo(cx-7,306);x.lineTo(cx-7,282);x.lineTo(cx-17,282);x.closePath();x.fill();
    x.strokeStyle='#ff7a1a';x.lineWidth=7;x.beginPath();
    x.moveTo(cx-15,322);x.lineTo(cx,334);x.lineTo(cx+15,322);x.stroke();});});
- // painel lateral eletrônico com a linha + prefixo, sem nome de empresa
+ // painel lateral eletrônico só com a linha, sem prefixo nem empresa
  const [lx]=ZX(3.05,2.02);
  desenharPainelLinha(x,lx,192,142,62);
  x.textAlign='left';x.fillStyle='#fff';x.font='900 34px system-ui';
- const [mx]=ZX(1.95,.55);x.fillText('29435',mx,282);
- const [tx]=ZX(-4.15,-5.05); // prefixo no quarto traseiro branco da foto
- x.fillStyle='#23206f';x.font='900 27px system-ui';x.fillText('29435',tx,318);
+ // sem prefixo nas laterais: só a plotagem
  // acessibilidade azul perto da porta do meio
  const [acx]=ZX(.18,-.02);x.fillStyle='#1565d8';rr(x,acx,252,38,38,6);x.fill();
  x.fillStyle='#fff';x.font='900 28px system-ui';x.textAlign='center';x.fillText('♿',acx+19,281);
@@ -2051,7 +2049,7 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
   x.fillStyle='#123a9e';x.fillRect(cx-88,cy,176,15); // faixa azul Mercosul
   x.strokeStyle='#334155';x.lineWidth=4;rr(x,cx-88,cy,176,52,8);x.stroke();
   x.fillStyle='#111827';x.font='900 34px system-ui';x.textAlign='center';
-  x.fillText('29435',cx,cy+43);};
+  x.fillStyle='rgba(17,24,39,.18)';x.fillRect(cx-58,cy+24,116,7);}; // placa sem prefixo
  if(!traseira){
   // ===== FRENTE =====
   // letreiro eletrônico largo, embutido na testeira
@@ -2102,11 +2100,10 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
    x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=3;
    x.beginPath();x.arc(cx-27,yG+53,28,0,7);x.stroke();
    x.fillStyle='#ff7a1a';rr(x,cx-56,yG+98,112,17,8);x.fill();});
-  // CAIO no centro do V, chassi à esquerda e prefixo à direita
+  // CAIO no centro do V e chassi à esquerda; sem prefixo à direita
   x.fillStyle='#3a2200';x.textAlign='center';x.font='900 34px system-ui';
   x.fillText('C A I O',w/2,yG+78);
   x.font='900 25px system-ui';x.textAlign='left';x.fillText('OF-1721L',72,yG+142);
-  x.textAlign='right';x.fillText('29435',w-72,yG+142);
   // estrela Mercedes-Benz no centro da faixa laranja inferior
   x.strokeStyle='#fff';x.lineWidth=6;x.beginPath();x.arc(w/2,yG+132,30,0,7);x.stroke();
   x.lineWidth=5;x.beginPath();
@@ -2152,7 +2149,7 @@ function desenhaFrente(x,w,h,base,faixa,traseira){
   x.fillStyle='#e85d04';
   ajustarFonteLetreiro(x,itinerarioLetreiro(),'900',28,w-190);
   x.fillText(itinerarioLetreiro(),w/2,488);
-  x.fillStyle='#23206f';x.font='900 38px system-ui';x.fillText('29435',w/2,532);
+  // sem prefixo na traseira: só linha, itinerário e plotagem
   // grade do motor com aletas, no centro baixo
   x.fillStyle='rgba(6,8,28,.72)';rr(x,w/2-150,556,300,104,14);x.fill();
   x.strokeStyle='rgba(210,215,255,.45)';x.lineWidth=5;
@@ -2405,7 +2402,7 @@ const painelFrenteTex=canvasTex(1536,448,(x,w,h)=>{ruido(x,w,h,'#2d333d',['#2026
  for(let i=0;i<6;i++){x.fillStyle=i===0?'#dc2626':'#475569';rr(x,1010+i*72,190,54,72,10);x.fill();
   x.fillStyle='#f8fafc';x.font='900 24px system-ui';x.fillText(['⚠','💡','🚪','❄','🔊','⛽'][i],1037+i*72,238);}
  x.fillStyle='rgba(255,255,255,.72)';x.font='700 24px system-ui';x.textAlign='left';
- x.fillText('CAIO APACHE VIP • OF-1721L',92,408);x.fillText('29435',1320,408);});
+ x.fillText('CAIO APACHE VIP • OF-1721L',92,408);});
 planoTex(2.38,.70,painelFrenteTex,0,1.29,4.745,cabine,Math.PI);
 // saídas de desembaçador e alto-falantes no topo do painel
 for(let i=0;i<9;i++)caixa(.16,.018,.035,M.borracha,-.88+i*.22,1.755,5.38,cabine);
@@ -2448,7 +2445,7 @@ function desenhaCluster(kmh,marcha){const x=clusterCv.getContext('2d');
  clusterTex.needsUpdate=true;}
 desenhaCluster(0,'N');
 // volante grande de ônibus: aro revestido, raios, cubo acolchoado e logo genérico
-const volante=new THREE.Group();volante.position.set(.62,1.52,4.34);volante.rotation.x=-.34;cabine.add(volante);
+const volante=new THREE.Group();volante.position.set(.62,1.54,4.54);volante.rotation.x=-.34;cabine.add(volante);
 const aro=new THREE.Mesh(new THREE.TorusGeometry(.325,.034,14,42),
  new THREE.MeshPhongMaterial({map:texPlastico,color:0x596273,shininess:22,specular:0x334155}));
 aro.castShadow=true;volante.add(aro);
@@ -2465,11 +2462,11 @@ const logoTex=canvasTex(256,192,(x,w,h)=>{x.clearRect(0,0,w,h);
 planoTex(.24,.18,logoTex,0,0,.075,volante,Math.PI);
 [-.105,.105].forEach(x=>caixa(.055,.035,.018,M.borracha,x,-.055,.07,volante));
 // coluna de direção, capas e alavancas de seta/limpador
-cilindroEntre([.62,1.47,4.38],[.62,1.62,4.82],.075,M.plasticoEscuro,cabine,14);
-cilindroEntre([.48,1.55,4.48],[.28,1.63,4.42],.018,M.preto,cabine,8);
-caixa(.11,.04,.05,M.borracha,.24,1.66,4.42,cabine);
-cilindroEntre([.76,1.55,4.48],[.96,1.63,4.42],.018,M.preto,cabine,8);
-caixa(.11,.04,.05,M.borracha,1.0,1.66,4.42,cabine);
+cilindroEntre([.62,1.49,4.58],[.62,1.62,4.98],.075,M.plasticoEscuro,cabine,14);
+cilindroEntre([.48,1.57,4.68],[.28,1.65,4.62],.018,M.preto,cabine,8);
+caixa(.11,.04,.05,M.borracha,.24,1.68,4.62,cabine);
+cilindroEntre([.76,1.57,4.68],[.96,1.65,4.62],.018,M.preto,cabine,8);
+caixa(.11,.04,.05,M.borracha,1.0,1.68,4.62,cabine);
 // validador amarelo em poste, com tela, leitor e LEDs
 cilindroEntre([-.68,.82,4.90],[-.68,1.34,4.90],.03,M.cinza,cabine,12);
 const validador=formaArredondada(.24,.42,.15,.06,M.amarelo,-.68,1.56,4.90,cabine);validador.rotation.x=-.12;
@@ -2897,8 +2894,15 @@ const CAMERA_ANTERIOR={cabine:{frente:3.52,direita:.58,altura:2.22,olharFrente:3
 // Visão motorista SEM zoom p/ testar: posição anterior da cabine, olhar
 // normal e FOV menor/neutro (58), fixo a viagem inteira, sem aproximação
 // nem inclinação lateral. Atrás mantém a visualização aprovada.
-const CAMERA_SEM_ZOOM={cabine:{frente:3.38,direita:.60,altura:2.34,olharFrente:34,olharAltura:1.18,fov:62}, // v motorista mapa: um pouco atrás/acima, para-brisa amplo, painel e volante embaixo sem cobrir a pista
+const CAMERA_SEM_ZOOM={cabine:{
+  // v motorista zoom sem prefixo: zoom de verdade na cabine (FOV 68->56
+  // em pé e 60->48 deitado), olho alinhado ao volante, horizonte perto do
+  // centro, pista central no para-brisa e painel/volante só embaixo.
+  retrato:{frente:3.42,direita:.62,altura:2.38,olharFrente:44,olharAltura:1.86,fov:56},
+  paisagem:{frente:3.42,direita:.62,altura:2.38,olharFrente:44,olharAltura:1.86,fov:48}},
  atras:{distancia:16.2,altura:6.9,olharFrente:13,olharAltura:1.35,fov:55}};
+function parametrosCabineMotorista(){return innerWidth<innerHeight?
+ CAMERA_SEM_ZOOM.cabine.retrato:CAMERA_SEM_ZOOM.cabine.paisagem;}
 const CAMERA_TESTE_LONGE=CAMERA_SEM_ZOOM; // compatibilidade com testes/exports
 // Motorista agora é a cabine (CAMERA_SEM_ZOOM.cabine); Longe com mais
 // zoom, levemente inclinado e com o ônibus abaixo do centro.
@@ -2929,19 +2933,19 @@ function aplicarCamera(dt){const p=estado.pos;
  const frente=new THREE.Vector3(Math.sin(h),0,Math.cos(h));
  const direita=new THREE.Vector3(Math.cos(h),0,-Math.sin(h));
  let alvoPos,olhar;
- if(estado.camera===0){const c=CAMERA_SEM_ZOOM.cabine;
+ if(estado.camera===0){const c=parametrosCabineMotorista();
   // dentro da cabine, no banco do motorista: painel e volante à frente,
   // para-brisa limpo e rua/satélite além dele; sem ônibus externo.
   alvoPos=p.clone().addScaledVector(frente,c.frente*ESCALA_ONIBUS)
    .addScaledVector(direita,c.direita*ESCALA_ONIBUS);alvoPos.y=c.altura*ESCALA_ONIBUS;
-  olhar=alvoPos.clone().addScaledVector(frente,c.olharFrente);olhar.y=c.olharAltura;}
+  olhar=alvoPos.clone().addScaledVector(frente,c.olharFrente);olhar.y=c.olharAltura*ESCALA_ONIBUS;}
  else if(VISAO_OUTRO_APP&&estado.camera===1){const c=CAMERA_OUTRO_APP.longe;
   alvoPos=p.clone().addScaledVector(frente,-c.atras);alvoPos.y=c.altura;
   olhar=p.clone().addScaledVector(frente,c.olharFrente);olhar.y=0;}
- else if(estado.camera===0){const c=CAMERA_SEM_ZOOM.cabine;
+ else if(estado.camera===0){const c=parametrosCabineMotorista();
   alvoPos=p.clone().addScaledVector(frente,c.frente*ESCALA_ONIBUS)
    .addScaledVector(direita,c.direita*ESCALA_ONIBUS);alvoPos.y=c.altura*ESCALA_ONIBUS;
-  olhar=alvoPos.clone().addScaledVector(frente,c.olharFrente);olhar.y=c.olharAltura;}
+  olhar=alvoPos.clone().addScaledVector(frente,c.olharFrente);olhar.y=c.olharAltura*ESCALA_ONIBUS;}
  else if(estado.camera===1){const c=CAMERA_SEM_ZOOM.atras;
   alvoPos=p.clone().addScaledVector(frente,-c.distancia);alvoPos.y=c.altura;
   olhar=p.clone().addScaledVector(frente,c.olharFrente);olhar.y=c.olharAltura;}
@@ -2955,7 +2959,7 @@ function aplicarCamera(dt){const p=estado.pos;
   olhar=p.clone().addScaledVector(frente,26);olhar.y=1.05;}
  // Vista FIXA igual à do início do trajeto: mesmo enquadramento a viagem
  // inteira, sem aproximar/afastar/trocar sozinha. Só muda no botão câmera.
- const fovFixo=estado.camera===0?(innerWidth<innerHeight?68:60):VISAO_OUTRO_APP&&estado.camera===1?CAMERA_OUTRO_APP.longe.fov:estado.camera===0?CAMERA_SEM_ZOOM.cabine.fov:estado.camera===1?CAMERA_SEM_ZOOM.atras.fov:estado.camera===4?62:55;
+ const fovFixo=estado.camera===0?parametrosCabineMotorista().fov:VISAO_OUTRO_APP&&estado.camera===1?CAMERA_OUTRO_APP.longe.fov:estado.camera===1?CAMERA_SEM_ZOOM.atras.fov:estado.camera===4?62:55;
  // Near/far enxutos nas vistas do mapa: com near=0,05 e far=4000 as
  // camadas z20/z19/z18 do satélite disputavam o mesmo valor de
  // profundidade e cintilavam/pulavam. Motorista/Longe não têm nada a
@@ -4004,7 +4008,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v motorista mapa • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v motorista zoom sem prefixo • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -4116,7 +4120,7 @@ atualizarGaragemUI();
 // satélite, ruas e rótulos. Em z19/z18, falha cai para a reserva Esri.
 // Em z20 a Esri volta quase vazia nesta região: sem reserva, para o anel
 // z19 de baixo aparecer em vez de um tile lavado cobrir o mapa.
-const VERSAO_TILES_MAPA='motorista-mapa1'; // versiona URL+cache: tile velho nao volta
+const VERSAO_TILES_MAPA='motorista-zoom1'; // versiona URL+cache: tile velho nao volta
 const SAT={grupo:new THREE.Group(),cache:new Map(),centro:'',avisou:false,carregados:0,
  desejados:new Set(),visiveisAte:new Map(),ultimaLimpeza:0,ultimaTroca:0,
  fontes:{googleHibrido:0,esriReserva:0,osmReserva:0,cartoReserva:0,local:0},fila:[],ativos:0,falhas:0,ultimaFonte:'',badgeEm:0};
@@ -4161,7 +4165,7 @@ function atualizarFonteMapaHud(){
  const el=document.getElementById('fonteMapaHud');if(!el)return;
  const nomes={googleHibrido:'Google híbrido',esriReserva:'Esri reserva',osmReserva:'OpenStreetMap reserva',cartoReserva:'ruas reserva',local:'tile local'};
  const fonte=nomes[SAT.ultimaFonte]||'carregando mapa';
- el.textContent='🗺️ v motorista mapa • '+fonte+(SAT.fila.length||SAT.ativos?' • carregando…':'')+(SAT.falhas?' • tentando de novo':'');}
+ el.textContent='🗺️ v motorista zoom sem prefixo • '+fonte+(SAT.fila.length||SAT.ativos?' • carregando…':'')+(SAT.falhas?' • tentando de novo':'');}
 cena.add(SAT.grupo);
 function tileXY(lon,lat,z){const n=2**z,lr=lat*Math.PI/180;
  return [Math.floor((lon+180)/360*n),Math.floor((1-Math.log(Math.tan(lr)+1/Math.cos(lr))/Math.PI)/2*n)];}
@@ -6249,7 +6253,7 @@ function loop(agora){requestAnimationFrame(loop);
   camera.lookAt(estado.pos.x,1.6,estado.pos.z);
   posicionarSol(estado.pos);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,CAMERA_ESTAVEL,rumoCameraEstavel,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,velocidadeAutomaticaPara,parametrosEstabilidadeLinha,linhaTrajetoAtiva,TIPOS_TRANSITO,velocidadeTipoTransito,meiaLarguraVeiculo,decidirDesvioPonto,tetoVelocidadeCurva,giroPara,versao:'v motorista mapa',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,urlTileReservaOSM,fontesTileSatelite,atualizarFonteMapaHud,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,CAMERA_ESTAVEL,rumoCameraEstavel,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,velocidadeAutomaticaPara,parametrosEstabilidadeLinha,linhaTrajetoAtiva,TIPOS_TRANSITO,velocidadeTipoTransito,meiaLarguraVeiculo,decidirDesvioPonto,tetoVelocidadeCurva,giroPara,versao:'v motorista zoom sem prefixo',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,urlTileReservaOSM,fontesTileSatelite,atualizarFonteMapaHud,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
