@@ -16,6 +16,13 @@ h1 span{color:#ffb300}.sub{margin:6px 0 16px;color:#cfe9ff}
 label{display:block;text-align:left;font-weight:bold;margin:12px 0 5px}
 select,button,input{font:inherit;border-radius:12px;border:0;padding:13px 15px}
 select,input{width:100%;background:#fff;color:#123;font-weight:bold}
+.addrWrap{position:relative}
+.suggestions{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:50;background:#fff;color:#123;border:2px solid #ffb300;border-radius:12px;overflow:hidden;box-shadow:0 12px 28px rgba(0,0,0,.35);display:none;text-align:left}
+.suggestions button{display:block;width:100%;background:#fff;color:#123;text-align:left;border-radius:0;border-bottom:1px solid #dbe7f3;padding:11px 13px;cursor:pointer;line-height:1.3}
+.suggestions button:last-child{border-bottom:0}
+.suggestions button:hover,.suggestions button:focus{background:#fff3d6;outline:none}
+.suggestions .hint{padding:11px 13px;color:#456;font-weight:bold}
+.suggestions small{display:block;color:#678;margin-top:2px}
 #gpsStatus{margin-top:10px;color:#ffe082;font-weight:bold;min-height:20px}
 #play{width:100%;margin-top:16px;background:#ffb300;color:#231600;font-size:24px;font-weight:900;letter-spacing:1px;cursor:pointer}
 .row{display:flex;gap:10px;margin-top:10px}.row button{flex:1;background:#174b7d;color:#fff;font-weight:bold;cursor:pointer}
@@ -49,23 +56,23 @@ select,input{width:100%;background:#fff;color:#123;font-weight:bold}
     <div class="sub">🚌 O ônibus é o protagonista da cidade</div>
     <div id="clockMenu" class="pill">🕐 --:-- • ☀️ Dia</div>
     <label for="originInput">📍 Local de saída</label>
-    <input id="originInput" value="Terminal Ibirité, MG" autocomplete="off">
+    <div class="addrWrap"><input id="originInput" value="Terminal Ibirité, MG" autocomplete="off" placeholder="Digite e toque numa opção"><div class="suggestions" id="originSuggestions" role="listbox"></div></div>
     <label for="destInput">🏁 Local de chegada</label>
-    <input id="destInput" value="Praça Sete de Setembro, Belo Horizonte, MG" autocomplete="off">
-    <div id="gpsStatus">v GPS não trava: toque em jogar e dirija já; a rota calcula em segundo plano.</div>
+    <div class="addrWrap"><input id="destInput" value="Praça Sete de Setembro, Belo Horizonte, MG" autocomplete="off" placeholder="Digite e toque numa opção"><div class="suggestions" id="destSuggestions" role="listbox"></div></div>
+    <div id="gpsStatus">v GPS opções: digite a saída e a chegada e toque numa opção; depois jogue e dirija já.</div>
     <button id="play">🧭 TRAÇAR GPS E JOGAR</button>
     <div class="row">
       <button id="missionsBtn">🎯 Missões</button>
       <button id="newsBtn">📰 Novidades</button>
       <button id="rainBtn">🌦️ Chuva: não</button>
     </div>
-    <div class="small">v GPS não trava • Direção: ◀ ▶ ou A/D • Câmera: C • Freio: espaço</div>
+    <div class="small">v GPS opções • Direção: ◀ ▶ ou A/D • Câmera: C • Freio: espaço</div>
   </div>
 </div>
 
 <div id="hud">
   <div id="top">
-    <div class="pill" id="linePill">🧭 v GPS não trava</div>
+    <div class="pill" id="linePill">🧭 v GPS opções</div>
     <div class="pill" id="clockPill">🕐 --:--</div>
     <div class="pill" id="passPill">👥 0 passageiros</div>
   </div>
@@ -86,7 +93,7 @@ select,input{width:100%;background:#fff;color:#123;font-weight:bold}
 <div class="modal" id="missionsModal"><div class="panel">
   <h2>🎯 Missões da cidade</h2>
   <ul>
-    <li><b>v GPS não trava:</b> chegue ao destino pelo caminho que quiser.</li>
+    <li><b>v GPS opções:</b> chegue ao destino pelo caminho que quiser.</li>
     <li><b>Cidade viva:</b> pare nos 4 pontos e pegue passageiros.</li>
     <li><b>Motorista exemplar:</b> respeite o trânsito, reduza nas curvas e não bata.</li>
     <li><b>Conhecer a cidade:</b> passe pela escola, pelo mercado, pela praça e pelo hospital.</li>
@@ -97,7 +104,7 @@ select,input{width:100%;background:#fff;color:#123;font-weight:bold}
 <div class="modal" id="newsModal"><div class="panel">
   <h2>📰 Novidades</h2>
   <ul>
-    <li><b>v GPS não trava:</b> saída e chegada editáveis, rota real e recálculo imediato ao mudar de rua.</li>
+    <li><b>v GPS opções:</b> saída e chegada editáveis, rota real e recálculo imediato ao mudar de rua.</li>
     <li>Cidade 3D leve com ruas, prédios, árvores, moradores e referências.</li>
     <li>Trânsito com carros, ônibus, caminhões, carretas e motos.</li>
     <li>Visões Motorista (cabine) e Longe, pontos com passageiros, hora e clima.</li>
@@ -116,8 +123,8 @@ select,input{width:100%;background:#fff;color:#123;font-weight:bold}
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
-var gpsOrigin={lat:-19.9836,lon:-44.0578,label:'Terminal Ibirité, MG'};
-var gpsDest={lat:-19.9191,lon:-43.9386,label:'Praça Sete de Setembro, Belo Horizonte, MG'};
+var gpsOrigin={lat:-20.0175704,lon:-44.0660080,label:'Terminal Ibirité, MG'};
+var gpsDest={lat:-19.9191023,lon:-43.9385851,label:'Praça Sete de Setembro, Belo Horizonte, MG'};
 var gpsAnchor={lat:gpsOrigin.lat,lon:gpsOrigin.lon};
 var gpsRouteName='GPS livre';
 
@@ -172,7 +179,7 @@ function nearestOnRoute(pos,samples){
 function shouldRecalc(offDist,speedKmh,offTime,cooldown,now,lastAt){
   return offDist>28&&speedKmh>5&&offTime>.35&&!cooldown&&(now-lastAt>4000);
 }
-window.CidadeVivaGPS={projectLatLon:projectLatLon,unprojectLatLon:unprojectLatLon,nearestOnRoute:nearestOnRoute,shouldRecalc:shouldRecalc};
+window.CidadeVivaGPS={projectLatLon:projectLatLon,unprojectLatLon:unprojectLatLon,nearestOnRoute:nearestOnRoute,shouldRecalc:shouldRecalc,suggestionUrl:suggestionUrl,normalizeSuggestion:normalizeSuggestion};
 
 var routePts=[
  new THREE.Vector3(0,0,60),new THREE.Vector3(0,0,-80),new THREE.Vector3(8,0,-220),
@@ -517,18 +524,87 @@ function fetchTimeout(url,opts,ms){
   });
   return Promise.race([fetch(url,opts),timeout]).then(function(r){clearTimeout(timer);return r},function(e){clearTimeout(timer);throw e});
 }
-function geocode(q){
+function suggestionUrl(q,limit){
+  return 'https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit='+(limit||6)+
+    '&countrycodes=br&viewbox=-44.35,-19.65,-43.55,-20.25&bounded=0&q='+encodeURIComponent(q);
+}
+function normalizeSuggestion(a){
+  if(!a||a.lat===undefined||a.lon===undefined)return null;
+  var lat=+a.lat,lon=+a.lon;
+  if(!isFinite(lat)||!isFinite(lon))return null;
+  return {lat:lat,lon:lon,label:a.display_name||a.name||'Local escolhido',name:a.name||'',type:a.type||a.class||''};
+}
+function searchPlaces(q,limit){
   q=q.trim();
-  if(geocodeCache[q])return Promise.resolve(geocodeCache[q]);
-  var url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q='+encodeURIComponent(q);
-  return fetchTimeout(url,{headers:{'Accept':'application/json'}},6000).then(function(r){
-    if(!r.ok)throw new Error('busca');
+  var key=q.toLowerCase()+'|'+(limit||6);
+  if(geocodeCache[key])return Promise.resolve(geocodeCache[key]);
+  return fetchTimeout(suggestionUrl(q,limit),{headers:{'Accept':'application/json'}},7000).then(function(r){
+    if(!r.ok)throw new Error('busca de endereço falhou');
     return r.json();
   }).then(function(a){
-    if(!a.length)throw new Error('endereço não encontrado: '+q);
-    var out={lat:+a[0].lat,lon:+a[0].lon,label:q};
-    geocodeCache[q]=out;return out;
+    var out=(a||[]).map(normalizeSuggestion).filter(Boolean);
+    geocodeCache[key]=out;return out;
   });
+}
+function geocode(q,which){
+  q=q.trim();
+  if(!q)return Promise.reject(new Error((which||'endereço')+' vazio'));
+  return searchPlaces(q,1).then(function(a){
+    if(!a.length)throw new Error((which||'endereço')+' não encontrado: '+q+'. Digite e toque numa opção da lista.');
+    return a[0];
+  });
+}
+/* Opções de endereço enquanto digita: tocar guarda coordenadas exatas. */
+var selectedPlace={
+  origin:{lat:gpsOrigin.lat,lon:gpsOrigin.lon,label:gpsOrigin.label},
+  dest:{lat:gpsDest.lat,lon:gpsDest.lon,label:gpsDest.label}
+};
+function setupSuggestions(inputId,listId,which){
+  var input=$(inputId),list=$(listId),timer=null,seq=0;
+  function hide(){list.style.display='none';list.innerHTML=''}
+  function showHint(t){list.innerHTML='';var d=document.createElement('div');d.className='hint';d.textContent=t;list.appendChild(d);list.style.display='block'}
+  function choose(place){
+    selectedPlace[which]={lat:place.lat,lon:place.lon,label:place.label};
+    input.value=place.label;hide();
+    gpsStatus('✅ '+(which==='origin'?'Saída':'Chegada')+' escolhida: '+place.label.split(',').slice(0,2).join(','));
+  }
+  input.addEventListener('input',function(){
+    var q=input.value.trim(),my=++seq;
+    if(selectedPlace[which]&&input.value!==selectedPlace[which].label)selectedPlace[which]=null;
+    clearTimeout(timer);
+    if(q.length<3){hide();return}
+    showHint('🔎 Procurando opções…');
+    timer=setTimeout(function(){
+      searchPlaces(q,6).then(function(places){
+        if(my!==seq||input.value.trim()!==q)return;
+        if(!places.length){showHint('Nenhuma opção encontrada. Tente rua, bairro e cidade.');return}
+        list.innerHTML='';
+        places.forEach(function(place){
+          var b=document.createElement('button');b.type='button';b.setAttribute('role','option');
+          b.textContent='📍 '+place.label;
+          if(place.type){var sm=document.createElement('small');sm.textContent=place.type;b.appendChild(sm)}
+          b.addEventListener('pointerdown',function(e){e.preventDefault();choose(place)});
+          b.addEventListener('click',function(){choose(place)});
+          list.appendChild(b);
+        });
+        list.style.display='block';
+      }).catch(function(e){
+        if(my!==seq)return;
+        showHint('⚠️ Não consegui buscar opções agora ('+e.message+'). Confira a internet e tente de novo.');
+        gpsStatus('⚠️ Busca de endereço indisponível agora; você ainda pode jogar na rota reserva.');
+      });
+    },450);
+  });
+  input.addEventListener('focus',function(){if(input.value.trim().length>=3&&!selectedPlace[which])input.dispatchEvent(new Event('input'))});
+  input.addEventListener('blur',function(){setTimeout(hide,180)});
+  input.addEventListener('keydown',function(e){if(e.key==='Escape')hide()});
+}
+setupSuggestions('originInput','originSuggestions','origin');
+setupSuggestions('destInput','destSuggestions','dest');
+function resolvePlace(which,q){
+  var sel=selectedPlace[which];
+  if(sel&&q.trim()===sel.label)return Promise.resolve({lat:sel.lat,lon:sel.lon,label:sel.label});
+  return geocode(q,which==='origin'?'local de saída':'local de chegada');
 }
 function fetchRoute(from,to){
   var url='https://router.project-osrm.org/route/v1/driving/'+
@@ -611,7 +687,7 @@ function traceAndStart(){
   btn.disabled=false;btn.textContent='🧭 TRAÇAR GPS E JOGAR';
   gpsStatus('🧭 Calculando GPS em segundo plano… você já pode dirigir.');
   enterGame('🚌 Dirija já! GPS calculando em segundo plano…');
-  Promise.all([geocode(originQ),geocode(destQ)])
+  Promise.all([resolvePlace('origin',originQ),resolvePlace('dest',destQ)])
   .then(function(found){
     if(seq!==gpsRequestSeq)return null;
     gpsOrigin=found[0];gpsDest=found[1];
@@ -626,7 +702,7 @@ function traceAndStart(){
     msg('✅ GPS pronto: '+(r.distance/1000).toFixed(1).replace('.',',')+' km até '+gpsDest.label.split(',')[0]);
   }).catch(function(e){
     if(seq!==gpsRequestSeq)return;
-    gpsStatus('⚠️ GPS não respondeu ('+e.message+'). Você segue dirigindo na rota reserva.');
+    gpsStatus('⚠️ GPS: '+e.message+' Você segue dirigindo na rota reserva.');
     msg('⚠️ GPS indisponível agora — siga dirigindo livre');
   });
 }
