@@ -121,7 +121,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v zoom motorista amplo: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v 60 100 curvas: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -197,7 +197,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v zoom motorista amplo • Mapa Google híbrido</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v 60 100 curvas • Mapa Google híbrido</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real do Mapa Google híbrido, com ruas e nomes na foto.</p>
     <div class="paineis">
@@ -250,14 +250,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v zoom motorista amplo • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v 60 100 curvas • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 60 km/h no início e 100 durante o trajeto, reduzindo nas curvas acentuadas, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v zoom motorista amplo • Mapa Google híbrido</div>
+<div class="hud" id="versaoHud">v 60 100 curvas • Mapa Google híbrido</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -2895,11 +2895,11 @@ const CAMERA_ANTERIOR={cabine:{frente:3.52,direita:.58,altura:2.22,olharFrente:3
 const CAMERA_SEM_ZOOM={cabine:{frente:3.52,direita:.58,altura:2.22,olharFrente:30,olharAltura:.88,fov:58},
  atras:{distancia:16.2,altura:6.9,olharFrente:13,olharAltura:1.35,fov:55}};
 const CAMERA_TESTE_LONGE=CAMERA_SEM_ZOOM; // compatibilidade com testes/exports
-// Visão aprovada ajustada: sem seta; Motorista com um pouquinho mais
-// zoom sem perder a vista e leve inclinação; Longe com mapa mais amplo,
-// também levemente inclinado e ônibus abaixo do centro.
-const CAMERA_OUTRO_APP={motorista:{atras:11,altura:44,olharFrente:17,fov:47},
- longe:{atras:42,altura:165,olharFrente:62,fov:50}};
+// Visão aprovada ajustada: sem seta; Motorista com um pouco menos
+// zoom e leve inclinação; Longe com um pouco mais zoom, também
+// levemente inclinado e ônibus abaixo do centro.
+const CAMERA_OUTRO_APP={motorista:{atras:13,altura:50,olharFrente:19,fov:50},
+ longe:{atras:36,altura:145,olharFrente:54,fov:47}};
 function aplicarCamera(dt){const h=estado.heading,p=estado.pos;
  const frente=new THREE.Vector3(Math.sin(h),0,Math.cos(h));
  const direita=new THREE.Vector3(Math.cos(h),0,-Math.sin(h));
@@ -2962,8 +2962,15 @@ function anguloMaxDirecaoPara(vel){ // rad: ~29° a 49 km/h, ~27° a 60, contido
  return Math.max(.30,Math.min(.70,.70/(1+Math.abs(vel)*.028)));}
 function escalaManualPara(vel){const v=Math.abs(vel);
  return v<=19.5?1:v<=28?.88:.72;} // toque lateral vira cheio até ~70 km/h
-function tetoVelocidadeCurva(dir){const f=Math.abs(dir); // redução suave em curva forte
- return f>.82?32/3.6:f>.65?40/3.6:f>.48?48/3.6:Infinity;}
+function velocidadeAutomaticaPara(distancia){return (distancia<1000?60:100)/3.6;}
+function tetoVelocidadeCurva(dir,forcaAuto=0,distAuto=Infinity){
+ const f=Math.max(Math.abs(dir||0),Math.abs(forcaAuto||0));
+ if(f<=.38)return Infinity;
+ // teto proporcional: curva leve ~82, média ~58, acentuada ~34 km/h
+ const tetoKmh=Math.max(30,100-(f-.38)*112);
+ if(distAuto>150)return Infinity;
+ if(distAuto>70)return Math.max(tetoKmh,72)/3.6; // começa a reduzir antes
+ return tetoKmh/3.6;}
 
 // ===== Curva automática: GPS + geometria da rota =====
 // dir +1 = esquerda, -1 = direita (mesma convenção do toque/teclado).
@@ -3233,10 +3240,10 @@ function passo(dt){
   const impulso=estado.vel<0?10.5:Math.max(1.15,3.4-Math.abs(estado.vel)*.045);
   estado.vel=Math.min(160/3.6,estado.vel+impulso*dt); // máximo 160 km/h acelerando
  }else if(estado.cruzeiroAtivo&&!estado.paradoFreio){
-  // automático: 49 km/h no primeiro 1 km rodado, depois 60 km/h;
-  // soltando o acelerador, volta ao automático da fase
-  const alvoVel=(estado.distanciaRodada<1000?49:60)/3.6;
-  const taxa=estado.vel<alvoVel?2.4:2.2;
+  // automático: inicia a viagem a 60 km/h no primeiro 1 km e
+  // durante o trajeto faz 100 km/h; soltando o acelerador, retoma
+  const alvoVel=velocidadeAutomaticaPara(estado.distanciaRodada);
+  const taxa=estado.vel<alvoVel?2.7:2.4;
   estado.vel+=Math.max(-taxa*dt,Math.min(taxa*dt,alvoVel-estado.vel));
  }else{
   estado.vel-=(.22+Math.abs(estado.vel)*.003*estado.vel)*dt*Math.sign(estado.vel||1);
@@ -3250,9 +3257,9 @@ function passo(dt){
  if(Math.abs(estado.vel)<.035&&!acel&&!estado.reAtiva)estado.vel=0;
  // curva forte: reduz suave sozinho p/ conseguir a curva sem escapar;
  // soltando a direção, o automático/acelerador volta a mandar
- const tetoCurva=tetoVelocidadeCurva(estado.dir);
+ const tetoCurva=tetoVelocidadeCurva(estado.dir,estado.curvaAutoForca,estado.curvaAutoDist);
  estado.curvaReducao=estado.vel>tetoCurva;
- if(estado.curvaReducao)estado.vel=Math.max(tetoCurva,estado.vel-3.6*dt);
+ if(estado.curvaReducao)estado.vel=Math.max(tetoCurva,estado.vel-5.2*dt);
  // sem batida: teto pelo trânsito à frente / outra mão invadida
  if(estado.vel>0){const tb=tetoSemBatida();
   if(estado.vel>tb.teto){estado.vel=Math.max(tb.teto,estado.vel-7.8*dt);
@@ -3507,7 +3514,7 @@ function velocidadeAlvoFluxo(velAlvo,relJogador,velOnibus,menorGap){
  // só segura se houver alguém colado à frente dele (menorGap pequeno)
  let alvo=velAlvo;
  if(relJogador>-12&&relJogador<230&&menorGap>11)
-  alvo=Math.max(alvo,Math.min(82/3.6,Math.max(66/3.6,Math.max(0,velOnibus)+2.4)));
+  alvo=Math.max(alvo,Math.min(112/3.6,Math.max(92/3.6,Math.max(0,velOnibus)+2.4)));
  return alvo;}
 function velocidadeDestraveFila(menorGap,paradoTempo,relJogador,destravaAtivo){
  // fila parada NUNCA fica presa: com o ônibus atrás (ou no destrave),
@@ -3570,7 +3577,7 @@ function nascerVeiculo(i){
  const tipo=i%5===4?'onibus':'carro';
  const g=criarVeiculoTransito(tipo,tipo==='onibus'?0x2b2a72:CORES_CARRO[i%CORES_CARRO.length]);
  return {g,tipo,indice:i,sentido,mesmoSentido:sentido>0,ativo:false,dist:60,vel:0,
-  velAlvo:(tipo==='onibus'?52+((i*5)%8):62+((i*7)%18))/3.6, // fluxo à frente mais rápido que o automático (60), sem corrida
+  velAlvo:(tipo==='onibus'?72+((i*5)%10):86+((i*7)%22))/3.6, // fluxo acompanha automático de 100, sem corrida
   faixa:0,faixaAlvo:0,ultrapassando:false,desvio:0,desvioAlvo:0,paradoTempo:0,comp:g.userData.comp};}
 function __resetTransito(){
  for(const v of veiculos)transitoGroup.remove(v.g);
@@ -3904,7 +3911,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v zoom motorista amplo • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v 60 100 curvas • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -5080,7 +5087,7 @@ ligarVirar($('btnSetaDir'),()=>-1);
 function atualizarBotaoIgnicao(){const b=$('btnIgnicao');if(!b)return;b.classList.toggle('ligado',estado.ligado);b.innerHTML=estado.ligado?'D<small>DESLIGAR</small>':'L<small>LIGAR</small>';}
 function alternarIgnicao(){estado.ligado=!estado.ligado;atualizarBotaoIgnicao();
  if(estado.ligado){iniciarMotor();estado.paradoFreio=false;estado.cruzeiroAtivo=true;
-  aviso('🔑 Ônibus ligado — automático '+(estado.distanciaRodada<1000?'49':'60')+' km/h');}
+  aviso('🔑 Ônibus ligado — automático '+(estado.distanciaRodada<1000?'60':'100')+' km/h');}
  else{estado.cruzeiroAtivo=false;estado.reAtiva=false;aviso('🔑 Ônibus desligado');}}
 $('btnIgnicao').onclick=alternarIgnicao;
 function trocarCamera(){estado.camera=(estado.camera+1)%5;
@@ -5826,7 +5833,7 @@ $('btnJogar').onclick=()=>{try{window.__limparErroBoot();
  aplicarCamera(1);
  if(rotaTracadaChave!==chaveRota()){
   aviso('🚌 Ônibus desligado — aperte L para ligar. Traçando sua rota…');
-  tracarGPS().then(ok=>{if(ok){aviso('✅ Rota pronta — aperte L para ligar (49 km/h no 1º km, depois 60)');}
+  tracarGPS().then(ok=>{if(ok){aviso('✅ Rota pronta — aperte L para ligar (60 km/h no início, depois 100)');}
    else aviso('📡 GPS não respondeu — dirigindo na rota reserva, tente traçar de novo no menu');});
  }else aviso('🚌 Modo Livre — ônibus desligado, aperte L para ligar. Boa viagem, Fagner!');}catch(e){document.body.classList.add('jogando');estado.jogando=true;aviso('🚌 Entrou no jogo — aperte L para ligar');}};
 
@@ -6061,7 +6068,7 @@ function loop(agora){requestAnimationFrame(loop);
   camera.lookAt(estado.pos.x,1.6,estado.pos.z);
   posicionarSol(estado.pos);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v zoom motorista amplo',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,fontesTileSatelite,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,velocidadeAutomaticaPara,tetoVelocidadeCurva,giroPara,versao:'v 60 100 curvas',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,fontesTileSatelite,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
