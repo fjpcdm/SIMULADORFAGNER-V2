@@ -121,7 +121,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v edificações reais: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v luz rua viva: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -196,7 +196,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v edificações reais • Mapa Google híbrido</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v luz rua viva • Mapa Google híbrido</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real do Mapa Google híbrido, com ruas e nomes na foto.</p>
     <div class="paineis">
@@ -249,14 +249,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v edificações reais • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v luz rua viva • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v edificações reais • Mapa Google híbrido</div>
+<div class="hud" id="versaoHud">v luz rua viva • Mapa Google híbrido</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -366,8 +366,31 @@ $("cena").appendChild(renderer.domElement);
 const luzAmbiente=new THREE.HemisphereLight(0xd8ecff,0x5f7052,.72);cena.add(luzAmbiente);
 const preenchimento=new THREE.DirectionalLight(0xeaf6ff,.34);preenchimento.position.set(-120,180,-80);cena.add(preenchimento);
 const sol=new THREE.DirectionalLight(0xfff0d0,1.02); sol.castShadow=true;
-sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-0.00028;sol.shadow.normalBias=.04; sol.shadow.camera.near=20;sol.shadow.camera.left=-78;sol.shadow.camera.right=78;sol.shadow.camera.top=78;sol.shadow.camera.bottom=-78;sol.shadow.camera.far=520;
+sol.shadow.mapSize.set(2048,2048);sol.shadow.bias=-0.00028;sol.shadow.normalBias=.04; sol.shadow.camera.near=20;sol.shadow.camera.left=-92;sol.shadow.camera.right=92;sol.shadow.camera.top=92;sol.shadow.camera.bottom=-92;sol.shadow.camera.far=620;
 cena.add(sol); cena.add(sol.target);
+// Sol pela hora real do aparelho. Mundo: +x = leste, -z = norte.
+// Manhã nasce no leste, meio-dia fica alto p/ o norte (hemisfério sul)
+// e tarde desce no oeste: sombra longa e quente nas pontas do dia.
+function solPelaHora(hora){
+ const t=Math.max(0,Math.min(1,(hora-6)/12)); // 6h..18h
+ const elevacao=(hora<6||hora>18)?0:Math.sin(t*Math.PI); // 0 à noite/nas pontas, 1 ao meio-dia
+ const azimute=Math.PI*(.08+.84*t); // leste -> norte -> oeste
+ const altura=.10+1.15*Math.pow(Math.max(0,elevacao),1.35);
+ const vetor=new THREE.Vector3(Math.cos(azimute),altura,-Math.sin(azimute)).normalize();
+ const calor=1-Math.min(1,elevacao*1.65); // 1 amanhecer/entardecer, 0 meio-dia
+ const cor=new THREE.Color(0xfff4dc).lerp(new THREE.Color(0xff9a3c),calor*.82);
+ return {vetor,elevacao,calor,cor,
+  intensidade:.10+1.02*Math.pow(Math.max(0,elevacao),.62),
+  sombra:1/Math.max(.12,altura)};} // sombra longa com sol baixo
+let solAtual=solPelaHora(12);
+function posicionarSol(centro){
+ if(!centro)return;
+ const dist=300;
+ sol.position.copy(centro).addScaledVector(solAtual.vetor,dist);
+ sol.target.position.copy(centro);
+ solMesh.position.copy(centro).addScaledVector(solAtual.vetor,2750);
+ brilhoSol.position.copy(solMesh.position);
+ ceuDome.position.copy(centro);}
 // sol visual + nuvens simples
 const solMesh=new THREE.Mesh(new THREE.SphereGeometry(20,16,12),new THREE.MeshBasicMaterial({color:0xfff3b0,fog:false}));
 cena.add(solMesh);
@@ -828,20 +851,32 @@ function prismas(lista,cores){
  grupo.userData.edificacoesReais={variantesFachada:9,detalhes3D:detPos.length/18,limiteDetalhes};
  return grupo;}
 const texAsfalto=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
- x.fillStyle='#3a4047';x.fillRect(0,0,256,256);
- for(let i=0;i<9000;i++){x.fillStyle=['#23272d','#454c55','#59616b','#1b1f24'][i%4];x.globalAlpha=.20;
-  x.fillRect(Math.random()*256,Math.random()*256,1.6,1.6);}x.globalAlpha=1;
- x.strokeStyle='rgba(0,0,0,.12)';for(let i=0;i<3;i++){x.beginPath();x.moveTo(Math.random()*256,0);
+ x.fillStyle='#343a42';x.fillRect(0,0,256,256);
+ for(let i=0;i<12000;i++){x.fillStyle=['#20242a','#454d58','#626c78','#171b20','#7b8794'][i%5];x.globalAlpha=.22;
+  x.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}x.globalAlpha=1;
+ // remendos, trincas e faixas de desgaste das rodas
+ x.fillStyle='rgba(12,15,19,.20)';x.fillRect(24,0,54,256);x.fillRect(178,0,54,256);
+ x.fillStyle='rgba(255,255,255,.045)';for(let i=0;i<26;i++)x.fillRect(Math.random()*256,Math.random()*256,18+Math.random()*42,1.4);
+ x.strokeStyle='rgba(0,0,0,.20)';x.lineWidth=1.4;
+ for(let i=0;i<5;i++){x.beginPath();x.moveTo(Math.random()*256,0);
   x.bezierCurveTo(Math.random()*256,80,Math.random()*256,170,Math.random()*256,256);x.stroke();}
- const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+ const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;})();
 const texCalcada=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
- x.fillStyle='#b9b3a8';x.fillRect(0,0,256,256);
- for(let i=0;i<5200;i++){x.fillStyle=['#9d968b','#c9c3b8','#8d877d'][i%3];x.globalAlpha=.24;
-  x.fillRect(Math.random()*256,Math.random()*256,2,2);}x.globalAlpha=1;
- x.strokeStyle='rgba(80,75,68,.55)';x.lineWidth=4;
+ x.fillStyle='#aaa296';x.fillRect(0,0,256,256);
+ // placas de concreto/pavers com tom levemente diferente por placa
+ const tons=['#b8b0a2','#a79e90','#c0b8aa','#9d968a','#b2a894'];
+ for(let py=0;py<4;py++)for(let px=0;px<4;px++){
+  x.fillStyle=tons[(px+py*2)%tons.length];x.fillRect(px*64+2,py*64+2,60,60);}
+ for(let i=0;i<7600;i++){x.fillStyle=['#8d877d','#c9c3b8','#797267','#d5cec0'][i%4];x.globalAlpha=.22;
+  x.fillRect(Math.random()*256,Math.random()*256,1.8,1.8);}x.globalAlpha=1;
+ x.strokeStyle='rgba(72,67,60,.72)';x.lineWidth=4;
  for(let i=0;i<=256;i+=64){x.beginPath();x.moveTo(i,0);x.lineTo(i,256);x.stroke();
   x.beginPath();x.moveTo(0,i);x.lineTo(256,i);x.stroke();}
- const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
+ x.strokeStyle='rgba(255,255,255,.20)';x.lineWidth=1;
+ for(let i=3;i<=256;i+=64){x.beginPath();x.moveTo(i,0);x.lineTo(i,256);x.stroke();}
+ const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.wrapS=t.wrapT=THREE.RepeatWrapping;
+ t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;})();
 
 // Faixa contínua sobre o eixo real (OSM/OSRM): junção em mitra nas curvas,
 // sem buraco, sem cortar a esquina e sem invadir o lote vizinho como as
@@ -1071,9 +1106,9 @@ function faixasRuas(ruas){const grupo=new THREE.Group();
   [w+.08,-w-.08].forEach(off=>geosMeio.push(faixaContinua(pts,.10,.052+dy,off,2)));});
  const add=(geos,mat,ordem)=>{const g=mesclarGeometrias(geos);if(!g)return;
   const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.renderOrder=ordem;grupo.add(m);};
- add(geosCalc,new THREE.MeshLambertMaterial({map:texCalcada,color:0xcfc9bd,transparent:true,opacity:.07,depthWrite:false}),2);
- add(geosAsf,new THREE.MeshLambertMaterial({map:texAsfalto,color:0x9aa4b2,transparent:true,opacity:.10,depthWrite:false}),2);
- add(geosMeio,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.30,depthWrite:false}),2);
+ add(geosCalc,new THREE.MeshPhongMaterial({map:texCalcada,color:0xd8d2c4,shininess:14,specular:0x555f6b,transparent:true,opacity:.10,depthWrite:false}),2);
+ add(geosAsf,new THREE.MeshPhongMaterial({map:texAsfalto,color:0xaeb8c4,shininess:72,specular:0x9fb6cc,transparent:true,opacity:.13,depthWrite:false}),2);
+ add(geosMeio,new THREE.MeshPhongMaterial({color:0xe8e2d4,shininess:20,specular:0x777777,transparent:true,opacity:.42,depthWrite:false}),2);
  // nome REAL da rua cruzada pintado no asfalto, no sentido da rua
  const nomes=(cidadeBruta&&cidadeBruta.nomesRuas)||[];
  const cacheTex=new Map(),usados=new Set();let rotulos=0;
@@ -1148,13 +1183,54 @@ function construirPista(){
  // Reserva abaixo do satélite, contínua e um pouco mais larga (8,4 m),
  // no mesmo eixo do GPS: com foto real por cima, nada cobre a rua verdadeira.
  const calc=malhaFaixa(P,LARGURA_RUA/2+2.55,.0022,0,
-  new THREE.MeshLambertMaterial({map:texCalcada,color:0xd2ccc0}),1.7);
+  new THREE.MeshPhongMaterial({map:texCalcada,color:0xd8d2c4,shininess:14,specular:0x555f6b}),1.7);
  if(calc)rotaGroup.add(calc);
  const pista=malhaFaixa(P,LARGURA_RUA/2,.0042,0,
-  new THREE.MeshLambertMaterial({map:texAsfalto,color:0x7e8894}),6);
+  new THREE.MeshPhongMaterial({map:texAsfalto,color:0x8b96a4,shininess:78,specular:0xa9c2d8}),6);
  if(pista)rotaGroup.add(pista);
- [LARGURA_RUA/2+.08,-LARGURA_RUA/2-.08].forEach(off=>{const meio=malhaFaixa(P,.09,.0058,off,
-  new THREE.MeshLambertMaterial({color:0xd8d3c8}),2);if(meio)rotaGroup.add(meio);});
+ // calçadas dos dois lados com textura de placas, bem leves sobre a foto
+ // real (não escondem nomes do mapa), faixa tátil amarela no passeio do
+ // ponto e meio-fio claro com sombra fina dos dois lados.
+ [1,-1].forEach(lado=>{
+  const passeio=malhaFaixa(P,1.22,.018,lado*(LARGURA_RUA/2+1.28),
+   new THREE.MeshPhongMaterial({map:texCalcada,color:0xe2dccf,shininess:16,
+    specular:0x666f7a,transparent:true,opacity:.20,depthWrite:false}),1.7);
+  if(passeio){passeio.renderOrder=2;rotaGroup.add(passeio);}
+  const meio=malhaFaixa(P,.11,.030,lado*(LARGURA_RUA/2+.10),
+   new THREE.MeshPhongMaterial({color:0xe6e0d2,shininess:24,specular:0x888888,
+    transparent:true,opacity:.58,depthWrite:false}),2);
+  if(meio){meio.renderOrder=2;rotaGroup.add(meio);}
+  const sombraMeio=malhaFaixa(P,.07,.024,lado*(LARGURA_RUA/2+.24),
+   new THREE.MeshBasicMaterial({color:0x1f2937,transparent:true,opacity:.20,depthWrite:false}),2);
+  if(sombraMeio){sombraMeio.renderOrder=2;rotaGroup.add(sombraMeio);}});
+ const tatil=malhaFaixa(P,.17,.034,LARGURA_RUA/2+1.72,
+  new THREE.MeshPhongMaterial({color:0xf2c230,shininess:18,specular:0x776611,
+   transparent:true,opacity:.34,depthWrite:false}),1.2);
+ if(tatil){tatil.renderOrder=2;rotaGroup.add(tatil);}
+ // faixas da pista: bordas contínuas e linha central tracejada, mescladas
+ // numa malha só; economia espaça o tracejado. Ficam abaixo das setas/guia.
+ const faixas=[];
+ const quadFaixa=(cx,cz,ux,uz,px,pz,comp,larg)=>{
+  const a=[cx-ux*comp/2-px*larg/2,cz-uz*comp/2-pz*larg/2];
+  const b=[cx+ux*comp/2-px*larg/2,cz+uz*comp/2-pz*larg/2];
+  const c=[cx+ux*comp/2+px*larg/2,cz+uz*comp/2+pz*larg/2];
+  const d=[cx-ux*comp/2+px*larg/2,cz-uz*comp/2+pz*larg/2];
+  faixas.push(a[0],.040,a[1],b[0],.040,b[1],c[0],.040,c[1],
+              a[0],.040,a[1],c[0],.040,c[1],d[0],.040,d[1]);};
+ const passoFaixa=window.__ecoAtiva?13:9;
+ for(let d=6;d<rotaTotal-4;d+=passoFaixa){
+  const c=pontoNaRota(d),v=vetoresTangente(d);
+  quadFaixa(c.x,c.z,v.frente.x,v.frente.z,v.direita.x,v.direita.z,3.0,.15);
+  for(const lado of[1,-1]){
+   const bx=c.x+v.direita.x*lado*(LARGURA_RUA/2-.34);
+   const bz=c.z+v.direita.z*lado*(LARGURA_RUA/2-.34);
+   quadFaixa(bx,bz,v.frente.x,v.frente.z,v.direita.x,v.direita.z,passoFaixa*.96,.13);}}
+ if(faixas.length){const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(faixas,3));
+  g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshPhongMaterial({color:0xf5f1e6,
+   shininess:34,specular:0x999999,transparent:true,opacity:.52,depthWrite:false}));
+  m.renderOrder=2;m.receiveShadow=true;rotaGroup.add(m);}
  // Guia estreita e leve na faixa da direita; as SETAS continuam fortes,
  // mas a faixa azul nao cobre os nomes do mapa hibrido.
  const guia=malhaFaixa(P,1.05,.055,CENTRO_FAIXA_DIREITA,new THREE.MeshBasicMaterial({
@@ -1207,25 +1283,39 @@ construirPista();
 // árvores e postes ao longo da rota (instanciados)
 let verdeGroup=null;
 function construirVerde(){if(verdeGroup){cena.remove(verdeGroup);}verdeGroup=new THREE.Group();cena.add(verdeGroup);
- const n=240, pseudo=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v);};
- const tronco=new THREE.InstancedMesh(new THREE.CylinderGeometry(.11,.22,2.5,7),
-  new THREE.MeshLambertMaterial({color:0x6b4a2f}),n);
+ // economia: menos instâncias, mesma rua viva (sem apagar o cenário)
+ const n=window.__ecoAtiva?150:240, pseudo=i=>{const v=Math.sin(i*127.1+311.7)*43758.5453;return v-Math.floor(v);};
+ const matFolha=()=>new THREE.MeshPhongMaterial({color:0x7d9b76,shininess:9,specular:0x2c4a2c,flatShading:true});
+ const tronco=new THREE.InstancedMesh(new THREE.CylinderGeometry(.11,.24,2.6,7),
+  new THREE.MeshPhongMaterial({color:0x6b4a2f,shininess:6,specular:0x332211}),n);
+ const galho=new THREE.InstancedMesh(new THREE.CylinderGeometry(.035,.075,1.55,6),
+  tronco.material,n*2);
  const copas=[
-  new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.75,1),
-   new THREE.MeshLambertMaterial({color:0x7d9b76}),n),
-  new THREE.InstancedMesh(new THREE.ConeGeometry(1.02,2.7,9),
-   new THREE.MeshLambertMaterial({color:0x7d9b76}),n),
-  new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.45,1),
-   new THREE.MeshLambertMaterial({color:0x7d9b76}),n)];
- const poste=new THREE.InstancedMesh(new THREE.CylinderGeometry(.07,.11,7.2,7),
-  new THREE.MeshLambertMaterial({color:0x8b95a1}),n);
+  new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.75,1),matFolha(),n),
+  new THREE.InstancedMesh(new THREE.ConeGeometry(1.02,2.7,9),matFolha(),n),
+  new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.45,1),matFolha(),n)];
+ const copaExtra=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.05,1),matFolha(),n);
+ const arbusto=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.52,1),matFolha(),n);
+ const floreira=new THREE.InstancedMesh(new THREE.BoxGeometry(1.15,.34,.52),
+  new THREE.MeshPhongMaterial({color:0x8a5a3b,shininess:10,specular:0x443322}),n);
+ const flores=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.34,0),
+  new THREE.MeshPhongMaterial({color:0xffffff,shininess:18,specular:0x664455,flatShading:true}),n);
+ const poste=new THREE.InstancedMesh(new THREE.CylinderGeometry(.07,.12,7.4,7),
+  new THREE.MeshPhongMaterial({color:0x9aa3ad,shininess:34,specular:0x8899aa}),n);
  const braco=new THREE.InstancedMesh(new THREE.CylinderGeometry(.045,.045,2.0,6),
-  new THREE.MeshLambertMaterial({color:0x707a87}),n);
- const luminaria=new THREE.InstancedMesh(new THREE.BoxGeometry(.34,.13,.72),
-  new THREE.MeshLambertMaterial({color:0xd7dde5}),n);
+  new THREE.MeshPhongMaterial({color:0x707a87,shininess:30,specular:0x778899}),n);
+ const luminaria=new THREE.InstancedMesh(new THREE.BoxGeometry(.36,.14,.78),
+  new THREE.MeshPhongMaterial({color:0xd7dde5,shininess:55,specular:0xaabbcc}),n);
+ const cruzeta=new THREE.InstancedMesh(new THREE.BoxGeometry(.10,.11,1.65),
+  new THREE.MeshPhongMaterial({color:0x6e5638,shininess:8,specular:0x332211}),n);
+ const transformador=new THREE.InstancedMesh(new THREE.CylinderGeometry(.34,.34,.86,12),
+  new THREE.MeshPhongMaterial({color:0x5f6b76,shininess:42,specular:0x99aabb}),n);
+ const isolador=new THREE.InstancedMesh(new THREE.SphereGeometry(.085,8,6),
+  new THREE.MeshPhongMaterial({color:0xe8f2f8,shininess:90,specular:0xffffff}),n*3);
  window.__matLuminaria=luminaria.material;
  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),cor=new THREE.Color();
- const verdes=[0x1f5426,0x2c662f,0x37753a,0x478544,0x265c3a,0x558f45];
+ const verdes=[0x1f5426,0x2c662f,0x37753a,0x478544,0x265c3a,0x558f45,0x6b9e4a,0x2f6b4f];
+ const coresFlor=[0xec4899,0xf59e0b,0xa855f7,0xef4444,0xfacc15];
  const toposFio={};
  for(let i=0;i<n;i++){const d=(i+.5)/n*rotaTotal,p=pontoNaRota(d),p2=pontoNaRota(Math.min(rotaTotal,d+8));
   const dx=p2.x-p.x,dz=p2.z-p.z,l=Math.hypot(dx,dz)||1,px=-dz/l,pz=dx/l,lado=i%2?1:-1;
@@ -1244,6 +1334,31 @@ function construirVerde(){if(verdeGroup){cena.remove(verdeGroup);}verdeGroup=new
   m4.compose(new THREE.Vector3(ax,alturaCopa,az),q,
    new THREE.Vector3(esc*(.9+r3*.35),esc*(tipo===1?1:1.08+r1*.3),esc*(.9+r2*.35)));
   copas[tipo].setMatrixAt(i,m4);copas[tipo].setColorAt(i,cor.setHex(verdes[i%verdes.length]));
+  // segunda copa deslocada: árvore menos "bola perfeita", mais rua real
+  const oxC=(r2-.5)*1.25*esc,ozC=(r3-.5)*1.25*esc;
+  m4.compose(new THREE.Vector3(ax+oxC,alturaCopa+.48*esc,az+ozC),q,
+   new THREE.Vector3(esc*(.72+r1*.28),esc*(.66+r2*.25),esc*(.72+r3*.28)));
+  copaExtra.setMatrixAt(i,m4);
+  copaExtra.setColorAt(i,cor.setHex(verdes[(i+3)%verdes.length]));
+  // galhos inclinados saindo do tronco
+  for(let gi=0;gi<2;gi++){
+   const ga=r1*Math.PI*2+gi*2.35;
+   e.set(Math.cos(ga)*.72,ga,Math.sin(ga)*.72);q.setFromEuler(e);
+   m4.compose(new THREE.Vector3(ax+Math.sin(ga)*.38*esc,2.05*esc,az+Math.cos(ga)*.38*esc),q,
+    new THREE.Vector3(esc,esc,esc));
+   galho.setMatrixAt(i*2+gi,m4);}
+  // arbusto e floreira na base, ainda fora da pista/passeio do ponto
+  const bx=ax+dx/l*1.05,bz=az+dz/l*1.05; // ao lado da árvore, sem avançar p/ pista/ponto
+  e.set(0,r2*Math.PI*2,0);q.setFromEuler(e);
+  m4.compose(new THREE.Vector3(bx,arvoreFora?-50:.42*esc,bz),q,
+   new THREE.Vector3(esc*1.25,esc*.82,esc*1.05));
+  arbusto.setMatrixAt(i,m4);arbusto.setColorAt(i,cor.setHex(verdes[(i+5)%verdes.length]));
+  const temFlor=!arvoreFora&&i%4===0;
+  e.set(0,Math.atan2(px,pz),0);q.setFromEuler(e);
+  m4.compose(new THREE.Vector3(bx,temFlor?.17:-50,bz),q,new THREE.Vector3(1,1,1));
+  floreira.setMatrixAt(i,m4);
+  m4.compose(new THREE.Vector3(bx,temFlor?.48:-50,bz),q,new THREE.Vector3(1.35,.62,.8));
+  flores.setMatrixAt(i,m4);flores.setColorAt(i,cor.setHex(coresFlor[i%coresFlor.length]));
   // esconde instâncias não usadas de cada tipo
   copas.forEach((c,t)=>{if(t!==tipo){m4.compose(new THREE.Vector3(0,-50,0),q,new THREE.Vector3(.001,.001,.001));c.setMatrixAt(i,m4);}});
   // poste do lado oposto, com braço para a pista e luminária
@@ -1252,7 +1367,7 @@ function construirVerde(){if(verdeGroup){cena.remove(verdeGroup);}verdeGroup=new
    distPoste+=1.8;qx=p.x-px*distPoste*lado;qz=p.z-pz*distPoste*lado;}
   const posteFora=distanciaAoCorredor(qx,qz)<6.9||distanciaRuasCruzadas(qx,qz)<1.1;
   e.set(0,0,0);q.setFromEuler(e);
-  m4.compose(new THREE.Vector3(qx,posteFora?-50:3.6,qz),q,new THREE.Vector3(1,1,1));poste.setMatrixAt(i,m4);
+  m4.compose(new THREE.Vector3(qx,posteFora?-50:3.7,qz),q,new THREE.Vector3(1,1,1));poste.setMatrixAt(i,m4);
   const angBraco=Math.atan2(px*lado,pz*lado);
   e.set(Math.PI/2,0,0);const qBraco=new THREE.Quaternion().setFromEuler(new THREE.Euler(0,angBraco,0))
    .multiply(new THREE.Quaternion().setFromEuler(e));
@@ -1261,20 +1376,42 @@ function construirVerde(){if(verdeGroup){cena.remove(verdeGroup);}verdeGroup=new
   e.set(0,angBraco,0);q.setFromEuler(e);
   m4.compose(new THREE.Vector3(qx+px*lado*1.82,posteFora?-50:6.88,qz+pz*lado*1.82),q,new THREE.Vector3(1,1,1));
   luminaria.setMatrixAt(i,m4);
-  if(!posteFora){const chave=lado>0?'a':'b';(toposFio[chave]=toposFio[chave]||[]).push([qx,6.75,qz]);}}
- copas.forEach(c=>{c.castShadow=true;if(c.instanceColor)c.instanceColor.needsUpdate=true;});
- tronco.castShadow=true;poste.castShadow=true;
- verdeGroup.add(tronco,...copas,poste,braco,luminaria);
- // fios entre postes do mesmo lado (2 alturas, leve flecha no meio)
+  // cruzeta no topo, transformador em alguns postes e isoladores de vidro
+  e.set(0,Math.atan2(px,pz),0);q.setFromEuler(e);
+  m4.compose(new THREE.Vector3(qx,posteFora?-50:7.18,qz),q,new THREE.Vector3(1,1,1));
+  cruzeta.setMatrixAt(i,m4);
+  const temTrafo=!posteFora&&i%5===0;
+  e.set(0,0,0);q.setFromEuler(e);
+  m4.compose(new THREE.Vector3(qx+dx/l*.46,temTrafo?5.72:-50,qz+dz/l*.46),q,new THREE.Vector3(1,1,1));
+  transformador.setMatrixAt(i,m4);
+  [-.58,0,.58].forEach((off,k)=>{
+   m4.compose(new THREE.Vector3(qx+px*off,posteFora?-50:7.34,qz+pz*off),q,new THREE.Vector3(1,1,1));
+   isolador.setMatrixAt(i*3+k,m4);});
+  if(!posteFora){const chave=lado>0?'a':'b';
+   (toposFio[chave]=toposFio[chave]||[]).push({x:qx,y:7.34,z:qz,px,pz});}}
+ [...copas,copaExtra,arbusto].forEach(c=>{c.castShadow=true;
+  if(c.instanceColor)c.instanceColor.needsUpdate=true;});
+ if(flores.instanceColor)flores.instanceColor.needsUpdate=true;
+ tronco.castShadow=true;galho.castShadow=true;poste.castShadow=true;
+ cruzeta.castShadow=true;transformador.castShadow=true;
+ verdeGroup.add(tronco,galho,...copas,copaExtra,arbusto,floreira,flores,
+  poste,braco,luminaria,cruzeta,transformador,isolador);
+ verdeGroup.userData.ruaViva={instancias:n,economia:!!window.__ecoAtiva};
+ // fios entre postes do mesmo lado: 3 fases na cruzeta + 1 fio mais baixo,
+ // todos com leve flecha no meio, sem atravessar a pista
  const fios=[];
  for(const chave in toposFio){const lista=toposFio[chave];
   for(let i=0;i+1<lista.length;i++){const a=lista[i],b=lista[i+1];
-   if(Math.hypot(b[0]-a[0],b[2]-a[2])>95)continue;
-   for(const dy of[0,-.38]){const mx=(a[0]+b[0])/2,mz=(a[2]+b[2])/2,my=(a[1]+b[1])/2+dy-.55;
-    fios.push(a[0],a[1]+dy,a[2],mx,my,mz,mx,my,mz,b[0],b[1]+dy,b[2]);}}}
+   if(Math.hypot(b.x-a.x,b.z-a.z)>95)continue;
+   for(const off of[-.58,0,.58]){
+    const ax=a.x+a.px*off,az=a.z+a.pz*off,bx=b.x+b.px*off,bz=b.z+b.pz*off;
+    const mx=(ax+bx)/2,mz=(az+bz)/2,my=(a.y+b.y)/2-.48;
+    fios.push(ax,a.y,az,mx,my,mz,mx,my,mz,bx,b.y,bz);}
+   const mx=(a.x+b.x)/2,mz=(a.z+b.z)/2;
+   fios.push(a.x,a.y-.72,a.z,mx,a.y-1.18,mz,mx,a.y-1.18,mz,b.x,b.y-.72,b.z);}}
  if(fios.length){const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(fios,3));
-  verdeGroup.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x22282f,transparent:true,opacity:.72})));}}
+  verdeGroup.add(new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x1d242d,transparent:true,opacity:.78})));}}
 construirVerde();
 // placas com nome real da rua (das manobras do GPS) + travessias do OSM
 const placasGroup=new THREE.Group();cena.add(placasGroup);
@@ -1348,9 +1485,13 @@ function construirPlacasRuas(passos){
   const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;
   const g=new THREE.Group();
   const postePlaca=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,3.1,7),
-   new THREE.MeshLambertMaterial({color:0x7d8794}));postePlaca.position.y=1.55;g.add(postePlaca);
+   new THREE.MeshPhongMaterial({color:0x8b95a1,shininess:42,specular:0xaabbcc}));
+  postePlaca.position.y=1.55;postePlaca.castShadow=true;g.add(postePlaca);
+  const moldura=new THREE.Mesh(new THREE.BoxGeometry(2.46,.55,.045),
+   new THREE.MeshPhongMaterial({color:0xd7dde5,shininess:58,specular:0xffffff}));
+  moldura.position.set(0,2.95,-.018);moldura.castShadow=true;g.add(moldura);
   const placa=new THREE.Mesh(new THREE.PlaneGeometry(2.35,.44),
-   new THREE.MeshBasicMaterial({map:tex}));
+   new THREE.MeshPhongMaterial({map:tex,shininess:72,specular:0xdff3ff}));
   placa.position.y=2.95;g.add(placa);
   const verso=placa.clone();verso.rotation.y=Math.PI;verso.position.z=-.012;g.add(verso);
   let distPlaca=6.1;
@@ -1558,6 +1699,71 @@ function registrarReferenciasOSM(pois){
  referenciasRota.sort((a,b)=>a.dist-b.dist);
  return referenciasRota;}
 const pontosIdentificadosGroup=new THREE.Group();cena.add(pontosIdentificadosGroup);
+// Abrigo detalhado no passeio: plataforma, piso tátil, teto inclinado com
+// testeira, vidro atrás e nas laterais com caixilhos, banco de réguas com
+// encosto, lixeira, painel abstrato (sem nome inventado) e luz sob o teto.
+// Grupo local: centro a 6,05 m do eixo; peça mais perto da rua ~5,3 m.
+function detalharAbrigoPonto(g){
+ const eco=!!window.__ecoAtiva;
+ const matMetal=new THREE.MeshPhongMaterial({color:0x64748b,shininess:48,specular:0xaabbcc});
+ const matTeto=new THREE.MeshPhongMaterial({color:0x0e7490,shininess:58,specular:0x9fd3ef});
+ const matVidro=new THREE.MeshPhongMaterial({color:0x9fd3ef,shininess:150,specular:0xffffff,
+  transparent:true,opacity:.34,side:THREE.DoubleSide,depthWrite:false});
+ const matMadeira=new THREE.MeshPhongMaterial({color:0x92400e,shininess:22,specular:0x664422});
+ const caixaP=(w,h,d,mat,x,y,z,rz)=>{
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+  m.position.set(x,y,z);if(rz)m.rotation.z=rz;
+  m.castShadow=true;m.receiveShadow=true;g.add(m);return m;};
+ // plataforma de concreto + faixa tátil amarela junto à borda do passeio
+ caixaP(1.5,.09,4.15,new THREE.MeshPhongMaterial({map:texCalcada,color:0xd8d2c4,
+  shininess:14,specular:0x555f6b}),.05,.045,-.15);
+ caixaP(.34,.035,3.9,new THREE.MeshPhongMaterial({color:0xf2c230,shininess:18,
+  specular:0x776611}),-.48,.105,-.15);
+ // teto inclinado, testeira e calha
+ caixaP(1.42,.09,3.95,matTeto,.12,2.66,-.2,-.055);
+ caixaP(.07,.24,3.95,matMetal,-.58,2.58,-.2);
+ caixaP(.10,.07,3.95,matMetal,.78,2.60,-.2);
+ // luz sob o teto (acende no entardecer/noite via atualizarAmbiente)
+ const matLuz=new THREE.MeshPhongMaterial({color:0xfff6d8,emissive:0x000000,
+  shininess:70,specular:0xffffff});
+ (window.__matsLuzPonto=window.__matsLuzPonto||[]).push(matLuz);
+ caixaP(.16,.035,3.35,matLuz,.12,2.58,-.2);
+ // vidro de fundo e laterais com caixilhos verticais/horizontais
+ const fundo=new THREE.Mesh(new THREE.PlaneGeometry(3.7,1.72),matVidro);
+ fundo.rotation.y=Math.PI/2;fundo.position.set(.62,1.52,-.2);g.add(fundo);
+ for(const pz of[1.62,-2.02]){
+  const lateral=new THREE.Mesh(new THREE.PlaneGeometry(1.18,1.72),matVidro);
+  lateral.position.set(.08,1.52,pz);g.add(lateral);
+  caixaP(1.22,.06,.06,matMetal,.08,2.40,pz);
+  caixaP(1.22,.06,.06,matMetal,.08,.66,pz);}
+ for(const pz of[1.58,.68,-.22,-1.12,-1.98])
+  caixaP(.055,1.78,.055,matMetal,.62,1.52,pz);
+ caixaP(.055,.06,3.72,matMetal,.62,2.40,-.2);
+ caixaP(.055,.06,3.72,matMetal,.62,.66,-.2);
+ // apoios do teto
+ for(const pz of[1.58,-1.98]){
+  const apoio=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.62,7),matMetal);
+  apoio.position.set(.62,1.31,pz);apoio.castShadow=true;g.add(apoio);}
+ // banco de réguas com encosto e pés (economia: menos réguas)
+ const reguas=eco?3:5;
+ for(let i=0;i<reguas;i++)
+  caixaP(.085,.045,3.25,matMadeira,.20+i*(.30/Math.max(1,reguas-1)),.62,-.2);
+ for(let i=0;i<(eco?2:3);i++)
+  caixaP(.045,.085,3.25,matMadeira,.56,.86+i*.22,-.2);
+ for(const pz of[1.25,-1.65]){
+  caixaP(.44,.58,.07,matMetal,.36,.31,pz);}
+ if(!eco){
+  // lixeira e painel lateral abstrato, sem texto/nome inventado
+  const lixeira=new THREE.Mesh(new THREE.CylinderGeometry(.19,.16,.58,12),
+   new THREE.MeshPhongMaterial({color:0x15803d,shininess:36,specular:0x88aa88}));
+  lixeira.position.set(-.28,.38,1.78);lixeira.castShadow=true;g.add(lixeira);
+  caixaP(.42,.05,.42,matMetal,-.28,.69,1.78);
+  caixaP(.05,1.28,.82,new THREE.MeshPhongMaterial({color:0xf59e0b,
+   shininess:64,specular:0xffe1a8}),.60,1.48,1.18);
+  caixaP(.055,.34,.62,new THREE.MeshPhongMaterial({color:0x0369a1,
+   shininess:64,specular:0x9fd3ef}),.595,1.78,1.18);
+  caixaP(.055,.16,.62,new THREE.MeshBasicMaterial({color:0xffffff}),.595,1.22,1.18);}
+ return g;}
 function construirPontosOnibusIdentificados(){
  pontosIdentificadosGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();
   if(o.material){if(o.material.map)o.material.map.dispose();o.material.dispose();}});
@@ -1611,23 +1817,12 @@ function construirPontosOnibusIdentificados(){
   poste.position.set(-.55,1.65,2.05);g.add(poste);
   const placa=new THREE.Mesh(new THREE.PlaneGeometry(1.55,.82),
    new THREE.MeshBasicMaterial({map:tex}));
-  placa.position.set(-.55,3.0,2.05);g.add(placa);
-  const verso=placa.clone();verso.rotation.y=Math.PI;verso.position.z=2.038;g.add(verso);
-  // abrigo no passeio: teto, fundo de vidro e banco, tudo fora da pista
-  const teto=new THREE.Mesh(new THREE.BoxGeometry(1.35,.10,3.8),
-   new THREE.MeshLambertMaterial({color:0x0e7490}));
-  teto.position.set(.15,2.62,-.2);teto.castShadow=true;g.add(teto);
-  const fundo=new THREE.Mesh(new THREE.PlaneGeometry(3.7,1.7),
-   new THREE.MeshPhongMaterial({color:0x9fd3ef,transparent:true,opacity:.38,
-    side:THREE.DoubleSide}));
-  fundo.rotation.y=Math.PI/2;fundo.position.set(.62,1.55,-.2);g.add(fundo);
-  const banco=new THREE.Mesh(new THREE.BoxGeometry(.42,.09,3.3),
-   new THREE.MeshLambertMaterial({color:0x92400e}));
-  banco.position.set(.38,.62,-.2);g.add(banco);
-  for(const pz of[1.45,-1.85]){
-   const apoio=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.62,7),
-    new THREE.MeshLambertMaterial({color:0x64748b}));
-   apoio.position.set(.62,1.31,pz);g.add(apoio);}
+  const molduraPonto=new THREE.Mesh(new THREE.BoxGeometry(1.66,.92,.045),
+   new THREE.MeshPhongMaterial({color:0xd7dde5,shininess:58,specular:0xffffff}));
+  molduraPonto.position.set(-.55,3.0,2.035);molduraPonto.castShadow=true;g.add(molduraPonto);
+  placa.position.set(-.55,3.0,2.065);g.add(placa);
+  const verso=placa.clone();verso.rotation.y=Math.PI;verso.position.z=2.01;g.add(verso);
+  detalharAbrigoPonto(g);
   // passeio à direita do motorista, com margem real: centro a 6,05 m do
   // eixo (pista termina a 4,2 m; peça mais perto da rua fica a ~5,4 m)
   g.position.copy(pontoNaRota(d))
@@ -1656,7 +1851,7 @@ const pontosGroup=new THREE.Group();cena.add(pontosGroup);
   return new THREE.CanvasTexture(cv);})();
  const posteG=new THREE.CylinderGeometry(.06,.06,3,6),posteM=new THREE.MeshLambertMaterial({color:0x64748b});
  const placaG=new THREE.PlaneGeometry(.85,.85),placaM=new THREE.MeshBasicMaterial({map:placaTex,side:THREE.DoubleSide});
- const tetoG=new THREE.BoxGeometry(1.35,.12,3.4),tetoM=new THREE.MeshLambertMaterial({color:0x0e7490});
+ const tetoG=new THREE.BoxGeometry(1.35,.12,3.4),tetoM=new THREE.MeshPhongMaterial({color:0x0e7490,shininess:58,specular:0x9fd3ef});
  paradas.forEach((p,i)=>{if(i===0)return;
   // projeta na rota e põe no passeio à direita, nunca no acostamento/pista
   let melhor=1e18,di=0;
@@ -1666,7 +1861,7 @@ const pontosGroup=new THREE.Group();cena.add(pontosGroup);
   const g=new THREE.Group();const poste=new THREE.Mesh(posteG,posteM);
   poste.position.set(-.55,1.5,1.9);g.add(poste);
   const placa=new THREE.Mesh(placaG,placaM);placa.position.set(-.55,2.8,1.9);g.add(placa);
-  const teto=new THREE.Mesh(tetoG,tetoM);teto.position.set(.15,2.55,-.2);teto.castShadow=true;g.add(teto);
+  detalharAbrigoPonto(g);
   g.position.copy(pontoNaRota(di)).addScaledVector(v.direita,LATERAL_PONTO_PASSEIO);
   g.rotation.y=v.heading+Math.PI;
   g.userData={dist:di,lateral:LATERAL_PONTO_PASSEIO,referencia:null};
@@ -1704,10 +1899,10 @@ const texEspelho=canvasTex(256,384,(x,w,h)=>{const g=x.createLinearGradient(0,0,
  x.fillStyle='#f8fafc';x.beginPath();x.moveTo(112,h);x.lineTo(132,176);x.lineTo(142,176);x.lineTo(164,h);x.closePath();x.fill();
  x.strokeStyle='rgba(255,255,255,.75)';x.lineWidth=10;x.beginPath();x.moveTo(-20,330);x.lineTo(180,20);x.stroke();
  x.strokeStyle='rgba(15,23,42,.55)';x.lineWidth=4;x.beginPath();x.moveTo(0,268);x.lineTo(w,268);x.stroke();});
-const M={branco:new THREE.MeshPhongMaterial({color:0xf4f6f8,shininess:55,specular:0x667788}),
- laranja:new THREE.MeshPhongMaterial({color:0xf26a1b,shininess:55,specular:0x775533}),
- marinho:new THREE.MeshPhongMaterial({color:0x2e2a8f,shininess:60,specular:0x445577}),
- vidro:new THREE.MeshPhongMaterial({color:0x102f49,shininess:130,specular:0xcfeaff,transparent:true,opacity:.92}),
+const M={branco:new THREE.MeshPhongMaterial({color:0xf4f6f8,shininess:86,specular:0xaebfd2}),
+ laranja:new THREE.MeshPhongMaterial({color:0xf26a1b,shininess:86,specular:0xcc9966}),
+ marinho:new THREE.MeshPhongMaterial({color:0x2e2a8f,shininess:92,specular:0x7788cc}),
+ vidro:new THREE.MeshPhongMaterial({color:0x102f49,shininess:195,specular:0xffffff,transparent:true,opacity:.94}),
  vidroCabine:new THREE.MeshPhongMaterial({color:0xd8f1ff,shininess:160,specular:0xffffff,transparent:true,opacity:.015,side:THREE.DoubleSide,depthWrite:false}),
  preto:new THREE.MeshLambertMaterial({color:0x171b21}),cinza:new THREE.MeshPhongMaterial({color:0x9aa3ad,shininess:70,specular:0x99aabb}),
  vermelho:new THREE.MeshBasicMaterial({color:0xdc2626}),farol:new THREE.MeshBasicMaterial({color:0xfff3bd}),
@@ -1733,7 +1928,7 @@ function formaArredondada(w,h,d,r,mat,x,y,z,pai){const s=new THREE.Shape(),a=-w/
  g.translate(0,0,-d/2);const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);
  m.castShadow=true;m.receiveShadow=true;pai.add(m);return m;}
 function planoTex(w,h,tex,x,y,z,pai,ry,rx){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),
- new THREE.MeshPhongMaterial({map:tex,shininess:42,specular:0x556677,transparent:true}));
+ new THREE.MeshPhongMaterial({map:tex,shininess:82,specular:0xa9c2d8,transparent:true}));
  m.position.set(x,y,z);if(ry)m.rotation.y=ry;if(rx)m.rotation.x=rx;m.receiveShadow=true;pai.add(m);return m;}
 const bus=new THREE.Group();cena.add(bus);       // frente = +Z local; motorista à esquerda (+X), portas à direita (-X)
 const ESCALA_ONIBUS=.79; // visivelmente menor: ~9,0 m x 2,04 m, proporcional e com folga na rua larga
@@ -3256,9 +3451,7 @@ function passo(dt){
  $('veloNum').textContent=Math.round(Math.abs(kmh));$('marcha').textContent=marcha;
  $('agulha').style.transform=`rotate(${-120+Math.min(120,Math.abs(kmh))/120*240}deg)`;
  if(!estado._cluster||agora-estado._cluster>120){estado._cluster=agora;desenhaCluster(kmh,marcha);}
- sol.position.set(estado.pos.x+180,260,estado.pos.z+120);sol.target.position.copy(estado.pos);
- solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
- ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);
+ posicionarSol(estado.pos);
  if(avisoTimer>0){avisoTimer-=dt;if(avisoTimer<=0)$('aviso').style.display='none';}
  aplicarCamera(dt);}
 
@@ -3778,7 +3971,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v edificações reais • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v luz rua viva • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -3803,7 +3996,7 @@ function atualizarAmbiente(forcar){
  const agoraMs=Date.now();
  if(!forcar&&agoraMs-ultimoAmbiente<15000)return;
  ultimoAmbiente=agoraMs;
- const agora=new Date(),hora=agora.getHours()+agora.getMinutes()/60;
+ const agora=new Date(),hora=agora.getHours()+agora.getMinutes()/60+agora.getSeconds()/3600;
  // dia pelo horário real do aparelho: amanhecer/entardecer suaves
  let dia;
  if(hora<5.4||hora>19.2)dia=0;
@@ -3814,27 +4007,46 @@ function atualizarAmbiente(forcar){
  const chuvaFator=EMPRESA.chuva?.72:1;
  const luz=dia*chuvaFator;
  const mistura=(noite,diaCor)=>new THREE.Color(noite).lerp(new THREE.Color(diaCor),luz);
+ solAtual=solPelaHora(hora);
+ const calor=solAtual.calor*dia; // céu quente só com sol nascendo/se pondo
  ceuUniforms.topo.value.copy(mistura(0x050d24,0x1a66d1));
- ceuUniforms.meio.value.copy(mistura(0x10264a,0x5cadf2));
- ceuUniforms.horizonte.value.copy(mistura(0x27385c,0xc7e3fc));
- const fundo=mistura(0x0a1830,0x8ec9ee);
+ ceuUniforms.meio.value.copy(mistura(0x10264a,0x5cadf2))
+  .lerp(new THREE.Color(0xf2a65a),calor*.34);
+ ceuUniforms.horizonte.value.copy(mistura(0x27385c,0xc7e3fc))
+  .lerp(new THREE.Color(0xffb36b),calor*.62);
+ const fundo=mistura(0x0a1830,0x8ec9ee).lerp(new THREE.Color(0xf0a868),calor*.28);
  cena.background.copy(fundo);cena.fog.color.copy(fundo);
  cena.fog.far=Math.max(1050,(window.__ecoAtiva?1400:1900)*(EMPRESA.chuva?.82:(.72+.28*dia)));
  luzAmbiente.intensity=.20+.54*luz;
- luzAmbiente.color.copy(mistura(0x8fb4e8,0xd8ecff));
+ luzAmbiente.color.copy(mistura(0x8fb4e8,0xd8ecff))
+  .lerp(new THREE.Color(0xffc890),calor*.38);
+ luzAmbiente.groundColor.copy(mistura(0x24301f,0x5f7052))
+  .lerp(new THREE.Color(0x8a5a34),calor*.42);
  preenchimento.intensity=.08+.28*luz;
- sol.intensity=.06+.98*luz;
+ preenchimento.color.copy(mistura(0x9db8dd,0xeaf6ff));
+ preenchimento.position.copy(estado.pos)
+  .addScaledVector(solAtual.vetor,-190).add(new THREE.Vector3(0,150,0));
+ sol.color.copy(solAtual.cor);
+ sol.intensity=(.05+solAtual.intensidade)*chuvaFator*(dia>0?1:.12);
  solMesh.visible=dia>.04&&!EMPRESA.chuva;
- brilhoSol.material.opacity=.15+.8*luz;
+ solMesh.material.color.copy(solAtual.cor).lerp(new THREE.Color(0xffffff),.35);
+ solMesh.scale.setScalar(1+calor*.55); // sol maior e quente no horizonte
+ brilhoSol.material.opacity=(.12+.82*luz)*(1+calor*.35);
+ brilhoSol.material.color.copy(solAtual.cor);
+ brilhoSol.scale.setScalar(105+calor*75);
  nuvemMat.opacity=EMPRESA.chuva?.82:.55;
- nuvemMat.color.copy(mistura(0x53627a,0xffffff));
- renderer.toneMappingExposure=.78+.20*luz;
+ nuvemMat.color.copy(mistura(0x53627a,0xffffff))
+  .lerp(new THREE.Color(0xffc9a3),calor*.45);
+ renderer.toneMappingExposure=.78+.20*luz+calor*.03;
  if(window.__matLuminaria){
   window.__matLuminaria.color.copy(mistura(0xffd98a,0xd7dde5));
-  window.__matLuminaria.emissive=new THREE.Color(dia<.45?0x8a5a00:0x000000);}
+  window.__matLuminaria.emissive.setHex(dia<.45?0x9a6200:0x000000);}
+ for(const m of window.__matsLuzPonto||[])
+  if(m&&m.emissive)m.emissive.setHex(dia<.5?0x8a6a20:0x000000);
+ posicionarSol(estado.pos);
  const farolLigado=EMPRESA.farol==='ligado'||
   (EMPRESA.farol==='auto'&&(dia<.55||EMPRESA.chuva));
- estado.ambiente={hora,dia,farolLigado,chuva:!!EMPRESA.chuva};
+ estado.ambiente={hora,dia,farolLigado,chuva:!!EMPRESA.chuva,sol:{elevacao:solAtual.elevacao,calor:solAtual.calor,sombra:solAtual.sombra,vetor:solAtual.vetor.clone()}};
  farolOnibus.intensity=farolLigado?2.35:0;
  M.farol.color.setHex(farolLigado?0xfff6c8:0xd8d2b8);
  if(typeof SAT!=='undefined')SAT.cache.forEach(m=>{
@@ -5855,6 +6067,7 @@ function ecoDetectar(){
  if((navigator.hardwareConcurrency||8)<=4)m.push('aparelho com poucos núcleos');
  if((navigator.deviceMemory||8)<=4)m.push('pouca memória do aparelho');
  ECO.motivos=m;
+ const ecoAntes=window.__ecoAtiva;
  ECO.ativa=ECO.modo==='ligada'||(ECO.modo==='auto'&&m.length>0);
  window.__ecoAtiva=ECO.ativa;
  renderer.setPixelRatio(ECO.ativa?Math.min(devicePixelRatio,1.5):Math.min(devicePixelRatio,2)); // economia sem perder a nitidez aprovada
@@ -5868,6 +6081,10 @@ function ecoDetectar(){
  $('btnEco').title='Economia '+rotulo+': '+detalhe;
  $('btnEco').style.background=ECO.ativa?'linear-gradient(180deg,#22c55e,#14532d)':'';
  SAT.centro='';atualizarSatelite();atualizarAmbiente(true);
+ if(ecoAntes!==ECO.ativa&&typeof construirVerde==='function'){
+  construirPista();construirVerde();
+  if(typeof construirPontosOnibusIdentificados==='function')
+   construirPontosOnibusIdentificados();}
  return ECO;}
 function ecoAlternar(){
  ECO.modo=ECO.modo==='auto'?'ligada':ECO.modo==='ligada'?'desligada':'auto';
@@ -5902,20 +6119,18 @@ function loop(agora){requestAnimationFrame(loop);
  const dt=Math.min(.08,(agora-ultimo)/1000);ultimo=agora;
  atualizarAmbientePeriodico();atualizarChuva(dt);
  if(estado.garagemAberta){renderer.render(cena,camera);return;}
- if(estado.congelado){aplicarCamera(1);atualizarSatelite();sol.position.set(estado.pos.x+180,260,estado.pos.z+120);sol.target.position.copy(estado.pos);solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);document.title='tiles:'+SAT.carregados+' centro:'+SAT.centro+' planos:'+SAT.grupo.children.map(m=>Math.round(m.position.x)+'/'+Math.round(m.position.z)+'/'+(m.visible?1:0)+'/'+(m.material.map&&m.material.map.image?m.material.map.image.width:0)).join(' ');}
+ if(estado.congelado){aplicarCamera(1);atualizarSatelite();posicionarSol(estado.pos);document.title='tiles:'+SAT.carregados+' centro:'+SAT.centro+' planos:'+SAT.grupo.children.map(m=>Math.round(m.position.x)+'/'+Math.round(m.position.z)+'/'+(m.visible?1:0)+'/'+(m.material.map&&m.material.map.image?m.material.map.image.width:0)).join(' ');}
  else if(estado.jogando)passo(dt);else{ // menu: câmera lenta ao redor do ônibus
   const t=agora*.00008;camera.position.set(estado.pos.x+Math.sin(t)*15.5,5,estado.pos.z+Math.cos(t)*15.5);
   camera.lookAt(estado.pos.x,1.6,estado.pos.z);
-  sol.position.set(estado.pos.x+180,260,estado.pos.z+120);sol.target.position.copy(estado.pos);
-  solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
-  ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
+  posicionarSol(estado.pos);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v edificações reais',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,fontesTileSatelite,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v luz rua viva',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,fontesTileSatelite,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
  textoManobraGPS,atualizarVisibilidadeCamera,interior,
- get locaisRotaAtual(){return locaisRotaAtual;},auditarSentidosTransito,recalcularTrechosContramao,get trechosContramaoPermitida(){return trechosContramaoPermitida;},get trechosMaoUnicaVerificada(){return trechosMaoUnicaVerificada;},trechoDesvioPontoPermitido,decidirDesvioPonto,lateralVeiculo,headingVeiculo,atualizarAmbiente,aceitarMissao,abrirGaragem,fecharGaragem,consumirViagem,get gpsEstado(){return gpsEstado;},tetoSemBatida,buzinar,ENGINE_B64,onibusBateEmPredio,caixasSeTocam,distanciaAoCorredor,distanciaRuasCruzadas,reconstruirCidadeFiltrada,get obstaculosCidade(){return obstaculosCidade;},nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
+ get locaisRotaAtual(){return locaisRotaAtual;},auditarSentidosTransito,recalcularTrechosContramao,get trechosContramaoPermitida(){return trechosContramaoPermitida;},get trechosMaoUnicaVerificada(){return trechosMaoUnicaVerificada;},trechoDesvioPontoPermitido,decidirDesvioPonto,lateralVeiculo,headingVeiculo,atualizarAmbiente,solPelaHora,posicionarSol,get solAtual(){return solAtual;},construirVerde,get verdeGroup(){return verdeGroup;},pontosGroup,detalharAbrigoPonto,aceitarMissao,abrirGaragem,fecharGaragem,consumirViagem,get gpsEstado(){return gpsEstado;},tetoSemBatida,buzinar,ENGINE_B64,onibusBateEmPredio,caixasSeTocam,distanciaAoCorredor,distanciaRuasCruzadas,reconstruirCidadeFiltrada,get obstaculosCidade(){return obstaculosCidade;},nomesRuaGroup,construirNomesRuasPista,projetarNaRota,get P(){return P;},get cum(){return cum;},get rotaTotal(){return rotaTotal;},pontoNaRota,pontoFaixaDireita,vetoresTangente,faixaContinua,passo,cidadeGroup,rotaGroup,filtrarPrediosCorredor};
 requestAnimationFrame(loop);
 window.__bootOk=true;window.__bootFatal=false;window.__limparErroBoot();
 </script>
