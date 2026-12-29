@@ -52,20 +52,20 @@ select,input{width:100%;background:#fff;color:#123;font-weight:bold}
     <input id="originInput" value="Terminal Ibirité, MG" autocomplete="off">
     <label for="destInput">🏁 Local de chegada</label>
     <input id="destInput" value="Praça Sete de Setembro, Belo Horizonte, MG" autocomplete="off">
-    <div id="gpsStatus">GPS livre: trace a rota e dirija por onde quiser.</div>
+    <div id="gpsStatus">v GPS não trava: toque em jogar e dirija já; a rota calcula em segundo plano.</div>
     <button id="play">🧭 TRAÇAR GPS E JOGAR</button>
     <div class="row">
       <button id="missionsBtn">🎯 Missões</button>
       <button id="newsBtn">📰 Novidades</button>
       <button id="rainBtn">🌦️ Chuva: não</button>
     </div>
-    <div class="small">v GPS livre • Direção: ◀ ▶ ou A/D • Câmera: C • Freio: espaço</div>
+    <div class="small">v GPS não trava • Direção: ◀ ▶ ou A/D • Câmera: C • Freio: espaço</div>
   </div>
 </div>
 
 <div id="hud">
   <div id="top">
-    <div class="pill" id="linePill">🧭 GPS livre</div>
+    <div class="pill" id="linePill">🧭 v GPS não trava</div>
     <div class="pill" id="clockPill">🕐 --:--</div>
     <div class="pill" id="passPill">👥 0 passageiros</div>
   </div>
@@ -86,7 +86,7 @@ select,input{width:100%;background:#fff;color:#123;font-weight:bold}
 <div class="modal" id="missionsModal"><div class="panel">
   <h2>🎯 Missões da cidade</h2>
   <ul>
-    <li><b>GPS livre:</b> chegue ao destino pelo caminho que quiser.</li>
+    <li><b>v GPS não trava:</b> chegue ao destino pelo caminho que quiser.</li>
     <li><b>Cidade viva:</b> pare nos 4 pontos e pegue passageiros.</li>
     <li><b>Motorista exemplar:</b> respeite o trânsito, reduza nas curvas e não bata.</li>
     <li><b>Conhecer a cidade:</b> passe pela escola, pelo mercado, pela praça e pelo hospital.</li>
@@ -97,7 +97,7 @@ select,input{width:100%;background:#fff;color:#123;font-weight:bold}
 <div class="modal" id="newsModal"><div class="panel">
   <h2>📰 Novidades</h2>
   <ul>
-    <li><b>v GPS livre:</b> saída e chegada editáveis, rota real e recálculo imediato ao mudar de rua.</li>
+    <li><b>v GPS não trava:</b> saída e chegada editáveis, rota real e recálculo imediato ao mudar de rua.</li>
     <li>Cidade 3D leve com ruas, prédios, árvores, moradores e referências.</li>
     <li>Trânsito com carros, ônibus, caminhões, carretas e motos.</li>
     <li>Visões Motorista (cabine) e Longe, pontos com passageiros, hora e clima.</li>
@@ -507,11 +507,21 @@ function rebuildRoute(localPts,keepPlayer){
 /* ---------- GPS real gratuito: Nominatim + OSRM ---------- */
 var geocodeCache={},recalcInFlight=false,lastRecalcAt=0;
 function gpsStatus(t){$('gpsStatus').textContent=t}
+function fetchTimeout(url,opts,ms){
+  opts=opts||{};ms=ms||6000;
+  var ctrl=(typeof AbortController!=='undefined')?new AbortController():null;
+  if(ctrl)opts.signal=ctrl.signal;
+  var timer=null;
+  var timeout=new Promise(function(_,reject){
+    timer=setTimeout(function(){if(ctrl)ctrl.abort();reject(new Error('GPS demorou demais'))},ms);
+  });
+  return Promise.race([fetch(url,opts),timeout]).then(function(r){clearTimeout(timer);return r},function(e){clearTimeout(timer);throw e});
+}
 function geocode(q){
   q=q.trim();
   if(geocodeCache[q])return Promise.resolve(geocodeCache[q]);
   var url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&q='+encodeURIComponent(q);
-  return fetch(url,{headers:{'Accept':'application/json'}}).then(function(r){
+  return fetchTimeout(url,{headers:{'Accept':'application/json'}},6000).then(function(r){
     if(!r.ok)throw new Error('busca');
     return r.json();
   }).then(function(a){
@@ -524,7 +534,7 @@ function fetchRoute(from,to){
   var url='https://router.project-osrm.org/route/v1/driving/'+
     from.lon+','+from.lat+';'+to.lon+','+to.lat+
     '?overview=full&geometries=geojson&steps=true';
-  return fetch(url).then(function(r){
+  return fetchTimeout(url,{},7000).then(function(r){
     if(!r.ok)throw new Error('rota');
     return r.json();
   }).then(function(j){
@@ -590,26 +600,35 @@ function enterGame(note){
   modal('endModal',false);playing=true;
   msg(note||('🧭 GPS livre até '+gpsDest.label.split(',')[0]+' — dirija por onde quiser'));
 }
+var gpsRequestSeq=0;
 function traceAndStart(){
-  var btn=$('play');btn.disabled=true;btn.textContent='🧭 TRAÇANDO ROTA…';
-  gpsStatus('🔎 Procurando saída e chegada…');
+  var btn=$('play'),seq=++gpsRequestSeq;
+  var originQ=$('originInput').value,destQ=$('destInput').value;
   dist=0;tripDist=0;speed=0;passengers=0;dwell=0;finished=false;refsSeen={};servedCount=0;
-  Promise.all([geocode($('originInput').value),geocode($('destInput').value)])
+  /* Entra no jogo NA HORA com rota reserva jogável; GPS calcula em segundo plano. */
+  gpsAnchor={lat:gpsOrigin.lat,lon:gpsOrigin.lon};
+  rebuildRoute(routePts,false);
+  btn.disabled=false;btn.textContent='🧭 TRAÇAR GPS E JOGAR';
+  gpsStatus('🧭 Calculando GPS em segundo plano… você já pode dirigir.');
+  enterGame('🚌 Dirija já! GPS calculando em segundo plano…');
+  Promise.all([geocode(originQ),geocode(destQ)])
   .then(function(found){
+    if(seq!==gpsRequestSeq)return null;
     gpsOrigin=found[0];gpsDest=found[1];
     gpsAnchor={lat:gpsOrigin.lat,lon:gpsOrigin.lon};
     gpsStatus('🛣️ Traçando rota real no GPS…');
     return fetchRoute(gpsOrigin,gpsDest);
   }).then(function(r){
-    rebuildRoute(r.pts,false);
+    if(!r||seq!==gpsRequestSeq)return;
+    /* Aplica sem parar/teleportar: mantém posição atual do jogador. */
+    rebuildRoute(r.pts,true);
     gpsStatus('✅ Rota pronta: '+(r.distance/1000).toFixed(1).replace('.',',')+' km.');
-    enterGame();
+    msg('✅ GPS pronto: '+(r.distance/1000).toFixed(1).replace('.',',')+' km até '+gpsDest.label.split(',')[0]);
   }).catch(function(e){
-    gpsAnchor={lat:gpsOrigin.lat,lon:gpsOrigin.lon};
-    rebuildRoute(routePts,false);
-    gpsStatus('⚠️ Não consegui traçar agora ('+e.message+'). Rota reserva liberada.');
-    enterGame('⚠️ GPS indisponível agora — rota reserva, direção livre');
-  }).then(function(){btn.disabled=false;btn.textContent='🧭 TRAÇAR GPS E JOGAR'});
+    if(seq!==gpsRequestSeq)return;
+    gpsStatus('⚠️ GPS não respondeu ('+e.message+'). Você segue dirigindo na rota reserva.');
+    msg('⚠️ GPS indisponível agora — siga dirigindo livre');
+  });
 }
 $('play').onclick=traceAndStart;
 $('againBtn').onclick=function(){modal('endModal',false);$('hud').style.display='none';$('menu').style.display='flex';playing=false};
