@@ -121,7 +121,7 @@ body.jogando #pedais{display:flex}
 #versaoHud{left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);z-index:45;background:linear-gradient(90deg,#f59e0b,#ea580c);color:#fff;border:2px solid #fff;border-radius:999px;padding:6px 14px;font-size:14px;font-weight:950;letter-spacing:.4px;box-shadow:0 8px 20px #000a;white-space:nowrap}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 
-/* ===== v mapa visível: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v edificações reais: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -196,7 +196,7 @@ body.jogando #btnRapido{display:grid}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v mapa visível • Mapa Google híbrido</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v edificações reais • Mapa Google híbrido</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real do Mapa Google híbrido, com ruas e nomes na foto.</p>
     <div class="paineis">
@@ -249,14 +249,14 @@ body.jogando #btnRapido{display:grid}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v mapa visível • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v edificações reais • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece pintado na pista &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar; automático 49 km/h no 1º km e 60 depois, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v mapa visível • Mapa Google híbrido</div>
+<div class="hud" id="versaoHud">v edificações reais • Mapa Google híbrido</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -416,16 +416,22 @@ chao.rotation.x=-Math.PI/2;chao.position.set(2600,-.6,-4400);chao.receiveShadow=
 // Fachadas desenhadas por tipo: prédio, casa e comércio. O tipo vai
 // codificado em item[1] (0-7 prédio, 8-15 casa, 16-23 comércio), sem
 // mudar o formato dos polígonos reais do OpenStreetMap.
-function criarTexturaFachada(tipo){
+function criarTexturaFachada(tipo,variante){
+ variante=Math.abs(variante||0)%3;
+ let _semente=12345+tipo*977+variante*131;
+ const rnd=()=>{_semente=(_semente*1103515245+12345)&0x7fffffff;return _semente/0x7fffffff;};
  const cv=document.createElement('canvas');cv.width=1024;cv.height=1024; // fachada em alta resolução
  const x=cv.getContext('2d');x.scale(2,2);
- const bases=[['#f2eadc','#e4dac8','#d8c9b2'],['#f7ecd7','#ecd9ba','#dcc19d'],
-  ['#eef2f3','#d9e2e4','#bccdd2']][tipo]||['#f2eadc','#e4dac8','#d8c9b2'];
+ const paletas=[
+  [['#f4efe4','#e7dcc8','#d3c0a4'],['#e8eef2','#cfdde6','#aebfca'],['#f3e2d3','#e4c6ab','#c9a37f']],
+  [['#f8ecd4','#ecd7ae','#d9ba8a'],['#e3f0e8','#c4ddcc','#9fbfab'],['#f6e3da','#ecc7b8','#d3a28d']],
+  [['#eef1f2','#d7dee0','#b7c3c7'],['#f4ead2','#e6d2a8','#cbb27f'],['#e6f0e9','#c9ded0','#a7c2ae']]];
+ const bases=(paletas[tipo]||paletas[0])[variante];
  const parede=x.createLinearGradient(0,0,512,512);
  parede.addColorStop(0,bases[0]);parede.addColorStop(.55,bases[1]);parede.addColorStop(1,bases[2]);
  x.fillStyle=parede;x.fillRect(0,0,512,512);
  for(let i=0;i<2600;i++){x.fillStyle=i%2?'rgba(120,100,75,.10)':'rgba(255,255,255,.13)';
-  x.fillRect(Math.random()*512,Math.random()*512,2,2);}
+  x.fillRect(rnd()*512,rnd()*512,2,2);}
  const janela=(xx,yy,w,h,acesa,fechada)=>{
   x.fillStyle='#f8f5ee';x.fillRect(xx-4,yy-4,w+8,h+8);
   const vg=x.createLinearGradient(xx,yy,xx+w,yy+h);
@@ -435,14 +441,23 @@ function criarTexturaFachada(tipo){
   x.fillStyle=vg;x.fillRect(xx,yy,w,h);
   x.strokeStyle='rgba(45,55,65,.72)';x.lineWidth=3;x.strokeRect(xx,yy,w,h);
   x.beginPath();x.moveTo(xx+w/2,yy);x.lineTo(xx+w/2,yy+h);
-  x.moveTo(xx,yy+h/2);x.lineTo(xx+w,yy+h/2);x.stroke();};
+  x.moveTo(xx,yy+h/2);x.lineTo(xx+w,yy+h/2);x.stroke();
+  const hashJ=Math.abs((xx*7+yy*13+variante*29)%11);
+  if(!acesa&&hashJ<3){x.fillStyle='rgba(248,250,252,.34)'; // cortina
+   x.beginPath();x.moveTo(xx,yy);x.lineTo(xx+w*.42,yy);x.lineTo(xx,yy+h*.72);x.closePath();x.fill();}
+  if(tipo!==2&&hashJ===4){x.fillStyle=['#64748b','#7c4a2d','#46685a'][variante]; // venezianas
+   x.fillRect(xx-13,yy-2,9,h+4);x.fillRect(xx+w+4,yy-2,9,h+4);
+   x.strokeStyle='rgba(0,0,0,.28)';x.lineWidth=1;
+   for(let q=6;q<h;q+=7){x.beginPath();x.moveTo(xx-13,yy+q);x.lineTo(xx-4,yy+q);
+    x.moveTo(xx+w+4,yy+q);x.lineTo(xx+w+13,yy+q);x.stroke();}}
+  x.fillStyle='rgba(70,58,44,.38)';x.fillRect(xx-5,yy+h+4,w+10,4);}; // peitoril/sombra
  if(tipo===1){ // casa: faixa de telhado, janelas grandes, porta e rodapé
-  x.fillStyle='rgba(122,72,45,.92)';x.fillRect(0,0,512,42);
+  x.fillStyle=['rgba(146,64,38,.95)','rgba(116,58,42,.95)','rgba(90,72,62,.95)'][variante];x.fillRect(0,0,512,42);
   x.fillStyle='rgba(255,255,255,.18)';for(let i=0;i<16;i++)x.fillRect(i*32,38,18,5);
   for(let i=0;i<4;i++)janela(28+i*122,92,76,118,i===2,i===0);
   x.fillStyle='rgba(105,88,66,.28)';x.fillRect(0,238,512,6);
   for(let i=0;i<3;i++)janela(34+i*164,282,82,104,false,i===1);
-  x.fillStyle='#6b4429';x.fillRect(226,330,62,166);
+  x.fillStyle=['#6b4429','#31556b','#5b3a4a'][variante];x.fillRect(226,330,62,166);
   x.strokeStyle='#3f2a1a';x.lineWidth=5;x.strokeRect(226,330,62,166);
   x.fillStyle='#fbbf24';x.beginPath();x.arc(276,418,5,0,7);x.fill();
   x.fillStyle='rgba(70,58,44,.45)';x.fillRect(0,496,512,16);
@@ -451,7 +466,7 @@ function criarTexturaFachada(tipo){
   x.fillStyle='rgba(105,88,66,.30)';x.fillRect(0,132,512,6);
   const faixas=['#0e7490','#b91c1c','#15803d','#b45309'];
   for(let i=0;i<4;i++){const xx=14+i*128;
-   x.fillStyle=faixas[i];x.fillRect(xx,158,108,54);
+   x.fillStyle=faixas[(i+variante)%4];x.fillRect(xx,158,108,54);
    x.fillStyle='rgba(255,255,255,.88)';x.fillRect(xx+14,176,80,9);x.fillRect(xx+28,193,52,7);
    x.beginPath();x.moveTo(xx,224);x.lineTo(xx+108,224);x.lineTo(xx+97,248);x.lineTo(xx+11,248);x.closePath();x.fill();
    x.fillStyle='rgba(255,255,255,.30)';for(let f=0;f<5;f++)x.fillRect(xx+8+f*20,226,9,19);
@@ -468,9 +483,12 @@ function criarTexturaFachada(tipo){
    x.fillStyle='rgba(105,88,66,.28)';x.fillRect(0,yy+82,512,5);
    for(let i=0;i<6;i++){const xx=24+i*82;
     janela(xx,yy,50,68,(i*7+andar*3)%9===0,(i+andar)%7===0);
-    if((i+andar)%3===0){x.fillStyle='rgba(70,80,90,.88)';x.fillRect(xx-8,yy+68,66,6);
+    if((i+andar+variante)%3===0){x.fillStyle='rgba(70,80,90,.88)';x.fillRect(xx-8,yy+68,66,6);
      x.strokeStyle='rgba(50,60,70,.75)';x.lineWidth=2;
-     for(let b=0;b<7;b++){x.beginPath();x.moveTo(xx-4+b*10,yy+52);x.lineTo(xx-4+b*10,yy+68);x.stroke();}}}}
+     for(let b=0;b<7;b++){x.beginPath();x.moveTo(xx-4+b*10,yy+52);x.lineTo(xx-4+b*10,yy+68);x.stroke();}}
+    if((i*3+andar+variante)%5===0){x.fillStyle='#e2e8f0';x.fillRect(xx+30,yy+72,24,15);
+     x.strokeStyle='rgba(71,85,105,.8)';x.lineWidth=2;x.strokeRect(xx+30,yy+72,24,15);
+     x.beginPath();x.arc(xx+42,yy+79,5,0,7);x.stroke();}}}
   x.fillStyle='#cbbca4';x.fillRect(0,356,512,156);
   x.fillStyle='rgba(90,72,52,.35)';x.fillRect(0,356,512,7);
   const toldos=['#0e7490','#b91c1c','#15803d','#b45309'];
@@ -491,7 +509,7 @@ function criarTexturaFachada(tipo){
  x.fillStyle='rgba(255,255,255,.22)';x.fillRect(0,478,512,4);
  for(let i=0;i<5;i++){const xx=8+i*126;x.fillStyle='rgba(90,72,52,.34)';x.fillRect(xx,132,10,364);
   x.fillStyle='rgba(255,255,255,.22)';x.fillRect(xx+10,132,3,364);}
- if(tipo!==1){const letreiro=['#164e63','#7f1d1d','#14532d','#713f12'][tipo%4];
+ if(tipo!==1){const letreiro=['#164e63','#7f1d1d','#14532d','#713f12'][(tipo+variante)%4];
   x.fillStyle='rgba(0,0,0,.28)';x.fillRect(22,146,476,34); // sombra da placa
   x.fillStyle=letreiro;rr(x,18,138,476,38,5);x.fill();
   x.strokeStyle='rgba(255,255,255,.65)';x.lineWidth=3;rr(x,21,141,470,32,4);x.stroke();
@@ -525,28 +543,53 @@ function criarTexturaFachada(tipo){
   x.lineTo(402,492);x.lineTo(424,512);x.closePath();x.fill();}
  x.strokeStyle='rgba(70,58,44,.38)';x.lineWidth=3;
  for(let yy=150;yy<500;yy+=58){x.beginPath();x.moveTo(0,yy);x.lineTo(512,yy);x.stroke();}
+ x.fillStyle='rgba(255,255,255,.34)';x.fillRect(0,0,512,7);
+ x.fillStyle='rgba(70,58,44,.34)';x.fillRect(0,7,512,5); // cornija
  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;
  t.wrapS=t.wrapT=THREE.RepeatWrapping;
  t.anisotropy=renderer.capabilities.getMaxAnisotropy();t.minFilter=THREE.LinearMipmapLinearFilter;t.magFilter=THREE.LinearFilter;return t;}
-const texFachadas=[criarTexturaFachada(0),criarTexturaFachada(1),criarTexturaFachada(2)];
-const texFachada=texFachadas[0];
+const texFachadas=[0,1,2].map(t=>[0,1,2].map(v=>criarTexturaFachada(t,v)));
+const texFachada=texFachadas[0][0];
 function prismas(lista,cores){
  // Uma malha mesclada por tipo (prédio/casa/comércio): continua leve,
  // mas cada construção ganha fachada e telhado coerentes.
- const grupo=new THREE.Group(),porTipo=[[],[],[]];
+ const grupo=new THREE.Group(),porGrupos=new Map(); // tipo+variante de fachada
  // Opção 4: detalhes térreos 3D mesclados (toldo/placa/vitrine/porta/
  // pilastra) + sombra de contato no chão. Poucas malhas, sem nome inventado.
  const sombraPos=[],detPos=[],detCol=[],detNor=[];
+ const limiteDetalhes=window.__ecoAtiva?2400:5200;
  const quadDetalhe=(a,b,c,d,cor,nx,ny,nz)=>{
+  if(detPos.length/18>=limiteDetalhes)return; // teto duro de desempenho
   detPos.push(...a,...b,...c,...a,...c,...d);
   for(let k=0;k<6;k++){detCol.push(cor[0],cor[1],cor[2]);detNor.push(nx,ny,nz);}};
  const quadVertical=(a,b,y0,y1,off,ox,oz,cor)=>{
   quadDetalhe([a[0]+ox*off,y0,a[1]+oz*off],[b[0]+ox*off,y0,b[1]+oz*off],
    [b[0]+ox*off,y1,b[1]+oz*off],[a[0]+ox*off,y1,a[1]+oz*off],cor,ox,0,oz);};
+ const podeDetalhe=()=>detPos.length/18<limiteDetalhes;
+ const quadHorizontalParede=(a,b,off0,off1,y,ox,oz,cor)=>{
+  quadDetalhe([a[0]+ox*off0,y,a[1]+oz*off0],[b[0]+ox*off0,y,b[1]+oz*off0],
+   [b[0]+ox*off1,y,b[1]+oz*off1],[a[0]+ox*off1,y,a[1]+oz*off1],cor,0,1,0);};
+ const caixaParede=(centro,tx,tz,ox,oz,largura,prof,y0,y1,cor)=>{
+  const a=[centro[0]-tx*largura/2,centro[1]-tz*largura/2];
+  const b=[centro[0]+tx*largura/2,centro[1]+tz*largura/2];
+  quadVertical(a,b,y0,y1,prof,ox,oz,cor); // frente
+  quadHorizontalParede(a,b,0,prof,y1,ox,oz,cor.map(v=>Math.min(1,v+.10))); // topo
+  quadDetalhe([a[0],y0,a[1]],[a[0]+ox*prof,y0,a[1]+oz*prof],
+   [a[0]+ox*prof,y1,a[1]+oz*prof],[a[0],y1,a[1]],cor,-tx,0,-tz);
+  quadDetalhe([b[0]+ox*prof,y0,b[1]+oz*prof],[b[0],y0,b[1]],
+   [b[0],y1,b[1]],[b[0]+ox*prof,y1,b[1]+oz*prof],cor,tx,0,tz);};
+ const caixaLivre=(cx,cz,w,d,y0,y1,cor)=>{
+  const a=[cx-w/2,cz-d/2],b=[cx+w/2,cz-d/2],c2=[cx+w/2,cz+d/2],d2=[cx-w/2,cz+d/2];
+  quadDetalhe([a[0],y1,a[1]],[b[0],y1,b[1]],[c2[0],y1,c2[1]],[d2[0],y1,d2[1]],
+   cor.map(v=>Math.min(1,v+.12)),0,1,0);
+  quadVertical(a,b,y0,y1,0,0,-1,cor);quadVertical(b,c2,y0,y1,0,1,0,cor);
+  quadVertical(c2,d2,y0,y1,0,0,1,cor);quadVertical(d2,a,y0,y1,0,-1,0,cor);};
  for(const item of lista){
   const tipo=Math.min(2,Math.floor(Math.max(0,item[1]||0)/8));
-  porTipo[tipo].push(item);}
- porTipo.forEach((itens,tipo)=>{
+  const variante=Math.abs(item[1]||0)%3,chave=tipo*3+variante;
+  if(!porGrupos.has(chave))porGrupos.set(chave,{tipo,variante,itens:[]});
+  porGrupos.get(chave).itens.push(item);}
+ porGrupos.forEach(({tipo,variante,itens})=>{
   if(!itens.length)return;
   const pos=[],col=[],nor=[],uv=[],c=new THREE.Color();
   for(const item of itens){
@@ -556,8 +599,9 @@ function prismas(lista,cores){
       pts[0][1]-pts[pts.length-1][1])<.05)pts.pop();
    if(pts.length<3)continue;
    c.setHex(cores[(item[1]||0)%cores.length]);
-   const semente=Math.abs(Math.sin((pts[0][0]*.013+pts[0][1]*.017)))*.22+.89;
+   const semente=Math.abs(Math.sin((pts[0][0]*.013+pts[0][1]*.017)))*.16+.92;
    c.multiplyScalar(semente);
+   c.r+=(1-c.r)*.66;c.g+=(1-c.g)*.66;c.b+=(1-c.b)*.66; // tinta leve sobre a fachada
    let cx=0,cz=0;pts.forEach(q=>{cx+=q[0];cz+=q[1];});
    cx/=pts.length;cz/=pts.length;
    let raio=0;pts.forEach(q=>raio=Math.max(raio,Math.hypot(q[0]-cx,q[1]-cz)));
@@ -566,29 +610,64 @@ function prismas(lista,cores){
     tipo===2?.38:.14);
    // sombra de contato: pegada levemente expandida, deslocada para longe
    // do sol (+x/+z); fica no chão mesmo na economia, sem custo de shadow map
+   const alcanceSombra=Math.min(2.3,Math.max(.55,h*.16));
    const sombraPts=pts.map(q=>{const dx=q[0]-cx,dz=q[1]-cz,l=Math.hypot(dx,dz)||1;
-    return [q[0]+dx/l*.55-.55,q[1]+dz/l*.55-.38];});
+    return [q[0]+dx/l*.45-alcanceSombra*.72,q[1]+dz/l*.45-alcanceSombra*.46];});
    for(let i=0;i<sombraPts.length;i++){const a=sombraPts[i],b=sombraPts[(i+1)%sombraPts.length];
-    sombraPos.push(cx-.55,.060,cz-.38,a[0],.060,a[1],b[0],.060,b[1]);}
+    sombraPos.push(cx-alcanceSombra*.72,.060,cz-alcanceSombra*.46,a[0],.060,a[1],b[0],.060,b[1]);}
    const distCentroRota=(typeof distanciaAoCorredor==='function')?
     distanciaAoCorredor(cx,cz):999;
    const pertoRua=distCentroRota-raio<=(window.__ecoAtiva?48:78);
+   if(pertoRua&&podeDetalhe()){
+    const codigo=Math.abs(item[1]||0);
+    if(tipo!==1){ // laje recuada + platibanda visual, caixa d'água e ar-condicionado
+     const corLaje=[[.48,.50,.52],[.58,.44,.36],[.42,.48,.54],[.62,.56,.48]][codigo%4];
+     const recuo=pts.map(q=>[cx+(q[0]-cx)*.86,cz+(q[1]-cz)*.86]);
+     for(let i=0;i<recuo.length;i++){const a=recuo[i],b=recuo[(i+1)%recuo.length];
+      detPos.push(cx,h+.20,cz,a[0],h+.20,a[1],b[0],h+.20,b[1]);
+      for(let k=0;k<3;k++){detCol.push(...corLaje);detNor.push(0,1,0);}}
+     const tx2=cx+((codigo%5)-2)*raio*.10,tz2=cz+(((codigo*3)%5)-2)*raio*.10;
+     if(raio>3.2&&pontoNoPoligono(tx2,tz2,pts)){
+      caixaLivre(tx2,tz2,1.7,1.7,h+.20,h+1.45,codigo%3?[.10,.28,.48]:[.16,.16,.18]);
+      caixaLivre(tx2,tz2,1.9,1.9,h+1.45,h+1.62,[.30,.34,.38]);}
+     if(raio>4.5)caixaLivre(cx-raio*.28,cz+raio*.18,1.15,.75,h+.20,h+.95,[.82,.85,.86]);
+     if(h>12&&raio>3.5)caixaLivre(cx+raio*.30,cz-raio*.22,.09,.09,h+.20,h+2.7,[.25,.28,.32]);
+    }else if(raio>3){ // chaminé da casa
+     const chx=cx+raio*.22,chz=cz-raio*.14;
+     if(pontoNoPoligono(chx,chz,pts))
+      caixaLivre(chx,chz,.55,.55,topoCentro-.55,topoCentro+.55,[.58,.36,.28]);}}
+   let perimetroParede=0;
    for(let i=0;i<pts.length;i++){
     const a=pts[i],b=pts[(i+1)%pts.length];
-    if(Math.hypot(b[0]-a[0],b[1]-a[1])<.05)continue;
-    pos.push(a[0],0,a[1],b[0],0,b[1],b[0],h,b[1],
-             a[0],0,a[1],b[0],h,b[1],a[0],h,a[1]);
+    const compParede=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(compParede<.05)continue;
     const nx=b[1]-a[1],nz=-(b[0]-a[0]),nl=Math.hypot(nx,nz)||1;
     const luzParede=.90+Math.abs(nx/nl)*.10+Math.abs(nz/nl)*.05;
-    const ao=[.58,1,1,.58,1,1]; // sombra de contato no térreo, topo claro
-    for(let k=0;k<6;k++){nor.push(nx/nl,0,nz/nl);
-     col.push(c.r*luzParede*ao[k],c.g*luzParede*ao[k],c.b*luzParede*ao[k]);}
-    const uA=(a[0]*.71+a[1]*.29)/13,uB=(b[0]*.71+b[1]*.29)/13;
-    const vTopo=tipo===1?.96:tipo===2?.72:Math.max(.30,h/12.5);
-    uv.push(uA,0,uB,0,uB,vTopo,uA,0,uB,vTopo,uA,vTopo);
+    const larguraTex=tipo===1?12:tipo===2?16:18; // janela/vitrine em escala real
+    const uA=perimetroParede/larguraTex,uB=(perimetroParede+compParede)/larguraTex;
+    // térreo uma vez só; andares repetem a faixa de janelas, sem vitrine no alto
+    const segmentos=[];
+    if(tipo===0){const yTerreo=Math.min(h,3.6);
+     segmentos.push([0,yTerreo,0,.305*(yTerreo/3.6)]);
+     for(let y=yTerreo;y<h-.01;){const y1=Math.min(h,y+9.3);
+      segmentos.push([y,y1,.305,.305+.695*((y1-y)/9.3)]);y=y1;}}
+    else if(tipo===2){const yTerreo=Math.min(h,5.2);
+     segmentos.push([0,yTerreo,0,.72*(yTerreo/5.2)]);
+     for(let y=yTerreo;y<h-.01;){const y1=Math.min(h,y+3.1);
+      segmentos.push([y,y1,.72,.72+.28*((y1-y)/3.1)]);y=y1;}}
+    else if(h<=7.5)segmentos.push([0,h,0,.96]);
+    else for(let y=0;y<h-.01;){const y1=Math.min(h,y+6);
+     segmentos.push([y,y1,0,.96*((y1-y)/6)]);y=y1;}
+    for(const [y0,y1,v0,v1] of segmentos){
+     pos.push(a[0],y0,a[1],b[0],y0,b[1],b[0],y1,b[1],
+              a[0],y0,a[1],b[0],y1,b[1],a[0],y1,a[1]);
+     const aoBaixo=y0<.1?.56:.93,ao=[aoBaixo,aoBaixo,1,aoBaixo,1,1];
+     for(let k=0;k<6;k++){nor.push(nx/nl,0,nz/nl);
+      col.push(c.r*luzParede*ao[k],c.g*luzParede*ao[k],c.b*luzParede*ao[k]);}
+     uv.push(uA,v0,uB,v0,uB,v1,uA,v0,uB,v1,uA,v1);}
+    perimetroParede+=compParede;
     // térreo 3D só perto da rua e fora do corredor: o filtro já mantém a
     // parede a >=7,05 m do eixo; toldo avança 0,78 m e não invade a pista
-    const compParede=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(tipo!==1&&pertoRua&&h>=3.4&&compParede>=5){
      const mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
      if(distanciaAoCorredor(mx,mz)<=(window.__ecoAtiva?52:82)){
@@ -622,6 +701,90 @@ function prismas(lista,cores){
       // pilastras nas extremidades da fachada
       quadVertical(pontoSeg(0),pontoSeg(Math.min(.05,.34/compParede)),0,3.92,.075,ox,oz,[.84,.79,.70]);
       quadVertical(pontoSeg(1-Math.min(.05,.34/compParede)),pontoSeg(1),0,3.92,.075,ox,oz,[.84,.79,.70]);}}
+
+    // ===== Realismo 3D perto da rua: platibanda/beiral, varandas,
+    // ar-condicionado, entrada, garagem/portão e placa perpendicular.
+    // Tudo mesclado numa malha só, com orçamento menor na economia e
+    // avanço máximo de ~0,95 m: corredor e passeio do ponto livres.
+    if(pertoRua&&compParede>=3.2&&podeDetalhe()){
+     const mx2=(a[0]+b[0])/2,mz2=(a[1]+b[1])/2;
+     let ox2=nx/nl,oz2=nz/nl;
+     if(ox2*(mx2-cx)+oz2*(mz2-cz)<0){ox2=-ox2;oz2=-oz2;}
+     if(pontoNoPoligono(mx2+ox2*.45,mz2+oz2*.45,pts)){ox2=-ox2;oz2=-oz2;}
+     const txp=(b[0]-a[0])/compParede,tzp=(b[1]-a[1])/compParede;
+     const pontoS=dist=>[a[0]+txp*dist,a[1]+tzp*dist];
+     const codigo2=Math.abs(item[1]||0);
+     const dMeio=Math.min(distanciaAoCorredor(mx2,mz2),
+      distanciaRuasCruzadas(mx2,mz2)+4.2);
+     const dFora=Math.min(distanciaAoCorredor(mx2+ox2*7,mz2+oz2*7),
+      distanciaRuasCruzadas(mx2+ox2*7,mz2+oz2*7)+4.2);
+     const frenteRua=dFora<dMeio+.6;
+     if(tipo===1){ // beiral do telhado da casa
+      const corBeiral=[[.62,.32,.20],[.52,.30,.24],[.46,.38,.34]][variante];
+      quadHorizontalParede(a,b,-.05,.58,h-.03,ox2,oz2,corBeiral);
+      quadVertical(a,b,h-.20,h-.03,.58,ox2,oz2,corBeiral.map(v=>v*.82));
+     }else{ // platibanda/cornija do prédio e do comércio
+      quadVertical(a,b,h,h+.34,.07,ox2,oz2,[.86,.82,.74]);
+      quadHorizontalParede(a,b,-.02,.14,h+.34,ox2,oz2,[.92,.89,.82]);}
+     if(frenteRua&&tipo===0&&h>=7&&compParede>=6){
+      // varandas alinhadas aos vãos da textura (3 m), grade vazada
+      let s0=((1.5-(perimetroParede-compParede)%18)%3+3)%3;
+      if(s0<1.35)s0+=3;
+      const passoVaranda=window.__ecoAtiva?6:3;
+      for(let andar=0,y=3.6;y+2.25<h&&andar<8;andar++,y+=3.1){
+       for(let dist=s0,vao=0;dist<compParede-1.25;dist+=passoVaranda,vao++){
+        if(!podeDetalhe())break;
+        if((vao+andar+codigo2)%3!==0){
+         if((vao*2+andar+codigo2)%5===0) // ar-condicionado na fachada
+          caixaParede(pontoS(dist+1.05),txp,tzp,ox2,oz2,.82,.30,y+.55,y+1.12,[.84,.87,.88]);
+         continue;}
+        const centro=pontoS(dist);
+        caixaParede(centro,txp,tzp,ox2,oz2,2.35,.88,y,y+.15,[.78,.74,.68]);
+        const pa=pontoS(dist-1.17),pb=pontoS(dist+1.17);
+        quadVertical(pa,pb,y+.92,y+1.02,.88,ox2,oz2,[.22,.27,.32]); // corrimão
+        for(let q=-1.05;q<=1.06;q+=.35)
+         quadVertical(pontoS(dist+q-.025),pontoS(dist+q+.025),y+.15,y+.92,.88,ox2,oz2,[.30,.36,.42]);
+        quadVertical(pontoS(dist-1.17),pontoS(dist-1.10),y+.15,y+.92,.44,ox2,oz2,[.30,.36,.42]);
+        quadVertical(pontoS(dist+1.10),pontoS(dist+1.17),y+.15,y+.92,.44,ox2,oz2,[.30,.36,.42]);}}}
+     if(frenteRua&&tipo===0&&compParede>=6&&podeDetalhe()){
+      // marquise e degraus da entrada do prédio
+      caixaParede(pontoS(compParede/2),txp,tzp,ox2,oz2,3.1,.92,2.92,3.08,[.36,.40,.44]);
+      quadHorizontalParede(pontoS(compParede/2-1.35),pontoS(compParede/2+1.35),
+       .08,.72,.16,ox2,oz2,[.62,.60,.56]);
+      quadHorizontalParede(pontoS(compParede/2-1.35),pontoS(compParede/2+1.35),
+       .08,.92,.05,ox2,oz2,[.52,.50,.47]);}
+     if(frenteRua&&tipo===2&&compParede>=6&&podeDetalhe()){
+      // placa perpendicular sem nome inventado, como comércio de rua
+      const base=pontoS(compParede*.82),corPlaca=[[.04,.36,.45],[.62,.12,.12],
+       [.08,.45,.24],[.70,.42,.08]][codigo2%4];
+      quadDetalhe([base[0]+ox2*.12,2.86,base[1]+oz2*.12],
+       [base[0]+ox2*.95,2.86,base[1]+oz2*.95],
+       [base[0]+ox2*.95,3.72,base[1]+oz2*.95],
+       [base[0]+ox2*.12,3.72,base[1]+oz2*.12],corPlaca,txp,0,tzp);
+      quadDetalhe([base[0]+ox2*.30,3.22,base[1]+oz2*.30],
+       [base[0]+ox2*.78,3.22,base[1]+oz2*.78],
+       [base[0]+ox2*.78,3.36,base[1]+oz2*.78],
+       [base[0]+ox2*.30,3.36,base[1]+oz2*.30],[.96,.97,.98],txp,0,tzp);}
+     if(frenteRua&&tipo===1&&compParede>=5&&podeDetalhe()){
+      // garagem, porta com cobertura e mureta/portão da casa brasileira
+      const largGar=Math.min(2.9,compParede*.34),centroGar=compParede*.27;
+      const centroPorta=compParede*.70;
+      quadVertical(pontoS(centroGar-largGar/2),pontoS(centroGar+largGar/2),
+       .06,2.28,.055,ox2,oz2,[.42,.46,.50]);
+      for(let q=1;q<5;q++)quadVertical(pontoS(centroGar-largGar/2),
+       pontoS(centroGar+largGar/2),q*.45,q*.45+.045,.075,ox2,oz2,[.24,.28,.32]);
+      quadVertical(pontoS(centroPorta-.55),pontoS(centroPorta+.55),
+       .05,2.28,.06,ox2,oz2,[[.36,.22,.14],[.16,.30,.40],[.34,.20,.27]][variante]);
+      quadVertical(pontoS(centroPorta+.34),pontoS(centroPorta+.42),
+       1.02,1.18,.09,ox2,oz2,[.95,.76,.25]);
+      caixaParede(pontoS(centroPorta),txp,tzp,ox2,oz2,1.9,.92,2.42,2.56,[.55,.38,.28]);
+      const corMureta=[[.76,.68,.56],[.66,.72,.68],[.78,.66,.60]][variante];
+      const trechos=[[0,centroGar-largGar/2-.15],[centroGar+largGar/2+.15,centroPorta-.75],
+       [centroPorta+.75,compParede]];
+      for(const [d0,d1] of trechos)if(d1-d0>.7){
+       quadVertical(pontoS(d0),pontoS(d1),0,1.08,.34,ox2,oz2,corMureta);
+       quadHorizontalParede(pontoS(d0),pontoS(d1),.20,.48,1.12,ox2,oz2,
+        corMureta.map(v=>Math.min(1,v+.12)));}}}
     // telhado em leque com centro elevado nas casas
     const A=[a[0],h,a[1]],B=[b[0],h,b[1]],C=[cx,topoCentro,cz];
     let ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2];
@@ -630,8 +793,11 @@ function prismas(lista,cores){
     if(ry<0){rx=-rx;ry=-ry;rz=-rz;}
     const rl=Math.hypot(rx,ry,rz)||1;
     pos.push(C[0],C[1],C[2],A[0],A[1],A[2],B[0],B[1],B[2]);
-    const telha=tipo===1?[[.66,.34,.22],[.58,.30,.24],[.72,.42,.28],[.50,.38,.34]][(item[1]||0)%4]:
-     tipo===2?[.38,.43,.46]:[[.62,.34,.25],[.48,.42,.40],[.70,.48,.34],[.42,.46,.50]][(item[1]||0)%4];
+    const telha=tipo===1?[[.68,.32,.19],[.60,.30,.22],[.74,.42,.26],[.52,.38,.32],
+      [.64,.36,.28],[.56,.34,.30],[.70,.46,.30],[.48,.40,.36]][Math.abs(item[1]||0)%8]:
+     tipo===2?[[.38,.43,.46],[.46,.42,.40],[.34,.40,.46],[.52,.48,.44]][Math.abs(item[1]||0)%4]:
+     [[.62,.34,.25],[.48,.42,.40],[.70,.48,.34],[.42,.46,.50],
+      [.56,.40,.34],[.50,.46,.44],[.66,.44,.32],[.44,.50,.52]][Math.abs(item[1]||0)%8];
     for(let k=0;k<3;k++){nor.push(rx/rl,ry/rl,rz/rl);
      col.push(telha[0],telha[1],telha[2]);uv.push(.5,.985);}}}
   if(!pos.length)return;
@@ -641,14 +807,14 @@ function prismas(lista,cores){
   g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({
-   vertexColors:true,map:texFachadas[tipo]}));
-  m.castShadow=true;m.receiveShadow=true;m.userData.tipoConstrucao=tipo;
+   vertexColors:true,map:texFachadas[tipo][variante]}));
+  m.castShadow=true;m.receiveShadow=true;m.userData.tipoConstrucao=tipo;m.userData.varianteFachada=variante;
   m.userData.quantidade=itens.length;grupo.add(m);});
  if(sombraPos.length){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(sombraPos,3));
   const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({color:0x102016,
-   transparent:true,opacity:.20,depthWrite:false}));
+   transparent:true,opacity:.23,depthWrite:false}));
   m.renderOrder=2;m.userData.sombraContato=true;grupo.add(m);}
  if(detPos.length){
   const g=new THREE.BufferGeometry();
@@ -659,6 +825,7 @@ function prismas(lista,cores){
    vertexColors:true,side:THREE.DoubleSide}));
   m.castShadow=true;m.receiveShadow=true;m.userData.detalhesTerreo=true;grupo.add(m);}
  grupo.userData.opcao4={detalhes:detPos.length/18,sombras:sombraPos.length/9};
+ grupo.userData.edificacoesReais={variantesFachada:9,detalhes3D:detPos.length/18,limiteDetalhes};
  return grupo;}
 const texAsfalto=(()=>{const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
  x.fillStyle='#3a4047';x.fillRect(0,0,256,256);
@@ -868,8 +1035,8 @@ function reconstruirCidadeFiltrada(){
  const margem=LARGURA_RUA/2+2.85;
  const prediosOk=filtrarPrediosCorredor(cidadeBruta.predios,margem);
  const casasOk=filtrarPrediosCorredor(cidadeBruta.casas,margem);
- const coresPredio=[0xd8cfc0,0xc9b8a3,0xb8c4cc,0xe3d5c2,0xcbb59d,0xaebfc9,0xdcc7ae,0xc4b49a];
- const coresCasa=[0xe8dcc8,0xdcc3a5,0xcfe0e8,0xf0d9c8,0xd8e4d0,0xe5cdb4,0xd3dbe2,0xecd8b8];
+ const coresPredio=[0xd8cfc0,0xc9b8a3,0x9fb8c8,0xe3d5c2,0xc98f6d,0xaebfc9,0xdcc7ae,0x9db8a4];
+ const coresCasa=[0xe8dcc8,0xdcc3a5,0xa9c8dc,0xf0c8b0,0xb8d4ae,0xe5cdb4,0xd3dbe2,0xe8d48a];
  if(prediosOk.length)cidadeGroup.add(prismas(prediosOk,coresPredio));
  if(casasOk.length)cidadeGroup.add(prismas(casasOk,coresCasa));
  registrarObstaculos([...prediosOk,...casasOk]);
@@ -3611,7 +3778,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v mapa visível • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v edificações reais • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -4176,6 +4343,7 @@ function classificarConstrucaoOSM(tags){
  const tourism=String(tags.tourism||'').toLowerCase();
  const leisure=String(tags.leisure||'').toLowerCase();
  const niveis=parseFloat(tags['building:levels'])||0;
+ const niveisTelhado=parseFloat(tags['roof:levels'])||0;
  const alturaTag=parseFloat(String(tags.height||'').replace(',','.'))||0;
  const comercio=!!shop||!!office||
   ['commercial','retail','office','supermarket','kiosk','warehouse','industrial',
@@ -4187,7 +4355,7 @@ function classificarConstrucaoOSM(tags){
    'farm','farmhouse','hut'].includes(b)||
   (b==='residential'&&(!niveis||niveis<=3)));
  const tipo=comercio?2:casa?1:0;
- let altura=alturaTag||(niveis?niveis*3:0);
+ let altura=alturaTag||(niveis?niveis*3.05+niveisTelhado*1.25:0);
  if(!altura){
   if(tipo===1)altura=4.2;
   else if(tipo===2)altura=['warehouse','industrial','supermarket'].includes(b)||shop==='mall'?7.5:5.2;
@@ -4199,7 +4367,14 @@ function classificarConstrucaoOSM(tags){
   else if(leisure==='stadium'||leisure==='sports_centre')altura=12;
   else altura=7;}
  altura=Math.min(60,Math.max(3,altura));
- return {tipo,grupo:tipo===1?'casas':'predios',altura};}
+ // cor/material/forma do telhado cadastrados no OSM escolhem a variante
+ // da fachada; sem tag, quem chama usa o id como semente estável.
+ const marca=[tags['building:colour'],tags['roof:colour'],tags['building:material'],
+  tags['roof:shape'],tags['roof:material']].filter(Boolean).join('|').toLowerCase();
+ let variante=null;
+ if(marca){let hh=7;for(let i=0;i<marca.length;i++)hh=(hh*31+marca.charCodeAt(i))>>>0;
+  variante=hh%8;}
+ return {tipo,grupo:tipo===1?'casas':'predios',altura,variante};}
 function ehConstrucaoOSM(tags){
  if(!tags)return false;
  if(tags.building||tags['building:part']||tags.shop||tags.office)return true;
@@ -4364,7 +4539,7 @@ function processarElementosCidade(elementos,acum){
    continue;}
   if(ehConstrucaoOSM(tags)){
    const classe=classificarConstrucaoOSM(tags);
-   const cor=((Math.abs(el.id||0)%8)+classe.tipo*8);
+   const cor=((classe.variante!==null&&classe.variante!==undefined?classe.variante:Math.abs(el.id||0)%8)+classe.tipo*8);
    for(const geom of geometriasElementoOSM(el)){
     const pts=poligonoMetrosOSM(geom);if(!pts)continue;
     let cx=0,cz=0;pts.forEach(q=>{cx+=q[0];cz+=q[1];});
@@ -4397,7 +4572,7 @@ function chaveCidadeOSM(coords,eco){
  const assinatura=amostras.join(';');
  let hash=5381;for(let i=0;i<assinatura.length;i++)
   hash=((hash<<5)+hash+assinatura.charCodeAt(i))>>>0;
- return {chave:'cidadeOSM:v3:'+hash.toString(36)+':'+(eco?'eco':'normal'),
+ return {chave:'cidadeOSM:v4:'+hash.toString(36)+':'+(eco?'eco':'normal'),
   assinatura};}
 function aplicarCidadeOSM(dados,final){
  cidadeBruta={predios:dados.predios||[],casas:dados.casas||[],
@@ -5735,7 +5910,7 @@ function loop(agora){requestAnimationFrame(loop);
   solMesh.position.set(estado.pos.x+1500,760,estado.pos.z-2300);
   ceuDome.position.copy(estado.pos);brilhoSol.position.copy(solMesh.position);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v mapa visível',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,fontesTileSatelite,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,anguloMaxDirecaoPara,escalaManualPara,tetoVelocidadeCurva,giroPara,versao:'v edificações reais',SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,fontesTileSatelite,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
