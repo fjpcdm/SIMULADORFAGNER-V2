@@ -773,52 +773,27 @@
     function aleatorio() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
     if (tipo === 'asfalto') {
       tela.width = tela.height = 512;
-      var gradAsf = ctx.createLinearGradient(0,0,512,512);
-      gradAsf.addColorStop(0,'#39434d'); gradAsf.addColorStop(0.48,'#2e3741');
-      gradAsf.addColorStop(1,'#343e48'); ctx.fillStyle=gradAsf; ctx.fillRect(0,0,512,512);
-      // agregado fino e pedrinhas claras/escuras do pavimento real
-      for (var i=0;i<42000;i++) {
-        var tom = 34 + Math.floor(aleatorio()*72);
-        ctx.fillStyle = 'rgba(' + tom + ',' + (tom+7) + ',' + (tom+15) + ',' +
-          (0.35+aleatorio()*0.55) + ')';
-        var tamPedra = aleatorio()<0.08 ? 2.6 : 1.35;
+      // cor original do asfalto, rua bem pavimentada em qualquer região:
+      // cinza neutro uniforme, agregado fino, sem remendo/poça/mancha
+      ctx.fillStyle = '#36393d'; ctx.fillRect(0,0,512,512);
+      for (var faixaTom=0; faixaTom<512; faixaTom+=128) {
+        ctx.fillStyle = faixaTom % 256 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.018)';
+        ctx.fillRect(0,faixaTom,512,128);
+      }
+      for (var i=0;i<52000;i++) {
+        var tom = 42 + Math.floor(aleatorio()*46);
+        ctx.fillStyle = 'rgba(' + tom + ',' + (tom+2) + ',' + (tom+5) + ',' +
+          (0.28+aleatorio()*0.42) + ')';
+        var tamPedra = aleatorio()<0.05 ? 2 : 1.15;
         ctx.fillRect(aleatorio()*512, aleatorio()*512, tamPedra, tamPedra);
       }
-      // manchas de óleo, umidade e desgaste irregular
-      for (var r=0;r<34;r++) { ctx.fillStyle='rgba(13,17,21,'+(0.05+aleatorio()*0.15)+')';
-        ctx.beginPath(); ctx.ellipse(aleatorio()*512,aleatorio()*512,22+aleatorio()*86,10+aleatorio()*38,aleatorio()*3,0,7); ctx.fill(); }
-      for (var cl=0;cl<18;cl++) { ctx.fillStyle='rgba(190,198,202,'+(0.025+aleatorio()*0.05)+')';
-        ctx.beginPath(); ctx.ellipse(aleatorio()*512,aleatorio()*512,18+aleatorio()*64,8+aleatorio()*26,aleatorio()*3,0,7); ctx.fill(); }
-      // remendos retangulares com borda de piche e textura própria
-      for (var rp=0;rp<7;rp++) {
-        var rxp=aleatorio()*390, ryp=aleatorio()*390, rwp=62+aleatorio()*118, rhp=42+aleatorio()*96;
-        ctx.fillStyle='rgba(24,29,35,'+(0.34+aleatorio()*0.2)+')'; ctx.fillRect(rxp,ryp,rwp,rhp);
-        ctx.strokeStyle='rgba(10,12,14,0.72)'; ctx.lineWidth=4; ctx.strokeRect(rxp,ryp,rwp,rhp);
-        for (var pp=0;pp<260;pp++) { var tp=42+Math.floor(aleatorio()*48);
-          ctx.fillStyle='rgba('+tp+','+(tp+6)+','+(tp+12)+',0.65)';
-          ctx.fillRect(rxp+aleatorio()*rwp,ryp+aleatorio()*rhp,1.4,1.4); }
-      }
-      // poças rasas que pegam o céu, mais fortes quando a chuva liga
-      for (var pc=0;pc<16;pc++) { var pg=ctx.createRadialGradient(0,0,2,0,0,52);
-        pg.addColorStop(0,'rgba(174,205,226,0.34)'); pg.addColorStop(0.72,'rgba(130,164,190,0.20)');
-        pg.addColorStop(1,'rgba(120,150,175,0)'); ctx.save();
-        ctx.translate(aleatorio()*512,aleatorio()*512); ctx.scale(1.7,0.55);
-        ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(0,0,52,0,7); ctx.fill(); ctx.restore(); }
-      // trilhas de pneu polidas, sem virar faixa pintada
-      [[92,54],[356,54]].forEach(function(trilha){
+      // polimento bem discreto das trilhas de pneu, sem virar desenho
+      [[104,46],[362,46]].forEach(function(trilha){
         var gtr=ctx.createLinearGradient(trilha[0],0,trilha[0]+trilha[1],0);
-        gtr.addColorStop(0,'rgba(0,0,0,0)'); gtr.addColorStop(0.5,'rgba(8,10,12,0.25)');
+        gtr.addColorStop(0,'rgba(0,0,0,0)'); gtr.addColorStop(0.5,'rgba(0,0,0,0.10)');
         gtr.addColorStop(1,'rgba(0,0,0,0)'); ctx.fillStyle=gtr;
         ctx.fillRect(trilha[0],0,trilha[1],512);
       });
-      // juntas e trincas ramificadas
-      ctx.strokeStyle='rgba(15,18,21,0.5)'; ctx.lineWidth=2;
-      ctx.beginPath();ctx.moveTo(0,254);ctx.lineTo(512,258);ctx.stroke();
-      for (var c=0;c<22;c++) { ctx.strokeStyle='rgba(16,19,22,'+(0.28+aleatorio()*0.3)+')';
-        ctx.lineWidth=aleatorio()<0.25?2.2:1.1; ctx.beginPath();
-        var x=aleatorio()*512,y=aleatorio()*512; ctx.moveTo(x,y);
-        for (var segC=0;segC<4;segC++) { x+=34-aleatorio()*68; y+=24-aleatorio()*48; ctx.lineTo(x,y); }
-        ctx.stroke(); }
     } else if (tipo === 'calcada') {
       ctx.fillStyle = '#c9c2b4'; ctx.fillRect(0,0,256,256);
       for (var j=0;j<2600;j++) { var t2=150+Math.floor(aleatorio()*55);
@@ -845,8 +820,8 @@
     return textura;
   }
   var texturaAsfalto = texturaProcedural('asfalto');
-  var matRua = new THREE.MeshPhongMaterial({ color: 0xe2eaf2, map: texturaAsfalto,
-    bumpMap: texturaAsfalto, bumpScale: 0.055, shininess: 18, specular: 0x5d7182,
+  var matRua = new THREE.MeshPhongMaterial({ color: 0xffffff, map: texturaAsfalto,
+    bumpMap: texturaAsfalto, bumpScale: 0.018, shininess: 5, specular: 0x1c1f22,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   var matCalcada = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('calcada'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -1029,7 +1004,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v visão motorista</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v cidade realista</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1209,6 +1184,7 @@
   // ===== prédios, casas e comércios conforme as tags reais do OSM =====
   var prediosChaves = {};       // evita o mesmo corpo duplicado (via + relação)
   var letreirosPos = [];
+  var pontosOnibusReais = [], totalPontosReais = 0;
   var texturasLetreiro = {};
   var matsPorCor = {};
   function materialCor(cor) {
@@ -1358,7 +1334,7 @@
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
   function fachadaComercio(planta, centro, tags) {
-    if (letreirosPos.length >= 460) return;
+    if (letreirosPos.length >= 900) return;
     var melhor = null;
     for (var i = 0; i < planta.length; i++) {
       var a = planta[i], b = planta[(i + 1) % planta.length];
@@ -1373,14 +1349,14 @@
     }
     if (!melhor || melhor.folga > 26 || melhor.folga < 2.25) return; // fachada nunca avança p/ a pista
     for (var j = 0; j < letreirosPos.length; j++) {
-      if (Math.hypot(letreirosPos[j].x - melhor.mx, letreirosPos[j].z - melhor.mz) < 11) return;
+      if (Math.hypot(letreirosPos[j].x - melhor.mx, letreirosPos[j].z - melhor.mz) < 7) return;
     }
     var dx = (melhor.b[0] - melhor.a[0]) / melhor.comp;
     var dz = (melhor.b[1] - melhor.a[1]) / melhor.comp;
     var nx = -dz, nz = dx;
     if ((melhor.mx - centro.x) * nx + (melhor.mz - centro.z) * nz < 0) { nx = -nx; nz = -nz; }
     var angulo = Math.atan2(-dz, dx);
-    var largura = Math.min(9, Math.max(3.5, melhor.comp * 0.62));
+    var largura = Math.min(14, Math.max(3.5, melhor.comp * 0.78));
     var toldo = new THREE.Mesh(new THREE.BoxGeometry(largura, 0.18, 0.95),
       materialCor([0xe63946,0x2a9d8f,0xffb703,0x4361ee,0xfb8500][Math.abs(Math.round(melhor.mx+melhor.mz))%5]));
     toldo.position.set(melhor.mx + nx * 0.32, 3.05, melhor.mz + nz * 0.32);
@@ -1391,6 +1367,24 @@
     vitrine.position.set(melhor.mx + nx * 0.04, 1.45, melhor.mz + nz * 0.04);
     vitrine.rotation.y = angulo;
     cena.add(registrarObjetoRelevo(vitrine));
+    // vitrine de loja do centro: vidro dividido, porta e faixa da fachada
+    var vidroLoja = new THREE.Mesh(new THREE.BoxGeometry(largura*0.92, 2.05, 0.08),
+      new THREE.MeshPhongMaterial({ color:0x2d4a5f, shininess:95, specular:0xb9d7ea }));
+    vidroLoja.position.set(melhor.mx + nx * 0.13, 1.35, melhor.mz + nz * 0.13);
+    vidroLoja.rotation.y = angulo;
+    cena.add(registrarObjetoRelevo(vidroLoja));
+    for (var montante=-2; montante<=2; montante++) {
+      var perfil = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.2, 0.1), materialCor(0xe8ecef));
+      perfil.position.set(melhor.mx + dx * montante * largura / 5 + nx * 0.18, 1.35,
+                          melhor.mz + dz * montante * largura / 5 + nz * 0.18);
+      perfil.rotation.y = angulo;
+      cena.add(registrarObjetoRelevo(perfil));
+    }
+    var portaLoja = new THREE.Mesh(new THREE.BoxGeometry(1.05, 2.25, 0.1), materialCor(0x17324a));
+    portaLoja.position.set(melhor.mx + dx * largura * 0.31 + nx * 0.19, 1.28,
+                           melhor.mz + dz * largura * 0.31 + nz * 0.19);
+    portaLoja.rotation.y = angulo;
+    cena.add(registrarObjetoRelevo(portaLoja));
     if (tags.name) {
       var infoT = texturaLetreiro(tags.name);
       var altL = Math.min(1.25, largura / infoT.aspecto);
@@ -2386,6 +2380,7 @@
     var nosSinalizacao = []; // crossing / traffic_signals / stop do OSM
     var nosComercio = [];    // shop/amenity com nome do OSM
     var nosReferencia = [];  // praça/igreja/escola/saúde/estação/parque com nome
+    var nosPontoOnibus = []; // highway=bus_stop / public_transport do OSM
     var referenciasCandidatas = [];
     var nosPostes = [];      // power=pole/tower e street_lamp do OSM
     var areasVerdesCandidatas = [];
@@ -2428,6 +2423,12 @@
            tagsNo.highway === 'street_lamp' || tagsNo.man_made === 'street_lamp')) {
         sinalizacaoFeita['poste' + id] = true;
         nosPostes.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
+      }
+      if (!sinalizacaoFeita['ponto' + id] &&
+          (tagsNo.highway === 'bus_stop' || tagsNo.public_transport === 'platform' ||
+           tagsNo.public_transport === 'stop_position' || tagsNo.amenity === 'bus_station')) {
+        sinalizacaoFeita['ponto' + id] = true;
+        nosPontoOnibus.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
       if (!sinalizacaoFeita['ref' + id] && categoriaReferencia(tagsNo)) {
         sinalizacaoFeita['ref' + id] = true;
@@ -2919,7 +2920,7 @@
     // comércio/serviço em nó do OSM: letreiro com o nome real, na calçada,
     // com volume estimado de loja atrás do letreiro
     nosComercio.forEach(function (item) {
-      if (letreirosPos.length >= 460) return;
+      if (letreirosPos.length >= 900) return;
       var info = pistaMaisPerto(item.pos[0], item.pos[1]);
       if (!info || !info.seg || info.folga > 30) return;
       var seg = info.seg;
@@ -2932,7 +2933,7 @@
       var info2 = pistaMaisPerto(px, pz);
       if (info2 && info2.folga < 2.1) return;
       for (var j = 0; j < letreirosPos.length; j++) {
-        if (Math.hypot(letreirosPos[j].x - px, letreirosPos[j].z - pz) < 10) return;
+        if (Math.hypot(letreirosPos[j].x - px, letreirosPos[j].z - pz) < 7) return;
       }
       var infoT = texturaLetreiro(item.tags.name);
       var altL = 1.0, largL = Math.min(8.5, altL * infoT.aspecto); altL = largL / infoT.aspecto;
@@ -2949,6 +2950,65 @@
       totalComercios++;
     });
 
+    // pontos de ônibus reais do OSM: abrigo, placa, banco e passageiros
+    // na calçada do lado certo; sem cadastro no mapa, não inventa ponto
+    nosPontoOnibus.forEach(function (item) {
+      if (pontosOnibusReais.length >= 260) return;
+      var info = pistaMaisPerto(item.pos[0], item.pos[1]);
+      if (!info || !info.seg || info.folga > 34) return;
+      var seg = info.seg;
+      var ux = (seg.x2-seg.x1)/seg.comp, uz = (seg.z2-seg.z1)/seg.comp;
+      var dx = item.pos[0]-info.x, dz = item.pos[1]-info.z;
+      var dist = Math.hypot(dx,dz);
+      if (dist < 0.1) { dx=-uz; dz=ux; dist=1; }
+      var alvo = Math.max(seg.metade+3.1, Math.min(dist, seg.metade+7.5));
+      var px = info.x + dx/dist*alvo, pz = info.z + dz/dist*alvo;
+      var info2 = pistaMaisPerto(px,pz);
+      if (info2 && info2.folga < 2.55) return;
+      for (var j=0;j<pontosOnibusReais.length;j++) {
+        if (Math.hypot(pontosOnibusReais[j].x-px,pontosOnibusReais[j].z-pz)<16) return;
+      }
+      var grupoPonto = new THREE.Group();
+      var posteP = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.5,8), materialCor(0x343a40));
+      posteP.position.set(-2.35,1.75,0); grupoPonto.add(posteP);
+      var placaP = new THREE.Mesh(new THREE.BoxGeometry(1.35,0.95,0.1), materialCor(0xff8c1a));
+      placaP.position.set(-2.35,3.15,0); grupoPonto.add(placaP);
+      var faixaAzulP = new THREE.Mesh(new THREE.BoxGeometry(1.37,0.28,0.11), materialCor(0x1e6fd9));
+      faixaAzulP.position.set(-2.35,2.82,0); grupoPonto.add(faixaAzulP);
+      [-1.85,1.85].forEach(function(xp){
+        var apoio = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.65,8), materialCor(0x495057));
+        apoio.position.set(xp,1.32,0.62); grupoPonto.add(apoio);
+      });
+      var cobertura = new THREE.Mesh(new THREE.BoxGeometry(4.5,0.14,1.55), materialCor(0x243b53));
+      cobertura.position.set(0,2.72,0.25); cobertura.rotation.x=0.08; grupoPonto.add(cobertura);
+      var fundoVidro = new THREE.Mesh(new THREE.BoxGeometry(4.25,1.75,0.07),
+        new THREE.MeshPhongMaterial({color:0x7fb3c8,transparent:true,opacity:0.42,shininess:90}));
+      fundoVidro.position.set(0,1.45,0.82); grupoPonto.add(fundoVidro);
+      var bancoP = new THREE.Mesh(new THREE.BoxGeometry(3.7,0.16,0.58), materialCor(0x8d6e63));
+      bancoP.position.set(0,0.68,0.48); grupoPonto.add(bancoP);
+      if (item.tags.name) {
+        var infoNome = texturaLetreiro(item.tags.name);
+        var altNome = Math.min(0.72, 4.1/infoNome.aspecto);
+        var nomePonto = new THREE.Mesh(new THREE.PlaneGeometry(altNome*infoNome.aspecto,altNome),
+          new THREE.MeshBasicMaterial({map:infoNome.textura,side:THREE.DoubleSide}));
+        nomePonto.position.set(0,3.18,-0.55); nomePonto.rotation.y=Math.PI;
+        grupoPonto.add(nomePonto);
+      }
+      grupoPonto.position.set(px,0,pz);
+      grupoPonto.rotation.y = Math.atan2(-uz,ux);
+      cena.add(registrarObjetoRelevo(grupoPonto));
+      var qtdPass = 2 + Math.floor(hashPosicao(px,pz)*3);
+      for (var pp=0; pp<qtdPass; pp++) {
+        var pessoaPonto = criarPessoa(coresRoupa[(pp+totalPontosReais)%coresRoupa.length]);
+        var aoLongo = -1.35 + pp*0.85;
+        var passX = px + ux*aoLongo + dx/dist*0.35;
+        var passZ = pz + uz*aoLongo + dz/dist*0.35;
+        pessoaPonto.position.set(passX, alturaTerreno(passX,passZ), passZ);
+        pessoaPonto.rotation.y = Math.atan2(info.x-passX, info.z-passZ);
+      }
+      pontosOnibusReais.push({x:px,z:pz});
+      totalPontosReais++;
+    });
     nosReferencia.forEach(referenciaNo);
     referenciasCandidatas.forEach(function (cand) {
       referenciaPoligono(cand.coords, cand.tags);
@@ -3387,6 +3447,10 @@
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
       prediosNaCena.push({ malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture' });
+      var classeOv = String(props.class || props.subtype || props.type || '').toLowerCase();
+      if (/commercial|retail|shop|store/.test(classeOv)) {
+        fachadaComercio(planta, cand.centro, { name: props.name || '' });
+      }
       cand.desenhado = true;
       totalOverture++; totalPredios++; feitos++;
       window.BHVivoOverture.total = totalOverture;
@@ -3446,15 +3510,34 @@
   function pecaOnibus(geo, mat, x, y, z) {
     var peca = new THREE.Mesh(geo, mat); peca.position.set(x,y,z); onibus.add(peca); return peca;
   }
-  var matOnibus = new THREE.MeshPhongMaterial({ color:0x1e6fd9, shininess:55, specular:0x8fb8dd });
+  var matOnibus = new THREE.MeshPhongMaterial({ color:0xf5f7f8, shininess:55, specular:0x8fb8dd });
   var matOnibusClaro = new THREE.MeshPhongMaterial({ color:0xf4f7f9, shininess:45, specular:0x9fb6c6 });
   var matVidroOnibus = new THREE.MeshPhongMaterial({ color:0x142b3d, shininess:110, specular:0xb9d7ea });
   var matPretoOnibus = new THREE.MeshLambertMaterial({ color:0x20262c });
   // carroceria com teto claro, saia e faixa amarela
   pecaOnibus(new THREE.BoxGeometry(2.58,2.55,10.9), matOnibus, 0,2.02,0);
   pecaOnibus(new THREE.BoxGeometry(2.42,0.34,10.55), matOnibusClaro, 0,3.42,0);
-  pecaOnibus(new THREE.BoxGeometry(2.64,0.62,10.96), new THREE.MeshLambertMaterial({color:0xffb703}), 0,1.08,0);
+  pecaOnibus(new THREE.BoxGeometry(2.64,0.78,10.96), new THREE.MeshLambertMaterial({color:0xff7a00}), 0,1.02,0);
   pecaOnibus(new THREE.BoxGeometry(2.62,0.42,10.98), matPretoOnibus, 0,0.62,0);
+  // plotagem metropolitana laranja, azul e roxinho nas laterais/traseira
+  [-1.325,1.325].forEach(function(x){
+    var faixaAzul = pecaOnibus(new THREE.BoxGeometry(0.045,0.52,10.7),
+      new THREE.MeshLambertMaterial({color:0x1565c0}), x,1.62,0);
+    var faixaRoxa = pecaOnibus(new THREE.BoxGeometry(0.05,0.34,7.8),
+      new THREE.MeshLambertMaterial({color:0x7b2d8b}), x,2.02,0.7);
+    faixaRoxa.rotation.x = x > 0 ? -0.10 : 0.10;
+    var faixaLaranjaDiag = pecaOnibus(new THREE.BoxGeometry(0.055,0.42,4.6),
+      new THREE.MeshLambertMaterial({color:0xff7a00}), x,1.78,-3.15);
+    faixaLaranjaDiag.rotation.x = x > 0 ? 0.28 : -0.28;
+  });
+  pecaOnibus(new THREE.BoxGeometry(2.6,0.55,0.08), new THREE.MeshLambertMaterial({color:0x1565c0}), 0,2.05,5.53);
+  pecaOnibus(new THREE.BoxGeometry(2.6,0.34,0.09), new THREE.MeshLambertMaterial({color:0x7b2d8b}), 0,1.48,5.54);
+  pecaOnibus(new THREE.BoxGeometry(2.6,0.62,0.08), new THREE.MeshLambertMaterial({color:0xff7a00}), 0,1.72,-5.53);
+  // portas de vidro do lado direito (+x, sentido de marcha)
+  [-4.35,-0.55,3.55].forEach(function(z){
+    pecaOnibus(new THREE.BoxGeometry(0.06,2.05,1.18), matVidroOnibus, 1.335,1.72,z);
+    pecaOnibus(new THREE.BoxGeometry(0.07,2.1,0.07), matPretoOnibus, 1.34,1.72,z);
+  });
   // janelas laterais segmentadas e para-brisa
   [-1.315,1.315].forEach(function(x){
     for (var j=0;j<6;j++) pecaOnibus(new THREE.BoxGeometry(0.045,0.92,1.28), matVidroOnibus, x,2.72,-4.15+j*1.52);
@@ -3502,7 +3585,8 @@
     carro:   { comp: 4.4,  larg: 1.9,  alt: 1.45, vel: 0.40 },
     onibus:  { comp: 10.5, larg: 2.55, alt: 3.0,  vel: 0.31 },
     caminhao:{ comp: 8.5,  larg: 2.5,  alt: 3.2,  vel: 0.28 },
-    carreta: { comp: 16.5, larg: 2.6,  alt: 3.6,  vel: 0.24 }
+    carreta: { comp: 16.5, larg: 2.6,  alt: 3.6,  vel: 0.24 },
+    moto:    { comp: 2.15, larg: 0.78, alt: 1.45, vel: 0.42 }
   };
   var modelosCarro = [
     { nome:'hatch',  comp:4.15, larg:1.82, alt:1.48 },
@@ -3594,7 +3678,34 @@
         caixa(0.09,0.3,0.2,pintura,lado*(largura/2+0.24),y+0.03,z);
       });
     }
-    if (tipo === 'carro') {
+    if (tipo === 'moto') {
+      // moto realista: tanque, banco, guidão, piloto com capacete e rodas finas
+      caixa(0.34,0.42,1.25,pintura,0,0.72,0.05,-0.08);
+      caixa(0.42,0.34,0.62,pintura,0,0.88,-0.28,-0.18); // tanque
+      caixa(0.38,0.16,0.78,matParaChoque,0,0.94,0.48); // banco
+      caixa(0.72,0.07,0.09,matParaChoque,0,1.12,-0.78); // guidão
+      caixa(0.1,0.62,0.1,matParaChoque,0,0.78,-0.82,0.35); // garfo
+      caixa(0.3,0.22,0.08,matFarolVeiculo,0,0.92,-1.02);
+      caixa(0.24,0.13,0.07,lanternaMat,0,0.88,1.02);
+      caixa(0.46,0.72,0.34,pintura,0,1.42,0.28,-0.18); // jaqueta do piloto
+      caixa(0.16,0.62,0.16,matParaChoque,-0.28,1.18,-0.18,0.55);
+      caixa(0.16,0.62,0.16,matParaChoque,0.28,1.18,-0.18,0.55);
+      caixa(0.17,0.7,0.17,0x2b3a55,-0.27,0.72,0.28,0.25);
+      caixa(0.17,0.7,0.17,0x2b3a55,0.27,0.72,0.28,0.25);
+      var capacete = new THREE.Mesh(new THREE.SphereGeometry(0.27,14,11), pintura);
+      capacete.position.set(0,1.98,0.16); g.add(capacete);
+      var viseira = new THREE.Mesh(new THREE.BoxGeometry(0.38,0.16,0.08), matVidroVeiculo);
+      viseira.position.set(0,1.98,-0.08); g.add(viseira);
+      [-0.82,0.82].forEach(function(z){
+        var rodaMoto = new THREE.Group(); rodaMoto.position.set(0,0.42,z); rodaMoto.rotation.order='YXZ';
+        var pneuMoto = new THREE.Mesh(new THREE.CylinderGeometry(0.42,0.42,0.17,20), matPneuVeiculo);
+        pneuMoto.rotation.z=Math.PI/2; rodaMoto.add(pneuMoto);
+        var aroMoto = new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.19,14), matCalotaVeiculo);
+        aroMoto.rotation.z=Math.PI/2; rodaMoto.add(aroMoto);
+        g.add(rodaMoto); rodas.push(rodaMoto);
+        if (z<0) rodasDianteiras.push(rodaMoto);
+      });
+    } else if (tipo === 'carro') {
       var nomeModelo = modelo ? modelo.nome : 'hatch';
       caixa(m.larg,0.62,m.comp,pintura,0,0.62,0);                         // carroceria
       caixa(m.larg*0.96,0.28,m.comp*0.34,pintura,0,0.88,-m.comp*0.31,-0.10); // capô
@@ -3631,6 +3742,12 @@
       caixa(2.62,0.42,0.3,matParaChoque,0,0.55,-7.95);
       caixa(2.6,3.1,11.5,0xf1f3f5,0,2.25,1.9);
       caixa(2.65,0.55,11.55,pintura,0,1.15,1.9);
+      for (var nervura=0;nervura<9;nervura++) {
+        caixa(2.66,2.75,0.09,0xd7dde3,0,2.32,-3.35+nervura*1.28);
+      }
+      caixa(2.3,0.18,0.12,matParaChoque,0,0.72,7.78);
+      caixa(0.5,0.9,0.12,matParaChoque,-1.02,0.62,7.55);
+      caixa(0.5,0.9,0.12,matParaChoque,1.02,0.62,7.55);
       espelhos(-7.55,2.5,2.35);
       luzesFrenteTras(-8.12,7.72,2.5,0.92);
       rodasEm([-7.2,-4.6,4.6,6.4],true);
@@ -3650,7 +3767,9 @@
       [-1,1].forEach(function(lado){
         caixa(0.07,0.92,m.comp*0.78,matVidroVeiculo,lado*(m.larg/2+0.015),2.42,0.25);
       });
-      caixa(m.larg+0.04,0.55,m.comp+0.04,0xffb703,0,1.05,0);
+      caixa(m.larg+0.04,0.72,m.comp+0.04,0xff7a00,0,1.0,0);
+      caixa(m.larg+0.05,0.42,m.comp+0.05,0x1565c0,0,1.58,0);
+      caixa(m.larg+0.06,0.26,m.comp*0.72,0x7b2d8b,0,1.94,0.5);
       caixa(1.7,0.42,0.08,0x14181d,0,3.22,-m.comp/2-0.04); // letreiro
       espelhos(-m.comp/2+0.35,m.larg,2.55);
       luzesFrenteTras(-m.comp/2-0.05,m.comp/2+0.05,m.larg,0.95);
@@ -3848,9 +3967,10 @@
 
   // trânsito mais cheio: carros, ônibus, caminhões e carretas
   var frota = [];
-  for (var fc = 0; fc < 29; fc++) frota.push('carro');
+  for (var fc = 0; fc < 24; fc++) frota.push('carro');
+  for (var fm = 0; fm < 6; fm++) frota.push('moto');
   for (var fo = 0; fo < 6; fo++) frota.push('onibus');
-  for (var fk = 0; fk < 4; fk++) frota.push('caminhao');
+  for (var fk = 0; fk < 3; fk++) frota.push('caminhao');
   for (var fr = 0; fr < 3; fr++) frota.push('carreta');
   frota.forEach(function (tipoV, vi) {
     var modeloV = tipoV === 'carro' ? modelosCarro[vi % modelosCarro.length] : null;
@@ -4348,7 +4468,7 @@
       // cadastro, ritmo urbano por tipo. Fluxo contínuo: só para por
       // motivo real (sinal, faixa, veículo na MESMA faixa, jogador).
       var limiteVia = v.seg.maxspeed ? v.seg.maxspeed / 216 :
-        (v.tipo === 'carro' ? 50/216 : v.tipo === 'onibus' ? 45/216 : 40/216);
+        (v.tipo === 'carro' || v.tipo === 'moto' ? 50/216 : v.tipo === 'onibus' ? 45/216 : 40/216);
       var desejada = Math.min(v.velMax, Math.max(limiteVia, 28/216));
       var motivoParada = null;
       var px = v.grupo.position.x, pz = v.grupo.position.z;
@@ -5334,9 +5454,9 @@
     chuvaLigada = !chuvaLigada;
     chuva.visible = chuvaLigada;
     // asfalto molhado: escurece, ganha reflexo do céu e poças leem melhor
-    matRua.color.setHex(chuvaLigada ? 0x9fb4c4 : 0xe2eaf2);
-    matRua.shininess = chuvaLigada ? 85 : 18;
-    matRua.specular.setHex(chuvaLigada ? 0xb9d4e8 : 0x5d7182);
+    matRua.color.setHex(chuvaLigada ? 0xaebfca : 0xffffff);
+    matRua.shininess = chuvaLigada ? 70 : 5;
+    matRua.specular.setHex(chuvaLigada ? 0xb9d4e8 : 0x1c1f22);
     matRua.needsUpdate = true;
     if (chuvaLigada) { cena.background.set(0x8fa3b3); cena.fog.color.set(0x9db0bd);
       cena.fog.near = 260; cena.fog.far = 900; luz.intensity *= 0.72; }
