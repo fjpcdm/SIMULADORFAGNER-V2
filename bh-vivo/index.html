@@ -298,6 +298,23 @@
   #cabine .luzPainel.esq { left:7%; } #cabine .luzPainel.dir { right:7%; }
   body.noite #painelCabine { filter:brightness(.82); }
   body.noite #letreiroCabine { box-shadow:0 5px 18px rgba(0,0,0,.55),0 0 24px rgba(255,183,3,.35); }
+  #espelhoInterno { position:absolute; top:44px; left:50%; transform:translateX(-50%); width:min(300px,38vw); height:64px; padding:6px; border-radius:14px; background:#111820; box-shadow:0 8px 20px rgba(0,0,0,.42); }
+  #espelhoInterno .vidroInterno { position:relative; height:100%; overflow:hidden; border-radius:9px; background:linear-gradient(#a9d4ef 0 38%,#7d9b6a 38% 52%,#333b44 52%); color:#fff; font:bold 12px Arial; text-align:center; padding-top:31px; text-shadow:0 1px 3px #000; }
+  #espelhoInterno .vidroInterno:before { content:""; position:absolute; left:50%; top:52%; width:52px; height:34px; transform:translateX(-50%); background:repeating-linear-gradient(#fff 0 6px,transparent 6px 14px); clip-path:polygon(44% 0,56% 0,100% 100%,0 100%); opacity:.8; }
+  @media (orientation:portrait) and (max-width:820px) {
+    #placa { max-width:29vw; font-size:10.5px; padding:6px 8px; }
+    #hudRua { top:10px; max-width:42vw; font-size:14px; }
+    #guiaGps { top:48px; max-width:94vw; }
+    #marcoRegiao { display:none !important; }
+    #minimapa { width:82px; height:82px; bottom:158px; }
+    #limiteVelocidade { bottom:252px; }
+    #espelhoInterno { top:118px; width:46vw; height:54px; }
+    #letreiroCabine { top:178px; }
+    #cabine .espelho { top:238px; width:46px; height:70px; }
+    #painelCabine { height:20vh; min-height:118px; }
+    #volanteCabine { width:138px; }
+    .mostrador { width:82px; }
+  }
   @media (max-width:640px) {
     #cabine .coluna { width:18px; bottom:16vh; }
     #cabine .teto { height:22px; }
@@ -349,6 +366,7 @@
   <div class="coluna esq"></div>
   <div class="coluna dir"></div>
   <div id="letreiroCabine"><small>BH VIVO • DESTINO</small><strong id="cabineDestino">Escolha o destino no GPS</strong></div>
+  <div id="espelhoInterno"><div class="vidroInterno" id="textoEspelhoInterno">atrás livre</div></div>
   <div class="espelho esq"><div class="vidroEspelho"></div></div>
   <div class="espelho dir"><div class="vidroEspelho"></div></div>
   <div id="painelCabine">
@@ -463,7 +481,7 @@
   var geoChuva = new THREE.BufferGeometry();
   geoChuva.setAttribute('position', new THREE.BufferAttribute(posGotas, 3));
   var chuva = new THREE.Points(geoChuva, new THREE.PointsMaterial({
-    color:0xcfe4ff, size:0.55, transparent:true, opacity:0.75 }));
+    color:0xd9ecff, size:0.72, transparent:true, opacity:0.88 }));
   chuva.visible = false; chuva.frustumCulled = false;
   cena.add(chuva);
   // cone de luz do farol (tarde/noite/chuva)
@@ -759,7 +777,7 @@
       gradAsf.addColorStop(0,'#39434d'); gradAsf.addColorStop(0.48,'#2e3741');
       gradAsf.addColorStop(1,'#343e48'); ctx.fillStyle=gradAsf; ctx.fillRect(0,0,512,512);
       // agregado fino e pedrinhas claras/escuras do pavimento real
-      for (var i=0;i<24000;i++) {
+      for (var i=0;i<42000;i++) {
         var tom = 34 + Math.floor(aleatorio()*72);
         ctx.fillStyle = 'rgba(' + tom + ',' + (tom+7) + ',' + (tom+15) + ',' +
           (0.35+aleatorio()*0.55) + ')';
@@ -780,6 +798,12 @@
           ctx.fillStyle='rgba('+tp+','+(tp+6)+','+(tp+12)+',0.65)';
           ctx.fillRect(rxp+aleatorio()*rwp,ryp+aleatorio()*rhp,1.4,1.4); }
       }
+      // poças rasas que pegam o céu, mais fortes quando a chuva liga
+      for (var pc=0;pc<16;pc++) { var pg=ctx.createRadialGradient(0,0,2,0,0,52);
+        pg.addColorStop(0,'rgba(174,205,226,0.34)'); pg.addColorStop(0.72,'rgba(130,164,190,0.20)');
+        pg.addColorStop(1,'rgba(120,150,175,0)'); ctx.save();
+        ctx.translate(aleatorio()*512,aleatorio()*512); ctx.scale(1.7,0.55);
+        ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(0,0,52,0,7); ctx.fill(); ctx.restore(); }
       // trilhas de pneu polidas, sem virar faixa pintada
       [[92,54],[356,54]].forEach(function(trilha){
         var gtr=ctx.createLinearGradient(trilha[0],0,trilha[0]+trilha[1],0);
@@ -822,7 +846,7 @@
   }
   var texturaAsfalto = texturaProcedural('asfalto');
   var matRua = new THREE.MeshPhongMaterial({ color: 0xe2eaf2, map: texturaAsfalto,
-    bumpMap: texturaAsfalto, bumpScale: 0.035, shininess: 7, specular: 0x39434c,
+    bumpMap: texturaAsfalto, bumpScale: 0.055, shininess: 18, specular: 0x5d7182,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   var matCalcada = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('calcada'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -1005,7 +1029,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v construções reais</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v visão motorista</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1384,7 +1408,7 @@
   // casa real do OSM ganha porta, garagem e varanda simples na frente que
   // olha para a rua; nada é criado onde o mapa não entregou o corpo da casa
   function detalheCasa(planta, centro, colecoes) {
-    if (casasDetalhePos.length >= 280) return;
+    if (casasDetalhePos.length >= 430) return;
     var melhor=null;
     for (var i=0;i<planta.length;i++) {
       var a=planta[i], b=planta[(i+1)%planta.length];
@@ -1395,7 +1419,7 @@
     }
     if (!melhor || melhor.folga<1.35 || melhor.folga>20) return;
     for (var j=0;j<casasDetalhePos.length;j++) {
-      if (Math.hypot(casasDetalhePos[j].x-melhor.mx,casasDetalhePos[j].z-melhor.mz)<7) return;
+      if (Math.hypot(casasDetalhePos[j].x-melhor.mx,casasDetalhePos[j].z-melhor.mz)<5.5) return;
     }
     var dx=(melhor.b[0]-melhor.a[0])/melhor.comp;
     var dz=(melhor.b[1]-melhor.a[1])/melhor.comp;
@@ -1433,6 +1457,12 @@
       var corMuro=[0xe8dcc8,0xd9c7a7,0xf5efe2,0xcbb7a0][Math.floor(hashPosicao(centro.z,centro.x)*4)];
       adicionarQuadVertical(colecoes.portas,muroX-dx*melhor.comp*0.31,muroZ-dz*melhor.comp*0.31,dx,dz,melhor.comp*0.34,1.12,0.03,corMuro);
       adicionarQuadVertical(colecoes.portas,muroX+dx*melhor.comp*0.31,muroZ+dz*melhor.comp*0.31,dx,dz,melhor.comp*0.34,1.12,0.03,corMuro);
+    }
+    if (melhor.folga>3.1) { // portão fechado no vão do muro, com pilares
+      adicionarQuadVertical(colecoes.garagens,muroX,muroZ,dx,dz,Math.min(3.1,melhor.comp*0.3),1.55,0.02);
+      [-1,1].forEach(function(ladoPilar){
+        adicionarQuadVertical(colecoes.portas,muroX+dx*ladoPilar*Math.min(1.65,melhor.comp*0.16),muroZ+dz*ladoPilar*Math.min(1.65,melhor.comp*0.16),dx,dz,0.34,1.72,0.0,0xf5efe2);
+      });
     }
     // riqueza da fachada: janelas com moldura/cortina, beiral de telha,
     // pilares do portão, floreira e degrau — só na casa real do OSM
@@ -1549,13 +1579,13 @@
   function gerarPostesViarios(trechos,prediosLocais,lista) {
     var tipos={primary:1,secondary:1,tertiary:1,residential:1,unclassified:1};
     trechos.forEach(function(trecho,indice){
-      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=340) return;
+      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=470) return;
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
       var inicio=16+hashPosicao(trecho.x1,trecho.z1)*14;
       var vez=0;
-      for (var d=inicio; d<comp-7; d+=44, vez++) {
-        if (totalPostes+lista.length>=340) return;
+      for (var d=inicio; d<comp-7; d+=36, vez++) {
+        if (totalPostes+lista.length>=470) return;
         var lado=((indice+vez)%2===0)?1:-1;
         var off=trecho.metade+2.35;
         var x=trecho.x1+ux*d+rx*lado*off;
@@ -1839,7 +1869,7 @@
   function placaVelocidade(tags, x1, z1, x2, z2, metade) {
     var valor = parseInt(tags.maxspeed, 10);
     if (!valor || valor < 10 || valor > 120) return;
-    if (placasVelocidadePos.length >= 120) return;
+    if (placasVelocidadePos.length >= 190) return;
     var comp = Math.hypot(x2 - x1, z2 - z1);
     if (comp < 25) return;
     var ux = (x2 - x1) / comp, uz = (z2 - z1) / comp;
@@ -1849,17 +1879,17 @@
     for (var i = 0; i < placasVelocidadePos.length; i++) {
       var outra = placasVelocidadePos[i];
       if (outra.valor === valor &&
-          Math.hypot(outra.x - px, outra.z - pz) < 260) return;
+          Math.hypot(outra.x - px, outra.z - pz) < 165) return;
     }
     var infoP = pistaMaisPerto(px, pz);
     if (infoP && infoP.folga < 1.45) return;
     var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
       materialCor(0x495057));
     poste.position.set(px, 1.3, pz); cena.add(registrarObjetoRelevo(poste));
-    var placa = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15),
+    var placa = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
       new THREE.MeshBasicMaterial({ map: texturaPlacaVelocidade(valor).textura,
         side: THREE.DoubleSide }));
-    placa.position.set(px, 2.9, pz);
+    placa.position.set(px, 3.05, pz);
     placa.rotation.y = Math.atan2(-ux, -uz);
     cena.add(registrarObjetoRelevo(placa));
     placasVelocidadePos.push({ x: px, z: pz, valor: valor });
@@ -3818,7 +3848,7 @@
 
   // trânsito mais cheio: carros, ônibus, caminhões e carretas
   var frota = [];
-  for (var fc = 0; fc < 23; fc++) frota.push('carro');
+  for (var fc = 0; fc < 29; fc++) frota.push('carro');
   for (var fo = 0; fo < 6; fo++) frota.push('onibus');
   for (var fk = 0; fk < 4; fk++) frota.push('caminhao');
   for (var fr = 0; fr < 3; fr++) frota.push('carreta');
@@ -3837,7 +3867,7 @@
     });
     veiculos[vi].grupo.visible = false;
   });
-  for (var mi = 0; mi < 28; mi++) {
+  for (var mi = 0; mi < 38; mi++) {
     moradores.push({
       grupo: criarPessoa(coresRoupa[mi % coresRoupa.length]),
       seg:null, dir:1, t:0, lado:6.4, fx:0, fz:-1,
@@ -5215,6 +5245,17 @@
     marchaCabineEl.textContent = velocidade > 0.015 ? 'D' : (velocidade < -0.015 ? 'R' : 'N');
     marchaCabineEl.style.color = velocidade < -0.015 ? '#ffb703' : '#37ff9a';
     altCabineEl.textContent = altitude === null ? 'alt — m' : 'alt ' + Math.round(altitude) + ' m';
+    var espelhoEl = document.getElementById('textoEspelhoInterno');
+    if (espelhoEl && (!atualizarCabine.ultimoEspelho || performance.now()-atualizarCabine.ultimoEspelho>350)) {
+      atualizarCabine.ultimoEspelho = performance.now();
+      var trasX = Math.sin(onibus.rotation.y), trasZ = Math.cos(onibus.rotation.y);
+      var pertoTras = 999;
+      veiculos.forEach(function(v){ if(!v.grupo.visible) return;
+        var dxv=v.grupo.position.x-onibus.position.x, dzv=v.grupo.position.z-onibus.position.z;
+        var atras=dxv*trasX+dzv*trasZ, lado=Math.abs(dxv*trasZ-dzv*trasX);
+        if(atras>4 && atras<70 && lado<4.5) pertoTras=Math.min(pertoTras,atras); });
+      espelhoEl.textContent = pertoTras<70 ? 'veículo atrás • '+Math.round(pertoTras)+' m' : 'atrás livre';
+    }
     passCabineEl.textContent = passageirosEmbarcados +
       (passageirosEmbarcados === 1 ? ' passageiro' : ' passageiros');
   }
@@ -5292,6 +5333,15 @@
   function alternarChuva() {
     chuvaLigada = !chuvaLigada;
     chuva.visible = chuvaLigada;
+    // asfalto molhado: escurece, ganha reflexo do céu e poças leem melhor
+    matRua.color.setHex(chuvaLigada ? 0x9fb4c4 : 0xe2eaf2);
+    matRua.shininess = chuvaLigada ? 85 : 18;
+    matRua.specular.setHex(chuvaLigada ? 0xb9d4e8 : 0x5d7182);
+    matRua.needsUpdate = true;
+    if (chuvaLigada) { cena.background.set(0x8fa3b3); cena.fog.color.set(0x9db0bd);
+      cena.fog.near = 260; cena.fog.far = 900; luz.intensity *= 0.72; }
+    else if (typeof periodoDia !== 'undefined') { var pAtual = periodoDia;
+      periodoDia = (pAtual + 2) % 3; alternarNoite(); }
     document.getElementById('botaoChuva').textContent =
       chuvaLigada ? '🌧️ Chuva: ligada (tecla R)' : '🌧️ Chuva: desligada (tecla R)';
     statusEl.textContent = chuvaLigada ? '🌧️ Chuva ligada. Farol aceso, dirija com cuidado.' : '☀️ Chuva desligada.';
@@ -5577,7 +5627,7 @@
       chuva.position.set(focoX, onibus.position.y, focoZ);
       var posC = geoChuva.attributes.position.array;
       for (var gc = 0; gc < totalGotas; gc++) {
-        posC[gc*3+1] -= 1.15 * passo; posC[gc*3] -= 0.12 * passo;
+        posC[gc*3+1] -= 1.55 * passo; posC[gc*3] -= 0.22 * passo;
         if (posC[gc*3+1] < 0) posC[gc*3+1] = 55;
         if (posC[gc*3] < -80) posC[gc*3] = 80;
       }
