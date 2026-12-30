@@ -378,6 +378,8 @@
   var render = new THREE.WebGLRenderer({ antialias: true });
   render.setSize(innerWidth, innerHeight);
   render.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
+  if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
   document.body.appendChild(render.domElement);
 
   var luz = new THREE.DirectionalLight(0xffb36b, 0.9);
@@ -689,6 +691,10 @@
         ctx.fillStyle = 'rgb(' + tom + ',' + (tom+8) + ',' + (tom+18) + ')';
         ctx.fillRect(aleatorio()*256, aleatorio()*256, 1.6, 1.6);
       }
+      for (var r=0;r<14;r++) { ctx.fillStyle='rgba(16,20,24,'+(0.10+aleatorio()*0.16)+')';
+        ctx.beginPath(); ctx.ellipse(aleatorio()*256,aleatorio()*256,18+aleatorio()*42,8+aleatorio()*20,aleatorio()*3,0,7); ctx.fill(); }
+      ctx.fillStyle='rgba(0,0,0,0.20)';
+      ctx.fillRect(58,0,26,256); ctx.fillRect(172,0,26,256); // trilhas de pneu
       ctx.strokeStyle = 'rgba(18,20,22,0.35)'; ctx.lineWidth = 1;
       for (var c=0;c<9;c++) { ctx.beginPath(); var x=aleatorio()*256,y=aleatorio()*256;
         ctx.moveTo(x,y); ctx.lineTo(x+30-aleatorio()*60,y+18-aleatorio()*36); ctx.stroke(); }
@@ -853,7 +859,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v partida 60</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v cidade fluindo</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1054,11 +1060,15 @@
       ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=3; ctx.strokeRect(x,y,38,150);
       ctx.beginPath(); ctx.moveTo(x+19,y); ctx.lineTo(x+19,y+150); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(x,y+75); ctx.lineTo(x+38,y+75); ctx.stroke();
+      ctx.fillStyle='rgba(255,255,255,0.20)';
+      ctx.beginPath(); ctx.moveTo(x+4,y+146); ctx.lineTo(x+24,y+8); ctx.lineTo(x+34,y+8); ctx.lineTo(x+14,y+146); ctx.fill();
+      if (col%2) { ctx.fillStyle='rgba(242,226,182,0.88)'; ctx.fillRect(x+3,y+4,32,58); }
     }
     ctx.fillStyle='rgba(90,70,50,0.28)'; ctx.fillRect(0,248,256,8); // laje entre andares
     texturaFachadaCache = new THREE.CanvasTexture(tela);
     texturaFachadaCache.wrapS = texturaFachadaCache.wrapT = THREE.RepeatWrapping;
-    texturaFachadaCache.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m texturaFachadaCache.anisotropy = 8;
+    texturaFachadaCache.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m
+    texturaFachadaCache.anisotropy = 8;
     return texturaFachadaCache;
   }
   function materialFachada(cor) {
@@ -1540,10 +1550,26 @@
               x2 + rx * desloc, z2 + rz * desloc, largura, y);
   }
   // divisão de pistas: lanes/oneway do mapa mandam; sem lanes, só o eixo
-  function sinalizarTrecho(vBranco, vAmarelo, x1, z1, x2, z2, metade, tags) {
+  function faixaOnibusDoMapa(tags) {
+    // só onde o OSM cadastra: busway, busway:left/right/both, lanes:psv/bus,
+    // psv/bus=designated. Sem cadastro, não inventa faixa preferencial.
+    if (!tags) return null;
+    var lados = { esquerda:false, direita:false };
+    function marca(v) { return /^(lane|designated|yes)$/i.test(String(v||'')); }
+    if (tags.highway === 'busway') return { esquerda:true, direita:true, exclusiva:true };
+    if (marca(tags['busway:both']) || marca(tags.busway)) { lados.esquerda = lados.direita = true; }
+    if (marca(tags['busway:left'])) lados.esquerda = true;
+    if (marca(tags['busway:right'])) lados.direita = true;
+    if (parseInt(tags['lanes:psv'],10) > 0 || parseInt(tags['lanes:bus'],10) > 0 ||
+        /designated/i.test(String(tags.psv||'')) || /designated/i.test(String(tags.bus||''))) {
+      if (!lados.esquerda && !lados.direita) lados.direita = true;
+    }
+    return (lados.esquerda || lados.direita) ? lados : null;
+  }
+  function sinalizarTrecho(vBranco, vAmarelo, vOnibus, x1, z1, x2, z2, metade, tags) {
     var tipo = tags.highway;
     if (['motorway','trunk','primary','secondary','tertiary','residential',
-         'unclassified','living_street'].indexOf(tipo) < 0) return;
+         'unclassified','living_street','busway'].indexOf(tipo) < 0) return;
     var comp = Math.hypot(x2 - x1, z2 - z1);
     if (comp < 9) return;
     // recua a pintura das pontas: linha contínua atravessando cruzamento
@@ -1559,6 +1585,23 @@
     // linhas de bordo brancas
     faixaContinua(vBranco, x1, z1, x2, z2, metade - 0.28, 0.18, 0.14);
     faixaContinua(vBranco, x1, z1, x2, z2, -(metade - 0.28), 0.18, 0.14);
+    var faixaBus = faixaOnibusDoMapa(tags);
+    if (faixaBus && metade >= 3.4) {
+      // faixa preferencial: piso avermelhado no bordo + divisória branca
+      // contínua; "ÔNIBUS" pintado no asfalto em trechos longos
+      [1,-1].forEach(function(ladoBus){
+        if (ladoBus === 1 && !faixaBus.direita) return;
+        if (ladoBus === -1 && !faixaBus.esquerda) return;
+        faixaContinua(vOnibus, x1, z1, x2, z2, ladoBus*(metade-1.62), 3.0, 0.125);
+        faixaContinua(vBranco, x1, z1, x2, z2, ladoBus*(metade-3.18), 0.24, 0.16);
+      });
+      if (comp > 42) {
+        var uxBus=(x2-x1)/comp, uzBus=(z2-z1)/comp, rxBus=-uzBus, rzBus=uxBus;
+        var ladoTxt = faixaBus.direita ? 1 : -1;
+        var tx=(x1+x2)/2+rxBus*ladoTxt*(metade-1.62), tz=(z1+z2)/2+rzBus*ladoTxt*(metade-1.62);
+        colocarNomeRua('ÔNIBUS', tx-uxBus*17, tz-uzBus*17, tx+uxBus*17, tz+uzBus*17, 'primary');
+      }
+    }
     if (sentidoUnico) {
       // divisórias brancas tracejadas entre as faixas cadastradas
       if (faixas >= 2) {
@@ -1992,7 +2035,7 @@
 
     // ruas: todos os trechos da região viram uma malha só (jogo leve)
     var vertices = [], indices = [], uvsRua = [];
-    var vBranco = [], vAmarelo = []; // pintura viária mesclada
+    var vBranco = [], vAmarelo = [], vOnibus = []; // pintura viária mesclada
     var mapaVias = {}; // id -> {coords, tags}, p/ prédios em relação/multipolígono
     var vias = xml.querySelectorAll('way');
     for (var v = 0; v < vias.length; v++) {
@@ -2054,7 +2097,7 @@
             colocarNomeRua(tagsVia.name, x1, z1, x2, z2, tagsVia.highway);
           }
           if (!ehViaPedestre(tagsVia.highway)) {
-            sinalizarTrecho(vBranco, vAmarelo, x1, z1, x2, z2, metade, tagsVia);
+            sinalizarTrecho(vBranco, vAmarelo, vOnibus, x1, z1, x2, z2, metade, tagsVia);
             placaVelocidade(tagsVia, x1, z1, x2, z2, metade);
           }
           if (!ehViaPedestre(tagsVia.highway)) {
@@ -2072,7 +2115,9 @@
             var sentido = 0; // 0 = mão dupla, 1 = só ida do desenho, -1 = só volta
             if (tagsVia.oneway === 'yes' || tagsVia.oneway === 'true' || tagsVia.oneway === '1') sentido = 1;
             if (tagsVia.oneway === '-1') sentido = -1;
-            segmentosRua.push({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, sentido:sentido, metade:metade, nome:tagsVia.name || '', tipo:tagsVia.highway });
+            segmentosRua.push({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, sentido:sentido, metade:metade, nome:tagsVia.name || '', tipo:tagsVia.highway,
+              maxspeed: parseInt(tagsVia.maxspeed,10) || 0, faixaOnibus: faixaOnibusDoMapa(tagsVia),
+              exclusivaOnibus: tagsVia.highway === 'busway' });
             if (segmentosRua.length > 9000) segmentosRua.splice(0, 1000);
           }
         }
@@ -2338,7 +2383,7 @@
 
 
     // pintura viária mesclada: divisórias, eixo e bordos
-    [[vBranco, 0xf5f5f0], [vAmarelo, 0xf7c948]].forEach(function (par) {
+    [[vOnibus, 0x8e3b34], [vBranco, 0xf5f5f0], [vAmarelo, 0xf7c948]].forEach(function (par) {
       if (!par[0].length) return;
       var geoFaixas = new THREE.BufferGeometry();
       geoFaixas.setAttribute('position', new THREE.Float32BufferAttribute(par[0], 3));
@@ -2648,6 +2693,10 @@
     var roda=pecaOnibus(rodaGeo,matPretoOnibus,pos[0],0.56,pos[1]); roda.rotation.z=Math.PI/2;
     var calota=pecaOnibus(calotaGeo,new THREE.MeshPhongMaterial({color:0xc7ced4,shininess:70}),pos[0],0.56,pos[1]); calota.rotation.z=Math.PI/2;
   });
+  var sombraOnibus = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 11.6),
+    new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.32, depthWrite:false }));
+  sombraOnibus.rotation.x = -Math.PI/2; sombraOnibus.position.y = 0.045;
+  sombraOnibus.renderOrder = 2; onibus.add(sombraOnibus);
   onibus.position.set(0, 0, 30);
   cena.add(onibus);
 
@@ -2681,6 +2730,10 @@
     var pintura = new THREE.MeshPhongMaterial({ color:cor, shininess:55, specular:0x777777 });
     var lanternaMat = new THREE.MeshBasicMaterial({ color:0x8f1d22 });
     var rodas = [], rodasDianteiras = [];
+    var sombraVeiculo = new THREE.Mesh(new THREE.PlaneGeometry(m.larg+0.55, m.comp+0.5),
+      new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.30, depthWrite:false }));
+    sombraVeiculo.rotation.x = -Math.PI/2; sombraVeiculo.position.y = 0.045;
+    sombraVeiculo.renderOrder = 2; g.add(sombraVeiculo);
     var caixasPorMaterial = new Map(), materiaisCorVeiculo = {};
     function caixa(larg, alt, comp, material, x, y, z, rotX) {
       // peças fixas são mescladas por material no fim: carro detalhado
@@ -2883,12 +2936,15 @@
         var iniX = dir === 1 ? cand.x1 : cand.x2;
         var iniZ = dir === 1 ? cand.z1 : cand.z2;
         var distJuncao = Math.hypot(iniX-fimX, iniZ-fimZ);
-        if (distJuncao > 17) continue;
+        if (distJuncao > 24) continue;
+        if (obj.tipo && obj.tipo !== 'onibus' && cand.exclusivaOnibus) continue;
         var fx = (cand.x2-cand.x1)/cand.comp * dir;
         var fz = (cand.z2-cand.z1)/cand.comp * dir;
         var nota = fx*obj.fx + fz*obj.fz; // prefere seguir reto, sem voltar na contramão
-        var notaFinal = nota - distJuncao / 90;
-        if (nota > -0.28 && notaFinal > melhorNota) { melhorNota = notaFinal; melhor = { seg:cand, dir:dir }; }
+        var notaFinal = nota - distJuncao / 90 +
+          (cand.nome && obj.seg.nome && cand.nome === obj.seg.nome ? 0.22 : 0) +
+          (obj.tipo === 'onibus' && cand.faixaOnibus ? 0.12 : 0);
+        if (nota > -0.55 && notaFinal > melhorNota) { melhorNota = notaFinal; melhor = { seg:cand, dir:dir }; }
       }
     }
     return melhor;
@@ -2921,6 +2977,7 @@
       if (!segmentosRua.length) break;
       var seg = segmentosRua[Math.floor(Math.random() * segmentosRua.length)];
       if (!seg || (seg.metade || 0) < metadeMin || seg.comp < 22) continue;
+      if (v.tipo !== 'onibus' && seg.exclusivaOnibus) continue;
       var dirs = seg.sentido === 0 ? [1,-1] : [seg.sentido];
       var dir = dirs[Math.floor(Math.random() * dirs.length)];
       var t = 0.06 + Math.random() * 0.82;
@@ -3025,9 +3082,63 @@
     carrosEstacionados.push({ grupo:grupoE, comp:modeloE.comp, larg:modeloE.larg,
                               fx:0, fz:-1, estacionado:true, velAtual:0 });
   }
+  // carro quebrado eventual: sempre no bordo/acostamento de rua larga,
+  // com pisca-alerta e triângulo, sem bloquear a faixa de circulação
+  var piscaQuebradoMats = [];
+  var carroQuebrado = null, proximoQuebrado = 0;
+  (function criarQuebrado(){
+    var modeloQ = modelosCarro[1];
+    var grupoQ = criarVeiculo('carro', 0xb8c4ce, modeloQ);
+    [-0.72,0.72].forEach(function(xq){
+      [-modeloQ.comp/2-0.06, modeloQ.comp/2+0.06].forEach(function(zq){
+        var matPisca = new THREE.MeshBasicMaterial({ color:0xffb703 });
+        var pisca = new THREE.Mesh(new THREE.BoxGeometry(0.3,0.16,0.08), matPisca);
+        pisca.position.set(xq, 0.82, zq); grupoQ.add(pisca);
+        piscaQuebradoMats.push(matPisca);
+      });
+    });
+    var triangulo = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.72, 3),
+      new THREE.MeshBasicMaterial({ color:0xe63946 }));
+    triangulo.position.set(0.9, 0.36, modeloQ.comp/2 + 5.5);
+    triangulo.rotation.y = Math.PI; grupoQ.add(triangulo);
+    grupoQ.visible = false;
+    carroQuebrado = { grupo:grupoQ, comp:modeloQ.comp, larg:modeloQ.larg,
+                      fx:0, fz:-1, estacionado:true, quebrado:true, velAtual:0 };
+    carrosEstacionados.push(carroQuebrado);
+  })();
+  function posicionarQuebrado(tempo) {
+    if (!carroQuebrado || !segmentosRua.length) return;
+    var distAtual = Math.hypot(carroQuebrado.grupo.position.x-focoAtualX,
+                               carroQuebrado.grupo.position.z-focoAtualZ);
+    if (carroQuebrado.grupo.visible && distAtual < 760 && tempo < proximoQuebrado) return;
+    if (tempo < proximoQuebrado && carroQuebrado.grupo.visible) return;
+    for (var tentativa=0; tentativa<90; tentativa++) {
+      var seg = segmentosRua[Math.floor(Math.random()*segmentosRua.length)];
+      if (!seg || seg.comp < 55 || (seg.metade||0) < 5.1 || seg.exclusivaOnibus) continue;
+      var dir = seg.sentido === 0 ? (Math.random()<0.5?1:-1) : seg.sentido;
+      var fx=(seg.x2-seg.x1)/seg.comp*dir, fz=(seg.z2-seg.z1)/seg.comp*dir;
+      var t=0.2+Math.random()*0.6, tt=dir===1?t:1-t;
+      var eixoX=seg.x1+(seg.x2-seg.x1)*tt, eixoZ=seg.z1+(seg.z2-seg.z1)*tt;
+      var off=seg.metade-1.12; // encostado no meio-fio/acostamento
+      var px=eixoX+(-fz)*off, pz=eixoZ+fx*off;
+      var dist=Math.hypot(px-focoAtualX,pz-focoAtualZ);
+      if (dist<190 || dist>620) continue; // surge longe, sem pop-in perto
+      var info=pistaMaisPerto(px,pz);
+      if (info && info.seg!==seg && info.folga<1.6) continue; // fora de cruzamento
+      carroQuebrado.grupo.position.set(px, alturaTerreno(px,pz)+0.06, pz);
+      carroQuebrado.grupo.rotation.order='YXZ';
+      carroQuebrado.grupo.rotation.y=Math.atan2(-fx,-fz);
+      carroQuebrado.grupo.rotation.x=inclinacaoTerreno(px,pz,fx,fz,carroQuebrado.comp);
+      carroQuebrado.fx=fx; carroQuebrado.fz=fz;
+      carroQuebrado.grupo.visible=true;
+      proximoQuebrado = tempo + 100000 + Math.random()*60000; // eventual, troca de lugar depois
+      return;
+    }
+  }
   function posicionarEstacionados() {
     if (!segmentosRua.length) return;
     carrosEstacionados.forEach(function(carro){
+      if (carro.quebrado) return;
       var distAtual = Math.hypot(carro.grupo.position.x-focoAtualX,
                                  carro.grupo.position.z-focoAtualZ);
       if (carro.grupo.visible && distAtual < 720) return;
@@ -3411,63 +3522,101 @@
         }
       });
       posicionarEstacionados();
+      posicionarQuebrado(tempo);
       moradores.forEach(function(m){
         if (!m.seg || Math.hypot(m.grupo.position.x-onibus.position.x,
                                  m.grupo.position.z-onibus.position.z) > 700) nascerMorador(m);
       });
     }
 
+    // pisca-alerta do carro quebrado no bordo (nunca bloqueando a faixa)
+    if (typeof piscaQuebradoMats !== 'undefined' && piscaQuebradoMats.length) {
+      var piscaLigado = (tempo % 900) < 450;
+      piscaQuebradoMats.forEach(function(m){ m.color.setHex(piscaLigado ? 0xffb703 : 0x6b4a10); });
+    }
     veiculos.forEach(function(v){
       if (!v.seg) return;
-      var desejada = v.velMax;
+      // rotina de cidade: velocidade do maxspeed do OSM quando há; sem
+      // cadastro, ritmo urbano por tipo. Fluxo contínuo: só para por
+      // motivo real (sinal, faixa, veículo na MESMA faixa, jogador).
+      var limiteVia = v.seg.maxspeed ? v.seg.maxspeed / 216 :
+        (v.tipo === 'carro' ? 50/216 : v.tipo === 'onibus' ? 45/216 : 40/216);
+      var desejada = Math.min(v.velMax, Math.max(limiteVia, 28/216));
+      var motivoParada = null;
       var px = v.grupo.position.x, pz = v.grupo.position.z;
-      // freia para não bater: veículo ou ônibus do jogador logo à frente
+      // veículo à frente só conta na mesma faixa e mesmo sentido:
+      // carro na faixa ao lado ou na contramão não trava o fluxo
       veiculos.forEach(function(outro){
         if (outro === v || !outro.seg) return;
+        if (outro.fx*v.fx + outro.fz*v.fz < 0.72) return; // outro sentido
         var dx = outro.grupo.position.x-px, dz = outro.grupo.position.z-pz;
-        var dist = Math.hypot(dx,dz);
-        var folgaSegura = (v.comp + (outro.comp || 4.4)) / 2 + 4;
-        if (dist < folgaSegura + 16 && dist > 0.1 && (dx*v.fx+dz*v.fz)/dist > 0.65) {
-          desejada = Math.min(desejada,
-            Math.max(0, outro.velAtual * (dist - folgaSegura) / 14));
-          if (dist < folgaSegura) desejada = 0;
+        var adiante = dx*v.fx + dz*v.fz;
+        var lateral = Math.abs(-dz*v.fx + dx*v.fz);
+        if (adiante <= 0 || adiante > 46) return;
+        if (lateral > (v.larg + (outro.larg||1.9))/2 + 0.75) return; // outra faixa
+        var folga = adiante - (v.comp + (outro.comp||4.4))/2;
+        if (folga < 22) {
+          var alvo = outro.velAtual + Math.max(0, folga - 3.2) * 0.012;
+          if (folga < 1.1 && outro.velAtual < 0.012) { alvo = 0; motivoParada = 'fila'; }
+          desejada = Math.min(desejada, Math.max(0, alvo));
         }
       });
-      // semáforo OSM: para no vermelho (e no amarelo com espaço), sem contramão
+      // semáforo OSM da própria via/sentido: para poucos segundos no
+      // vermelho e avança no verde; sinal da rua cruzada não segura
+      var sinalMaisPerto = null;
       for (var si = 0; si < semaforos.length; si++) {
         var sinal = semaforos[si];
         var sdx = sinal.x - px, sdz = sinal.z - pz;
-        var adiante = sdx * v.fx + sdz * v.fz;
-        if (adiante < 0 || adiante > 70) continue;
-        var lateral = Math.abs(-sdz * v.fx + sdx * v.fz);
-        if (lateral > sinal.metade + 3.5) continue;
-        if (Math.abs(sinal.ux * v.fx + sinal.uz * v.fz) < 0.72) continue; // rua cruzada
-        var estadoS = sinal.estado || estadoSemaforo(sinal, tempo);
-        if (estadoS === 'verde') continue;
-        var pararEm = adiante - (v.comp / 2 + 4);
-        if (estadoS === 'amarelo' && pararEm < 10) continue; // já em cima: segue
-        if (pararEm <= 1.5) desejada = 0;
-        else desejada = Math.min(desejada, Math.max(0.02, v.velMax * pararEm / 42));
+        var adianteS = sdx * v.fx + sdz * v.fz;
+        if (adianteS < 0 || adianteS > 70) continue;
+        var lateralS = Math.abs(-sdz * v.fx + sdx * v.fz);
+        if (lateralS > 3.4) continue; // sinal de outra rua/faixa
+        if (sinal.ux * v.fx + sinal.uz * v.fz < 0.72) continue; // outro sentido/cruzada
+        if (!sinalMaisPerto || adianteS < sinalMaisPerto.adiante) {
+          sinalMaisPerto = { sinal:sinal, adiante:adianteS };
+        }
       }
-      // morador atravessando na faixa: trânsito espera
+      if (sinalMaisPerto) {
+        var estadoS = sinalMaisPerto.sinal.estado || estadoSemaforo(sinalMaisPerto.sinal, tempo);
+        if (estadoS !== 'verde') {
+          var pararEm = sinalMaisPerto.adiante - (v.comp / 2 + 4);
+          if (!(estadoS === 'amarelo' && pararEm < 10)) { // já em cima: segue
+            if (pararEm <= 1.2) { desejada = 0; motivoParada = 'semaforo'; }
+            else desejada = Math.min(desejada, Math.max(0.035, v.velMax * pararEm / 42));
+          }
+        }
+      }
+      // morador atravessando na faixa, na frente e na faixa do veículo
       moradores.forEach(function (m) {
         if (m.estado !== 'atravessando') return;
         var mdx = m.grupo.position.x - px, mdz = m.grupo.position.z - pz;
         var mAdiante = mdx * v.fx + mdz * v.fz;
         var mLateral = Math.abs(-mdz * v.fx + mdx * v.fz);
-        if (mAdiante > 0 && mAdiante < 30 && mLateral < 4.5) {
+        if (mAdiante > 0 && mAdiante < 30 && mLateral < 3.2) {
           desejada = Math.min(desejada, Math.max(0, (mAdiante - v.comp / 2 - 5) / 40));
-          if (mAdiante < v.comp / 2 + 6) desejada = 0;
+          if (mAdiante < v.comp / 2 + 6) { desejada = 0; motivoParada = 'faixa'; }
         }
       });
+      // ônibus do jogador só segura quem está atrás dele, na mesma faixa
       var dxJ = onibus.position.x-px, dzJ = onibus.position.z-pz;
-      var distJ = Math.hypot(dxJ,dzJ);
-      var folgaJogador = v.comp / 2 + 9;
-      if (distJ < folgaJogador + 16 && distJ > 0.1 && (dxJ*v.fx+dzJ*v.fz)/distJ > 0.45) {
-        desejada = Math.min(desejada, Math.max(0, (distJ - folgaJogador) / 30));
+      var adianteJ = dxJ*v.fx + dzJ*v.fz;
+      var lateralJ = Math.abs(-dzJ*v.fx + dxJ*v.fz);
+      if (adianteJ > 0 && adianteJ < 52 && lateralJ < (v.larg + 2.6)/2 + 0.8) {
+        var folgaJ = adianteJ - (v.comp/2 + 5.5);
+        if (folgaJ < 24) {
+          var alvoJ = Math.abs(velocidade) + Math.max(0, folgaJ - 3.5) * 0.012;
+          if (folgaJ < 1.2 && Math.abs(velocidade) < 0.012) { alvoJ = 0; motivoParada = 'jogador'; }
+          desejada = Math.min(desejada, Math.max(0, alvoJ));
+        }
       }
-      if (distJ < folgaJogador) desejada = 0;
-      v.velAtual += Math.max(-0.03*passo, Math.min(0.012*passo, desejada-v.velAtual));
+      // anti-travamento: parado sem motivo real por mais de ~2,5 s volta
+      // a andar devagar — ninguém fica parado no meio do caminho à toa
+      if (v.velAtual < 0.014 && desejada < 0.014 && !motivoParada) {
+        if (!v.paradoDesde) v.paradoDesde = tempo;
+        else if (tempo - v.paradoDesde > 2500) desejada = 0.075;
+      } else if (v.velAtual > 0.03) v.paradoDesde = 0;
+      v.motivoParada = motivoParada;
+      v.velAtual += Math.max(-0.035*passo, Math.min(0.016*passo, desejada-v.velAtual));
       if (v.foraRota > 0) {
         // rua acabou sem continuação cadastrada: continua reto e só é
         // reaproveitado quando já estiver longe ou atrás da vista
