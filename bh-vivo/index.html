@@ -1,0 +1,4040 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:,">
+<title>BH Vivo do Fagner</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { height:100%; }
+  body { margin:0; overflow:hidden; font-family: Arial, Helvetica, sans-serif; background:#87ceeb; }
+  canvas { display:block; }
+
+  #placa {
+    position:fixed; top:14px; left:14px; z-index:10; max-width:min(340px, 52vw);
+    background:rgba(11,30,58,.92); color:#fff;
+    padding:10px 14px; border-radius:12px; font-weight:bold; line-height:1.4;
+    font-size:15px; pointer-events:none;
+  }
+  #placa .creditos { font-weight:normal; font-size:12px; opacity:.85; }
+
+  #gps {
+    position:fixed; top:14px; right:14px; z-index:11; width:min(300px, calc(100vw - 28px));
+    background:rgba(255,255,255,.96); border-radius:14px; padding:12px;
+    box-shadow:0 8px 24px rgba(0,0,0,.25); color:#0b1e3a;
+  }
+  #gps h3 { margin:0 0 8px; font-size:17px; }
+  #gps label { display:block; font-size:12px; font-weight:bold; margin-top:6px; color:#445; }
+  #gps input {
+    width:100%; padding:10px; margin:3px 0 2px; min-height:42px;
+    border:1px solid #bbb; border-radius:9px; font-size:15px; color:#111; background:#fff;
+  }
+  #gps button {
+    width:100%; padding:11px; border:0; border-radius:9px; margin-top:8px; min-height:44px;
+    background:#ffb703; color:#231900; font-weight:bold; font-size:16px; cursor:pointer;
+  }
+  #gps button:active { background:#f5a800; }
+  #baixar { background:#0b1e3a !important; color:#fff !important; font-size:14px !important; }
+  .opcoes { max-height:150px; overflow:auto; }
+  .opcoes div {
+    padding:9px 8px; border-bottom:1px solid #eee; cursor:pointer; font-size:13.5px; line-height:1.3;
+  }
+  .opcoes div:hover, .opcoes div:active { background:#fff3cd; }
+  #status { font-size:13px; color:#444; margin-top:7px; line-height:1.35; }
+  #minimapa {
+    position:fixed; left:14px; z-index:10; width:150px; height:150px;
+    bottom:calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    border:3px solid rgba(11,30,58,.9); border-radius:14px; background:#dce8d5;
+    box-shadow:0 8px 24px rgba(0,0,0,.25); pointer-events:none;
+  }
+
+  #velocimetro {
+    position:fixed; left:50%; transform:translateX(-50%); z-index:10;
+    bottom:calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    background:rgba(11,30,58,.85); color:#fff; font-weight:bold; font-size:15px;
+    padding:7px 16px; border-radius:999px; pointer-events:none; white-space:nowrap;
+  }
+
+  /* botões de toque: só aparecem em celular/tablet */
+  .toque { display:none; }
+  @media (pointer:coarse) {
+    .toque {
+      display:flex; gap:10px; position:fixed; z-index:12;
+      bottom:calc(56px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    }
+    #toqueDirecao { left:14px; }
+    #toquePedal { right:14px; }
+    .toque button {
+      width:58px; height:58px; border-radius:50%; border:0; cursor:pointer;
+      background:rgba(11,30,58,.78); color:#fff; font-size:24px; font-weight:bold;
+      touch-action:none; -webkit-user-select:none; user-select:none;
+    }
+    .toque button:active { background:rgba(255,183,3,.9); color:#231900; }
+  }
+
+  @media (max-width:640px) {
+    #placa { font-size:12.5px; padding:8px 10px; max-width:calc(50vw - 16px); top:10px; left:10px; }
+    #gps { width:calc(50vw - 16px); top:10px; right:10px; padding:10px; }
+    #gps h3 { font-size:15px; }
+    #gps input { font-size:14px; padding:9px; }
+    #gps button { font-size:14.5px; }
+    #baixar { font-size:12.5px !important; }
+    .opcoes { max-height:110px; }
+    #minimapa { width:104px; height:104px; left:10px; bottom:132px; }
+  }
+
+  /* ===== cabine do motorista (só na câmera Motorista) ===== */
+  #cabine {
+    position:fixed; inset:0; z-index:9; display:none; pointer-events:none;
+    overflow:hidden; font-family:Arial, Helvetica, sans-serif;
+  }
+  #cabine .coluna {
+    position:absolute; top:0; bottom:18vh; width:34px;
+    background:linear-gradient(90deg,#101820,#2b3540 55%,#0d1218);
+    box-shadow:0 0 18px rgba(0,0,0,.35);
+  }
+  #cabine .coluna.esq { left:0; transform:skewX(7deg); transform-origin:top left; }
+  #cabine .coluna.dir { right:0; transform:skewX(-7deg); transform-origin:top right; }
+  #cabine .teto {
+    position:absolute; top:0; left:0; right:0; height:34px;
+    background:linear-gradient(#111820,#27313c); box-shadow:0 8px 18px rgba(0,0,0,.28);
+  }
+  #letreiroCabine {
+    position:absolute; top:42px; left:50%; transform:translateX(-50%);
+    width:min(460px,42vw); padding:7px 14px 8px; border:3px solid #111;
+    border-radius:8px; background:#160f02; color:#ffb703; text-align:center;
+    box-shadow:0 5px 16px rgba(0,0,0,.35), inset 0 0 18px rgba(255,183,3,.16);
+  }
+  #letreiroCabine small {
+    display:block; font-size:10px; font-weight:bold; letter-spacing:2.5px; color:#ffd60a;
+  }
+  #cabineDestino {
+    display:block; margin-top:1px; font-size:clamp(15px,2.2vw,24px); line-height:1.15;
+    font-weight:bold; letter-spacing:.4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    text-shadow:0 0 8px rgba(255,183,3,.65);
+  }
+  #cabine .espelho {
+    position:absolute; top:92px; width:92px; height:132px; padding:7px;
+    border-radius:16px; background:#141a21; box-shadow:0 8px 20px rgba(0,0,0,.4);
+  }
+  #cabine .espelho.esq { left:42px; transform:perspective(300px) rotateY(14deg); }
+  #cabine .espelho.dir { right:42px; transform:perspective(300px) rotateY(-14deg); }
+  #cabine .espelho .vidroEspelho {
+    position:relative; width:100%; height:100%; overflow:hidden; border-radius:11px;
+    background:linear-gradient(#9fd3ef 0 42%,#6f9d68 42% 55%,#343a40 55% 100%);
+  }
+  #cabine .espelho .vidroEspelho:before {
+    content:""; position:absolute; left:50%; top:55%; width:34px; height:60px;
+    transform:translateX(-50%); background:repeating-linear-gradient(#fff 0 9px,transparent 9px 20px);
+    clip-path:polygon(42% 0,58% 0,100% 100%,0 100%); opacity:.75;
+  }
+  #cabine .espelho .vidroEspelho:after {
+    content:""; position:absolute; inset:0;
+    background:linear-gradient(115deg,rgba(255,255,255,.42),transparent 38%);
+  }
+  #painelCabine {
+    position:absolute; left:0; right:0; bottom:0; height:25vh; min-height:150px;
+    background:
+      radial-gradient(ellipse at 50% -35%,rgba(255,255,255,.18),transparent 55%),
+      linear-gradient(#303a45,#151c24 42%,#0b1016);
+    border-top:5px solid #0a0f14; box-shadow:0 -14px 34px rgba(0,0,0,.38);
+  }
+  #painelCabine:before {
+    content:""; position:absolute; left:4%; right:4%; top:16px; height:12px; border-radius:99px;
+    background:repeating-linear-gradient(90deg,#0b1016 0 34px,#46525f 34px 39px); opacity:.65;
+  }
+  #quadroCabine {
+    position:absolute; left:50%; bottom:18px; transform:translateX(-50%);
+    width:min(620px,72vw); height:calc(100% - 34px); display:flex;
+    align-items:flex-end; justify-content:center; gap:clamp(14px,4vw,54px);
+  }
+  .mostrador {
+    position:relative; flex:0 0 auto; width:clamp(104px,16vw,154px); aspect-ratio:1;
+    border:7px solid #090d12; border-radius:50%;
+    background:radial-gradient(circle,#26313d 0 58%,#111820 60% 100%);
+    box-shadow:inset 0 0 24px rgba(0,0,0,.75),0 5px 14px rgba(0,0,0,.35); color:#fff;
+  }
+  .mostrador .numero {
+    position:absolute; left:50%; top:50%; font-size:clamp(10px,1.35vw,15px); font-weight:bold;
+    transform:rotate(var(--a)) translateY(calc(clamp(104px,16vw,154px) * -0.39)) rotate(calc(var(--a) * -1)) translate(-50%,-50%);
+    transform-origin:0 0;
+  }
+  #agulhaVelocimetro {
+    position:absolute; left:50%; bottom:50%; width:5px; height:39%; border-radius:99px;
+    background:#ff3b30; transform-origin:50% 100%; transform:translateX(-50%) rotate(-120deg);
+    box-shadow:0 0 7px rgba(255,59,48,.8); z-index:2;
+  }
+  .mostrador .centroMostrador {
+    position:absolute; left:50%; top:50%; width:18px; height:18px; border-radius:50%;
+    transform:translate(-50%,-50%); background:#d7dee6; border:3px solid #111; z-index:3;
+  }
+  .mostrador .digital {
+    position:absolute; left:50%; bottom:17%; transform:translateX(-50%); min-width:58%;
+    padding:2px 5px; border-radius:5px; background:#06130d; color:#37ff9a;
+    font:bold clamp(13px,1.8vw,20px)/1.15 monospace; text-align:center;
+  }
+  .mostrador .rotulo {
+    position:absolute; left:50%; top:23%; transform:translateX(-50%);
+    font-size:10px; font-weight:bold; letter-spacing:1.4px; color:#cbd5df;
+  }
+  #infoCabine { display:flex; align-items:center; justify-content:center; text-align:center; }
+  #infoCabine .miolo { padding:12px; }
+  #marchaCabine { font-size:clamp(34px,5vw,54px); font-weight:bold; color:#37ff9a; line-height:1; }
+  #altCabine { margin-top:5px; font-size:clamp(11px,1.5vw,16px); font-weight:bold; color:#d7dee6; }
+  #passCabine { margin-top:3px; font-size:clamp(10px,1.3vw,14px); color:#ffb703; font-weight:bold; }
+  #volanteCabine {
+    position:relative; flex:0 0 auto; width:clamp(170px,27vw,270px); aspect-ratio:1;
+    margin-bottom:-42px; border:clamp(15px,2.4vw,24px) solid #11161d; border-radius:50%;
+    box-shadow:inset 0 0 0 4px #39434e,0 12px 26px rgba(0,0,0,.5);
+    transform:rotate(0deg); will-change:transform;
+  }
+  #volanteCabine:before, #volanteCabine:after {
+    content:""; position:absolute; left:50%; top:50%; background:#161d26;
+    box-shadow:inset 0 0 0 2px #39434e;
+  }
+  #volanteCabine:before { width:92%; height:13%; transform:translate(-50%,-50%); border-radius:99px; }
+  #volanteCabine:after { width:13%; height:52%; transform:translate(-50%,-8%); border-radius:99px; }
+  #centroVolante {
+    position:absolute; left:50%; top:50%; z-index:2; width:34%; aspect-ratio:1;
+    transform:translate(-50%,-50%); display:flex; align-items:center; justify-content:center;
+    border-radius:50%; background:radial-gradient(circle,#2c3743,#111820 72%);
+    border:4px solid #39434e; color:#ffb703; font-size:clamp(20px,3vw,34px); font-weight:bold;
+  }
+  #cabine .luzPainel {
+    position:absolute; bottom:18px; width:13px; height:13px; border-radius:50%;
+    background:#26313d; box-shadow:inset 0 0 4px #000;
+  }
+  #cabine .luzPainel.esq { left:7%; } #cabine .luzPainel.dir { right:7%; }
+  body.noite #painelCabine { filter:brightness(.82); }
+  body.noite #letreiroCabine { box-shadow:0 5px 18px rgba(0,0,0,.55),0 0 24px rgba(255,183,3,.35); }
+  @media (max-width:640px) {
+    #cabine .coluna { width:18px; bottom:16vh; }
+    #cabine .teto { height:22px; }
+    #letreiroCabine { top:148px; width:min(300px,62vw); padding:5px 9px 6px; }
+    #letreiroCabine small { font-size:8px; }
+    #cabine .espelho { top:214px; width:54px; height:82px; padding:5px; border-radius:11px; }
+    #cabine .espelho.esq { left:16px; } #cabine .espelho.dir { right:16px; }
+    #painelCabine { height:23vh; min-height:132px; }
+    #quadroCabine { width:96vw; bottom:8px; gap:8px; }
+    .mostrador { width:92px; border-width:5px; }
+    .mostrador .numero { transform:rotate(var(--a)) translateY(-36px) rotate(calc(var(--a) * -1)) translate(-50%,-50%); }
+    #volanteCabine { width:158px; border-width:14px; margin-bottom:-34px; }
+    #cabine .luzPainel { display:none; }
+  }
+
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+<div id="placa">🚌 BH Vivo do Fagner<br>Carregando cidade real…</div>
+
+<div id="gps">
+  <h3>🧭 GPS — onde você vai?</h3>
+  <label for="saida">De onde vou sair?</label>
+  <input id="saida" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
+  <div class="opcoes" id="opcoesSaida"></div>
+  <label for="chegada">Onde vou chegar?</label>
+  <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
+  <div class="opcoes" id="opcoesChegada"></div>
+  <button id="tracar" type="button">Traçar rota e dirigir</button>
+  <div id="status">Digite e escolha nas opções que aparecerem.</div>
+  <button id="botaoNoite" type="button">🌙 Noite (tecla N)</button>
+  <button id="botaoSom" type="button">🔇 Som: desligado</button>
+  <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
+</div>
+
+<div id="velocimetro">0 km/h</div>
+
+<div id="cabine" aria-hidden="true">
+  <div class="teto"></div>
+  <div class="coluna esq"></div>
+  <div class="coluna dir"></div>
+  <div id="letreiroCabine"><small>BH VIVO • DESTINO</small><strong id="cabineDestino">Escolha o destino no GPS</strong></div>
+  <div class="espelho esq"><div class="vidroEspelho"></div></div>
+  <div class="espelho dir"><div class="vidroEspelho"></div></div>
+  <div id="painelCabine">
+    <span class="luzPainel esq"></span><span class="luzPainel dir"></span>
+    <div id="quadroCabine">
+      <div class="mostrador" aria-label="Velocímetro da cabine">
+        <span class="rotulo">km/h</span>
+        <span class="numero" style="--a:-120deg">0</span>
+        <span class="numero" style="--a:-80deg">20</span>
+        <span class="numero" style="--a:-40deg">40</span>
+        <span class="numero" style="--a:0deg">60</span>
+        <span class="numero" style="--a:40deg">80</span>
+        <span class="numero" style="--a:80deg">100</span>
+        <span class="numero" style="--a:120deg">120</span>
+        <div id="agulhaVelocimetro"></div>
+        <div class="centroMostrador"></div>
+        <div class="digital" id="velocidadeCabine">0</div>
+      </div>
+      <div id="volanteCabine"><div id="centroVolante">B</div></div>
+      <div class="mostrador" id="infoCabine">
+        <div class="miolo">
+          <div id="marchaCabine">N</div>
+          <div id="altCabine">alt — m</div>
+          <div id="passCabine">0 passageiros</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<canvas id="minimapa" width="300" height="300" aria-label="Minimapa"></canvas>
+
+<div class="toque" id="toqueDirecao">
+  <button type="button" data-tecla="a" aria-label="Virar para a esquerda">◀</button>
+  <button type="button" data-tecla="d" aria-label="Virar para a direita">▶</button>
+</div>
+<div class="toque" id="toquePedal">
+  <button type="button" data-tecla="s" aria-label="Frear e ré">▼</button>
+  <button type="button" data-tecla="w" aria-label="Acelerar">▲</button>
+  <button type="button" id="botaoCamera" aria-label="Trocar câmera">C</button>
+  <button type="button" id="botaoEmbarcar" aria-label="Embarcar passageiros">E</button>
+  <button type="button" id="botaoBuzina" aria-label="Buzinar">B</button>
+</div>
+
+<script>
+  var placa = document.getElementById('placa');
+  var statusEl = document.getElementById('status');
+  var velocimetro = document.getElementById('velocimetro');
+
+  // ===== cena 3D (Three.js) =====
+  var cena = new THREE.Scene();
+  cena.background = new THREE.Color(0xecc9a3);
+  cena.fog = new THREE.Fog(0xe6c39c, 340, 1050); // fim de tarde com neblina suave, como a referência
+
+  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 6000);
+  var render = new THREE.WebGLRenderer({ antialias: true });
+  render.setSize(innerWidth, innerHeight);
+  render.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  document.body.appendChild(render.domElement);
+
+  var luz = new THREE.DirectionalLight(0xffb36b, 0.9);
+  luz.position.set(-420, 190, 150);
+  cena.add(luz);
+  var luzAmbiente = new THREE.HemisphereLight(0xffe0bd, 0x6b6257, 0.62);
+  cena.add(luzAmbiente);
+
+  // farol do ônibus (acende à noite) e estrelas
+  var farol = new THREE.SpotLight(0xffe9a8, 0, 130, 0.55, 0.5, 1);
+  cena.add(farol);
+  cena.add(farol.target);
+  var geoEstrelas = new THREE.BufferGeometry();
+  var posEstrelas = [];
+  for (var ei = 0; ei < 500; ei++) {
+    var angE = Math.random() * Math.PI * 2, raioE = 700 + Math.random() * 900;
+    posEstrelas.push(Math.cos(angE) * raioE, 260 + Math.random() * 500, Math.sin(angE) * raioE);
+  }
+  geoEstrelas.setAttribute('position', new THREE.Float32BufferAttribute(posEstrelas, 3));
+  var estrelas = new THREE.Points(geoEstrelas,
+    new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false }));
+  estrelas.visible = false;
+  cena.add(estrelas);
+
+  // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
+  // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
+  var chao = new THREE.Mesh(
+    new THREE.PlaneGeometry(1900, 1900, 64, 64),
+    new THREE.MeshLambertMaterial({ color: 0xb7b0a2,
+      polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
+  );
+  chao.rotation.x = -Math.PI / 2;
+  chao.position.y = 0;
+  chao.renderOrder = -1;
+  cena.add(chao);
+
+  // referência fixa: Praça Sete. Todo o resto é medido a partir daqui.
+  var centro = { lat: -19.9191, lon: -43.9386 };
+  var escala = 111320; // metros por grau, aproximação boa para a cidade
+  function paraXZ(lat, lon) {
+    return [
+      (lon - centro.lon) * escala * Math.cos(centro.lat * Math.PI / 180),
+      -(lat - centro.lat) * escala
+    ];
+  }
+  function paraLatLon(x, z) {
+    return {
+      lat: centro.lat - z / escala,
+      lon: centro.lon + x / (escala * Math.cos(centro.lat * Math.PI / 180))
+    };
+  }
+
+  // ===== relevo real de BH (elevação gratuita, sem chave) =====
+  // Fonte: AWS Terrain Tiles (formato Terrarium, base SRTM), tile z13.
+  // Altitude real (velocímetro) é a da fonte; no jogo a diferença p/ a
+  // Praça Sete entra reduzida (0,35) e bem suavizada: subida perceptível
+  // sem paredão de chão cobrindo a cidade. Se falhar, continua plano.
+  var ALTITUDE_REFERENCIA = 882;
+  var ESCALA_RELEVO_JOGO = 0.35;
+  var tilesRelevo = {}, tilesRelevoCarregando = {};
+  var relevoDisponivel = false, relevoAvisouFalha = false;
+  var objetosRelevo = [], malhasRelevo = [], arvoresRelevo = [];
+  var cacheAlturaTerreno = new Map(); // evita recalcular o relevo a cada vértice/quadro
+
+  function carregarTileRelevo(tx, ty) {
+    var chave = tx + ',' + ty;
+    if (tilesRelevo[chave] || tilesRelevoCarregando[chave]) return;
+    tilesRelevoCarregando[chave] = true;
+    var img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = function () {
+      try {
+        var tela = document.createElement('canvas');
+        tela.width = tela.height = 256;
+        var ctx = tela.getContext('2d');
+        ctx.drawImage(img, 0, 0);
+        tilesRelevo[chave] = ctx.getImageData(0, 0, 256, 256).data;
+        cacheAlturaTerreno.clear();
+        relevoDisponivel = true;
+        aplicarRelevoCena();
+      } catch (e) {
+        avisarFalhaRelevo();
+      }
+      delete tilesRelevoCarregando[chave];
+    };
+    img.onerror = function () {
+      delete tilesRelevoCarregando[chave];
+      avisarFalhaRelevo();
+    };
+    img.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/' +
+              tx + '/' + ty + '.png';
+  }
+  function avisarFalhaRelevo() {
+    if (relevoDisponivel || relevoAvisouFalha) return;
+    relevoAvisouFalha = true;
+    statusEl.textContent = '⛰️ Relevo real indisponível agora; a cidade continua plana, sem travar.';
+  }
+  function tileDeLatLon(lat, lon) {
+    var n = 8192; // 2^13
+    var fx = (lon + 180) / 360 * n;
+    var fy = (1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+    return { tx: Math.floor(fx), ty: Math.floor(fy),
+             px: (fx - Math.floor(fx)) * 256, py: (fy - Math.floor(fy)) * 256 };
+  }
+  function garantirRelevoLatLon(lat, lon) {
+    var t = tileDeLatLon(lat, lon);
+    carregarTileRelevo(t.tx, t.ty);
+    // pré-carrega o vizinho quando perto da borda, p/ não cair no plano
+    if (t.px < 28) carregarTileRelevo(t.tx - 1, t.ty);
+    if (t.px > 228) carregarTileRelevo(t.tx + 1, t.ty);
+    if (t.py < 28) carregarTileRelevo(t.tx, t.ty - 1);
+    if (t.py > 228) carregarTileRelevo(t.tx, t.ty + 1);
+  }
+  function amostrarPixelRelevo(dados, px, py) {
+    px = Math.max(0, Math.min(255, px));
+    py = Math.max(0, Math.min(255, py));
+    var i = (py * 256 + px) * 4;
+    return (dados[i] * 256 + dados[i + 1] + dados[i + 2] / 256) - 32768;
+  }
+  // altitude real em metros, ou null se o tile ainda não chegou
+  function altitudeReal(x, z) {
+    var ll = paraLatLon(x, z);
+    var t = tileDeLatLon(ll.lat, ll.lon);
+    var dados = tilesRelevo[t.tx + ',' + t.ty];
+    if (!dados) { carregarTileRelevo(t.tx, t.ty); return null; }
+    var x0 = Math.floor(t.px), y0 = Math.floor(t.py);
+    var fx = t.px - x0, fy = t.py - y0;
+    var a = amostrarPixelRelevo(dados, x0, y0);
+    var b = amostrarPixelRelevo(dados, x0 + 1, y0);
+    var c = amostrarPixelRelevo(dados, x0, y0 + 1);
+    var d = amostrarPixelRelevo(dados, x0 + 1, y0 + 1);
+    return a * (1 - fx) * (1 - fy) + b * fx * (1 - fy) +
+           c * (1 - fx) * fy + d * fx * fy;
+  }
+  // ÚNICA função de altura do jogo: chão, ruas, prédios, ônibus, trânsito
+  // e câmera usam ela, então nada flutua nem enterra em relação ao resto.
+  // Média ponderada numa janela larga (até 70 m) apaga degrau de pixel do
+  // SRTM e a escala reduzida mantém a ladeira jogável.
+  var PASSO_GRADE_ALTURA = 12;
+  function alturaGradeTerreno(gx, gz) {
+    var chaveCache = gx + ',' + gz;
+    if (cacheAlturaTerreno.has(chaveCache)) return cacheAlturaTerreno.get(chaveCache);
+    var x = gx * PASSO_GRADE_ALTURA, z = gz * PASSO_GRADE_ALTURA;
+    var alt = altitudeReal(x, z);
+    if (alt === null) return 0;
+    var soma = alt * 4, pesos = 4;
+    [[45,0,2],[-45,0,2],[0,45,2],[0,-45,2],
+     [70,70,1],[70,-70,1],[-70,70,1],[-70,-70,1]].forEach(function (o) {
+      var vizinha = altitudeReal(x + o[0], z + o[1]);
+      if (vizinha !== null) { soma += vizinha * o[2]; pesos += o[2]; }
+    });
+    var altura = (soma / pesos - ALTITUDE_REFERENCIA) * ESCALA_RELEVO_JOGO;
+    if (cacheAlturaTerreno.size > 30000) cacheAlturaTerreno.clear();
+    cacheAlturaTerreno.set(chaveCache, altura);
+    return altura;
+  }
+  // interpolação bilinear entre pontos da grade: altura contínua, sem o
+  // degrau que fazia o ônibus pular a cada 10 m de rua
+  function alturaTerreno(x, z) {
+    var gx = x / PASSO_GRADE_ALTURA, gz = z / PASSO_GRADE_ALTURA;
+    var x0 = Math.floor(gx), z0 = Math.floor(gz);
+    var fx = gx - x0, fz = gz - z0;
+    var a = alturaGradeTerreno(x0, z0), b = alturaGradeTerreno(x0 + 1, z0);
+    var c = alturaGradeTerreno(x0, z0 + 1), d = alturaGradeTerreno(x0 + 1, z0 + 1);
+    return a * (1 - fx) * (1 - fz) + b * fx * (1 - fz) +
+           c * (1 - fx) * fz + d * fx * fz;
+  }
+  function inclinacaoTerreno(x, z, fx, fz, comp) {
+    var metade = Math.max(9, (comp || 10) / 2);
+    var frente = alturaTerreno(x + fx * metade, z + fz * metade);
+    var tras = alturaTerreno(x - fx * metade, z - fz * metade);
+    var angulo = Math.atan2(frente - tras, metade * 2);
+    return Math.max(-0.07, Math.min(0.07, angulo)); // pitch limitado e suave
+  }
+  // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
+  function registrarObjetoRelevo(obj) {
+    if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = 720;
+    var entrada = { obj: obj, baseY: obj.position.y };
+    objetosRelevo.push(entrada);
+    obj.position.y = entrada.baseY + alturaTerreno(obj.position.x, obj.position.z);
+    return obj;
+  }
+  // malhas com vértices no mundo ('mundo': ruas/pintura) ou em planta
+  // ('planta': prédio/telhado, geometria x, -z, altura)
+  function registrarMalhaRelevo(mesh, modo) {
+    var pos = mesh.geometry.getAttribute('position');
+    var entrada = { mesh: mesh, modo: modo, base: Float32Array.from(pos.array) };
+    malhasRelevo.push(entrada);
+    aplicarMalhaRelevo(entrada);
+    return mesh;
+  }
+  function aplicarMalhaRelevo(entrada) {
+    var pos = entrada.mesh.geometry.getAttribute('position');
+    var arr = pos.array, base = entrada.base;
+    for (var i = 0; i < arr.length; i += 3) {
+      if (entrada.modo === 'planta') {
+        arr[i] = base[i]; arr[i + 1] = base[i + 1];
+        arr[i + 2] = base[i + 2] + alturaTerreno(base[i], -base[i + 1]);
+      } else {
+        arr[i] = base[i]; arr[i + 2] = base[i + 2];
+        arr[i + 1] = base[i + 1] + alturaTerreno(base[i], base[i + 2]);
+      }
+    }
+    pos.needsUpdate = true;
+    entrada.mesh.geometry.computeVertexNormals();
+  }
+  function registrarArvoresRelevo(troncos, copas, copas2, posicoes, variacoes) {
+    var entrada = { troncos: troncos, copas: copas, copas2: copas2,
+                    posicoes: posicoes, variacoes: variacoes || [] };
+    arvoresRelevo.push(entrada);
+    aplicarArvoresRelevo(entrada);
+  }
+  function aplicarArvoresRelevo(entrada) {
+    var matriz = new THREE.Matrix4();
+    var quat = new THREE.Quaternion();
+    entrada.posicoes.forEach(function (pos, idx) {
+      var v = entrada.variacoes[idx] || { altura:1, copa:1, dx:0.8, dz:0.3 };
+      var h = alturaTerreno(pos[0], pos[1]);
+      matriz.compose(new THREE.Vector3(pos[0], 1.6 * v.altura + h, pos[1]), quat,
+                     new THREE.Vector3(1, v.altura, 1));
+      entrada.troncos.setMatrixAt(idx, matriz);
+      matriz.compose(new THREE.Vector3(pos[0], 4.65 * v.altura + h, pos[1]), quat,
+                     new THREE.Vector3(v.copa, v.copa * 0.88, v.copa));
+      entrada.copas.setMatrixAt(idx, matriz);
+      if (entrada.copas2) {
+        matriz.compose(new THREE.Vector3(pos[0] + v.dx, 3.95 * v.altura + h, pos[1] + v.dz), quat,
+                       new THREE.Vector3(v.copa * 0.68, v.copa * 0.58, v.copa * 0.68));
+        entrada.copas2.setMatrixAt(idx, matriz);
+      }
+    });
+    entrada.troncos.instanceMatrix.needsUpdate = true;
+    entrada.copas.instanceMatrix.needsUpdate = true;
+    if (entrada.copas2) entrada.copas2.instanceMatrix.needsUpdate = true;
+  }
+  function atualizarChaoRelevo() {
+    var pos = chao.geometry.getAttribute('position');
+    var arr = pos.array;
+    for (var i = 0; i < arr.length; i += 3) {
+      // plano girado -90°: mundo x = chao.x + local x; mundo z = chao.z - local y
+      arr[i + 2] = alturaTerreno(chao.position.x + arr[i],
+                                 chao.position.z - arr[i + 1]) - 0.45;
+    }
+    pos.needsUpdate = true;
+    chao.geometry.computeVertexNormals();
+  }
+  function aplicarRelevoCena() {
+    var focoRelevoX = typeof focoAtualX !== 'undefined' ? focoAtualX : 0;
+    var focoRelevoZ = typeof focoAtualZ !== 'undefined' ? focoAtualZ : 0;
+    objetosRelevo.forEach(function (entrada) {
+      if (!entrada.obj.parent) return;
+      if (Math.hypot(entrada.obj.position.x - focoRelevoX,
+                     entrada.obj.position.z - focoRelevoZ) > 1250) return;
+      entrada.obj.position.y = entrada.baseY +
+        alturaTerreno(entrada.obj.position.x, entrada.obj.position.z);
+    });
+    malhasRelevo.forEach(function (entrada) {
+      if (!entrada.mesh.parent) return;
+      if (!entrada.centro) {
+        entrada.mesh.geometry.computeBoundingSphere();
+        var esfera = entrada.mesh.geometry.boundingSphere;
+        entrada.centro = entrada.modo === 'planta'
+          ? { x: esfera.center.x, z: -esfera.center.y, raio: esfera.radius }
+          : { x: esfera.center.x, z: esfera.center.z, raio: esfera.radius };
+      }
+      if (Math.hypot(entrada.centro.x - focoRelevoX,
+                     entrada.centro.z - focoRelevoZ) > 1250 + entrada.centro.raio) return;
+      aplicarMalhaRelevo(entrada);
+    });
+    arvoresRelevo.forEach(aplicarArvoresRelevo);
+    if (typeof postesRelevo !== 'undefined') postesRelevo.forEach(aplicarPostesRelevo);
+    if (typeof nomesRelevo !== 'undefined') nomesRelevo.forEach(function (item) {
+      if (Math.hypot(item.mx - focoRelevoX, item.mz - focoRelevoZ) <= 900) aplicarNomeRelevo(item);
+    });
+    if (typeof ponto !== 'undefined' && ponto) {
+      ponto.position.y = alturaTerreno(ponto.position.x, ponto.position.z);
+    }
+    if (typeof passageiros !== 'undefined' && passageiros) {
+      passageiros.forEach(function (pass) {
+        pass.grupo.position.y = alturaTerreno(pass.grupo.position.x,
+                                              pass.grupo.position.z);
+      });
+    }
+    if (typeof setasRota !== 'undefined' && setasRota) {
+      setasRota.children.forEach(function (suporte) {
+        suporte.position.y = alturaTerreno(suporte.position.x, suporte.position.z);
+      });
+    }
+    if (typeof marcadorChegada !== 'undefined' && marcadorChegada) {
+      marcadorChegada.position.y = 6 + alturaTerreno(
+        marcadorChegada.position.x, marcadorChegada.position.z);
+    }
+    atualizarChaoRelevo();
+    atualizarPlaca();
+  }
+  garantirRelevoLatLon(centro.lat, centro.lon);
+
+  // ===== cidade real por regiões, direto da API oficial do OpenStreetMap =====
+  // texturas procedurais próprias (sem asset copiado): asfalto, calçada,
+  // grama e portão de garagem desenhados em canvas e reaproveitados
+  function texturaProcedural(tipo) {
+    var tela = document.createElement('canvas'); tela.width = tela.height = 256;
+    var ctx = tela.getContext('2d');
+    var semente = 1234567;
+    function aleatorio() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
+    if (tipo === 'asfalto') {
+      ctx.fillStyle = '#2f3b46'; ctx.fillRect(0,0,256,256);
+      for (var i=0;i<5200;i++) {
+        var tom = 38 + Math.floor(aleatorio()*46);
+        ctx.fillStyle = 'rgb(' + tom + ',' + (tom+8) + ',' + (tom+18) + ')';
+        ctx.fillRect(aleatorio()*256, aleatorio()*256, 1.6, 1.6);
+      }
+      ctx.strokeStyle = 'rgba(18,20,22,0.35)'; ctx.lineWidth = 1;
+      for (var c=0;c<9;c++) { ctx.beginPath(); var x=aleatorio()*256,y=aleatorio()*256;
+        ctx.moveTo(x,y); ctx.lineTo(x+30-aleatorio()*60,y+18-aleatorio()*36); ctx.stroke(); }
+    } else if (tipo === 'calcada') {
+      ctx.fillStyle = '#c9c2b4'; ctx.fillRect(0,0,256,256);
+      for (var j=0;j<2600;j++) { var t2=150+Math.floor(aleatorio()*55);
+        ctx.fillStyle='rgb('+t2+','+(t2-4)+','+(t2-14)+')';
+        ctx.fillRect(aleatorio()*256,aleatorio()*256,1.7,1.7); }
+      ctx.strokeStyle='rgba(90,86,78,0.72)'; ctx.lineWidth=4;
+      for (var l=0;l<=256;l+=64) { ctx.beginPath();ctx.moveTo(l,0);ctx.lineTo(l,256);ctx.stroke();
+        ctx.beginPath();ctx.moveTo(0,l);ctx.lineTo(256,l);ctx.stroke(); }
+    } else if (tipo === 'grama') {
+      ctx.fillStyle = '#66784f'; ctx.fillRect(0,0,256,256);
+      for (var g=0;g<6500;g++) { var verde=78+Math.floor(aleatorio()*48);
+        ctx.fillStyle='rgb('+(52+aleatorio()*28)+','+verde+','+(38+aleatorio()*26)+')';
+        ctx.fillRect(aleatorio()*256,aleatorio()*256,1.5,3.2); }
+    } else if (tipo === 'garagem') {
+      ctx.fillStyle = '#9e2f2f'; ctx.fillRect(0,0,256,256);
+      for (var p=0;p<256;p+=42) { ctx.fillStyle='rgba(255,255,255,0.20)';ctx.fillRect(0,p,256,5);
+        ctx.fillStyle='rgba(35,40,46,0.55)';ctx.fillRect(0,p+36,256,6); }
+      ctx.strokeStyle='rgba(70,20,20,0.7)';ctx.lineWidth=5;ctx.strokeRect(4,4,248,248);
+      ctx.fillStyle='#343a40';ctx.fillRect(112,118,32,8);
+    }
+    var textura = new THREE.CanvasTexture(tela);
+    textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
+    textura.anisotropy = 8;
+    return textura;
+  }
+  var matRua = new THREE.MeshLambertMaterial({ color: 0xd7e2ec, map: texturaProcedural('asfalto'),
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  var matCalcada = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('calcada'),
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matMeioFio = new THREE.MeshLambertMaterial({ color: 0xd6d3cb, side: THREE.DoubleSide,
+    polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
+  var matGrama = new THREE.MeshLambertMaterial({ color: 0xa9b49b, map: texturaProcedural('grama'),
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0x829b78, map: texturaProcedural('grama'),
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matMata = new THREE.MeshLambertMaterial({ color: 0x647f5e, map: texturaProcedural('grama'),
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matGaragem = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('garagem'),
+    side: THREE.DoubleSide });
+  var matPortaCasa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  var matPoste = new THREE.MeshLambertMaterial({ color: 0x6b5a49 });
+  var matLampadaPoste = new THREE.MeshBasicMaterial({ color: 0x9aa3a8 });
+  var coresPredio = [0xd9c7a7, 0xb8c4ce, 0xe8b4b8, 0xa7c7e7, 0xf2e2b6, 0xcbb7d9];
+  var matsPredio = coresPredio.map(function (c) {
+    return new THREE.MeshLambertMaterial({ color: c });
+  });
+  var matTronco = new THREE.MeshLambertMaterial({ color: 0x5d4630 });
+  var matCopa = new THREE.MeshLambertMaterial({ color: 0x2b5238, flatShading: true });
+  var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x3a6b45, flatShading: true });
+  matAreaVerde.map.repeat.set(0.14,0.14); matMata.map.repeat.set(0.14,0.14);
+  chao.material.map = texturaProcedural('calcada');
+  chao.material.map.repeat.set(110,110);
+  chao.material.needsUpdate = true;
+  var totalPostes = 0, totalAreasVerdes = 0, totalTrechosCalcada = 0, totalCasasDetalhe = 0;
+  var postesPos = [], postesRelevo = [], areasVerdesChaves = {}, casasDetalhePos = [];
+  function hashPosicao(x,z) {
+    var v = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+    return v - Math.floor(v);
+  }
+  function novaColecao() { return { pos:[], uv:[], cores:[] }; }
+  function adicionarQuadSolo(colecao, ax, az, bx, bz, largura, y, escalaUv) {
+    var dx=bx-ax, dz=bz-az, comp=Math.hypot(dx,dz); if (comp<0.2) return;
+    var px=-dz/comp*largura/2, pz=dx/comp*largura/2;
+    colecao.pos.push(ax+px,y,az+pz, ax-px,y,az-pz, bx+px,y,bz+pz, bx-px,y,bz-pz);
+    var u=largura/(escalaUv||3), v=comp/(escalaUv||3);
+    colecao.uv.push(0,0, u,0, 0,v, u,v);
+  }
+  function adicionarQuadVertical(colecao, cx, cz, dx, dz, largura, altura, yBase, cor) {
+    var hx=dx*largura/2, hz=dz*largura/2;
+    colecao.pos.push(cx-hx,yBase,cz-hz, cx+hx,yBase,cz+hz,
+                     cx-hx,yBase+altura,cz-hz, cx+hx,yBase+altura,cz+hz);
+    colecao.uv.push(0,0, 1,0, 0,1, 1,1);
+    if (cor !== undefined) {
+      var c=new THREE.Color(cor);
+      for (var i=0;i<4;i++) colecao.cores.push(c.r,c.g,c.b);
+    }
+  }
+  function criarMalhaColecao(colecao, material, ordem) {
+    if (!colecao.pos.length) return null;
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(colecao.pos,3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(colecao.uv,2));
+    if (colecao.cores.length) geo.setAttribute('color', new THREE.Float32BufferAttribute(colecao.cores,3));
+    geo.setIndex(indicesQuads(colecao.pos.length/3));
+    geo.computeVertexNormals();
+    var malha=new THREE.Mesh(geo,material); malha.renderOrder=ordem||1;
+    cena.add(registrarMalhaRelevo(malha,'mundo'));
+    return malha;
+  }
+  function pontoEmPredio(x,z,prediosLocais) {
+    for (var i=0;i<prediosLocais.length;i++) {
+      var item=prediosLocais[i];
+      if (Math.hypot(item.centro.x-x,item.centro.z-z)>85) continue;
+      if (pontoNoPoligono(x,z,item.planta)) return true;
+    }
+    return false;
+  }
+  function ehAreaVerde(tags) {
+    return tags.leisure==='park' || tags.leisure==='garden' || tags.leisure==='pitch' ||
+      tags.landuse==='grass' || tags.landuse==='forest' || tags.landuse==='meadow' ||
+      tags.landuse==='recreation_ground' || tags.landuse==='village_green' ||
+      tags.natural==='wood' || tags.natural==='grassland' || tags.natural==='scrub';
+  }
+  function desenharAreaVerde(coords,tags) {
+    var limpos=coords.slice();
+    if (limpos.length>3 && Math.hypot(limpos[0][0]-limpos[limpos.length-1][0],
+        limpos[0][1]-limpos[limpos.length-1][1])<0.01) limpos.pop();
+    if (limpos.length<3) return;
+    var centro=centroidePoligono(limpos);
+    if (centro.area<35) return;
+    var chave=Math.round(centro.x)+','+Math.round(centro.z)+','+Math.round(centro.area/25);
+    if (areasVerdesChaves[chave]) return;
+    areasVerdesChaves[chave]=true;
+    var forma=new THREE.Shape();
+    limpos.forEach(function(c,idx){ if(idx===0)forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
+    var mata=tags.landuse==='forest'||tags.natural==='wood'||tags.natural==='scrub';
+    var area=new THREE.Mesh(new THREE.ShapeGeometry(forma), mata?matMata:matAreaVerde);
+    area.rotation.x=-Math.PI/2; area.position.y=0.018; area.renderOrder=0;
+    cena.add(registrarMalhaRelevo(area,'planta'));
+    totalAreasVerdes++;
+  }
+  function aplicarPostesRelevo(entrada) {
+    var matriz=new THREE.Matrix4(), quat=new THREE.Quaternion(), eixoY=new THREE.Vector3(0,1,0);
+    entrada.posicoes.forEach(function(item,idx){
+      var h=alturaTerreno(item.x,item.z);
+      var ang=Math.atan2(item.ux,item.uz); quat.setFromAxisAngle(eixoY,ang);
+      entrada.partes.forEach(function(parte){
+        var ox=item.ux*parte.frente + item.uz*parte.lado;
+        var oz=item.uz*parte.frente - item.ux*parte.lado;
+        matriz.compose(new THREE.Vector3(item.x+ox,parte.y+h,item.z+oz),quat,new THREE.Vector3(1,1,1));
+        parte.malha.setMatrixAt(idx,matriz);
+      });
+    });
+    entrada.partes.forEach(function(parte){ parte.malha.instanceMatrix.needsUpdate=true; });
+  }
+  function criarPostesInstanciados(lista) {
+    if (!lista.length) return;
+    var partes=[
+      { malha:new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09,0.13,7.2,8),matPoste,lista.length), y:3.6, frente:0, lado:0 },
+      { malha:new THREE.InstancedMesh(new THREE.BoxGeometry(1.9,0.12,0.12),matPoste,lista.length), y:6.35, frente:0, lado:0 },
+      { malha:new THREE.InstancedMesh(new THREE.BoxGeometry(0.13,0.13,2.35),matPoste,lista.length), y:6.95, frente:1.08, lado:0 },
+      { malha:new THREE.InstancedMesh(new THREE.BoxGeometry(0.36,0.16,0.78),matLampadaPoste,lista.length), y:6.82, frente:2.12, lado:0 }
+    ];
+    partes.forEach(function(parte){ cena.add(parte.malha); });
+    var entrada={ partes:partes, posicoes:lista };
+    postesRelevo.push(entrada); aplicarPostesRelevo(entrada);
+    totalPostes+=lista.length;
+  }
+
+  var regioesCarregadas = {};
+  var viasDesenhadas = {};   // evita desenhar a mesma rua/prédio duas vezes
+  var arvoresDesenhadas = {};
+  var totalRuas = 0, totalPredios = 0, totalArvores = 0, totalComercios = 0, totalReferencias = 0;
+  var segmentosRua = []; // trechos reais para trânsito e moradores
+  var carregando = false, regiaoPendente = null;
+  var estadoCargaCidade = '⏳ Carregando a cidade ao redor…';
+  var focoAtualX = 0, focoAtualZ = 0;
+
+  function atualizarPlaca() {
+    placa.innerHTML =
+      '🚌 BH Vivo do Fagner<br>Cidade real • © OpenStreetMap<br>' +
+      totalRuas + ' ruas • ' + totalPredios + ' prédios/casas • ' + totalComercios + ' comércios • ' + totalReferencias + ' referências • ' + totalArvores + ' árvores • ' + totalPostes + ' postes<br>' +
+      'W acelerar • S frear • A/D virar • C câmera • E embarcar • B buzina • N dia/tarde/noite<br>' +
+      estadoCargaCidade + '<br>' +
+      '<span class="creditos">Dados © colaboradores do OpenStreetMap (ODbL) • Rota OSRM • Busca Nominatim • Relevo AWS Terrain Tiles (SRTM)</span>';
+  }
+
+  function larguraDaRua(tipo, tags) {
+    // largura real cadastrada no OSM (tag width) manda, com limites de segurança
+    if (tags && tags.width) {
+      var w = parseFloat(String(tags.width).replace(',', '.'));
+      if (w > 0) return Math.max(4, Math.min(20, w));
+    }
+    // larguras próximas do real: pista larga demais invadia os prédios da frente
+    if (tipo === 'motorway' || tipo === 'trunk') return 13;
+    if (tipo === 'primary') return 11.5;
+    if (tipo === 'secondary') return 10;
+    if (tipo === 'tertiary') return 8.8;
+    if (tipo === 'residential' || tipo === 'unclassified') return 7.2;
+    if (tipo === 'living_street') return 5.5;
+    if (tipo === 'service') return 4.5;
+    if (tipo === 'track') return 4;
+    if (tipo === 'pedestrian') return 4;
+    if (tipo === 'footway' || tipo === 'path' || tipo === 'cycleway' ||
+        tipo === 'steps') return 2.5;
+    return 7.2;
+  }
+
+  function ehViaPedestre(tipo) {
+    return ['footway','path','pedestrian','cycleway','steps'].indexOf(tipo) >= 0;
+  }
+
+  // ===== pista livre: nada de prédio/árvore/coisa no meio da rua =====
+  // grade espacial com todos os trechos de pista de veículos já carregados
+  var gradePista = {}, celulaPista = 40, consultaPista = 0;
+  var prediosNaCena = []; // para remover se uma rua nova revelar invasão
+
+  function registrarPista(seg) {
+    var passos = Math.max(1, Math.ceil(seg.comp / 10));
+    for (var i = 0; i <= passos; i++) {
+      var x = seg.x1 + (seg.x2 - seg.x1) * i / passos;
+      var z = seg.z1 + (seg.z2 - seg.z1) * i / passos;
+      var cx0 = Math.floor((x - 24) / celulaPista), cx1 = Math.floor((x + 24) / celulaPista);
+      var cz0 = Math.floor((z - 24) / celulaPista), cz1 = Math.floor((z + 24) / celulaPista);
+      for (var cx = cx0; cx <= cx1; cx++) {
+        for (var cz = cz0; cz <= cz1; cz++) {
+          var chave = cx + ',' + cz;
+          if (!gradePista[chave]) gradePista[chave] = [];
+          gradePista[chave].push(seg);
+        }
+      }
+    }
+  }
+
+  function distanciaAoTrecho(x, z, seg) {
+    var dx = seg.x2 - seg.x1, dz = seg.z2 - seg.z1;
+    var t = seg.comp > 0 ? ((x - seg.x1) * dx + (z - seg.z1) * dz) / (seg.comp * seg.comp) : 0;
+    t = Math.max(0, Math.min(1, t));
+    var px = seg.x1 + dx * t, pz = seg.z1 + dz * t;
+    return { dist: Math.hypot(x - px, z - pz), x: px, z: pz, t: t };
+  }
+
+  // folga = distância até a borda da pista mais perto (negativo = dentro da pista)
+  function pistaMaisPerto(x, z) {
+    // consulta a célula do ponto e as 8 vizinhas: nenhuma pista escapa
+    var ccx = Math.floor(x / celulaPista), ccz = Math.floor(z / celulaPista);
+    var candidatos = [];
+    for (var gx = ccx - 1; gx <= ccx + 1; gx++) {
+      for (var gz = ccz - 1; gz <= ccz + 1; gz++) {
+        var lista = gradePista[gx + ',' + gz];
+        if (lista) candidatos = candidatos.concat(lista);
+      }
+    }
+    consultaPista++;
+    var melhor = null;
+    for (var i = 0; i < candidatos.length; i++) {
+      var seg = candidatos[i];
+      if (seg._consulta === consultaPista) continue;
+      seg._consulta = consultaPista;
+      var d = distanciaAoTrecho(x, z, seg);
+      var folga = d.dist - seg.metade;
+      if (!melhor || folga < melhor.folga) {
+        melhor = { folga: folga, dist: d.dist, x: d.x, z: d.z, seg: seg };
+      }
+    }
+    return melhor;
+  }
+
+  function centroidePoligono(coords) {
+    var area2 = 0, cx = 0, cz = 0;
+    for (var i = 0; i < coords.length; i++) {
+      var a = coords[i], b = coords[(i + 1) % coords.length];
+      var cruz = a[0] * b[1] - b[0] * a[1];
+      area2 += cruz;
+      cx += (a[0] + b[0]) * cruz;
+      cz += (a[1] + b[1]) * cruz;
+    }
+    if (Math.abs(area2) < 0.01) {
+      var sx = 0, sz = 0;
+      coords.forEach(function (c) { sx += c[0]; sz += c[1]; });
+      return { x: sx / coords.length, z: sz / coords.length, area: 0 };
+    }
+    return { x: cx / (3 * area2), z: cz / (3 * area2), area: Math.abs(area2) / 2 };
+  }
+
+  // planta real do OSM primeiro; recuo só o necessário para sair da pista
+  function encolherPoligono(coords, centro, recuoMax) {
+    return coords.map(function (c) {
+      var dx = c[0] - centro.x, dz = c[1] - centro.z;
+      var dist = Math.hypot(dx, dz);
+      if (dist < 0.5) return c;
+      var recuo = Math.min(recuoMax, dist * 0.28);
+      return [c[0] - dx / dist * recuo, c[1] - dz / dist * recuo];
+    });
+  }
+
+  function pontoNoPoligono(x, z, coords) {
+    var dentro = false;
+    for (var i = 0, j = coords.length - 1; i < coords.length; j = i++) {
+      var xi = coords[i][0], zi = coords[i][1];
+      var xj = coords[j][0], zj = coords[j][1];
+      if ((zi > z) !== (zj > z) &&
+          x < (xj - xi) * (z - zi) / (zj - zi) + xi) dentro = !dentro;
+    }
+    return dentro;
+  }
+
+  // tamanho real: folga pequena de 0,35 m além da borda da pista;
+  // planta dentro da pista continua fora, sem encolher o prédio à toa
+  function poligonoInvadePista(coords, centro) {
+    var margem = 0.35;
+    var infoC = pistaMaisPerto(centro.x, centro.z);
+    if (infoC && infoC.folga < margem) return true;
+    var minX = 1e12, maxX = -1e12, minZ = 1e12, maxZ = -1e12;
+    for (var i = 0; i < coords.length; i++) {
+      var a = coords[i], b = coords[(i + 1) % coords.length];
+      minX = Math.min(minX, a[0]); maxX = Math.max(maxX, a[0]);
+      minZ = Math.min(minZ, a[1]); maxZ = Math.max(maxZ, a[1]);
+      var comp = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      var amostras = Math.max(1, Math.ceil(comp / 1.5));
+      for (var j = 0; j < amostras; j++) {
+        var x = a[0] + (b[0] - a[0]) * j / amostras;
+        var z = a[1] + (b[1] - a[1]) * j / amostras;
+        var info = pistaMaisPerto(x, z);
+        if (info && info.folga < margem) return true;
+      }
+    }
+    // interior inteiro: grade de 3 em 3 m dentro da planta
+    for (var gx = minX + 1.5; gx < maxX; gx += 3) {
+      for (var gz = minZ + 1.5; gz < maxZ; gz += 3) {
+        if (!pontoNoPoligono(gx, gz, coords)) continue;
+        var infoI = pistaMaisPerto(gx, gz);
+        if (infoI && infoI.folga < margem) return true;
+      }
+    }
+    return false;
+  }
+
+  // árvore fora da pista: empurra para a calcada ou descarta
+  function ajustarArvore(pos) {
+    var info = pistaMaisPerto(pos[0], pos[1]);
+    if (!info || info.folga >= 3.3) return pos;
+    var dx = pos[0] - info.x, dz = pos[1] - info.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist < 0.1) { // bem no eixo da rua: sai pela perpendicular
+      dx = -(info.seg.z2 - info.seg.z1) / info.seg.comp;
+      dz = (info.seg.x2 - info.seg.x1) / info.seg.comp;
+      dist = 1;
+    }
+    var alvo = info.seg.metade + 3.9;
+    var nova = [info.x + dx / dist * alvo, info.z + dz / dist * alvo];
+    var info2 = pistaMaisPerto(nova[0], nova[1]);
+    if (info2 && info2.folga < 2.9) return null; // cairia em outra pista
+    return nova;
+  }
+
+
+  // ===== prédios, casas e comércios conforme as tags reais do OSM =====
+  var prediosChaves = {};       // evita o mesmo corpo duplicado (via + relação)
+  var letreirosPos = [];
+  var texturasLetreiro = {};
+  var matsPorCor = {};
+  function materialCor(cor) {
+    if (!matsPorCor[cor]) matsPorCor[cor] = new THREE.MeshLambertMaterial({ color: cor });
+    return matsPorCor[cor];
+  }
+  var texturaFachadaCache = null, matsFachada = {};
+  function texturaFachada() {
+    if (texturaFachadaCache) return texturaFachadaCache;
+    var tela = document.createElement('canvas'); tela.width = 256; tela.height = 256;
+    var ctx = tela.getContext('2d');
+    ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0,0,256,256);
+    ctx.fillStyle = 'rgba(90,70,50,0.16)'; ctx.fillRect(0,244,256,12);
+    // um andar por repetição: janela proporcional ao pé-direito real
+    for (var col=0; col<4; col++) {
+      var x=18+col*62, y=42;
+      ctx.fillStyle='#263645'; ctx.fillRect(x,y,38,150);
+      ctx.fillStyle='rgba(190,225,245,0.72)'; ctx.fillRect(x+4,y+8,13,134);
+      ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=3; ctx.strokeRect(x,y,38,150);
+      ctx.beginPath(); ctx.moveTo(x+19,y); ctx.lineTo(x+19,y+150); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x,y+75); ctx.lineTo(x+38,y+75); ctx.stroke();
+    }
+    ctx.fillStyle='rgba(90,70,50,0.28)'; ctx.fillRect(0,248,256,8); // laje entre andares
+    texturaFachadaCache = new THREE.CanvasTexture(tela);
+    texturaFachadaCache.wrapS = texturaFachadaCache.wrapT = THREE.RepeatWrapping;
+    texturaFachadaCache.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m texturaFachadaCache.anisotropy = 8;
+    return texturaFachadaCache;
+  }
+  function materialFachada(cor) {
+    if (!matsFachada[cor]) matsFachada[cor] = new THREE.MeshLambertMaterial({ color: cor, map: texturaFachada() });
+    return matsFachada[cor];
+  }
+  function corDaTag(valor) {
+    if (!valor) return null;
+    var v = String(valor).trim().toLowerCase();
+    var nomes = { white:0xf5f5f0, grey:0x9aa0a6, gray:0x9aa0a6, beige:0xd9c7a7,
+      brown:0x8d6e63, red:0xb5524a, orange:0xe08a4c, yellow:0xe8c96a,
+      blue:0x7fa8c9, green:0x7fae8b, pink:0xe0a7b8, black:0x333333 };
+    if (nomes[v]) return nomes[v];
+    if (/^#[0-9a-f]{6}$/.test(v)) return parseInt(v.slice(1), 16);
+    return null;
+  }
+  function tipoPredio(tags) {
+    var b = tags.building || tags['building:part'] || '';
+    if (tags.shop || b === 'retail' || b === 'commercial' || b === 'supermarket' ||
+        b === 'kiosk' || tags.amenity === 'marketplace') return 'comercio';
+    if (b === 'house' || b === 'detached' || b === 'semidetached_house' ||
+        b === 'bungalow' || b === 'terrace' || b === 'residential') return 'casa';
+    if (b === 'apartments' || b === 'dormitory') return 'apartamento';
+    if (b === 'industrial' || b === 'warehouse' || b === 'factory') return 'galpao';
+    if (b === 'church' || b === 'chapel' || b === 'cathedral' ||
+        tags.amenity === 'place_of_worship') return 'igreja';
+    if (b === 'school' || b === 'university' || b === 'kindergarten' ||
+        tags.amenity === 'school' || tags.amenity === 'university') return 'escola';
+    if (b === 'hospital' || tags.amenity === 'hospital' || tags.healthcare) return 'saude';
+    if (b === 'office' || tags.office) return 'escritorio';
+    if (b === 'hotel' || tags.tourism === 'hotel') return 'hotel';
+    if (tags.amenity || tags.shop || tags.tourism || tags.leisure) return 'comercio';
+    return 'predio';
+  }
+  function numeroMetros(valor) {
+    if (valor == null) return NaN;
+    var texto = String(valor).trim().toLowerCase().replace(',', '.');
+    var n = parseFloat(texto);
+    if (!isFinite(n)) return NaN;
+    if (/ft|feet|'/.test(texto)) n *= 0.3048; // altura em pés no OSM
+    return n;
+  }
+  // tamanho real quando o OSM entrega; estimativa típica só sem dado.
+  // height = altura total; building:levels = andares x 3,05 m (+ telhado);
+  // min_height / building:min_level = base suspensa de parte do prédio.
+  function dadosAlturaPredio(tags, tipo, area) {
+    var base = numeroMetros(tags.min_height);
+    var minNivel = parseFloat(tags['building:min_level']);
+    if (!(base >= 0) && minNivel > 0) base = minNivel * 3.05;
+    if (!(base >= 0)) base = 0;
+    var h = numeroMetros(tags.height);
+    if (!(h > 1.5)) h = numeroMetros(tags['building:height']);
+    if (!(h > 1.5)) h = numeroMetros(tags.est_height);
+    if (h > 1.5) {
+      return { altura: Math.min(220, Math.max(h, base + 2.4)),
+               base: Math.min(base, h - 2.4), andares: Math.max(1, Math.round(h / 3.05)),
+               fonte: 'real' };
+    }
+    var niveis = parseFloat(tags['building:levels']);
+    if (niveis > 0) {
+      var telhado = numeroMetros(tags['roof:height']);
+      var niveisTelhado = parseFloat(tags['roof:levels']);
+      if (!(telhado >= 0) && niveisTelhado > 0) telhado = niveisTelhado * 1.4;
+      if (!(telhado >= 0)) telhado = tipo === 'casa' ? 1.2 : 0.4;
+      var total = niveis * 3.05 + telhado;
+      return { altura: Math.min(220, Math.max(total, base + 2.4)),
+               base: Math.min(base, total - 2.4), andares: Math.round(niveis),
+               fonte: 'andares' };
+    }
+    // sem altura nem andares no mapa: estimativa por tipo e área da planta,
+    // sem paredão gigante inventado
+    var estimada;
+    if (tipo === 'casa') estimada = area < 130 ? 4.4 : 6.4;
+    else if (tipo === 'comercio') estimada = area > 900 ? 7.5 : 4.8;
+    else if (tipo === 'galpao') estimada = 7.5;
+    else if (tipo === 'igreja') estimada = 11;
+    else if (tipo === 'escola' || tipo === 'saude') estimada = area > 1200 ? 10.5 : 7.5;
+    else if (tipo === 'apartamento') estimada = area < 420 ? 12.5 : area < 1100 ? 18.5 : 24.5;
+    else if (tipo === 'escritorio' || tipo === 'hotel') estimada = area < 600 ? 12.5 : 18.5;
+    else estimada = area < 200 ? 5.5 : area < 650 ? 9.5 : area < 1600 ? 15.5 : 18.5;
+    return { altura: estimada, base: 0,
+             andares: Math.max(1, Math.round(estimada / 3.05)), fonte: 'estimada' };
+  }
+  function corPredio(tags, tipo, semente) {
+    var daTag = corDaTag(tags['building:colour'] || tags['building:color']);
+    if (daTag) return daTag;
+    var paletas = {
+      casa: [0xf2e2b6,0xe8b4b8,0xa7c7e7,0xf5f0e1,0xd9a37e],
+      comercio: [0xf7d154,0xf4a261,0xe76f51,0x90caf9,0xf5f0e1],
+      apartamento: [0xd9c7a7,0xb8c4ce,0xe8dcc8,0xcbb7d9],
+      galpao: [0xb0b7bd,0x9fb4c7,0xc9c2b4],
+      igreja: [0xf5f0e1,0xe8dcc8], escola: [0xf2c14e,0xa7c7e7],
+      saude: [0xf5f5f0,0xbfe3dd], escritorio: [0x9fc5e8,0xb8c4ce],
+      hotel: [0xe8dcc8,0xd9c7a7], predio: coresPredio
+    };
+    var paleta = paletas[tipo] || coresPredio;
+    return paleta[Math.abs(semente) % paleta.length];
+  }
+  function texturaLetreiro(texto) {
+    if (texturasLetreiro[texto]) return texturasLetreiro[texto];
+    var tela = document.createElement('canvas');
+    var ctx = tela.getContext('2d');
+    ctx.font = 'bold 54px Arial';
+    tela.width = Math.min(900, Math.ceil(ctx.measureText(texto).width) + 56);
+    tela.height = 92;
+    ctx.font = 'bold 54px Arial';
+    ctx.fillStyle = '#0b1e3a'; ctx.fillRect(0, 0, tela.width, tela.height);
+    ctx.fillStyle = '#ffb703'; ctx.fillRect(0, tela.height - 12, tela.width, 12);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(texto, tela.width / 2, tela.height / 2 - 4, tela.width - 36);
+    var textura = new THREE.CanvasTexture(tela);
+    textura.anisotropy = 8;
+    texturasLetreiro[texto] = { textura: textura, aspecto: tela.width / tela.height };
+    return texturasLetreiro[texto];
+  }
+  // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
+  // na borda do prédio mais perto da rua, sem avançar para a pista
+  function fachadaComercio(planta, centro, tags) {
+    if (letreirosPos.length >= 460) return;
+    var melhor = null;
+    for (var i = 0; i < planta.length; i++) {
+      var a = planta[i], b = planta[(i + 1) % planta.length];
+      var comp = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (comp < 4) continue;
+      var mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      var info = pistaMaisPerto(mx, mz);
+      var folga = info ? info.folga : 99;
+      if (!melhor || folga < melhor.folga) {
+        melhor = { a:a, b:b, comp:comp, mx:mx, mz:mz, folga:folga };
+      }
+    }
+    if (!melhor || melhor.folga > 26 || melhor.folga < 2.25) return; // fachada nunca avança p/ a pista
+    for (var j = 0; j < letreirosPos.length; j++) {
+      if (Math.hypot(letreirosPos[j].x - melhor.mx, letreirosPos[j].z - melhor.mz) < 11) return;
+    }
+    var dx = (melhor.b[0] - melhor.a[0]) / melhor.comp;
+    var dz = (melhor.b[1] - melhor.a[1]) / melhor.comp;
+    var nx = -dz, nz = dx;
+    if ((melhor.mx - centro.x) * nx + (melhor.mz - centro.z) * nz < 0) { nx = -nx; nz = -nz; }
+    var angulo = Math.atan2(-dz, dx);
+    var largura = Math.min(9, Math.max(3.5, melhor.comp * 0.62));
+    var toldo = new THREE.Mesh(new THREE.BoxGeometry(largura, 0.18, 0.95),
+      materialCor(0xe63946));
+    toldo.position.set(melhor.mx + nx * 0.32, 3.05, melhor.mz + nz * 0.32);
+    toldo.rotation.y = angulo;
+    cena.add(registrarObjetoRelevo(toldo));
+    var vitrine = new THREE.Mesh(new THREE.BoxGeometry(largura, 2.5, 0.14),
+      materialCor(0x223344));
+    vitrine.position.set(melhor.mx + nx * 0.04, 1.45, melhor.mz + nz * 0.04);
+    vitrine.rotation.y = angulo;
+    cena.add(registrarObjetoRelevo(vitrine));
+    if (tags.name) {
+      var infoT = texturaLetreiro(tags.name);
+      var altL = Math.min(1.25, largura / infoT.aspecto);
+      var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(altL * infoT.aspecto, altL),
+        new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
+      letreiro.position.set(melhor.mx + nx * 0.1, 3.85, melhor.mz + nz * 0.1);
+      letreiro.rotation.y = Math.atan2(nx, nz);
+      cena.add(registrarObjetoRelevo(letreiro));
+    }
+    letreirosPos.push({ x: melhor.mx, z: melhor.mz });
+    totalComercios++;
+  }
+
+
+  // casa real do OSM ganha porta, garagem e varanda simples na frente que
+  // olha para a rua; nada é criado onde o mapa não entregou o corpo da casa
+  function detalheCasa(planta, centro, colecoes) {
+    if (casasDetalhePos.length >= 280) return;
+    var melhor=null;
+    for (var i=0;i<planta.length;i++) {
+      var a=planta[i], b=planta[(i+1)%planta.length];
+      var comp=Math.hypot(b[0]-a[0],b[1]-a[1]); if (comp<5) continue;
+      var mx=(a[0]+b[0])/2, mz=(a[1]+b[1])/2;
+      var info=pistaMaisPerto(mx,mz); var folga=info?info.folga:99;
+      if (!melhor || folga<melhor.folga) melhor={a:a,b:b,comp:comp,mx:mx,mz:mz,folga:folga};
+    }
+    if (!melhor || melhor.folga<1.35 || melhor.folga>20) return;
+    for (var j=0;j<casasDetalhePos.length;j++) {
+      if (Math.hypot(casasDetalhePos[j].x-melhor.mx,casasDetalhePos[j].z-melhor.mz)<7) return;
+    }
+    var dx=(melhor.b[0]-melhor.a[0])/melhor.comp;
+    var dz=(melhor.b[1]-melhor.a[1])/melhor.comp;
+    var nx=-dz, nz=dx;
+    if ((melhor.mx-centro.x)*nx+(melhor.mz-centro.z)*nz<0) { nx=-nx; nz=-nz; }
+    var coresPorta=[0x7a3b2e,0x24507a,0x2e6b4f,0x6b4a2b,0x8c2f39];
+    var corPorta=coresPorta[Math.floor(hashPosicao(centro.x,centro.z)*coresPorta.length)];
+    var deslocPorta=-Math.min(2.2,melhor.comp*0.24);
+    var portaX=melhor.mx+dx*deslocPorta+nx*0.08;
+    var portaZ=melhor.mz+dz*deslocPorta+nz*0.08;
+    adicionarQuadVertical(colecoes.portas,portaX,portaZ,dx,dz,1.05,2.25,0.04,corPorta);
+    // moldura clara e varandinha sobre a porta
+    adicionarQuadVertical(colecoes.portas,portaX-nx*0.015,portaZ-nz*0.015,dx,dz,1.3,2.45,0.02,0xf5efe2);
+    var varandaLarg=2.5;
+    var ix1=portaX-dx*varandaLarg/2, iz1=portaZ-dz*varandaLarg/2;
+    var ix2=portaX+dx*varandaLarg/2, iz2=portaZ+dz*varandaLarg/2;
+    colecoes.varandas.pos.push(ix1,2.78,iz1, ix2,2.78,iz2,
+      ix1+nx*1.15,2.48,iz1+nz*1.15, ix2+nx*1.15,2.48,iz2+nz*1.15);
+    colecoes.varandas.uv.push(0,0,1,0,0,1,1,1);
+    if (melhor.comp>=8.5) {
+      var deslocGaragem=Math.min(2.7,melhor.comp*0.27);
+      var garX=melhor.mx+dx*deslocGaragem+nx*0.09;
+      var garZ=melhor.mz+dz*deslocGaragem+nz*0.09;
+      adicionarQuadVertical(colecoes.garagens,garX,garZ,dx,dz,2.75,2.35,0.03);
+    }
+    if (melhor.folga>2.4) {
+      var compCaminho=Math.min(7,melhor.folga-0.25);
+      adicionarQuadSolo(colecoes.caminhos,portaX,portaZ,
+        portaX+nx*compCaminho,portaZ+nz*compCaminho,1.15,0.095,2.4);
+    }
+    // muro baixo na frente da casa, recuado da pista, como na referência
+    if (melhor.folga>3.1) {
+      var distMuro=Math.min(2.0,melhor.folga-1.65);
+      var muroX=melhor.mx+nx*distMuro, muroZ=melhor.mz+nz*distMuro;
+      var corMuro=[0xe8dcc8,0xd9c7a7,0xf5efe2,0xcbb7a0][Math.floor(hashPosicao(centro.z,centro.x)*4)];
+      adicionarQuadVertical(colecoes.portas,muroX-dx*melhor.comp*0.31,muroZ-dz*melhor.comp*0.31,dx,dz,melhor.comp*0.34,1.12,0.03,corMuro);
+      adicionarQuadVertical(colecoes.portas,muroX+dx*melhor.comp*0.31,muroZ+dz*melhor.comp*0.31,dx,dz,melhor.comp*0.34,1.12,0.03,corMuro);
+    }
+    casasDetalhePos.push({x:melhor.mx,z:melhor.mz});
+    totalCasasDetalhe++;
+  }
+
+  function ladosCalcada(tags) {
+    var valor=String(tags.sidewalk||'').toLowerCase();
+    var ambos=String(tags['sidewalk:both']||'').toLowerCase();
+    var esquerda=String(tags['sidewalk:left']||'').toLowerCase();
+    var direita=String(tags['sidewalk:right']||'').toLowerCase();
+    var lados={esquerda:true,direita:true};
+    if (valor==='none'||valor==='no'||ambos==='no'||ambos==='none') lados={esquerda:false,direita:false};
+    if (valor==='left') lados.direita=false;
+    if (valor==='right') lados.esquerda=false;
+    if (esquerda==='no'||esquerda==='none'||esquerda==='separate') lados.esquerda=false;
+    if (direita==='no'||direita==='none'||direita==='separate') lados.direita=false;
+    return lados;
+  }
+  // calçada larga e meio-fio predominam na cidade; grama só em filete
+  // ocasional de rua de convivência. Mesclados por região: acompanham o
+  // relevo, param antes de cruzamento/prédio e nunca entram na pista
+  function gerarCalcadasEGrama(trechos,prediosLocais,colecoes) {
+    var tipos={primary:1,secondary:1,tertiary:1,residential:1,unclassified:1,living_street:1};
+    trechos.forEach(function(trecho){
+      if (!tipos[trecho.tipo]) return;
+      var lados=ladosCalcada(trecho.tags||{});
+      var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
+      var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
+      var larguraCalcada=(trecho.tipo==='primary'||trecho.tipo==='secondary')?4.1:3.35;
+      var pedacos=Math.max(1,Math.ceil(comp/4)); // pedaços curtos p/ recuar no cruzamento
+      for (var i=0;i<pedacos;i++) {
+        var ax=trecho.x1+dx*i/pedacos, az=trecho.z1+dz*i/pedacos;
+        var bx=trecho.x1+dx*(i+1)/pedacos, bz=trecho.z1+dz*(i+1)/pedacos;
+        var mx=(ax+bx)/2, mz=(az+bz)/2;
+        [1,-1].forEach(function(lado){
+          if (lado===1 && !lados.direita) return;
+          if (lado===-1 && !lados.esquerda) return;
+          var offCalcada=trecho.metade+0.24+larguraCalcada/2;
+          var cx=mx+rx*lado*offCalcada, cz=mz+rz*lado*offCalcada;
+          var info=pistaMaisPerto(cx,cz);
+          if (!info || info.folga<0.62) return; // cruzamento/outra pista
+          // confere os 4 cantos: se algum entrar em outra pista (canto do
+          // cruzamento), o pedaço inteiro recua e a esquina fica livre
+          var cantos=[[ax,az],[bx,bz]];
+          for (var ci=0;ci<cantos.length;ci++) {
+            for (var cj=0;cj<2;cj++) {
+              var offCanto=trecho.metade+0.24+(cj===0?0.12:larguraCalcada-0.12);
+              var cantoX=cantos[ci][0]+rx*lado*offCanto;
+              var cantoZ=cantos[ci][1]+rz*lado*offCanto;
+              var infoCanto=pistaMaisPerto(cantoX,cantoZ);
+              if (!infoCanto || infoCanto.folga<0.04) return;
+            }
+          }
+          if (pontoEmPredio(cx,cz,prediosLocais)) return;
+          adicionarQuadSolo(colecoes.meioFio,
+            ax+rx*lado*(trecho.metade+0.13),az+rz*lado*(trecho.metade+0.13),
+            bx+rx*lado*(trecho.metade+0.13),bz+rz*lado*(trecho.metade+0.13),0.26,0.115,2.2);
+          adicionarQuadSolo(colecoes.calcada,
+            ax+rx*lado*offCalcada,az+rz*lado*offCalcada,
+            bx+rx*lado*offCalcada,bz+rz*lado*offCalcada,larguraCalcada,0.082,2.6);
+          totalTrechosCalcada++;
+          var querGrama=trecho.tipo==='living_street' && hashPosicao(mx,mz)>0.62;
+          if (querGrama) {
+            var offGrama=trecho.metade+0.24+larguraCalcada+0.28;
+            var gx=mx+rx*lado*offGrama, gz=mz+rz*lado*offGrama;
+            var infoG=pistaMaisPerto(gx,gz);
+            if (infoG && infoG.folga>=0.85 && !pontoEmPredio(gx,gz,prediosLocais)) {
+              adicionarQuadSolo(colecoes.grama,
+                ax+rx*lado*offGrama,az+rz*lado*offGrama,
+                bx+rx*lado*offGrama,bz+rz*lado*offGrama,0.55,0.052,2.8);
+            }
+          }
+        });
+      }
+    });
+  }
+  function posteLongeDosOutros(x,z,minimo) {
+    for (var i=0;i<postesPos.length;i++) {
+      if (Math.hypot(postesPos[i].x-x,postesPos[i].z-z)<minimo) return false;
+    }
+    return true;
+  }
+  // iluminação discreta ao longo da via quando o OSM não traz cada poste:
+  // fora da pista, alternando lados e sem atravessar casa/cruzamento
+  function gerarPostesViarios(trechos,prediosLocais,lista) {
+    var tipos={primary:1,secondary:1,tertiary:1,residential:1,unclassified:1};
+    trechos.forEach(function(trecho,indice){
+      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=340) return;
+      var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
+      var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
+      var inicio=16+hashPosicao(trecho.x1,trecho.z1)*14;
+      var vez=0;
+      for (var d=inicio; d<comp-7; d+=44, vez++) {
+        if (totalPostes+lista.length>=340) return;
+        var lado=((indice+vez)%2===0)?1:-1;
+        var off=trecho.metade+2.35;
+        var x=trecho.x1+ux*d+rx*lado*off;
+        var z=trecho.z1+uz*d+rz*lado*off;
+        var info=pistaMaisPerto(x,z);
+        if (!info || info.folga<1.75) continue;
+        if (pontoEmPredio(x,z,prediosLocais)) continue;
+        if (!posteLongeDosOutros(x,z,30)) continue;
+        var item={x:x,z:z,ux:-rx*lado,uz:-rz*lado};
+        lista.push(item); postesPos.push(item);
+      }
+    });
+  }
+
+  // ===== nome da rua escrito no chão, ao longo da via (tag name do OSM) =====
+  var nomesRuaPos = [];      // onde já tem nome, p/ não poluir
+  var nomesRelevo = [];
+  function aplicarNomeRelevo(item) {
+    var pos = item.mesh.geometry.getAttribute('position');
+    var hc = alturaTerreno(item.mx, item.mz);
+    for (var i=0;i<pos.count;i++) {
+      var lx=pos.getX(i), lz=pos.getZ(i);
+      var wx=item.mx + item.ox*lx - item.oz*lz;
+      var wz=item.mz + item.oz*lx + item.ox*lz;
+      pos.setY(i, alturaTerreno(wx,wz)-hc);
+    }
+    pos.needsUpdate=true; item.mesh.geometry.computeVertexNormals();
+  }
+  var texturasNomeRua = {};  // uma textura por nome, reaproveitada
+  var tiposComNome = ['motorway','trunk','primary','secondary','tertiary',
+    'residential','unclassified','living_street'];
+
+  function texturaNomeRua(nome) {
+    if (texturasNomeRua[nome]) return texturasNomeRua[nome];
+    var tela = document.createElement('canvas');
+    var ctx = tela.getContext('2d');
+    ctx.font = 'bold 72px Arial';
+    var larguraTexto = Math.ceil(ctx.measureText(nome).width);
+    tela.width = larguraTexto + 48;
+    tela.height = 110;
+    ctx.font = 'bold 72px Arial';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 14;
+    ctx.strokeStyle = 'rgba(20,20,20,0.85)';
+    ctx.strokeText(nome, tela.width / 2, tela.height / 2 + 2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(nome, tela.width / 2, tela.height / 2 + 2);
+    var textura = new THREE.CanvasTexture(tela);
+    textura.anisotropy = 8;
+    texturasNomeRua[nome] = { textura: textura, aspecto: tela.width / tela.height };
+    return texturasNomeRua[nome];
+  }
+
+  function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
+    if (nomesRuaPos.length >= 700) return;
+    var dx = x2 - x1, dz = z2 - z1;
+    var comp = Math.hypot(dx, dz);
+    if (comp < 34) return; // trecho curto: nome não cabe legível
+    var mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
+    for (var i = 0; i < nomesRuaPos.length; i++) {
+      var outro = nomesRuaPos[i];
+      var dist = Math.hypot(outro.x - mx, outro.z - mz);
+      if (outro.nome === nome && dist < 110) return; // mesmo nome: espaça
+      if (dist < 38) return;                          // outro nome: não polui
+    }
+    var info = texturaNomeRua(nome);
+    var altura = (tipo === 'residential' || tipo === 'living_street') ? 2.7 : 3.4;
+    var largura = altura * info.aspecto;
+    if (largura > Math.min(comp * 0.62, 27)) {
+      largura = Math.min(comp * 0.62, 27);
+      altura = largura / info.aspecto;
+      if (altura < 1.55) return; // ficaria pequeno demais p/ ler
+    }
+    // orienta ao longo da via, legível de cima (sem ficar de cabeça p/ baixo)
+    var ox = dx / comp, oz = dz / comp;
+    if (ox < 0) { ox = -ox; oz = -oz; }
+    var geoNome = new THREE.PlaneGeometry(largura, altura, 10, 1);
+    geoNome.rotateX(-Math.PI / 2);
+    var rotulo = new THREE.Mesh(geoNome,
+      new THREE.MeshBasicMaterial({
+        map: info.textura, transparent: true, depthWrite: false,
+        side: THREE.DoubleSide, polygonOffset: true,
+        polygonOffsetFactor: -8, polygonOffsetUnits: -8
+      })
+    );
+    rotulo.rotation.y = Math.atan2(-oz, ox);
+    rotulo.position.set(mx, 0.24, mz);
+    rotulo.renderOrder = 6;
+    rotulo.userData.distanciaVisivel = 540;
+    var itemNome = { mesh: rotulo, mx: mx, mz: mz, ox: ox, oz: oz };
+    nomesRelevo.push(itemNome); aplicarNomeRelevo(itemNome);
+    cena.add(registrarObjetoRelevo(rotulo));
+    nomesRuaPos.push({ nome: nome, x: mx, z: mz });
+  }
+
+
+  // ===== sinalização viária conforme as tags do OSM =====
+  var sinalizacaoFeita = {};   // nós de sinal/faixa/placa já desenhados
+  var placasVelocidadePos = [];
+  function quadFaixa(vertices, x1, z1, x2, z2, largura, y) {
+    var dx = x2 - x1, dz = z2 - z1, comp = Math.hypot(dx, dz);
+    if (comp < 0.2) return;
+    var px = -dz / comp * largura / 2, pz = dx / comp * largura / 2;
+    // subdivide a pintura como a pista: sem isso o meio da faixa afunda
+    // sob o asfalto subdividido quando a rua acompanha o relevo
+    var pedacos = Math.max(1, Math.ceil(comp / 12));
+    for (var i=0;i<pedacos;i++) {
+      var ax=x1+dx*i/pedacos, az=z1+dz*i/pedacos;
+      var bx=x1+dx*(i+1)/pedacos, bz=z1+dz*(i+1)/pedacos;
+      vertices.push(ax + px, y, az + pz, ax - px, y, az - pz,
+                    bx + px, y, bz + pz, bx - px, y, bz - pz);
+    }
+  }
+  function indicesQuads(qtdVertices) {
+    var indices = [];
+    for (var i = 0; i < qtdVertices; i += 4) {
+      indices.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+    }
+    return indices;
+  }
+  function faixaTracejada(vertices, x1, z1, x2, z2, desloc, largura, y) {
+    var dx = x2 - x1, dz = z2 - z1, comp = Math.hypot(dx, dz);
+    if (comp < 7) return;
+    var ux = dx / comp, uz = dz / comp, rx = -uz, rz = ux;
+    for (var d = 1.5; d + 3 <= comp - 1; d += 7) {
+      quadFaixa(vertices,
+        x1 + ux * d + rx * desloc, z1 + uz * d + rz * desloc,
+        x1 + ux * (d + 3) + rx * desloc, z1 + uz * (d + 3) + rz * desloc,
+        largura, y);
+    }
+  }
+  function faixaContinua(vertices, x1, z1, x2, z2, desloc, largura, y) {
+    var dx = x2 - x1, dz = z2 - z1, comp = Math.hypot(dx, dz);
+    if (comp < 3) return;
+    var rx = -dz / comp, rz = dx / comp;
+    quadFaixa(vertices, x1 + rx * desloc, z1 + rz * desloc,
+              x2 + rx * desloc, z2 + rz * desloc, largura, y);
+  }
+  // divisão de pistas: lanes/oneway do mapa mandam; sem lanes, só o eixo
+  function sinalizarTrecho(vBranco, vAmarelo, x1, z1, x2, z2, metade, tags) {
+    var tipo = tags.highway;
+    if (['motorway','trunk','primary','secondary','tertiary','residential',
+         'unclassified','living_street'].indexOf(tipo) < 0) return;
+    var comp = Math.hypot(x2 - x1, z2 - z1);
+    if (comp < 9) return;
+    // recua a pintura das pontas: linha contínua atravessando cruzamento
+    // dava impressão de barreira/obstrução no meio da pista
+    if (comp > 16) {
+      var uxS = (x2 - x1) / comp, uzS = (z2 - z1) / comp, recuoS = 2.6;
+      x1 += uxS * recuoS; z1 += uzS * recuoS;
+      x2 -= uxS * recuoS; z2 -= uzS * recuoS;
+    }
+    var sentidoUnico = tags.oneway === 'yes' || tags.oneway === 'true' ||
+                       tags.oneway === '1' || tags.oneway === '-1';
+    var faixas = parseInt(tags.lanes, 10) || 0;
+    // linhas de bordo brancas
+    faixaContinua(vBranco, x1, z1, x2, z2, metade - 0.28, 0.18, 0.14);
+    faixaContinua(vBranco, x1, z1, x2, z2, -(metade - 0.28), 0.18, 0.14);
+    if (sentidoUnico) {
+      // divisórias brancas tracejadas entre as faixas cadastradas
+      if (faixas >= 2) {
+        for (var f = 1; f < faixas; f++) {
+          var desloc = -metade + (2 * metade) * f / faixas;
+          faixaTracejada(vBranco, x1, z1, x2, z2, desloc, 0.2, 0.15);
+        }
+      }
+    } else {
+      // eixo amarelo: duplo contínuo em avenida, tracejado em rua comum
+      if (tipo === 'primary' || tipo === 'secondary' || tipo === 'trunk' ||
+          tipo === 'motorway') {
+        faixaContinua(vAmarelo, x1, z1, x2, z2, 0.2, 0.2, 0.15);
+        faixaContinua(vAmarelo, x1, z1, x2, z2, -0.2, 0.2, 0.15);
+      } else {
+        faixaTracejada(vAmarelo, x1, z1, x2, z2, 0, 0.2, 0.15);
+      }
+      // divisórias brancas quando o mapa cadastra 4+ faixas
+      if (faixas >= 4) {
+        for (var g = 1; g < faixas; g++) {
+          if (g * 2 === faixas) continue; // o eixo amarelo já marca o meio
+          var desloc2 = -metade + (2 * metade) * g / faixas;
+          faixaTracejada(vBranco, x1, z1, x2, z2, desloc2, 0.2, 0.15);
+        }
+      }
+    }
+  }
+  function texturaPlacaVelocidade(valor) {
+    var chave = 'vel:' + valor;
+    if (texturasLetreiro[chave]) return texturasLetreiro[chave];
+    var tela = document.createElement('canvas');
+    tela.width = tela.height = 180;
+    var ctx = tela.getContext('2d');
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 180, 180);
+    ctx.strokeStyle = '#d90429'; ctx.lineWidth = 26;
+    ctx.beginPath(); ctx.arc(90, 90, 68, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#111111'; ctx.font = 'bold 74px Arial';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(String(valor), 90, 94);
+    var textura = new THREE.CanvasTexture(tela);
+    texturasLetreiro[chave] = { textura: textura, aspecto: 1 };
+    return texturasLetreiro[chave];
+  }
+  // placa de velocidade só onde a via tem maxspeed cadastrado
+  function placaVelocidade(tags, x1, z1, x2, z2, metade) {
+    var valor = parseInt(tags.maxspeed, 10);
+    if (!valor || valor < 10 || valor > 120) return;
+    if (placasVelocidadePos.length >= 120) return;
+    var comp = Math.hypot(x2 - x1, z2 - z1);
+    if (comp < 25) return;
+    var ux = (x2 - x1) / comp, uz = (z2 - z1) / comp;
+    var rx = -uz, rz = ux; // lado direito do sentido desenhado
+    var px = x1 + ux * 8 + rx * (metade + 1.6);
+    var pz = z1 + uz * 8 + rz * (metade + 1.6);
+    for (var i = 0; i < placasVelocidadePos.length; i++) {
+      var outra = placasVelocidadePos[i];
+      if (outra.valor === valor &&
+          Math.hypot(outra.x - px, outra.z - pz) < 260) return;
+    }
+    var infoP = pistaMaisPerto(px, pz);
+    if (infoP && infoP.folga < 1.45) return;
+    var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
+      materialCor(0x495057));
+    poste.position.set(px, 1.3, pz); cena.add(registrarObjetoRelevo(poste));
+    var placa = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15),
+      new THREE.MeshBasicMaterial({ map: texturaPlacaVelocidade(valor).textura,
+        side: THREE.DoubleSide }));
+    placa.position.set(px, 2.9, pz);
+    placa.rotation.y = Math.atan2(-ux, -uz);
+    cena.add(registrarObjetoRelevo(placa));
+    placasVelocidadePos.push({ x: px, z: pz, valor: valor });
+  }
+
+
+  // ===== semáforos funcionais, travessias e referências nomeadas do OSM =====
+  var semaforos = [];   // {x,z,ux,uz,metade,grupo,lampadas:[materiais]}
+  var travessias = [];  // {x,z,ux,uz,metade,seg,t}
+  var referenciasPos = [];
+  var referenciasChaves = {};
+  var CICLO_SEMAFORO = 16000; // 6 s verde, 1,5 s amarelo, 8,5 s vermelho
+  function estadoSemaforo(sinal, tempo) {
+    // defasagem por cruzamento: nem todos os sinais do trajeto fecham
+    // juntos; ruas cruzadas do mesmo cruzamento alternam (meio ciclo)
+    var t = ((tempo + (sinal.defasagem || 0) +
+              sinal.grupo * (CICLO_SEMAFORO / 2)) % CICLO_SEMAFORO +
+             CICLO_SEMAFORO) % CICLO_SEMAFORO;
+    if (t < 6000) return 'verde';
+    if (t < 7500) return 'amarelo';
+    return 'vermelho';
+  }
+  function atualizarSemaforos(tempo) {
+    for (var i = 0; i < semaforos.length; i++) {
+      var sinal = semaforos[i];
+      if (Math.hypot(sinal.x - onibus.position.x, sinal.z - onibus.position.z) > 1000) continue;
+      var estado = estadoSemaforo(sinal, tempo);
+      sinal.estado = estado;
+      sinal.lampadas[0].color.setHex(estado === 'vermelho' ? 0xff2a2a : 0x4a1518);
+      sinal.lampadas[1].color.setHex(estado === 'amarelo' ? 0xffc400 : 0x4a3a10);
+      sinal.lampadas[2].color.setHex(estado === 'verde' ? 0x00e676 : 0x123d2a);
+    }
+  }
+  // categoria de referência só pelo que o mapa entrega; sem nome, sem placa
+  function categoriaReferencia(tags) {
+    if (!tags || !tags.name) return null;
+    if (tags.leisure === 'park' || tags.leisure === 'garden' ||
+        tags.place === 'square' || tags.landuse === 'recreation_ground') return 'Praça/Parque';
+    if (tags.amenity === 'place_of_worship' || tags.building === 'church' ||
+        tags.building === 'chapel' || tags.building === 'cathedral') return 'Igreja';
+    if (tags.amenity === 'school' || tags.amenity === 'university' ||
+        tags.amenity === 'college' || tags.amenity === 'kindergarten' ||
+        tags.building === 'school' || tags.building === 'university') return 'Escola';
+    if (tags.amenity === 'hospital' || tags.amenity === 'clinic' ||
+        tags.building === 'hospital' ||
+        tags.healthcare === 'hospital' || tags.healthcare === 'clinic' ||
+        tags.healthcare === 'centre') return 'Saúde';
+    if (tags.railway === 'station' || tags.railway === 'halt' ||
+        tags.public_transport === 'station' || tags.amenity === 'bus_station') return 'Estação';
+    if (tags.tourism === 'attraction' || tags.tourism === 'museum' ||
+        tags.historic) return 'Referência';
+    return null;
+  }
+  function placaReferencia(x, z, tags, categoria) {
+    if (referenciasPos.length >= 220) return false;
+    var nome = String(tags.name).trim();
+    if (!nome) return false;
+    var chave = nome.toLowerCase() + '|' + Math.round(x / 45) + ',' + Math.round(z / 45);
+    if (referenciasChaves[chave]) return false;
+    for (var i = 0; i < referenciasPos.length; i++) {
+      var outra = referenciasPos[i];
+      var dist = Math.hypot(outra.x - x, outra.z - z);
+      if (outra.nome === nome && dist < 80) return false;
+      if (dist < 26) return false; // não empilha placas
+    }
+    var info = pistaMaisPerto(x, z);
+    if (info && info.folga < 2.25) return false; // placa nunca na pista nem sobre ela
+    var texto = categoria + ' • ' + nome;
+    var infoT = texturaLetreiro(texto);
+    var altL = 1.15, largL = Math.min(9.5, altL * infoT.aspecto);
+    altL = largL / infoT.aspecto;
+    var placa = new THREE.Mesh(new THREE.PlaneGeometry(largL, altL),
+      new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
+    placa.position.set(x, 4.35, z);
+    if (info && info.seg) placa.rotation.y = Math.atan2(info.x - x, info.z - z);
+    cena.add(registrarObjetoRelevo(placa));
+    var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.9, 8),
+      materialCor(0x0b1e3a));
+    poste.position.set(x, 1.95, z); cena.add(registrarObjetoRelevo(poste));
+    referenciasChaves[chave] = true;
+    referenciasPos.push({ x: x, z: z, nome: nome });
+    totalReferencias++;
+    return true;
+  }
+  // referência em nó: placa na calçada perto do ponto real do OSM
+  function referenciaNo(item) {
+    var categoria = categoriaReferencia(item.tags);
+    if (!categoria) return;
+    var info = pistaMaisPerto(item.pos[0], item.pos[1]);
+    if (!info || !info.seg || info.folga > 45) return;
+    var seg = info.seg;
+    var dx = item.pos[0] - info.x, dz = item.pos[1] - info.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist < 0.1) {
+      var ux0 = (seg.x2 - seg.x1) / seg.comp, uz0 = (seg.z2 - seg.z1) / seg.comp;
+      dx = -uz0; dz = ux0; dist = 1;
+    }
+    var alvo = Math.max(seg.metade + 3.1, Math.min(dist, seg.metade + 10));
+    placaReferencia(info.x + dx / dist * alvo, info.z + dz / dist * alvo,
+                    item.tags, categoria);
+  }
+  // referência em polígono (praça, parque, escola, hospital...): placa na
+  // borda mais perto da rua, fora da pista; o volume continua sendo o do mapa
+  function referenciaPoligono(coords, tags) {
+    var categoria = categoriaReferencia(tags);
+    if (!categoria || !coords || coords.length < 3) return;
+    var limpos = coords.slice();
+    var primeiro = limpos[0], ultimo = limpos[limpos.length - 1];
+    if (limpos.length > 3 && Math.hypot(primeiro[0]-ultimo[0], primeiro[1]-ultimo[1]) < 0.01) limpos.pop();
+    var centro = centroidePoligono(limpos);
+    var melhor = null;
+    for (var i = 0; i < limpos.length; i++) {
+      var a = limpos[i], b = limpos[(i + 1) % limpos.length];
+      var mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      var info = pistaMaisPerto(mx, mz);
+      var folga = info ? info.folga : 99;
+      if (!melhor || folga < melhor.folga) melhor = { x: mx, z: mz, folga: folga, info: info };
+    }
+    if (!melhor) return;
+    var x = melhor.x, z = melhor.z;
+    if (melhor.info && melhor.folga < 2.4) {
+      // empurra para dentro do terreno, longe da pista
+      var dx = centro.x - x, dz = centro.z - z, dist = Math.hypot(dx, dz) || 1;
+      var empurra = Math.min(8, 2.5 - melhor.folga + 1.4);
+      x += dx / dist * empurra; z += dz / dist * empurra;
+    }
+    if (placaReferencia(x, z, tags, categoria)) return;
+    // praça/parque grande: tenta perto do centro real do polígono
+    if (categoria === 'Praça/Parque') placaReferencia(centro.x, centro.z, tags, categoria);
+  }
+
+  function desenharCidade(xml) {
+    var pontos = {};
+    var posicoesArvores = [];
+    var prediosCandidatos = [];
+    var nosSinalizacao = []; // crossing / traffic_signals / stop do OSM
+    var nosComercio = [];    // shop/amenity com nome do OSM
+    var nosReferencia = [];  // praça/igreja/escola/saúde/estação/parque com nome
+    var referenciasCandidatas = [];
+    var nosPostes = [];      // power=pole/tower e street_lamp do OSM
+    var areasVerdesCandidatas = [];
+    var trechosCalcada = [];
+    var prediosLocais = [];
+    var colecoesRealismo = { calcada:novaColecao(), meioFio:novaColecao(), grama:novaColecao(),
+      caminhos:novaColecao(), portas:novaColecao(), garagens:novaColecao(), varandas:novaColecao() };
+    var limitesNovos = null; // área das ruas novas, p/ rever prédios antigos
+    var nos = xml.querySelectorAll('node');
+    for (var n = 0; n < nos.length; n++) {
+      var no = nos[n];
+      var id = no.getAttribute('id');
+      pontos[id] = {
+        lat: parseFloat(no.getAttribute('lat')),
+        lon: parseFloat(no.getAttribute('lon'))
+      };
+      var tagsNo = {};
+      var tags = no.querySelectorAll('tag');
+      for (var t = 0; t < tags.length; t++) tagsNo[tags[t].getAttribute('k')] = tags[t].getAttribute('v');
+      if (tagsNo.natural === 'tree' && !arvoresDesenhadas[id]) {
+        arvoresDesenhadas[id] = true;
+        posicoesArvores.push(paraXZ(pontos[id].lat, pontos[id].lon));
+      }
+      if (!sinalizacaoFeita[id] && (tagsNo.highway === 'crossing' ||
+          tagsNo.highway === 'traffic_signals' || tagsNo.highway === 'stop' ||
+          tagsNo.crossing)) {
+        sinalizacaoFeita[id] = true;
+        nosSinalizacao.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
+      }
+      if (!sinalizacaoFeita['poi' + id] && tagsNo.name &&
+          (tagsNo.shop || tagsNo.amenity || tagsNo.tourism || tagsNo.office)) {
+        sinalizacaoFeita['poi' + id] = true;
+        nosComercio.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
+      }
+      if (!sinalizacaoFeita['poste' + id] &&
+          (tagsNo.power === 'pole' || tagsNo.power === 'tower' ||
+           tagsNo.highway === 'street_lamp' || tagsNo.man_made === 'street_lamp')) {
+        sinalizacaoFeita['poste' + id] = true;
+        nosPostes.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
+      }
+      if (!sinalizacaoFeita['ref' + id] && categoriaReferencia(tagsNo)) {
+        sinalizacaoFeita['ref' + id] = true;
+        nosReferencia.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
+      }
+    }
+
+    // ruas: todos os trechos da região viram uma malha só (jogo leve)
+    var vertices = [], indices = [], uvsRua = [];
+    var vBranco = [], vAmarelo = []; // pintura viária mesclada
+    var mapaVias = {}; // id -> {coords, tags}, p/ prédios em relação/multipolígono
+    var vias = xml.querySelectorAll('way');
+    for (var v = 0; v < vias.length; v++) {
+      var via = vias[v];
+      var viaId = via.getAttribute('id');
+
+      var tagsVia = {};
+      var tagsV = via.querySelectorAll('tag');
+      for (var tv = 0; tv < tagsV.length; tv++) tagsVia[tagsV[tv].getAttribute('k')] = tagsV[tv].getAttribute('v');
+
+      var coords = [];
+      var nds = via.querySelectorAll('nd');
+      for (var d = 0; d < nds.length; d++) {
+        var p = pontos[nds[d].getAttribute('ref')];
+        if (p) coords.push(paraXZ(p.lat, p.lon));
+      }
+      if (coords.length < 2) continue;
+      mapaVias[viaId] = { coords: coords, tags: tagsVia };
+      if (viasDesenhadas[viaId]) continue;
+
+      if (tagsVia.highway) {
+        viasDesenhadas[viaId] = true;
+        totalRuas++;
+        var metade = larguraDaRua(tagsVia.highway, tagsVia) / 2;
+        for (var i = 0; i < coords.length - 1; i++) {
+          var x1 = coords[i][0], z1 = coords[i][1];
+          var x2 = coords[i + 1][0], z2 = coords[i + 1][1];
+          var dx = x2 - x1, dz = z2 - z1;
+          var comp = Math.hypot(dx, dz);
+          if (comp < 0.5) continue;
+          var px = -dz / comp * metade, pz = dx / comp * metade;
+          var uxRua = dx / comp, uzRua = dz / comp;
+          // asfalto contínuo estilo Street View: cada trecho avança um
+          // pouco além das pontas e sobrepõe o vizinho/cruzamento, sem
+          // emenda nem buraco; UV mundial faz a textura não reiniciar
+          var extensao = Math.min(metade * 0.72, 4.2);
+          var ex1 = x1 - uxRua * extensao, ez1 = z1 - uzRua * extensao;
+          var ex2 = x2 + uxRua * extensao, ez2 = z2 + uzRua * extensao;
+          var edx = ex2 - ex1, edz = ez2 - ez1;
+          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / 16));
+          for (var pc = 0; pc < pedacos; pc++) {
+            var ta = pc / pedacos, tb = (pc + 1) / pedacos;
+            var ax = ex1 + edx * ta, az = ez1 + edz * ta;
+            var bx = ex1 + edx * tb, bz = ez1 + edz * tb;
+            var base = vertices.length / 3;
+            vertices.push(
+              ax + px, 0.03, az + pz,
+              ax - px, 0.03, az - pz,
+              bx + px, 0.03, bz + pz,
+              bx - px, 0.03, bz - pz
+            );
+            indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+            uvsRua.push((ax + px) / 6, (az + pz) / 6,
+                        (ax - px) / 6, (az - pz) / 6,
+                        (bx + px) / 6, (bz + pz) / 6,
+                        (bx - px) / 6, (bz - pz) / 6);
+          }
+          if (tagsVia.name && tiposComNome.indexOf(tagsVia.highway) >= 0) {
+            colocarNomeRua(tagsVia.name, x1, z1, x2, z2, tagsVia.highway);
+          }
+          if (!ehViaPedestre(tagsVia.highway)) {
+            sinalizarTrecho(vBranco, vAmarelo, x1, z1, x2, z2, metade, tagsVia);
+            placaVelocidade(tagsVia, x1, z1, x2, z2, metade);
+          }
+          if (!ehViaPedestre(tagsVia.highway)) {
+            trechosCalcada.push({ x1:x1,z1:z1,x2:x2,z2:z2,comp:comp,
+                                  metade:metade,tipo:tagsVia.highway,tags:tagsVia });
+            // registra a pista inteira (até trecho curto) p/ nada invadir a rua
+            registrarPista({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, metade:metade });
+            if (!limitesNovos) limitesNovos = { x0:x1, x1:x1, z0:z1, z1:z1 };
+            limitesNovos.x0 = Math.min(limitesNovos.x0, x1, x2);
+            limitesNovos.x1 = Math.max(limitesNovos.x1, x1, x2);
+            limitesNovos.z0 = Math.min(limitesNovos.z0, z1, z2);
+            limitesNovos.z1 = Math.max(limitesNovos.z1, z1, z2);
+          }
+          if (comp > 14 && !ehViaPedestre(tagsVia.highway)) {
+            var sentido = 0; // 0 = mão dupla, 1 = só ida do desenho, -1 = só volta
+            if (tagsVia.oneway === 'yes' || tagsVia.oneway === 'true' || tagsVia.oneway === '1') sentido = 1;
+            if (tagsVia.oneway === '-1') sentido = -1;
+            segmentosRua.push({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, sentido:sentido, metade:metade });
+            if (segmentosRua.length > 9000) segmentosRua.splice(0, 1000);
+          }
+        }
+      }
+
+      if (categoriaReferencia(tagsVia) && coords.length >= 3) {
+        referenciasCandidatas.push({ coords: coords, tags: tagsVia });
+      }
+      if (ehAreaVerde(tagsVia) && coords.length >= 3) {
+        areasVerdesCandidatas.push({ coords: coords, tags: tagsVia });
+      }
+      var fechada = coords.length >= 4 &&
+        Math.hypot(coords[0][0] - coords[coords.length - 1][0],
+                   coords[0][1] - coords[coords.length - 1][1]) < 1.5;
+      if (((tagsVia.building || tagsVia['building:part']) && coords.length >= 3) ||
+          (fechada && (tagsVia.shop || tagsVia.amenity || tagsVia.office ||
+                       tagsVia.tourism || tagsVia.healthcare))) {
+        viasDesenhadas[viaId] = true;
+        // guarda p/ desenhar depois de conhecer todas as ruas da região;
+        // tipo, cor e altura saem das tags que o mapa entrega
+        prediosCandidatos.push({ coords: coords, tags: tagsVia });
+      }
+    }
+
+    // prédios em relação/multipolígono: anéis externos entram no mesmo crivo
+    var relacoes = xml.querySelectorAll('relation');
+    for (var ri = 0; ri < relacoes.length; ri++) {
+      var rel = relacoes[ri];
+      var tagsRel = {};
+      var tagsR = rel.querySelectorAll('tag');
+      for (var tr = 0; tr < tagsR.length; tr++) {
+        tagsRel[tagsR[tr].getAttribute('k')] = tagsR[tr].getAttribute('v');
+      }
+      if (!tagsRel.building && !tagsRel['building:part'] && !tagsRel.shop &&
+          !tagsRel.amenity && !tagsRel.office && !tagsRel.tourism &&
+          !categoriaReferencia(tagsRel) && !ehAreaVerde(tagsRel)) continue;
+      var membros = rel.querySelectorAll('member');
+      var aneis = [];
+      var jaCandidato = false;
+      for (var mb = 0; mb < membros.length; mb++) {
+        var membro = membros[mb];
+        if (membro.getAttribute('type') !== 'way') continue;
+        var papel = membro.getAttribute('role');
+        if (papel && papel !== 'outer') continue; // buraco interno não desenha
+        var viaMembro = mapaVias[membro.getAttribute('ref')];
+        if (!viaMembro || viaMembro.coords.length < 2) continue;
+        if (viaMembro.tags.building || viaMembro.tags['building:part']) {
+          jaCandidato = true; // já entrou como via: não duplica
+        }
+        aneis.push(viaMembro.coords.slice());
+      }
+      if (jaCandidato || !aneis.length) continue;
+      // junta pedaços de anel pelas pontas (multipolígono dividido em vias)
+      var anel = aneis.shift();
+      var mudou = true;
+      while (aneis.length && mudou) {
+        mudou = false;
+        for (var ai = aneis.length - 1; ai >= 0; ai--) {
+          var pedaco = aneis[ai];
+          var fimA = anel[anel.length - 1], iniA = anel[0];
+          var fimP = pedaco[pedaco.length - 1], iniP = pedaco[0];
+          function perto(a, b) { return Math.hypot(a[0]-b[0], a[1]-b[1]) < 0.6; }
+          if (perto(fimA, iniP)) { anel = anel.concat(pedaco.slice(1)); }
+          else if (perto(fimA, fimP)) { anel = anel.concat(pedaco.slice(0, -1).reverse()); }
+          else if (perto(iniA, fimP)) { anel = pedaco.slice(0, -1).concat(anel); }
+          else if (perto(iniA, iniP)) { anel = pedaco.slice(1).reverse().concat(anel); }
+          else continue;
+          aneis.splice(ai, 1);
+          mudou = true;
+        }
+      }
+      if (anel.length >= 3) {
+        // praça/parque/referência pura ganha placa, não volume inventado
+        if (tagsRel.building || tagsRel['building:part'] || tagsRel.shop ||
+            tagsRel.amenity || tagsRel.office || tagsRel.tourism || tagsRel.healthcare) {
+          prediosCandidatos.push({ coords: anel, tags: tagsRel });
+        }
+        if (categoriaReferencia(tagsRel)) {
+          referenciasCandidatas.push({ coords: anel, tags: tagsRel });
+        }
+        if (ehAreaVerde(tagsRel)) {
+          areasVerdesCandidatas.push({ coords: anel, tags: tagsRel });
+        }
+      }
+      // anéis externos restantes (prédio com vários corpos) também no crivo
+      aneis.forEach(function (resto) {
+        if (resto.length >= 3 && (tagsRel.building || tagsRel['building:part'] ||
+            tagsRel.shop || tagsRel.amenity || tagsRel.office || tagsRel.tourism ||
+            tagsRel.healthcare)) {
+          prediosCandidatos.push({ coords: resto, tags: tagsRel });
+        }
+        if (resto.length >= 3 && categoriaReferencia(tagsRel)) {
+          referenciasCandidatas.push({ coords: resto, tags: tagsRel });
+        }
+        if (resto.length >= 3 && ehAreaVerde(tagsRel)) {
+          areasVerdesCandidatas.push({ coords: resto, tags: tagsRel });
+        }
+      });
+    }
+
+    // segunda passada: só entra prédio fora da pista, com a planta encolhida;
+    // se ainda invadir, tenta encolher mais antes de desistir (recupera a
+    // casa/comércio da frente sem deixar paredão dentro da rua)
+    prediosCandidatos.forEach(function (cand) {
+      var coords = cand.coords.slice();
+      var primeiro = coords[0], ultimo = coords[coords.length - 1];
+      if (coords.length > 3 && Math.hypot(primeiro[0]-ultimo[0], primeiro[1]-ultimo[1]) < 0.01) {
+        coords.pop(); // fecha o polígono sem repetir o ponto
+      }
+      var centro = centroidePoligono(coords);
+      if (centro.area < 3) return; // construção miúda demais
+      var chavePredio = Math.round(centro.x * 2) + ',' + Math.round(centro.z * 2) +
+                        ',' + Math.round(centro.area);
+      if (prediosChaves[chavePredio]) return; // mesmo corpo já desenhado
+      // footprint real primeiro; recua em passos pequenos só se invadir
+      var recuos = [0, 0.25, 0.55, 0.95, 1.4];
+      var aceita = null;
+      for (var fi = 0; fi < recuos.length; fi++) {
+        var tentativa = recuos[fi] === 0 ? coords :
+          encolherPoligono(coords, centro, recuos[fi]);
+        if (!poligonoInvadePista(tentativa, centro)) { aceita = tentativa; break; }
+      }
+      if (!aceita) {
+        var fatores = [0.96, 0.92];
+        for (var fj = 0; fj < fatores.length; fj++) {
+          var tentativa2 = coords.map(function (c) {
+            return [centro.x + (c[0] - centro.x) * fatores[fj],
+                    centro.z + (c[1] - centro.z) * fatores[fj]];
+          });
+          if (!poligonoInvadePista(tentativa2, centro)) { aceita = tentativa2; break; }
+        }
+      }
+      if (!aceita) return; // invadia a rua de qualquer jeito: fora
+      planta = aceita;
+      prediosChaves[chavePredio] = true;
+      totalPredios++;
+      var tags = cand.tags || {};
+      var tipo = tipoPredio(tags);
+      if (tipo === 'predio' && centro.area < 260) tipo = 'casa'; // building=yes pequeno: casa baixa, sem paredão
+      var dadosAltura = dadosAlturaPredio(tags, tipo, centro.area);
+      var altura = dadosAltura.altura, basePredio = dadosAltura.base;
+      var forma = new THREE.Shape();
+      planta.forEach(function (c, idx) {
+        if (idx === 0) forma.moveTo(c[0], -c[1]);
+        else forma.lineTo(c[0], -c[1]);
+      });
+      var corTelhado = corDaTag(tags['roof:colour'] || tags['roof:color']) ||
+        (tipo === 'casa' ? 0xa8574a : tipo === 'galpao' ? 0x8a939c : 0x6b7280);
+      var corCorpo = corPredio(tags, tipo, totalPredios * 7 + Math.round(centro.x));
+      var geoPredio = new THREE.ExtrudeGeometry(forma,
+        { depth: Math.max(2.4, altura - basePredio), bevelEnabled: false });
+      if (basePredio > 0) geoPredio.translate(0, 0, basePredio);
+      var predio = new THREE.Mesh(geoPredio,
+        [materialCor(corTelhado), materialFachada(corCorpo)]);
+      predio.rotation.x = -Math.PI / 2;
+      cena.add(registrarMalhaRelevo(predio, 'planta'));
+      var telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma),
+        materialCor(corTelhado));
+      telhado.rotation.x = -Math.PI / 2;
+      telhado.position.y = altura + 0.06;
+      cena.add(registrarMalhaRelevo(telhado, 'planta'));
+      if (tipo === 'comercio') fachadaComercio(planta, centro, tags);
+      if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
+      var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
+                         altura: altura, andares: dadosAltura.andares,
+                         fonteAltura: dadosAltura.fonte };
+      prediosNaCena.push(itemPredio);
+      prediosLocais.push(itemPredio);
+    });
+
+    // rua nova pode revelar prédio antigo invadindo a pista: remove
+    if (limitesNovos) {
+      for (var pi = prediosNaCena.length - 1; pi >= 0; pi--) {
+        var item = prediosNaCena[pi];
+        if (item.centro.x < limitesNovos.x0 - 60 || item.centro.x > limitesNovos.x1 + 60 ||
+            item.centro.z < limitesNovos.z0 - 60 || item.centro.z > limitesNovos.z1 + 60) continue;
+        if (poligonoInvadePista(item.planta, item.centro)) {
+          cena.remove(item.malha);
+          if (item.telhado) cena.remove(item.telhado);
+          prediosNaCena.splice(pi, 1);
+          totalPredios--;
+        }
+      }
+    }
+
+    areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
+    gerarCalcadasEGrama(trechosCalcada,prediosLocais,colecoesRealismo);
+    // caminho da porta entra na mesma malha da calçada (um desenho só)
+    colecoesRealismo.calcada.pos = colecoesRealismo.calcada.pos.concat(colecoesRealismo.caminhos.pos);
+    colecoesRealismo.calcada.uv = colecoesRealismo.calcada.uv.concat(colecoesRealismo.caminhos.uv);
+    criarMalhaColecao(colecoesRealismo.grama,matGrama,1);
+    criarMalhaColecao(colecoesRealismo.calcada,matCalcada,2);
+    criarMalhaColecao(colecoesRealismo.meioFio,matMeioFio,3);
+    criarMalhaColecao(colecoesRealismo.portas,matPortaCasa,3);
+    criarMalhaColecao(colecoesRealismo.garagens,matGaragem,3);
+    criarMalhaColecao(colecoesRealismo.varandas,new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}),3);
+    var listaPostes=[];
+    nosPostes.forEach(function(item){
+      if (totalPostes+listaPostes.length>=360) return;
+      var x=item.pos[0], z=item.pos[1];
+      var info=pistaMaisPerto(x,z);
+      var ux=1, uz=0;
+      if (info && info.seg) {
+        var dx=x-info.x, dz=z-info.z, dist=Math.hypot(dx,dz);
+        if (dist<0.1) {
+          var sx=(info.seg.x2-info.seg.x1)/info.seg.comp;
+          var sz=(info.seg.z2-info.seg.z1)/info.seg.comp;
+          dx=-sz; dz=sx; dist=1;
+        }
+        if (info.folga<1.55) {
+          var alvo=info.seg.metade+2.35;
+          x=info.x+dx/dist*alvo; z=info.z+dz/dist*alvo;
+        }
+        ux=-dx/dist; uz=-dz/dist;
+      }
+      var info2=pistaMaisPerto(x,z);
+      if (info2 && info2.folga<1.45) return;
+      if (pontoEmPredio(x,z,prediosLocais)) return;
+      if (!posteLongeDosOutros(x,z,11)) return;
+      var posteItem={x:x,z:z,ux:ux,uz:uz};
+      listaPostes.push(posteItem); postesPos.push(posteItem);
+    });
+    gerarPostesViarios(trechosCalcada,prediosLocais,listaPostes);
+    criarPostesInstanciados(listaPostes);
+
+    // árvores: fora da pista ou empurradas para a calcada
+    posicoesArvores = posicoesArvores.map(ajustarArvore).filter(function (pos) { return !!pos; });
+    totalArvores += posicoesArvores.length;
+
+    if (vertices.length) {
+      var geoRuas = new THREE.BufferGeometry();
+      geoRuas.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geoRuas.setAttribute('uv', new THREE.Float32BufferAttribute(uvsRua, 2));
+      geoRuas.setIndex(indices);
+      geoRuas.computeVertexNormals();
+      cena.add(registrarMalhaRelevo(new THREE.Mesh(geoRuas, matRua), 'mundo'));
+    }
+
+    if (posicoesArvores.length) {
+      var troncos = new THREE.InstancedMesh(
+        new THREE.CylinderGeometry(0.18, 0.34, 3.2, 7), matTronco, posicoesArvores.length);
+      var copas = new THREE.InstancedMesh(
+        new THREE.IcosahedronGeometry(2.05, 1), matCopa, posicoesArvores.length);
+      var copas2 = new THREE.InstancedMesh(
+        new THREE.IcosahedronGeometry(1.4, 1), matCopa2, posicoesArvores.length);
+      var variacoesArvores = posicoesArvores.map(function(pos,idx){
+        var h1=hashPosicao(pos[0],pos[1]), h2=hashPosicao(pos[1],pos[0]);
+        var cor=new THREE.Color().setHSL(0.32+h1*0.04,0.36,0.21+h2*0.07);
+        copas.setColorAt(idx,cor);
+        copas2.setColorAt(idx,cor.clone().offsetHSL(0.015,0,0.055));
+        return { altura:0.82+h1*0.34, copa:0.68+h2*0.34,
+                 dx:(h1-0.5)*2.2, dz:(h2-0.5)*2.2 };
+      });
+      if (copas.instanceColor) copas.instanceColor.needsUpdate=true;
+      if (copas2.instanceColor) copas2.instanceColor.needsUpdate=true;
+      cena.add(troncos);
+      cena.add(copas);
+      cena.add(copas2);
+      registrarArvoresRelevo(troncos, copas, copas2, posicoesArvores, variacoesArvores);
+    }
+
+
+    // pintura viária mesclada: divisórias, eixo e bordos
+    [[vBranco, 0xf5f5f0], [vAmarelo, 0xf7c948]].forEach(function (par) {
+      if (!par[0].length) return;
+      var geoFaixas = new THREE.BufferGeometry();
+      geoFaixas.setAttribute('position', new THREE.Float32BufferAttribute(par[0], 3));
+      geoFaixas.setIndex(indicesQuads(par[0].length / 3));
+      var malhaFaixas = new THREE.Mesh(geoFaixas, new THREE.MeshBasicMaterial({
+        color: par[1], side: THREE.DoubleSide, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+      malhaFaixas.renderOrder = 4;
+      cena.add(registrarMalhaRelevo(malhaFaixas, 'mundo'));
+    });
+
+    // faixa de pedestres, semáforo e parada só onde o OSM marca o nó
+    var vZebra = [];
+    nosSinalizacao.forEach(function (item) {
+      var info = pistaMaisPerto(item.pos[0], item.pos[1]);
+      if (!info || !info.seg) return;
+      var seg = info.seg;
+      var ux = (seg.x2 - seg.x1) / seg.comp, uz = (seg.z2 - seg.z1) / seg.comp;
+      var rx = -uz, rz = ux;
+      var cx = info.x, cz = info.z; // projeta o nó no eixo da rua real
+      if (item.tags.highway === 'crossing' || item.tags.crossing) {
+        var dTrav = distanciaAoTrecho(cx, cz, seg);
+        travessias.push({ x: cx, z: cz, ux: ux, uz: uz,
+                          metade: seg.metade, seg: seg, t: dTrav.t });
+        // zebra atravessando a pista, listras ao longo do sentido da rua
+        for (var lado = -seg.metade + 0.7; lado < seg.metade - 0.4; lado += 1.15) {
+          quadFaixa(vZebra,
+            cx - ux * 1.6 + rx * lado, cz - uz * 1.6 + rz * lado,
+            cx + ux * 1.6 + rx * lado, cz + uz * 1.6 + rz * lado,
+            0.62, 0.16);
+        }
+      } else if (item.tags.highway === 'stop') {
+        // linha de retenção branca atravessando a pista no nó de parada
+        quadFaixa(vZebra, cx - rx * seg.metade, cz - rz * seg.metade,
+                  cx + rx * seg.metade, cz + rz * seg.metade, 0.45, 0.16);
+      } else if (item.tags.highway === 'traffic_signals') {
+        // semáforo na calçada, fora da pista, virado para a via
+        var sx = cx + rx * (seg.metade + 1.7), sz = cz + rz * (seg.metade + 1.7);
+        var infoS = pistaMaisPerto(sx, sz);
+        if (infoS && infoS.folga < 1.25) {
+          sx = cx - rx * (seg.metade + 1.7); sz = cz - rz * (seg.metade + 1.7);
+          infoS = pistaMaisPerto(sx, sz);
+          if (infoS && infoS.folga < 0.7) return;
+        }
+        var posteS = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.1, 8),
+          materialCor(0x343a40));
+        posteS.position.set(sx, 2.05, sz); cena.add(registrarObjetoRelevo(posteS));
+        var caixaS = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.45, 0.38),
+          materialCor(0x212529));
+        caixaS.position.set(sx, 4.05, sz);
+        caixaS.rotation.y = Math.atan2(-ux, -uz);
+        cena.add(registrarObjetoRelevo(caixaS));
+        var lampadas = [];
+        [4.52, 4.05, 3.58].forEach(function (alturaLuz) {
+          var matLuz = new THREE.MeshBasicMaterial({ color: 0x222222 });
+          var lampada = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), matLuz);
+          lampada.position.set(sx - ux * 0.25, alturaLuz, sz - uz * 0.25); lampada.renderOrder = 7;
+          cena.add(registrarObjetoRelevo(lampada));
+          lampadas.push(matLuz);
+        });
+        // eixo da via manda na fase: ruas cruzadas alternam, sem inventar sinal
+        var grupoSinal = Math.atan2(Math.abs(uz), Math.abs(ux)) < Math.PI / 4 ? 0 : 1;
+        var celulaSinal = Math.round(cx / 120) * 31 + Math.round(cz / 120) * 17;
+        var defasagemSinal = ((celulaSinal % 4) + 4) % 4 * 4000;
+        semaforos.push({ x: cx, z: cz, ux: ux, uz: uz, metade: seg.metade,
+                         grupo: grupoSinal, defasagem: defasagemSinal,
+                         lampadas: lampadas, estado: 'verde' });
+      }
+    });
+    if (vZebra.length) {
+      var geoZebra = new THREE.BufferGeometry();
+      geoZebra.setAttribute('position', new THREE.Float32BufferAttribute(vZebra, 3));
+      geoZebra.setIndex(indicesQuads(vZebra.length / 3));
+      var malhaZebra = new THREE.Mesh(geoZebra, new THREE.MeshBasicMaterial({
+        color: 0xffffff, side: THREE.DoubleSide, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -7 }));
+      malhaZebra.renderOrder = 5;
+      cena.add(registrarMalhaRelevo(malhaZebra, 'mundo'));
+    }
+
+    // comércio/serviço em nó do OSM: letreiro com o nome real, na calçada,
+    // sem inventar prédio onde o mapa só entregou o ponto
+    nosComercio.forEach(function (item) {
+      if (letreirosPos.length >= 460) return;
+      var info = pistaMaisPerto(item.pos[0], item.pos[1]);
+      if (!info || !info.seg || info.folga > 30) return;
+      var seg = info.seg;
+      var ux = (seg.x2 - seg.x1) / seg.comp, uz = (seg.z2 - seg.z1) / seg.comp;
+      var dx = item.pos[0] - info.x, dz = item.pos[1] - info.z;
+      var dist = Math.hypot(dx, dz);
+      if (dist < 0.1) { dx = -uz; dz = ux; dist = 1; }
+      var alvo = Math.max(seg.metade + 2.8, Math.min(dist, seg.metade + 9));
+      var px = info.x + dx / dist * alvo, pz = info.z + dz / dist * alvo;
+      var info2 = pistaMaisPerto(px, pz);
+      if (info2 && info2.folga < 2.1) return;
+      for (var j = 0; j < letreirosPos.length; j++) {
+        if (Math.hypot(letreirosPos[j].x - px, letreirosPos[j].z - pz) < 10) return;
+      }
+      var infoT = texturaLetreiro(item.tags.name);
+      var altL = 1.0, largL = Math.min(8.5, altL * infoT.aspecto); altL = largL / infoT.aspecto;
+      var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(largL, altL),
+        new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
+      letreiro.position.set(px, 3.4, pz);
+      letreiro.rotation.y = Math.atan2(info.x - px, info.z - pz);
+      cena.add(registrarObjetoRelevo(letreiro));
+      var posteL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 8),
+        materialCor(0x495057));
+      posteL.position.set(px, 1.5, pz); cena.add(registrarObjetoRelevo(posteL));
+      letreirosPos.push({ x: px, z: pz });
+      totalComercios++;
+    });
+
+    nosReferencia.forEach(referenciaNo);
+    referenciasCandidatas.forEach(function (cand) {
+      referenciaPoligono(cand.coords, cand.tags);
+    });
+
+    atualizarPlaca();
+    // ponto com passageiros nasce fora da pista, ao lado de rua real
+    if (typeof ponto !== 'undefined' && ponto && !pontoPosicionado && segmentosRua.length) {
+      if (posicionarPontoPerto(onibus.position.x + 18, onibus.position.z - 20)) {
+        renovarPassageiros();
+      }
+    }
+  }
+
+  // ===== carregamento progressivo da cidade =====
+  // Antes: uma caixa de ~1,8 km (3,6 MB na Praça Sete) travava a entrada.
+  // Agora: quadrados menores (~0,58 km), região atual primeiro, vizinhos
+  // depois em segundo plano, no máximo 2 pedidos e cache do navegador.
+  var filaRegioes = [], regioesNaFila = {}, carregamentosAtivos = 0;
+  var PASSO_REGIAO = 0.004, MEIA_CAIXA_REGIAO = 0.0026;
+
+  function atualizarEstadoCarga() {
+    var pendentes = filaRegioes.length + carregamentosAtivos;
+    estadoCargaCidade = pendentes
+      ? '⏳ Carregando a cidade ao redor… (' + pendentes + ' trecho' +
+        (pendentes > 1 ? 's' : '') + ')'
+      : '✅ Cidade ao redor carregada';
+    atualizarPlaca();
+  }
+  function buscarTextoComCache(url) {
+    var buscarRede = function () {
+      var controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      var limite = controle ? setTimeout(function () { controle.abort(); }, 14000) : null;
+      return fetch(url, controle ? { signal: controle.signal } : undefined)
+        .then(function (r) {
+          if (limite) clearTimeout(limite);
+          if (!r.ok) throw new Error(r.status);
+          if (typeof caches !== 'undefined') {
+            var copia = r.clone();
+            caches.open('bh-vivo-osm-v2').then(function (cache) {
+              cache.put(url, copia);
+            }).catch(function () {});
+          }
+          return r.text();
+        });
+    };
+    if (typeof caches === 'undefined') return buscarRede();
+    return caches.open('bh-vivo-osm-v2')
+      .then(function (cache) { return cache.match(url); })
+      .then(function (resposta) { return resposta ? resposta.text() : buscarRede(); })
+      .catch(buscarRede);
+  }
+  function processarFilaRegioes() {
+    // descarta trecho baixo que ficou longe: prioridade é onde você está
+    for (var i = filaRegioes.length - 1; i >= 0; i--) {
+      var itemFila = filaRegioes[i];
+      var posFila = paraXZ(itemFila.lat, itemFila.lon);
+      if (itemFila.prioridade < 2 &&
+          Math.hypot(posFila[0] - focoAtualX, posFila[1] - focoAtualZ) > 1300) {
+        delete regioesNaFila[itemFila.chave];
+        filaRegioes.splice(i, 1);
+      }
+    }
+    filaRegioes.sort(function (a, b) { return b.prioridade - a.prioridade; });
+    while (carregamentosAtivos < 2 && filaRegioes.length) {
+      (function (item) {
+        delete regioesNaFila[item.chave];
+        regioesCarregadas[item.chave] = true;
+        carregamentosAtivos++;
+        carregando = true;
+        atualizarEstadoCarga();
+        garantirRelevoLatLon(item.lat, item.lon);
+        var d = MEIA_CAIXA_REGIAO;
+        var caixa = (item.lon - d) + ',' + (item.lat - d) + ',' +
+                    (item.lon + d) + ',' + (item.lat + d);
+        buscarTextoComCache('https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa)
+          .then(function (texto) {
+            // respira um quadro p/ a placa de carregando aparecer sem travar
+            return new Promise(function (resolve) { setTimeout(resolve, 0); })
+              .then(function () {
+                desenharCidade(new DOMParser().parseFromString(texto, 'text/xml'));
+              });
+          })
+          .then(function () {
+            if (item.expandir) {
+              // vizinhos em segundo plano, sem competir com a região atual
+              [[PASSO_REGIAO,0],[-PASSO_REGIAO,0],[0,PASSO_REGIAO],[0,-PASSO_REGIAO]]
+                .forEach(function (desloc) {
+                  carregarRegiao(item.lat + desloc[0], item.lon + desloc[1], 0, false);
+                });
+            }
+          })
+          .catch(function () {
+            delete regioesCarregadas[item.chave]; // tenta de novo ao passar
+            if (!totalRuas) {
+              placa.innerHTML = '🚌 BH Vivo do Fagner<br>A cidade real não respondeu agora.<br>Recarrega a página e tenta de novo.';
+            }
+          })
+          .then(function () {
+            carregamentosAtivos--;
+            carregando = carregamentosAtivos > 0;
+            atualizarEstadoCarga();
+            processarFilaRegioes();
+          });
+      })(filaRegioes.shift());
+    }
+    atualizarEstadoCarga();
+  }
+  function carregarRegiao(lat, lon, prioridade, expandir) {
+    if (prioridade === undefined) prioridade = 2;
+    if (expandir === undefined) expandir = prioridade >= 2;
+    var latRegiao = Math.round(lat / PASSO_REGIAO) * PASSO_REGIAO;
+    var lonRegiao = Math.round(lon / PASSO_REGIAO) * PASSO_REGIAO;
+    var chave = latRegiao.toFixed(4) + ',' + lonRegiao.toFixed(4);
+    if (regioesCarregadas[chave]) return;
+    var existente = regioesNaFila[chave];
+    if (existente) {
+      existente.prioridade = Math.max(existente.prioridade, prioridade);
+      existente.expandir = existente.expandir || expandir;
+      processarFilaRegioes();
+      return;
+    }
+    var item = { lat: latRegiao, lon: lonRegiao, chave: chave,
+                 prioridade: prioridade, expandir: expandir };
+    regioesNaFila[chave] = item;
+    filaRegioes.push(item);
+    processarFilaRegioes();
+  }
+
+  carregarRegiao(centro.lat, centro.lon);
+
+  // ===== nosso ônibus protagonista, bem modelado visto de trás =====
+  var onibus = new THREE.Group();
+  function pecaOnibus(geo, mat, x, y, z) {
+    var peca = new THREE.Mesh(geo, mat); peca.position.set(x,y,z); onibus.add(peca); return peca;
+  }
+  var matOnibus = new THREE.MeshPhongMaterial({ color:0x1e6fd9, shininess:55, specular:0x8fb8dd });
+  var matOnibusClaro = new THREE.MeshPhongMaterial({ color:0xf4f7f9, shininess:45, specular:0x9fb6c6 });
+  var matVidroOnibus = new THREE.MeshPhongMaterial({ color:0x142b3d, shininess:110, specular:0xb9d7ea });
+  var matPretoOnibus = new THREE.MeshLambertMaterial({ color:0x20262c });
+  // carroceria com teto claro, saia e faixa amarela
+  pecaOnibus(new THREE.BoxGeometry(2.58,2.55,10.9), matOnibus, 0,2.02,0);
+  pecaOnibus(new THREE.BoxGeometry(2.42,0.34,10.55), matOnibusClaro, 0,3.42,0);
+  pecaOnibus(new THREE.BoxGeometry(2.64,0.62,10.96), new THREE.MeshLambertMaterial({color:0xffb703}), 0,1.08,0);
+  pecaOnibus(new THREE.BoxGeometry(2.62,0.42,10.98), matPretoOnibus, 0,0.62,0);
+  // janelas laterais segmentadas e para-brisa
+  [-1.315,1.315].forEach(function(x){
+    for (var j=0;j<6;j++) pecaOnibus(new THREE.BoxGeometry(0.045,0.92,1.28), matVidroOnibus, x,2.72,-4.15+j*1.52);
+  });
+  pecaOnibus(new THREE.BoxGeometry(2.28,1.22,0.09), matVidroOnibus, 0,2.72,-5.49);
+  pecaOnibus(new THREE.BoxGeometry(1.9,0.42,0.1), matPretoOnibus, 0,3.32,-5.5); // letreiro frontal
+  // traseira detalhada: vidro grande, lanternas, placa, para-choque e grade
+  pecaOnibus(new THREE.BoxGeometry(2.18,1.18,0.09), matVidroOnibus, 0,2.78,5.49);
+  pecaOnibus(new THREE.BoxGeometry(2.34,0.18,0.1), matOnibusClaro, 0,3.42,5.5);
+  [-1.02,1.02].forEach(function(x){
+    pecaOnibus(new THREE.BoxGeometry(0.34,0.72,0.1), new THREE.MeshBasicMaterial({color:0xd62828}), x,1.72,5.52);
+    pecaOnibus(new THREE.BoxGeometry(0.34,0.22,0.11), new THREE.MeshBasicMaterial({color:0xffb703}), x,2.18,5.52);
+  });
+  pecaOnibus(new THREE.BoxGeometry(0.86,0.28,0.08), new THREE.MeshBasicMaterial({color:0xf4f6f8}), 0,1.28,5.54);
+  pecaOnibus(new THREE.BoxGeometry(1.35,0.42,0.07), matPretoOnibus, 0,1.78,5.52);
+  pecaOnibus(new THREE.BoxGeometry(2.66,0.34,0.22), matPretoOnibus, 0,0.48,5.52);
+  // faróis, grade frontal e espelhos
+  [-0.92,0.92].forEach(function(x){
+    pecaOnibus(new THREE.BoxGeometry(0.46,0.3,0.09), new THREE.MeshBasicMaterial({color:0xffe6a3}), x,1.32,-5.52);
+    pecaOnibus(new THREE.BoxGeometry(0.08,0.08,0.72), matPretoOnibus, x*1.48,3.05,-5.18);
+    pecaOnibus(new THREE.BoxGeometry(0.12,0.62,0.34), matPretoOnibus, x*1.55,2.82,-5.48);
+  });
+  pecaOnibus(new THREE.BoxGeometry(1.15,0.42,0.08), matPretoOnibus, 0,1.05,-5.52);
+  // rodas com calotas
+  var rodaGeo = new THREE.CylinderGeometry(0.56,0.56,0.42,22);
+  var calotaGeo = new THREE.CylinderGeometry(0.28,0.28,0.45,18);
+  [[-1.22,-3.65],[1.22,-3.65],[-1.22,3.65],[1.22,3.65]].forEach(function(pos){
+    var roda=pecaOnibus(rodaGeo,matPretoOnibus,pos[0],0.56,pos[1]); roda.rotation.z=Math.PI/2;
+    var calota=pecaOnibus(calotaGeo,new THREE.MeshPhongMaterial({color:0xc7ced4,shininess:70}),pos[0],0.56,pos[1]); calota.rotation.z=Math.PI/2;
+  });
+  onibus.position.set(0, 0, 30);
+  cena.add(onibus);
+
+  // ===== cidade viva: trânsito, moradores e ponto com passageiros =====
+  var veiculos = [], moradores = [], passageiros = [];
+  var passageirosEmbarcados = 0, embarcando = false, pontoEsgotadoEm = 0;
+  var coresVeiculo = [0xe63946,0xf4a261,0x2a9d8f,0x4361ee,0xf8f9fa,0x6c757d,0xffd60a,0x7209b7];
+  var coresRoupa = [0xe63946,0x4361ee,0x2a9d8f,0xffb703,0xf8f9fa,0x7209b7,0xfb8500,0x06d6a0];
+
+  var medidasVeiculo = {
+    carro:   { comp: 4.4,  larg: 1.9,  alt: 1.45, vel: 0.40 },
+    onibus:  { comp: 10.5, larg: 2.55, alt: 3.0,  vel: 0.31 },
+    caminhao:{ comp: 8.5,  larg: 2.5,  alt: 3.2,  vel: 0.28 },
+    carreta: { comp: 16.5, larg: 2.6,  alt: 3.6,  vel: 0.24 }
+  };
+  var modelosCarro = [
+    { nome:'hatch',  comp:4.15, larg:1.82, alt:1.48 },
+    { nome:'sedan',  comp:4.65, larg:1.86, alt:1.42 },
+    { nome:'suv',    comp:4.55, larg:1.95, alt:1.72 },
+    { nome:'pickup', comp:5.05, larg:1.98, alt:1.78 }
+  ];
+  var matVidroVeiculo = new THREE.MeshPhongMaterial({ color:0x1d2f3d, shininess:90, specular:0x9fc7e8 });
+  var matPneuVeiculo = new THREE.MeshLambertMaterial({ color:0x14161a });
+  var matCalotaVeiculo = new THREE.MeshPhongMaterial({ color:0xb9c0c7, shininess:70 });
+  var matParaChoque = new THREE.MeshLambertMaterial({ color:0x2b2f36 });
+  var matFarolVeiculo = new THREE.MeshBasicMaterial({ color:0xdfe8ec });
+  var matPlacaVeiculo = new THREE.MeshBasicMaterial({ color:0xf4f6f8 });
+  function criarVeiculo(tipo, cor, modelo) {
+    var g = new THREE.Group();
+    var m = tipo === 'carro' && modelo ? modelo : (medidasVeiculo[tipo] || medidasVeiculo.carro);
+    var pintura = new THREE.MeshPhongMaterial({ color:cor, shininess:55, specular:0x777777 });
+    var lanternaMat = new THREE.MeshBasicMaterial({ color:0x8f1d22 });
+    var rodas = [], rodasDianteiras = [];
+    var caixasPorMaterial = new Map(), materiaisCorVeiculo = {};
+    function caixa(larg, alt, comp, material, x, y, z, rotX) {
+      // peças fixas são mescladas por material no fim: carro detalhado
+      // sem virar dezenas de desenhos separados e pesar o jogo
+      var mat = material;
+      if (typeof material === 'number') {
+        if (!materiaisCorVeiculo[material]) {
+          materiaisCorVeiculo[material] = new THREE.MeshLambertMaterial({ color:material });
+        }
+        mat = materiaisCorVeiculo[material];
+      }
+      var geo = new THREE.BoxGeometry(larg, alt, comp);
+      var matrizCaixa = new THREE.Matrix4().compose(
+        new THREE.Vector3(x || 0, y, z),
+        new THREE.Quaternion().setFromEuler(new THREE.Euler(rotX || 0,0,0)),
+        new THREE.Vector3(1,1,1));
+      geo.applyMatrix4(matrizCaixa);
+      if (!caixasPorMaterial.has(mat)) caixasPorMaterial.set(mat, []);
+      caixasPorMaterial.get(mat).push(geo);
+    }
+    function mesclarCaixasVeiculo() {
+      caixasPorMaterial.forEach(function(geometrias, material){
+        var pos=[], norm=[], uv=[], idx=[], base=0;
+        geometrias.forEach(function(geo){
+          var p=geo.getAttribute('position'), n=geo.getAttribute('normal'), u=geo.getAttribute('uv');
+          for (var i=0;i<p.count;i++) {
+            pos.push(p.getX(i),p.getY(i),p.getZ(i));
+            norm.push(n.getX(i),n.getY(i),n.getZ(i));
+            uv.push(u.getX(i),u.getY(i));
+          }
+          var indice=geo.getIndex();
+          for (var j=0;j<indice.count;j++) idx.push(base+indice.getX(j));
+          base+=p.count;
+        });
+        var geoFinal=new THREE.BufferGeometry();
+        geoFinal.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+        geoFinal.setAttribute('normal',new THREE.Float32BufferAttribute(norm,3));
+        geoFinal.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+        geoFinal.setIndex(idx);
+        g.add(new THREE.Mesh(geoFinal,material));
+      });
+    }
+    function rodasEm(zs, dianteiras) {
+      zs.forEach(function(z, zi){
+        [-m.larg/2 + 0.08, m.larg/2 - 0.08].forEach(function(x){
+          var roda = new THREE.Group(); roda.position.set(x,0.46,z); roda.rotation.order='YXZ';
+          var pneu = new THREE.Mesh(new THREE.CylinderGeometry(0.46,0.46,0.34,18), matPneuVeiculo);
+          pneu.rotation.z = Math.PI/2; roda.add(pneu);
+          var calota = new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.24,0.36,12), matCalotaVeiculo);
+          calota.rotation.z = Math.PI/2; roda.add(calota);
+          g.add(roda); rodas.push(roda);
+          if (dianteiras && zi === 0) rodasDianteiras.push(roda);
+        });
+      });
+    }
+    function luzesFrenteTras(zFrente,zTras,largura,altura) {
+      [-largura/2+0.28,largura/2-0.28].forEach(function(x){
+        caixa(0.42,0.18,0.07,matFarolVeiculo,x,altura,zFrente);
+        caixa(0.42,0.17,0.07,lanternaMat,x,altura+0.03,zTras);
+      });
+      caixa(0.62,0.18,0.05,matPlacaVeiculo,0,altura-0.28,zTras+0.015);
+    }
+    function espelhos(z,largura,y) {
+      [-1,1].forEach(function(lado){
+        caixa(0.24,0.07,0.07,matParaChoque,lado*(largura/2+0.1),y,z);
+        caixa(0.09,0.3,0.2,pintura,lado*(largura/2+0.24),y+0.03,z);
+      });
+    }
+    if (tipo === 'carro') {
+      var nomeModelo = modelo ? modelo.nome : 'hatch';
+      caixa(m.larg,0.62,m.comp,pintura,0,0.62,0);                         // carroceria
+      caixa(m.larg*0.96,0.28,m.comp*0.34,pintura,0,0.88,-m.comp*0.31,-0.10); // capô
+      caixa(m.larg+0.04,0.34,0.28,matParaChoque,0,0.43,-m.comp/2+0.05);
+      caixa(m.larg+0.04,0.34,0.28,matParaChoque,0,0.43,m.comp/2-0.05);
+      caixa(m.larg*0.72,0.2,0.08,matParaChoque,0,0.68,-m.comp/2-0.02); // grade
+      if (nomeModelo === 'pickup') {
+        caixa(m.larg*0.9,0.72,m.comp*0.34,matVidroVeiculo,0,1.24,-m.comp*0.18);
+        caixa(m.larg*0.94,0.1,m.comp*0.36,pintura,0,1.64,-m.comp*0.18);
+        caixa(m.larg*0.94,0.52,m.comp*0.42,pintura,0,0.98,m.comp*0.27); // caçamba
+        caixa(m.larg*0.8,0.08,m.comp*0.36,matParaChoque,0,1.26,m.comp*0.27);
+        espelhos(-m.comp*0.31,m.larg,1.28);
+      } else {
+        var cabComp = nomeModelo==='suv' ? m.comp*0.62 : nomeModelo==='sedan' ? m.comp*0.46 : m.comp*0.54;
+        var cabZ = nomeModelo==='sedan' ? -0.05 : 0.22;
+        caixa(m.larg*0.88,m.alt-0.82,cabComp,matVidroVeiculo,0,1.13,cabZ);
+        caixa(m.larg*0.84,0.1,cabComp*0.88,pintura,0,m.alt-0.03,cabZ);
+        [-1,1].forEach(function(lado){
+          caixa(0.07,m.alt-0.82,0.1,pintura,lado*m.larg*0.45,1.13,cabZ-cabComp/2+0.08);
+          caixa(0.07,m.alt-0.82,0.1,pintura,lado*m.larg*0.45,1.13,cabZ+cabComp/2-0.08);
+          caixa(0.035,0.07,0.42,matParaChoque,lado*(m.larg/2+0.015),0.88,cabZ-0.35);
+          caixa(0.035,0.07,0.42,matParaChoque,lado*(m.larg/2+0.015),0.88,cabZ+0.55);
+        });
+        if (nomeModelo==='suv') [-0.55,0.55].forEach(function(x){
+          caixa(0.07,0.07,cabComp*0.72,matParaChoque,x,m.alt+0.06,cabZ);
+        });
+        espelhos(cabZ-cabComp/2+0.12,m.larg,1.16);
+      }
+      luzesFrenteTras(-m.comp/2-0.035,m.comp/2+0.035,m.larg,0.78);
+      rodasEm([-m.comp/2+0.85,m.comp/2-0.85],true);
+    } else if (tipo === 'carreta') {
+      caixa(2.5,2.5,3.4,pintura,0,1.75,-6.2);
+      caixa(2.3,1.0,0.18,matVidroVeiculo,0,2.45,-7.95);
+      caixa(2.62,0.42,0.3,matParaChoque,0,0.55,-7.95);
+      caixa(2.6,3.1,11.5,0xf1f3f5,0,2.25,1.9);
+      caixa(2.65,0.55,11.55,pintura,0,1.15,1.9);
+      espelhos(-7.55,2.5,2.35);
+      luzesFrenteTras(-8.12,7.72,2.5,0.92);
+      rodasEm([-7.2,-4.6,4.6,6.4],true);
+    } else if (tipo === 'caminhao') {
+      caixa(2.5,2.4,2.6,pintura,0,1.7,-2.9);
+      caixa(2.3,0.95,0.18,matVidroVeiculo,0,2.35,-4.25);
+      caixa(2.62,0.4,0.28,matParaChoque,0,0.52,-4.28);
+      caixa(2.55,2.9,5.4,0xe9ecef,0,2.15,1.5);
+      caixa(2.6,0.42,5.45,pintura,0,1.05,1.5);
+      espelhos(-3.85,2.5,2.25);
+      luzesFrenteTras(-4.42,4.25,2.5,0.9);
+      rodasEm([-3.4,2.2,3.6],true);
+    } else { // ônibus de linha do trânsito
+      caixa(m.larg,m.alt,m.comp,pintura,0,m.alt/2+0.35,0);
+      caixa(m.larg*0.9,1.05,0.16,matVidroVeiculo,0,2.45,-m.comp/2-0.02);
+      caixa(m.larg*0.86,0.9,0.14,matVidroVeiculo,0,2.4,m.comp/2+0.02);
+      [-1,1].forEach(function(lado){
+        caixa(0.07,0.92,m.comp*0.78,matVidroVeiculo,lado*(m.larg/2+0.015),2.42,0.25);
+      });
+      caixa(m.larg+0.04,0.55,m.comp+0.04,0xffb703,0,1.05,0);
+      caixa(1.7,0.42,0.08,0x14181d,0,3.22,-m.comp/2-0.04); // letreiro
+      espelhos(-m.comp/2+0.35,m.larg,2.55);
+      luzesFrenteTras(-m.comp/2-0.05,m.comp/2+0.05,m.larg,0.95);
+      rodasEm([-m.comp/2+1.25,m.comp/2-1.25],true);
+    }
+    mesclarCaixasVeiculo();
+    g.userData.rodas = rodas;
+    g.userData.rodasDianteiras = rodasDianteiras;
+    g.userData.lanternaMat = lanternaMat;
+    cena.add(g);
+    return g;
+  }
+
+  function criarPessoa(cor) {
+    var g = new THREE.Group();
+    var corpoP = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,1.05,10),
+      new THREE.MeshLambertMaterial({ color: cor }));
+    corpoP.position.y = 0.95; g.add(corpoP);
+    var cabeca = new THREE.Mesh(new THREE.SphereGeometry(0.27,12,10),
+      new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
+    cabeca.position.y = 1.78; g.add(cabeca);
+    var pernas = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.55,0.3),
+      new THREE.MeshLambertMaterial({ color: 0x343a40 }));
+    pernas.position.y = 0.28; g.add(pernas);
+    cena.add(g);
+    return g;
+  }
+
+  function segmentoPerto(x, z, raioMax) {
+    var candidatos = [];
+    for (var i = 0; i < segmentosRua.length; i++) {
+      var seg = segmentosRua[i];
+      var mx = (seg.x1+seg.x2)/2, mz = (seg.z1+seg.z2)/2;
+      var dist = Math.hypot(mx-x, mz-z);
+      if (dist > 60 && dist < raioMax) candidatos.push(seg);
+    }
+    if (!candidatos.length) return null;
+    return candidatos[Math.floor(Math.random()*candidatos.length)];
+  }
+
+  function direcaoPermitida(seg) {
+    if (seg.sentido === 1) return 1;
+    if (seg.sentido === -1) return -1;
+    return Math.random() < 0.5 ? 1 : -1;
+  }
+
+  function posicionarNaRua(obj, deslocamentoLateral) {
+    var seg = obj.seg;
+    var fx = (seg.x2-seg.x1)/seg.comp * obj.dir;
+    var fz = (seg.z2-seg.z1)/seg.comp * obj.dir;
+    var t = obj.dir === 1 ? obj.t : 1 - obj.t;
+    var x = seg.x1 + (seg.x2-seg.x1)*t;
+    var z = seg.z1 + (seg.z2-seg.z1)*t;
+    // mão direita: desloca para a direita do sentido de marcha (nunca contramão)
+    var rx = -fz, rz = fx;
+    var pxr = x + rx*deslocamentoLateral, pzr = z + rz*deslocamentoLateral;
+    obj.grupo.position.set(pxr, alturaTerreno(pxr, pzr) + 0.06, pzr);
+    obj.grupo.rotation.order = 'YXZ';
+    obj.grupo.rotation.y = Math.atan2(-fx, -fz);
+    obj.grupo.rotation.x = inclinacaoTerreno(pxr, pzr, fx, fz, obj.comp || 6);
+    obj.fx = fx; obj.fz = fz;
+  }
+
+  function proximoSegmento(obj) {
+    var seg = obj.seg;
+    var fimX = obj.dir === 1 ? seg.x2 : seg.x1;
+    var fimZ = obj.dir === 1 ? seg.z2 : seg.z1;
+    var melhor = null, melhorNota = -2;
+    for (var i = 0; i < segmentosRua.length; i++) {
+      var cand = segmentosRua[i];
+      if (cand === seg) continue;
+      var dirs = cand.sentido === 0 ? [1,-1] : [cand.sentido];
+      for (var d = 0; d < dirs.length; d++) {
+        var dir = dirs[d];
+        var iniX = dir === 1 ? cand.x1 : cand.x2;
+        var iniZ = dir === 1 ? cand.z1 : cand.z2;
+        var distJuncao = Math.hypot(iniX-fimX, iniZ-fimZ);
+        if (distJuncao > 17) continue;
+        var fx = (cand.x2-cand.x1)/cand.comp * dir;
+        var fz = (cand.z2-cand.z1)/cand.comp * dir;
+        var nota = fx*obj.fx + fz*obj.fz; // prefere seguir reto, sem voltar na contramão
+        var notaFinal = nota - distJuncao / 90;
+        if (nota > -0.28 && notaFinal > melhorNota) { melhorNota = notaFinal; melhor = { seg:cand, dir:dir }; }
+      }
+    }
+    return melhor;
+  }
+
+  function deslocamentoVeiculo(v) {
+    // mão direita sem sair da pista: recua em rua estreita
+    var metade = (v.seg && v.seg.metade) || 4.5;
+    var largura = (medidasVeiculo[v.tipo] || medidasVeiculo.carro).larg;
+    return Math.max(0, Math.min(2.2, metade - largura / 2 - 0.6));
+  }
+
+  var DIST_NASCIMENTO_MIN = 265, DIST_NASCIMENTO_MAX = 780;
+  function direcaoVistaJogador() {
+    var vx = focoAtualX - camera.position.x;
+    var vz = focoAtualZ - camera.position.z;
+    var comp = Math.hypot(vx,vz);
+    if (comp < 0.1) return { x:-Math.sin(onibus.rotation.y), z:-Math.cos(onibus.rotation.y) };
+    return { x:vx/comp, z:vz/comp };
+  }
+  function nascerVeiculo(v) {
+    // ninguém aparece do nada perto: nasce longe, de preferência entrando
+    // por rua lateral ou atrás/fora do cone de vista, já em movimento.
+    // Se não houver lugar seguro, fica escondido e tenta de novo depois.
+    var metadeMin = v.tipo === 'carreta' ? 4.2 : v.tipo === 'caminhao' ? 3.6 :
+                    v.tipo === 'onibus' ? 3.4 : 0;
+    var vista = direcaoVistaJogador();
+    var melhor = null;
+    for (var tentativa = 0; tentativa < 110; tentativa++) {
+      if (!segmentosRua.length) break;
+      var seg = segmentosRua[Math.floor(Math.random() * segmentosRua.length)];
+      if (!seg || (seg.metade || 0) < metadeMin || seg.comp < 22) continue;
+      var dirs = seg.sentido === 0 ? [1,-1] : [seg.sentido];
+      var dir = dirs[Math.floor(Math.random() * dirs.length)];
+      var t = 0.06 + Math.random() * 0.82;
+      var fx = (seg.x2-seg.x1)/seg.comp * dir;
+      var fz = (seg.z2-seg.z1)/seg.comp * dir;
+      var tt = dir === 1 ? t : 1 - t;
+      var eixoX = seg.x1 + (seg.x2-seg.x1)*tt;
+      var eixoZ = seg.z1 + (seg.z2-seg.z1)*tt;
+      var desloc = Math.max(0, Math.min(2.2,
+        (seg.metade || 4.5) - ((medidasVeiculo[v.tipo]||medidasVeiculo.carro).larg)/2 - 0.6));
+      var px = eixoX + (-fz)*desloc, pz = eixoZ + fx*desloc;
+      var dx = px - focoAtualX, dz = pz - focoAtualZ;
+      var dist = Math.hypot(dx,dz);
+      var atras = dist > 0.1 && (dx/dist)*vista.x + (dz/dist)*vista.z < -0.42;
+      var distMin = atras ? 205 : DIST_NASCIMENTO_MIN;
+      if (dist < distMin || dist > DIST_NASCIMENTO_MAX) continue;
+      var noConeVista = dist > 0.1 && (dx/dist)*vista.x + (dz/dist)*vista.z > 0.22;
+      if (noConeVista && dist < 440) continue; // na frente só bem longe, entrando na cena
+      var livre = true;
+      for (var i = 0; i < veiculos.length; i++) {
+        var outro = veiculos[i];
+        if (outro === v || !outro.seg) continue;
+        if (Math.hypot(outro.grupo.position.x - px,
+                       outro.grupo.position.z - pz) < 24) { livre = false; break; }
+      }
+      if (!livre) continue;
+      // prefere distância média e rua lateral cruzando a área do jogador,
+      // em vez de surgir de frente ou indo embora para longe
+      var paraJogadorX = -dx/dist, paraJogadorZ = -dz/dist;
+      var aproximacao = fx*paraJogadorX + fz*paraJogadorZ;
+      if (dist > 650 && aproximacao < -0.25) continue;
+      var lateral = 1 - Math.abs(fx*vista.x + fz*vista.z);
+      var nota = 100 - Math.abs(dist - 500) * 0.09 + lateral * 22 +
+                 Math.max(-8, aproximacao * 14) + Math.random() * 10;
+      if (!melhor || nota > melhor.nota) {
+        melhor = { seg:seg, dir:dir, t:t, nota:nota };
+      }
+      if (tentativa > 45 && melhor && melhor.nota > 105) break;
+    }
+    if (!melhor) { v.grupo.visible = false; v.seg = null; return false; }
+    v.seg = melhor.seg; v.dir = melhor.dir; v.t = melhor.t;
+    v.foraRota = 0;
+    posicionarNaRua(v, deslocamentoVeiculo(v));
+    v.velAtual = v.velMax * (0.72 + Math.random() * 0.2);
+    v.anguloAnterior = Math.atan2(v.fx, v.fz);
+    v.grupo.visible = true;
+    return true;
+  }
+
+  function nascerMorador(m) {
+    var seg = segmentoPerto(onibus.position.x, onibus.position.z, 420);
+    if (!seg) { m.grupo.visible = false; m.seg = null; return; }
+    m.seg = seg; m.dir = Math.random() < 0.5 ? 1 : -1; m.t = Math.random();
+    var calcada = (seg.metade || 4.5) + 2.8; // calcada, bem fora da pista
+    m.lado = Math.random() < 0.5 ? calcada : -calcada;
+    m.estado = 'calcada'; m.travessiaAtual = null;
+    m.grupo.visible = true;
+    posicionarNaRua(m, m.lado);
+  }
+
+  // trânsito mais cheio: carros, ônibus, caminhões e carretas
+  var frota = [];
+  for (var fc = 0; fc < 23; fc++) frota.push('carro');
+  for (var fo = 0; fo < 6; fo++) frota.push('onibus');
+  for (var fk = 0; fk < 4; fk++) frota.push('caminhao');
+  for (var fr = 0; fr < 3; fr++) frota.push('carreta');
+  frota.forEach(function (tipoV, vi) {
+    var modeloV = tipoV === 'carro' ? modelosCarro[vi % modelosCarro.length] : null;
+    var grupoV = criarVeiculo(tipoV, coresVeiculo[vi % coresVeiculo.length], modeloV);
+    veiculos.push({
+      grupo: grupoV,
+      tipo: tipoV, modelo: modeloV, seg:null, dir:1, t:0, fx:0, fz:-1,
+      comp: modeloV ? modeloV.comp : medidasVeiculo[tipoV].comp,
+      larg: modeloV ? modeloV.larg : medidasVeiculo[tipoV].larg,
+      rodas: grupoV.userData.rodas, rodasDianteiras: grupoV.userData.rodasDianteiras,
+      lanternaMat: grupoV.userData.lanternaMat,
+      rotacaoRoda: 0, anguloAnterior: 0, direcaoRodas: 0, foraRota: 0,
+      velMax: medidasVeiculo[tipoV].vel * (0.9 + Math.random() * 0.2), velAtual:0
+    });
+    veiculos[vi].grupo.visible = false;
+  });
+  for (var mi = 0; mi < 28; mi++) {
+    moradores.push({
+      grupo: criarPessoa(coresRoupa[mi % coresRoupa.length]),
+      seg:null, dir:1, t:0, lado:6.4, fx:0, fz:-1,
+      vel: 0.035 + Math.random()*0.025,
+      estado: 'calcada', atravessa: mi % 3 === 0,
+      proximaTravessia: 6000 + Math.random() * 18000,
+      destinoX: 0, destinoZ: 0, travessiaAtual: null
+    });
+    moradores[mi].grupo.visible = false;
+  }
+
+  // ponto de ônibus com passageiros esperando
+  var ponto = new THREE.Group();
+  var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.09,3.4,10),
+    new THREE.MeshLambertMaterial({ color: 0x495057 }));
+  poste.position.y = 1.7; ponto.add(poste);
+  var placaPonto = new THREE.Mesh(new THREE.BoxGeometry(1.5,1,0.12),
+    new THREE.MeshLambertMaterial({ color: 0xffb703 }));
+  placaPonto.position.y = 3.1; ponto.add(placaPonto);
+  var banco = new THREE.Mesh(new THREE.BoxGeometry(3.4,0.18,0.7),
+    new THREE.MeshLambertMaterial({ color: 0x8d6e63 }));
+  banco.position.set(0,0.65,0.8); ponto.add(banco);
+  var teto = new THREE.Mesh(new THREE.BoxGeometry(4.2,0.16,1.35),
+    new THREE.MeshLambertMaterial({ color: 0x0b1e3a }));
+  teto.position.set(0,2.75,0.55); ponto.add(teto);
+  ponto.position.set(9, 0, 16);
+  cena.add(ponto);
+  var pontoPosicionado = false, pontoLado = 1;
+
+  // coloca o ponto na calcada, ao lado da rua real mais perto do alvo
+  function posicionarPontoPerto(alvoX, alvoZ) {
+    var candidatos = [];
+    for (var i = 0; i < segmentosRua.length; i++) {
+      var seg = segmentosRua[i];
+      var d = distanciaAoTrecho(alvoX, alvoZ, seg);
+      if (d.dist < 400) candidatos.push({ seg: seg, dist: d.dist, x: d.x, z: d.z });
+    }
+    candidatos.sort(function (a, b) { return a.dist - b.dist; });
+    for (var c = 0; c < Math.min(candidatos.length, 20); c++) {
+      var cand = candidatos[c], segC = cand.seg;
+      var dir = segC.sentido === -1 ? -1 : 1; // sentido de marcha permitido
+      var fx = (segC.x2 - segC.x1) / segC.comp * dir;
+      var fz = (segC.z2 - segC.z1) / segC.comp * dir;
+      var rx = -fz, rz = fx; // direita da marcha
+      var lados = [1, -1]; // prefere o lado direito, como ponto de verdade
+      for (var l = 0; l < lados.length; l++) {
+        var recuos = [(segC.metade || 4.5) + 3.8, (segC.metade || 4.5) + 5.6];
+        for (var r = 0; r < recuos.length; r++) {
+          var px = cand.x + rx * lados[l] * recuos[r];
+          var pz = cand.z + rz * lados[l] * recuos[r];
+          var info = pistaMaisPerto(px, pz);
+          if (info && info.folga < 3.0) continue; // teto/banco nunca sobre a pista
+          ponto.position.set(px, alturaTerreno(px, pz), pz);
+          ponto.rotation.y = Math.atan2(-fz, fx); // banco paralelo à rua
+          pontoLado = lados[l];
+          banco.position.z = 0.8 * pontoLado;
+          teto.position.z = 0.55 * pontoLado;
+          pontoPosicionado = true;
+          return true;
+        }
+      }
+    }
+    pontoPosicionado = false;
+    return false;
+  }
+
+  function renovarPassageiros() {
+    passageiros.forEach(function(p){ cena.remove(p.grupo); });
+    passageiros = [];
+    embarcando = false;
+    // passageiros na calcada, alinhados com o ponto e fora da pista
+    var aoLongoX = Math.cos(ponto.rotation.y), aoLongoZ = -Math.sin(ponto.rotation.y);
+    var foraX = Math.sin(ponto.rotation.y) * pontoLado;
+    var foraZ = Math.cos(ponto.rotation.y) * pontoLado;
+    for (var i = 0; i < 5; i++) {
+      var pessoaP = criarPessoa(coresRoupa[(i+2) % coresRoupa.length]);
+      var desloc = -1.4 + i * 0.75;
+      var ppx = ponto.position.x + aoLongoX * desloc + foraX * 1.6;
+      var ppz = ponto.position.z + aoLongoZ * desloc + foraZ * 1.6;
+      pessoaP.position.set(ppx, alturaTerreno(ppx, ppz), ppz);
+      passageiros.push({ grupo:pessoaP, embarcou:false });
+    }
+  }
+  renovarPassageiros();
+
+  // ===== som do jogo (WebAudio, sem arquivo externo) =====
+  // Som sintetizado no navegador: não é gravação real de ônibus.
+  var somLigado = false, audioCtx = null, somMaster = null;
+  var motorOsc = null, motorSub = null, motorFiltro = null, motorGanho = null;
+  var ruidoMotorGanho = null, ambienteGanho = null, ambienteFiltro = null;
+  var ultimoSom = 0;
+
+  function criarRuido(ctx) {
+    var dur = 2, buffer = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+    var dados = buffer.getChannelData(0), ultimo = 0;
+    for (var i = 0; i < dados.length; i++) {
+      var branco = Math.random() * 2 - 1;
+      ultimo = (ultimo + 0.03 * branco) / 1.03; // ruído mais grave, tipo rua
+      dados[i] = ultimo * 3.2;
+    }
+    var fonte = ctx.createBufferSource();
+    fonte.buffer = buffer; fonte.loop = true;
+    return fonte;
+  }
+
+  function ligarSom(ligar) {
+    var botao = document.getElementById('botaoSom');
+    if (!ligar) {
+      somLigado = false;
+      if (somMaster) somMaster.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
+      if (botao) botao.textContent = '🔇 Som: desligado';
+      statusEl.textContent = '🔇 Som desligado.';
+      return;
+    }
+    try {
+      if (!audioCtx) {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { statusEl.textContent = 'Este navegador não suporta o som do jogo.'; return; }
+        audioCtx = new AC();
+        somMaster = audioCtx.createGain(); somMaster.gain.value = 0;
+        var compressor = audioCtx.createDynamicsCompressor();
+        somMaster.connect(compressor); compressor.connect(audioCtx.destination);
+
+        // motor: dois osciladores graves + ruído filtrado, sobe com a velocidade
+        motorFiltro = audioCtx.createBiquadFilter();
+        motorFiltro.type = 'lowpass'; motorFiltro.frequency.value = 420; motorFiltro.Q.value = 2;
+        motorGanho = audioCtx.createGain(); motorGanho.gain.value = 0.05;
+        motorOsc = audioCtx.createOscillator(); motorOsc.type = 'sawtooth'; motorOsc.frequency.value = 58;
+        motorSub = audioCtx.createOscillator(); motorSub.type = 'square'; motorSub.frequency.value = 29;
+        var subGanho = audioCtx.createGain(); subGanho.gain.value = 0.55;
+        motorOsc.connect(motorFiltro); motorSub.connect(subGanho); subGanho.connect(motorFiltro);
+        motorFiltro.connect(motorGanho); motorGanho.connect(somMaster);
+        motorOsc.start(); motorSub.start();
+
+        var ruidoMotor = criarRuido(audioCtx);
+        var filtroRuidoMotor = audioCtx.createBiquadFilter();
+        filtroRuidoMotor.type = 'lowpass'; filtroRuidoMotor.frequency.value = 700;
+        ruidoMotorGanho = audioCtx.createGain(); ruidoMotorGanho.gain.value = 0.012;
+        ruidoMotor.connect(filtroRuidoMotor); filtroRuidoMotor.connect(ruidoMotorGanho);
+        ruidoMotorGanho.connect(somMaster); ruidoMotor.start();
+
+        // ambiente: ruído de rua bem leve, cresce com trânsito por perto
+        var ambiente = criarRuido(audioCtx);
+        ambienteFiltro = audioCtx.createBiquadFilter();
+        ambienteFiltro.type = 'bandpass'; ambienteFiltro.frequency.value = 520; ambienteFiltro.Q.value = 0.55;
+        ambienteGanho = audioCtx.createGain(); ambienteGanho.gain.value = 0.006;
+        ambiente.connect(ambienteFiltro); ambienteFiltro.connect(ambienteGanho);
+        ambienteGanho.connect(somMaster); ambiente.start();
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      somLigado = true;
+      somMaster.gain.setTargetAtTime(0.9, audioCtx.currentTime, 0.08);
+      if (botao) botao.textContent = '🔊 Som: ligado';
+      statusEl.textContent = '🔊 Som ligado. B buzina, E embarca com som de porta.';
+    } catch (e) {
+      somLigado = false;
+      statusEl.textContent = 'Não consegui ligar o som neste navegador.';
+    }
+  }
+
+  function atualizarSom(tempo) {
+    if (!somLigado || !audioCtx || tempo - ultimoSom < 120) return;
+    ultimoSom = tempo;
+    var t = audioCtx.currentTime;
+    var parado = cameraModo === 2;
+    var razao = parado ? 0 : Math.min(Math.abs(velocidade) / 0.55, 1);
+    var acelerando = !parado && (teclas['w'] || teclas['arrowup']);
+    var freq = 56 + razao * 92 + (acelerando ? 14 : 0);
+    motorOsc.frequency.setTargetAtTime(freq, t, 0.09);
+    motorSub.frequency.setTargetAtTime(freq / 2, t, 0.09);
+    motorFiltro.frequency.setTargetAtTime(380 + razao * 900, t, 0.12);
+    motorGanho.gain.setTargetAtTime(parado ? 0.018 : 0.045 + razao * 0.075, t, 0.12);
+    ruidoMotorGanho.gain.setTargetAtTime(parado ? 0.004 : 0.010 + razao * 0.035, t, 0.12);
+
+    var perto = 0;
+    for (var i = 0; i < veiculos.length; i++) {
+      var v = veiculos[i];
+      if (!v.seg || v.velAtual < 0.04) continue;
+      var d = Math.hypot(v.grupo.position.x - onibus.position.x,
+                         v.grupo.position.z - onibus.position.z);
+      if (d < 130) perto += Math.max(0, 1 - d / 130);
+    }
+    ambienteGanho.gain.setTargetAtTime(0.005 + Math.min(0.032, perto * 0.010), t, 0.25);
+    ambienteFiltro.frequency.setTargetAtTime(460 + Math.min(260, perto * 70), t, 0.25);
+  }
+
+  function bipSom(freq, inicio, dur, vol) {
+    if (!somLigado || !audioCtx) return;
+    var t = audioCtx.currentTime + inicio;
+    var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+    osc.type = 'sine'; osc.frequency.value = freq;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(somMaster); osc.start(t); osc.stop(t + dur + 0.03);
+  }
+
+  function somPorta() {
+    if (!somLigado || !audioCtx) return;
+    var t = audioCtx.currentTime;
+    var ruido = criarRuido(audioCtx);
+    var filtro = audioCtx.createBiquadFilter();
+    filtro.type = 'bandpass'; filtro.Q.value = 1.1;
+    filtro.frequency.setValueAtTime(1700, t);
+    filtro.frequency.exponentialRampToValueAtTime(650, t + 0.42);
+    var g = audioCtx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.16, t + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+    ruido.connect(filtro); filtro.connect(g); g.connect(somMaster);
+    ruido.start(t); ruido.stop(t + 0.55);
+    bipSom(880, 0.05, 0.16, 0.05);
+    bipSom(1175, 0.24, 0.18, 0.045);
+  }
+
+  function buzinar() {
+    if (!somLigado) ligarSom(true);
+    if (!somLigado || !audioCtx) return;
+    var t = audioCtx.currentTime, dur = 0.72;
+    [370, 466].forEach(function (freq) {
+      var osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+      var filtro = audioCtx.createBiquadFilter();
+      osc.type = 'sawtooth'; osc.frequency.value = freq;
+      filtro.type = 'lowpass'; filtro.frequency.value = 1800;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.085, t + 0.03);
+      g.gain.setValueAtTime(0.085, t + dur - 0.09);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(filtro); filtro.connect(g); g.connect(somMaster);
+      osc.start(t); osc.stop(t + dur + 0.03);
+    });
+    statusEl.textContent = '📯 Buzina!';
+  }
+
+  function distanciaAoPonto() {
+    return Math.hypot(onibus.position.x - ponto.position.x,
+                      onibus.position.z - ponto.position.z);
+  }
+
+  function embarcarPassageiros() {
+    var esperando = passageiros.filter(function(p){ return !p.embarcou; }).length;
+    if (!esperando) {
+      statusEl.textContent = '🚌 Ponto sem passageiros agora. Continue dirigindo que outro ponto aparece.';
+      return;
+    }
+    if (distanciaAoPonto() > 24) {
+      statusEl.textContent = '🚌 Aproxime o ônibus do ponto amarelo para embarcar (' +
+        Math.round(distanciaAoPonto()) + ' m).';
+      return;
+    }
+    if (Math.abs(velocidade) > 0.08) {
+      statusEl.textContent = '🚌 Pare o ônibus no ponto e aperte E para embarcar.';
+      return;
+    }
+    embarcando = true;
+    somPorta();
+    statusEl.textContent = '🚌 Embarcando passageiros…';
+  }
+
+  // ===== colisão ônibus x trânsito e semáforo p/ o jogador =====
+  function caixaOBB(x, z, fx, fz, comp, larg) {
+    var rx = -fz, rz = fx, hc = comp / 2, hl = larg / 2, cantos = [];
+    [[hc,hl],[hc,-hl],[-hc,hl],[-hc,-hl]].forEach(function (o) {
+      cantos.push({ x: x + fx * o[0] + rx * o[1], z: z + fz * o[0] + rz * o[1] });
+    });
+    return { x:x, z:z, fx:fx, fz:fz, rx:rx, rz:rz, cantos:cantos };
+  }
+  function colisaoOBB(a, b) {
+    var eixos = [[a.fx,a.fz],[a.rx,a.rz],[b.fx,b.fz],[b.rx,b.rz]];
+    var menor = null;
+    for (var i = 0; i < eixos.length; i++) {
+      var ex = eixos[i][0], ez = eixos[i][1];
+      var minA = 1e9, maxA = -1e9, minB = 1e9, maxB = -1e9, j, proj;
+      for (j = 0; j < 4; j++) { proj = a.cantos[j].x * ex + a.cantos[j].z * ez;
+        if (proj < minA) minA = proj; if (proj > maxA) maxA = proj; }
+      for (j = 0; j < 4; j++) { proj = b.cantos[j].x * ex + b.cantos[j].z * ez;
+        if (proj < minB) minB = proj; if (proj > maxB) maxB = proj; }
+      var sobre = Math.min(maxA, maxB) - Math.max(minA, minB);
+      if (sobre <= 0) return null;
+      if (!menor || sobre < menor.prof) menor = { prof: sobre, ex: ex, ez: ez };
+    }
+    if ((a.x - b.x) * menor.ex + (a.z - b.z) * menor.ez < 0) {
+      menor.ex = -menor.ex; menor.ez = -menor.ez;
+    }
+    return menor;
+  }
+  function caixaJogador(x, z, rotY) {
+    return caixaOBB(x, z, -Math.sin(rotY), -Math.cos(rotY), 11, 2.6);
+  }
+  function veiculoColidindo(x, z, rotY) {
+    var caixa = caixaJogador(x, z, rotY);
+    for (var i = 0; i < veiculos.length; i++) {
+      var v = veiculos[i];
+      if (!v.seg && !v.foraRota) continue;
+      if (Math.hypot(v.grupo.position.x - x, v.grupo.position.z - z) >
+          (v.comp || 4.4) / 2 + 8) continue;
+      var outra = caixaOBB(v.grupo.position.x, v.grupo.position.z,
+                           v.fx, v.fz, v.comp || 4.4, v.larg || 1.9);
+      var batida = colisaoOBB(caixa, outra);
+      if (batida) return { veiculo: v, batida: batida };
+    }
+    return null;
+  }
+  function resolverColisaoJogador() {
+    var achado = veiculoColidindo(onibus.position.x, onibus.position.z,
+                                  onibus.rotation.y);
+    if (!achado) return;
+    achado.veiculo.velAtual = 0;
+    onibus.position.x += achado.batida.ex * (achado.batida.prof + 0.06);
+    onibus.position.z += achado.batida.ez * (achado.batida.prof + 0.06);
+    if (Math.abs(velocidade) > 0.02) velocidade *= 0.25;
+  }
+  function sinalAFrenteJogador(tempo) {
+    var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
+    var melhor = null;
+    for (var i = 0; i < semaforos.length; i++) {
+      var sinal = semaforos[i];
+      var dx = sinal.x - onibus.position.x, dz = sinal.z - onibus.position.z;
+      var adiante = dx * fx + dz * fz;
+      if (adiante < 2 || adiante > 85) continue;
+      var lateral = Math.abs(-dz * fx + dx * fz);
+      if (lateral > sinal.metade + 2.5) continue;
+      if (Math.abs(sinal.ux * fx + sinal.uz * fz) < 0.72) continue;
+      var distParada = adiante - 7.6;
+      if (!melhor || distParada < melhor.distParada) {
+        melhor = { sinal: sinal, estado: estadoSemaforo(sinal, tempo),
+                   distParada: distParada };
+      }
+    }
+    return melhor;
+  }
+
+  var ultimoNascimento = 0;
+  function atualizarVida(passo, tempo) {
+    atualizarSemaforos(tempo);
+    // nasce trânsito/moradores quando a cidade real já carregou ruas próximas
+    if (tempo - ultimoNascimento > 750 && segmentosRua.length) {
+      ultimoNascimento = tempo;
+      var reciclados = 0;
+      veiculos.forEach(function(v){
+        if (reciclados >= 3) return;
+        var distReciclar = Math.hypot(v.grupo.position.x-focoAtualX,
+                                      v.grupo.position.z-focoAtualZ);
+        // reaproveita sem teleporte visível: só some/nasce longe da vista
+        if (!v.seg || distReciclar > 1350) {
+          if (nascerVeiculo(v)) reciclados++;
+          else if (distReciclar > 1350) { v.seg = null; v.grupo.visible = false; }
+        }
+      });
+      moradores.forEach(function(m){
+        if (!m.seg || Math.hypot(m.grupo.position.x-onibus.position.x,
+                                 m.grupo.position.z-onibus.position.z) > 700) nascerMorador(m);
+      });
+    }
+
+    veiculos.forEach(function(v){
+      if (!v.seg) return;
+      var desejada = v.velMax;
+      var px = v.grupo.position.x, pz = v.grupo.position.z;
+      // freia para não bater: veículo ou ônibus do jogador logo à frente
+      veiculos.forEach(function(outro){
+        if (outro === v || !outro.seg) return;
+        var dx = outro.grupo.position.x-px, dz = outro.grupo.position.z-pz;
+        var dist = Math.hypot(dx,dz);
+        var folgaSegura = (v.comp + (outro.comp || 4.4)) / 2 + 4;
+        if (dist < folgaSegura + 16 && dist > 0.1 && (dx*v.fx+dz*v.fz)/dist > 0.65) {
+          desejada = Math.min(desejada,
+            Math.max(0, outro.velAtual * (dist - folgaSegura) / 14));
+          if (dist < folgaSegura) desejada = 0;
+        }
+      });
+      // semáforo OSM: para no vermelho (e no amarelo com espaço), sem contramão
+      for (var si = 0; si < semaforos.length; si++) {
+        var sinal = semaforos[si];
+        var sdx = sinal.x - px, sdz = sinal.z - pz;
+        var adiante = sdx * v.fx + sdz * v.fz;
+        if (adiante < 0 || adiante > 70) continue;
+        var lateral = Math.abs(-sdz * v.fx + sdx * v.fz);
+        if (lateral > sinal.metade + 3.5) continue;
+        if (Math.abs(sinal.ux * v.fx + sinal.uz * v.fz) < 0.72) continue; // rua cruzada
+        var estadoS = sinal.estado || estadoSemaforo(sinal, tempo);
+        if (estadoS === 'verde') continue;
+        var pararEm = adiante - (v.comp / 2 + 4);
+        if (estadoS === 'amarelo' && pararEm < 10) continue; // já em cima: segue
+        if (pararEm <= 1.5) desejada = 0;
+        else desejada = Math.min(desejada, Math.max(0.02, v.velMax * pararEm / 42));
+      }
+      // morador atravessando na faixa: trânsito espera
+      moradores.forEach(function (m) {
+        if (m.estado !== 'atravessando') return;
+        var mdx = m.grupo.position.x - px, mdz = m.grupo.position.z - pz;
+        var mAdiante = mdx * v.fx + mdz * v.fz;
+        var mLateral = Math.abs(-mdz * v.fx + mdx * v.fz);
+        if (mAdiante > 0 && mAdiante < 30 && mLateral < 4.5) {
+          desejada = Math.min(desejada, Math.max(0, (mAdiante - v.comp / 2 - 5) / 40));
+          if (mAdiante < v.comp / 2 + 6) desejada = 0;
+        }
+      });
+      var dxJ = onibus.position.x-px, dzJ = onibus.position.z-pz;
+      var distJ = Math.hypot(dxJ,dzJ);
+      var folgaJogador = v.comp / 2 + 9;
+      if (distJ < folgaJogador + 16 && distJ > 0.1 && (dxJ*v.fx+dzJ*v.fz)/distJ > 0.45) {
+        desejada = Math.min(desejada, Math.max(0, (distJ - folgaJogador) / 30));
+      }
+      if (distJ < folgaJogador) desejada = 0;
+      v.velAtual += Math.max(-0.03*passo, Math.min(0.012*passo, desejada-v.velAtual));
+      if (v.foraRota > 0) {
+        // rua acabou sem continuação cadastrada: continua reto e só é
+        // reaproveitado quando já estiver longe ou atrás da vista
+        v.grupo.position.x += v.fx * v.velAtual * passo;
+        v.grupo.position.z += v.fz * v.velAtual * passo;
+        v.grupo.position.y = alturaTerreno(v.grupo.position.x,v.grupo.position.z) + 0.06;
+        v.foraRota += v.velAtual * passo;
+        var distFora = Math.hypot(v.grupo.position.x-focoAtualX,
+                                  v.grupo.position.z-focoAtualZ);
+        var vistaFora = direcaoVistaJogador();
+        var atrasFora = distFora > 0.1 &&
+          ((v.grupo.position.x-focoAtualX)/distFora)*vistaFora.x +
+          ((v.grupo.position.z-focoAtualZ)/distFora)*vistaFora.z < -0.25;
+        if (distFora > 650 || (distFora > 320 && atrasFora) || v.foraRota > 520) {
+          if (!nascerVeiculo(v)) { v.seg = null; v.grupo.visible = false; }
+        }
+      } else {
+        v.t += (v.velAtual*passo) / v.seg.comp;
+        if (v.t >= 1) {
+          var prox = proximoSegmento(v);
+          if (prox) { v.seg = prox.seg; v.dir = prox.dir; v.t = 0; }
+          else v.foraRota = 0.01;
+        }
+        if (v.foraRota === 0) posicionarNaRua(v, deslocamentoVeiculo(v));
+      }
+      // rodas giram com a velocidade, dianteiras acompanham a curva e
+      // a lanterna acende mais forte ao frear
+      v.rotacaoRoda += v.velAtual * passo / 0.46;
+      var anguloAtual = Math.atan2(v.fx, v.fz);
+      var diferencaAngulo = anguloAtual - (v.anguloAnterior || anguloAtual);
+      while (diferencaAngulo > Math.PI) diferencaAngulo -= Math.PI * 2;
+      while (diferencaAngulo < -Math.PI) diferencaAngulo += Math.PI * 2;
+      v.anguloAnterior = anguloAtual;
+      var alvoDirecao = Math.max(-0.42, Math.min(0.42, diferencaAngulo * 7));
+      v.direcaoRodas += (alvoDirecao - v.direcaoRodas) * Math.min(1, 0.18 * passo);
+      if (v.rodas) v.rodas.forEach(function(roda){ roda.rotation.x = v.rotacaoRoda; });
+      if (v.rodasDianteiras) v.rodasDianteiras.forEach(function(roda){
+        roda.rotation.y = v.direcaoRodas;
+      });
+      if (v.lanternaMat) {
+        v.lanternaMat.color.setHex(desejada + 0.015 < v.velAtual ? 0xff2a2a :
+          (periodoDia > 0 ? 0xc1272d : 0x8f1d22));
+      }
+    });
+
+    moradores.forEach(function(m){
+      if (!m.seg) return;
+      if (m.estado === 'atravessando') {
+        var dxA = m.destinoX - m.grupo.position.x;
+        var dzA = m.destinoZ - m.grupo.position.z;
+        var distA = Math.hypot(dxA, dzA);
+        if (distA < 0.5) {
+          // chegou à outra calçada: retoma a caminhada ao longo da rua da faixa
+          var trav = m.travessiaAtual;
+          m.estado = 'calcada';
+          m.proximaTravessia = tempo + 18000 + Math.random() * 22000;
+          if (trav && trav.seg) {
+            m.seg = trav.seg;
+            m.dir = (trav.ux * m.fx + trav.uz * m.fz) >= 0 ? 1 : -1;
+            m.t = trav.t;
+            var fxN = (m.seg.x2-m.seg.x1)/m.seg.comp * m.dir;
+            var fzN = (m.seg.z2-m.seg.z1)/m.seg.comp * m.dir;
+            var rxN = -fzN, rzN = fxN;
+            m.lado = (m.destinoX - trav.x) * rxN + (m.destinoZ - trav.z) * rzN;
+            posicionarNaRua(m, m.lado);
+          }
+          m.travessiaAtual = null;
+        } else {
+          var passoA = Math.min(0.075 * passo, distA);
+          m.grupo.position.x += dxA / distA * passoA;
+          m.grupo.position.z += dzA / distA * passoA;
+          m.grupo.rotation.y = Math.atan2(-dxA / distA, -dzA / distA);
+          m.grupo.position.y = alturaTerreno(m.grupo.position.x, m.grupo.position.z) +
+            Math.abs(Math.sin(tempo*0.011)) * 0.07;
+        }
+        return;
+      }
+      m.t += (m.vel*passo) / m.seg.comp;
+      if (m.t >= 1) { m.dir = -m.dir; m.lado = -m.lado; m.t = 0; } // volta pela mesma calcada
+      posicionarNaRua(m, m.lado);
+      m.grupo.position.y = alturaTerreno(m.grupo.position.x, m.grupo.position.z) +
+        Math.abs(Math.sin(tempo*0.008 + m.lado)) * 0.06;
+      // atravessa na faixa OSM só quando seguro: sem carro perto em movimento
+      // e, havendo semáforo na travessia, só com o sinal vermelho p/ os carros
+      if (m.atravessa && tempo > m.proximaTravessia && travessias.length &&
+          Math.random() < 0.012) {
+        var mx = m.grupo.position.x, mz = m.grupo.position.z;
+        var melhorTrav = null, melhorDist = 22;
+        for (var ti = 0; ti < travessias.length; ti++) {
+          var trav2 = travessias[ti];
+          var distT = Math.hypot(trav2.x - mx, trav2.z - mz);
+          if (distT < melhorDist) { melhorDist = distT; melhorTrav = trav2; }
+        }
+        if (melhorTrav) {
+          var seguro = true;
+          for (var vi2 = 0; vi2 < veiculos.length && seguro; vi2++) {
+            var veh = veiculos[vi2];
+            if (!veh.seg || veh.velAtual < 0.04) continue;
+            if (Math.hypot(veh.grupo.position.x - melhorTrav.x,
+                           veh.grupo.position.z - melhorTrav.z) < 34) seguro = false;
+          }
+          if (seguro && Math.abs(velocidade) > 0.03 &&
+              Math.hypot(onibus.position.x - melhorTrav.x,
+                         onibus.position.z - melhorTrav.z) < 34) seguro = false;
+          if (seguro) {
+            for (var si2 = 0; si2 < semaforos.length; si2++) {
+              var sinal2 = semaforos[si2];
+              if (Math.hypot(sinal2.x - melhorTrav.x, sinal2.z - melhorTrav.z) < 42 &&
+                  Math.abs(sinal2.ux * melhorTrav.ux + sinal2.uz * melhorTrav.uz) > 0.72 &&
+                  estadoSemaforo(sinal2, tempo) !== 'vermelho') { seguro = false; break; }
+            }
+          }
+          if (seguro) {
+            var rxT = -melhorTrav.uz, rzT = melhorTrav.ux;
+            var ladoAtual = (mx - melhorTrav.x) * rxT + (mz - melhorTrav.z) * rzT >= 0 ? 1 : -1;
+            var recuoT = melhorTrav.metade + 2.8;
+            m.destinoX = melhorTrav.x - rxT * ladoAtual * recuoT;
+            m.destinoZ = melhorTrav.z - rzT * ladoAtual * recuoT;
+            m.travessiaAtual = melhorTrav;
+            m.estado = 'atravessando';
+          } else {
+            m.proximaTravessia = tempo + 3500; // tenta de novo logo
+          }
+        }
+      }
+    });
+
+    // passageiros caminham até a porta quando o embarque é liberado (E)
+    if (embarcando) {
+      var fxB = -Math.sin(onibus.rotation.y), fzB = -Math.cos(onibus.rotation.y);
+      var rxB = -fzB, rzB = fxB;
+      var portaX = onibus.position.x + rxB*2 + fxB*2.5;
+      var portaZ = onibus.position.z + rzB*2 + fzB*2.5;
+      var restam = 0;
+      passageiros.forEach(function(p, idx){
+        if (p.embarcou) return;
+        restam++;
+        var dx = portaX-p.grupo.position.x, dz = portaZ-p.grupo.position.z;
+        var dist = Math.hypot(dx,dz);
+        if (dist < 1.1) {
+          p.embarcou = true; p.grupo.visible = false; passageirosEmbarcados++;
+          bipSom(660 + passageirosEmbarcados * 35, 0, 0.11, 0.035);
+          statusEl.textContent = '🚌 Passageiro embarcou! Total: ' + passageirosEmbarcados + '.';
+        } else {
+          var passoP = Math.min(0.09*passo, dist);
+          p.grupo.position.x += dx/dist*passoP;
+          p.grupo.position.z += dz/dist*passoP;
+          p.grupo.position.y = alturaTerreno(p.grupo.position.x, p.grupo.position.z) +
+            Math.abs(Math.sin(tempo*0.01 + idx)) * 0.06;
+          p.grupo.rotation.y = Math.atan2(-dx/dist, -dz/dist);
+        }
+      });
+      if (!restam) {
+        embarcando = false;
+        somPorta();
+        pontoEsgotadoEm = tempo;
+        statusEl.textContent = '✅ Todos embarcaram! Total: ' + passageirosEmbarcados +
+          '. Pode seguir viagem.';
+      }
+    } else if (passageiros.some(function(p){ return !p.embarcou; }) && distanciaAoPonto() < 24) {
+      statusEl.textContent = '🚌 Ponto com ' +
+        passageiros.filter(function(p){ return !p.embarcou; }).length +
+        ' passageiros. Pare e aperte E para embarcar.';
+    }
+
+    // depois de esvaziar e você se afastar, um novo ponto surge adiante
+    if (!passageiros.some(function(p){ return !p.embarcou; }) &&
+        tempo - pontoEsgotadoEm > 6000 && distanciaAoPonto() > 90) {
+      var fxP = -Math.sin(onibus.rotation.y), fzP = -Math.cos(onibus.rotation.y);
+      posicionarPontoPerto(onibus.position.x + fxP * 70, onibus.position.z + fzP * 70);
+      renovarPassageiros();
+      statusEl.textContent = '🚌 Novo ponto com passageiros adiante.';
+    }
+  }
+
+
+  // ===== GPS: digitar saída e chegada, com opções (Nominatim) =====
+  var escolhidos = { saida: null, chegada: null };
+  var setasRota = null, marcadorChegada = null;
+  var rotaPontos = []; // {x,z,dist} p/ setas aparecerem adiante e sumirem ao passar
+  var rotaMinimapa = []; // rota GPS em XZ, p/ desenhar inteira no minimapa
+
+  function fetchComTimeout(url, opcoes, limiteMs) {
+    opcoes = opcoes || {};
+    if (typeof AbortController === 'undefined') return fetch(url, opcoes);
+    var controle = new AbortController();
+    var timer = setTimeout(function () { controle.abort(); }, limiteMs || 12000);
+    opcoes.signal = controle.signal;
+    return fetch(url, opcoes).then(function (r) {
+      clearTimeout(timer);
+      return r;
+    }, function (erro) {
+      clearTimeout(timer);
+      throw erro;
+    });
+  }
+
+  function buscarEnderecos(texto) {
+    var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=br' +
+      '&viewbox=-44.35,-19.65,-43.65,-20.25&q=' +
+      encodeURIComponent(texto + ', Minas Gerais');
+    return fetchComTimeout(url, { headers: { 'Accept-Language': 'pt-BR' } }, 12000)
+      .then(function (r) {
+        if (!r.ok) throw new Error('busca HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (lista) {
+        if (!Array.isArray(lista)) throw new Error('busca inválida');
+        return lista.filter(function (item) {
+          return item && isFinite(parseFloat(item.lat)) && isFinite(parseFloat(item.lon));
+        });
+      });
+  }
+
+  function registrarEscolha(chave, item) {
+    var campo = document.getElementById(chave);
+    var nome = String(item.display_name || '').split(',').slice(0, 2).join(',').trim();
+    campo.value = nome;
+    escolhidos[chave] = {
+      lat: parseFloat(item.lat),
+      lon: parseFloat(item.lon),
+      nome: nome
+    };
+    if (chave === 'chegada') atualizarDestinoCabine(nome);
+    return escolhidos[chave];
+  }
+
+  function ligarBusca(idCampo, idOpcoes, chave) {
+    var campo = document.getElementById(idCampo);
+    var caixaOpcoes = document.getElementById(idOpcoes);
+    var timer = null, sequencia = 0;
+    campo.addEventListener('input', function () {
+      escolhidos[chave] = null;
+      sequencia++;
+      clearTimeout(timer);
+      var texto = campo.value.trim();
+      if (texto.length < 3) { caixaOpcoes.innerHTML = ''; return; }
+      caixaOpcoes.innerHTML = '<div>Procurando endereços…</div>';
+      var minhaSequencia = sequencia;
+      timer = setTimeout(function () {
+        buscarEnderecos(texto)
+          .then(function (lista) {
+            if (minhaSequencia !== sequencia) return;
+            caixaOpcoes.innerHTML = '';
+            lista.forEach(function (item) {
+              var div = document.createElement('div');
+              div.textContent = '📍 ' + item.display_name;
+              div.setAttribute('role', 'button');
+              div.addEventListener('pointerdown', function (e) {
+                e.preventDefault();
+                var escolhido = registrarEscolha(chave, item);
+                caixaOpcoes.innerHTML = '';
+                statusEl.textContent = escolhidos.saida && escolhidos.chegada
+                  ? 'Saída e chegada escolhidas. Aperte “Traçar rota e dirigir”.'
+                  : 'Escolhido: ' + escolhido.nome + '. Agora escolha ' +
+                    (chave === 'saida' ? 'a chegada.' : 'a saída.');
+              });
+              caixaOpcoes.appendChild(div);
+            });
+            if (!lista.length) {
+              caixaOpcoes.innerHTML = '<div>Nenhum endereço encontrado. Confira o nome e tente de novo.</div>';
+            }
+          })
+          .catch(function () {
+            if (minhaSequencia !== sequencia) return;
+            caixaOpcoes.innerHTML = '<div>Busca indisponível agora. Confira a internet e tente de novo.</div>';
+          });
+      }, 450);
+    });
+    campo.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('tracar').click();
+      }
+    });
+  }
+
+  function resolverEndereco(chave, rotulo) {
+    if (escolhidos[chave]) return Promise.resolve(escolhidos[chave]);
+    var campo = document.getElementById(chave);
+    var texto = campo.value.trim();
+    if (texto.length < 3) {
+      return Promise.reject(new Error('Digite ' + rotulo + ' e escolha uma opção da lista.'));
+    }
+    statusEl.textContent = 'Procurando ' + rotulo + ': ' + texto + '…';
+    return buscarEnderecos(texto).then(function (lista) {
+      if (!lista.length) {
+        throw new Error('Não encontrei ' + rotulo + ' “' + texto + '”. Confira o nome ou escolha uma opção da lista.');
+      }
+      var escolhido = registrarEscolha(chave, lista[0]);
+      document.getElementById(chave === 'saida' ? 'opcoesSaida' : 'opcoesChegada').innerHTML = '';
+      return escolhido;
+    }, function () {
+      throw new Error('A busca de endereço falhou. Confira a internet e tente traçar de novo.');
+    });
+  }
+
+  ligarBusca('saida', 'opcoesSaida', 'saida');
+  ligarBusca('chegada', 'opcoesChegada', 'chegada');
+
+  // setas de indicação no asfalto ao longo da rota (sem linha amarela,
+  // p/ não esconder o nome da rua): aparecem adiante, somem ao aproximar
+  function criarSetasRota(coords) {
+    var grupo = new THREE.Group();
+    rotaPontos = [];
+    var acumulado = 0;
+    var pts = coords.map(function (c) { return paraXZ(c[1], c[0]); });
+    for (var i = 0; i < pts.length; i++) {
+      if (i > 0) acumulado += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
+      rotaPontos.push({ x: pts[i][0], z: pts[i][1], dist: acumulado });
+    }
+    // forma de seta (chevron) deitada no chão, apontando p/ -Z local
+    var formaSeta = new THREE.Shape();
+    formaSeta.moveTo(0, 2.6);
+    formaSeta.lineTo(1.9, -0.4);
+    formaSeta.lineTo(0.75, -0.4);
+    formaSeta.lineTo(0.75, -2.2);
+    formaSeta.lineTo(-0.75, -2.2);
+    formaSeta.lineTo(-0.75, -0.4);
+    formaSeta.lineTo(-1.9, -0.4);
+    formaSeta.closePath();
+    var geoSeta = new THREE.ShapeGeometry(formaSeta);
+    var matSeta = new THREE.MeshBasicMaterial({
+      color: 0xffd60a, side: THREE.DoubleSide, transparent: true, opacity: 0.84, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
+    var matBorda = new THREE.MeshBasicMaterial({
+      color: 0x0b1e3a, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    var proximaSeta = 18; // primeira seta um pouco adiante da saída
+    for (var j = 1; j < rotaPontos.length; j++) {
+      var a = rotaPontos[j - 1], b = rotaPontos[j];
+      var comp = b.dist - a.dist;
+      if (comp < 0.5) continue;
+      while (proximaSeta <= b.dist) {
+        var t = (proximaSeta - a.dist) / comp;
+        var x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        var angulo = Math.atan2(-(b.x - a.x), -(b.z - a.z));
+        var borda = new THREE.Mesh(geoSeta, matBorda);
+        borda.rotation.set(-Math.PI / 2, 0, 0);
+        borda.scale.set(0.98, 0.98, 1);
+        var seta = new THREE.Mesh(geoSeta, matSeta);
+        seta.scale.set(0.84, 0.84, 1);
+        seta.rotation.set(-Math.PI / 2, 0, 0);
+        var suporte = new THREE.Group();
+        suporte.add(borda); suporte.add(seta);
+        borda.position.y = 0.18; seta.position.y = 0.2; borda.renderOrder = 4; seta.renderOrder = 5;
+        suporte.position.set(x, alturaTerreno(x, z), z);
+        suporte.rotation.y = angulo;
+        suporte.userData.distRota = proximaSeta;
+        grupo.add(suporte);
+        proximaSeta += 30;
+      }
+    }
+    return grupo;
+  }
+
+  // só as setas adiante aparecem; ao aproximar/passar, somem
+  var ultimoSetas = 0;
+  function atualizarSetasRota(tempo) {
+    if (!setasRota || rotaPontos.length < 2) return;
+    if (tempo && tempo - ultimoSetas < 160) return;
+    ultimoSetas = tempo || 0;
+    var melhorDist = 1e12, progresso = 0;
+    for (var i = 0; i < rotaPontos.length; i++) {
+      var d = Math.hypot(rotaPontos[i].x - onibus.position.x,
+                         rotaPontos[i].z - onibus.position.z);
+      if (d < melhorDist) { melhorDist = d; progresso = rotaPontos[i].dist; }
+    }
+    setasRota.children.forEach(function (suporte) {
+      var adiante = suporte.userData.distRota - progresso;
+      suporte.visible = adiante > 14 && adiante < 190;
+      if (suporte.visible) {
+        suporte.position.y = alturaTerreno(suporte.position.x, suporte.position.z);
+      }
+    });
+  }
+
+  document.getElementById('tracar').onclick = function () {
+    var botao = document.getElementById('tracar');
+    if (botao.disabled) return;
+    botao.disabled = true;
+    var textoOriginal = botao.textContent;
+    botao.textContent = 'Traçando rota…';
+    statusEl.textContent = 'Conferindo saída e chegada…';
+
+    resolverEndereco('saida', 'a saída')
+      .then(function (a) {
+        return resolverEndereco('chegada', 'a chegada').then(function (b) {
+          return { a: a, b: b };
+        });
+      })
+      .then(function (pontos) {
+        var a = pontos.a, b = pontos.b;
+        statusEl.textContent = 'Traçando rota de ' + a.nome + ' para ' + b.nome + '…';
+        var url = 'https://router.project-osrm.org/route/v1/driving/' +
+          a.lon + ',' + a.lat + ';' + b.lon + ',' + b.lat +
+          '?overview=full&geometries=geojson';
+        return fetchComTimeout(url, {}, 15000)
+          .then(function (r) {
+            if (!r.ok) throw new Error('OSRM HTTP ' + r.status);
+            return r.json();
+          })
+          .then(function (dados) {
+            if (!dados || dados.code !== 'Ok' || !dados.routes || !dados.routes.length ||
+                !dados.routes[0].geometry || !dados.routes[0].geometry.coordinates ||
+                dados.routes[0].geometry.coordinates.length < 2) {
+              throw new Error('sem rota');
+            }
+            return { a: a, b: b, rota: dados.routes[0] };
+          }, function (erro) {
+            if (erro && erro.message === 'sem rota') throw erro;
+            throw new Error('rede OSRM');
+          });
+      })
+      .then(function (resultado) {
+        var a = resultado.a, b = resultado.b, rota = resultado.rota;
+        var coords = rota.geometry.coordinates;
+
+        if (setasRota) cena.remove(setasRota);
+        setasRota = criarSetasRota(coords);
+        cena.add(setasRota);
+        rotaMinimapa = coords.map(function (c) { return paraXZ(c[1], c[0]); });
+        atualizarSetasRota(0);
+
+        if (marcadorChegada) cena.remove(marcadorChegada);
+        var destino = paraXZ(b.lat, b.lon);
+        marcadorChegada = new THREE.Mesh(
+          new THREE.ConeGeometry(2.2, 7, 16),
+          new THREE.MeshLambertMaterial({ color: 0xe63946 })
+        );
+        marcadorChegada.rotation.x = Math.PI;
+        marcadorChegada.position.set(destino[0], 6 + alturaTerreno(destino[0], destino[1]), destino[1]);
+        cena.add(marcadorChegada);
+
+        // ônibus nasce na saída, virado para o caminho
+        var inicio = paraXZ(a.lat, a.lon);
+        var proximo = inicio;
+        for (var i = 1; i < coords.length; i++) {
+          proximo = paraXZ(coords[i][1], coords[i][0]);
+          if (Math.hypot(proximo[0] - inicio[0], proximo[1] - inicio[1]) > 3) break;
+        }
+        onibus.position.set(inicio[0], alturaTerreno(inicio[0], inicio[1]), inicio[1]);
+        garantirRelevoLatLon(a.lat, a.lon);
+        onibus.rotation.y = Math.atan2(-(proximo[0] - inicio[0]), -(proximo[1] - inicio[1]));
+        velocidade = 0;
+        carregarRegiao(a.lat, a.lon, 3, true);
+
+        var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
+        atualizarDestinoCabine(b.nome || document.getElementById('chegada').value);
+        statusEl.textContent = '✅ Rota pronta: ' + km + ' km de ' + a.nome + ' para ' + b.nome +
+          '. Siga as setas amarelas no asfalto. W para andar.';
+      })
+      .catch(function (erro) {
+        var mensagem = erro && erro.message ? erro.message : '';
+        if (mensagem === 'sem rota') {
+          statusEl.textContent = 'Não achei caminho de carro entre esses endereços. Confira saída e chegada e tente de novo.';
+        } else if (mensagem === 'rede OSRM') {
+          statusEl.textContent = 'O serviço de rotas não respondeu. Confira a internet e aperte “Traçar rota e dirigir” de novo.';
+        } else {
+          statusEl.textContent = mensagem || 'Não consegui traçar essa rota agora. Confira os endereços e tente de novo.';
+        }
+      })
+      .then(function () {
+        botao.disabled = false;
+        botao.textContent = textoOriginal;
+      });
+  };
+
+  // baixar este mesmo arquivo completo, para colar no StackBlitz
+  document.getElementById('baixar').onclick = function () {
+    var copia = document.documentElement.cloneNode(true);
+    var canvases = copia.querySelectorAll('canvas');
+    for (var i = 0; i < canvases.length; i++) {
+      if (canvases[i].id !== 'minimapa') canvases[i].remove();
+    }
+    copia.querySelector('#placa').innerHTML = '🚌 BH Vivo do Fagner<br>Carregando cidade real…';
+    copia.querySelector('#opcoesSaida').innerHTML = '';
+    copia.querySelector('#opcoesChegada').innerHTML = '';
+    copia.querySelector('#status').textContent = 'Digite e escolha nas opções que aparecerem.';
+    copia.querySelector('#velocimetro').textContent = '0 km/h';
+    copia.querySelector('#botaoSom').textContent = '🔇 Som: desligado';
+    copia.querySelector('#cabine').style.display = 'none';
+    copia.querySelector('#cabineDestino').textContent = 'Escolha o destino no GPS';
+    copia.querySelector('#velocidadeCabine').textContent = '0';
+    copia.querySelector('#agulhaVelocimetro').style.transform = 'translateX(-50%) rotate(-120deg)';
+    copia.querySelector('#volanteCabine').style.transform = 'rotate(0deg)';
+    var campos = copia.querySelectorAll('input');
+    for (var c = 0; c < campos.length; c++) campos[c].removeAttribute('value');
+    var arquivo = new Blob(['<!DOCTYPE html>\n' + copia.outerHTML], { type: 'text/html' });
+    var link = document.createElement('a');
+    link.href = URL.createObjectURL(arquivo);
+    link.download = 'bh-vivo-fagner-completo.html';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
+  };
+
+  // ===== dia, fim de tarde e noite (tecla N) =====
+  var noite = false, periodoDia = 1; // abre no fim de tarde da referência; N alterna noite/dia/tarde
+  function alternarNoite() {
+    periodoDia = (periodoDia + 1) % 3;
+    noite = periodoDia === 2;
+    document.body.classList.toggle('noite', noite);
+    if (periodoDia === 1) {
+      cena.background.set(0xecc9a3);
+      cena.fog.color.set(0xe6c39c);
+      cena.fog.near = 340; cena.fog.far = 1050;
+      luz.intensity = 0.82; luz.color.set(0xffb36b);
+      luz.position.set(-420, 190, 150);
+      luzAmbiente.intensity = 0.62; luzAmbiente.color.set(0xffe0bd);
+      farol.intensity = 0.45;
+      matLampadaPoste.color.setHex(0xffd98a); matFarolVeiculo.color.setHex(0xffe6a3);
+      estrelas.visible = false;
+    } else if (noite) {
+      cena.background.set(0x0b1026);
+      cena.fog.color.set(0x0b1026);
+      cena.fog.near = 520; cena.fog.far = 1450;
+      luz.intensity = 0.18; luz.color.set(0x9db8ff);
+      luz.position.set(300, 500, 200);
+      luzAmbiente.intensity = 0.22; luzAmbiente.color.set(0xffffff);
+      farol.intensity = 1.6;
+      matLampadaPoste.color.setHex(0xffe2a0); matFarolVeiculo.color.setHex(0xfff0b8);
+      estrelas.visible = true;
+    } else {
+      cena.background.set(0x9fc7e8);
+      cena.fog.color.set(0xbcd3e2);
+      cena.fog.near = 760; cena.fog.far = 1950;
+      luz.intensity = 0.96; luz.color.set(0xfff2df);
+      luz.position.set(300, 500, 200);
+      luzAmbiente.intensity = 0.55; luzAmbiente.color.set(0xffffff);
+      farol.intensity = 0;
+      matLampadaPoste.color.setHex(0x9aa3a8); matFarolVeiculo.color.setHex(0xdfe8ec);
+      estrelas.visible = false;
+    }
+    document.getElementById('botaoNoite').textContent =
+      periodoDia === 0 ? '🌇 Fim de tarde (tecla N)' :
+      periodoDia === 1 ? '🌙 Noite (tecla N)' : '☀️ Dia (tecla N)';
+    statusEl.textContent =
+      periodoDia === 1 ? '🌇 Fim de tarde em BH: luz quente, neblina suave e postes acesos. Aperte N para a noite.' :
+      noite ? '🌙 Noite em BH: farol aceso e estrelas no céu. Aperte N para voltar ao dia.' :
+      '☀️ Dia em BH. Aperte N para o fim de tarde.';
+  }
+  document.getElementById('botaoNoite').addEventListener('click', function () {
+    alternarNoite();
+    this.blur();
+  });
+
+  // ===== minimapa simples: ônibus no centro, ponto amarelo, destino vermelho =====
+  var minimapa = document.getElementById('minimapa');
+  var miniCtx = minimapa.getContext('2d');
+  var ultimoMinimapa = 0;
+  function desenharMinimapa(tempo) {
+    if (tempo - ultimoMinimapa < 380) return;
+    ultimoMinimapa = tempo;
+    var W = minimapa.width, H = minimapa.height, cx = W / 2, cy = H / 2;
+    var fx = cameraModo === 2 ? pessoa.x : onibus.position.x;
+    var fz = cameraModo === 2 ? pessoa.z : onibus.position.z;
+    // com rota traçada, o minimapa abre o zoom p/ mostrar a rota inteira
+    var alcance = 650; // metros do centro até a borda
+    if (rotaMinimapa.length > 1) {
+      var maisLonge = 0;
+      for (var rp = 0; rp < rotaMinimapa.length; rp++) {
+        maisLonge = Math.max(maisLonge,
+          Math.hypot(rotaMinimapa[rp][0] - fx, rotaMinimapa[rp][1] - fz));
+      }
+      alcance = Math.max(650, Math.min(12000, maisLonge * 1.08));
+    }
+    var esc = cx / alcance;
+    miniCtx.fillStyle = noite ? '#16213d' : '#dce8d5';
+    miniCtx.fillRect(0, 0, W, H);
+    // ruas reais próximas
+    miniCtx.strokeStyle = noite ? '#5b6b8c' : '#ffffff';
+    miniCtx.lineWidth = Math.max(1.5, 5 * 650 / alcance);
+    miniCtx.beginPath();
+    for (var i = 0; i < segmentosRua.length; i++) {
+      var seg = segmentosRua[i];
+      var mx = (seg.x1 + seg.x2) / 2 - fx, mz = (seg.z1 + seg.z2) / 2 - fz;
+      if (Math.abs(mx) > alcance || Math.abs(mz) > alcance) continue;
+      miniCtx.moveTo(cx + (seg.x1 - fx) * esc, cy + (seg.z1 - fz) * esc);
+      miniCtx.lineTo(cx + (seg.x2 - fx) * esc, cy + (seg.z2 - fz) * esc);
+    }
+    miniCtx.stroke();
+    // rota GPS amarela inteira, por cima das ruas
+    if (rotaMinimapa.length > 1) {
+      miniCtx.lineJoin = 'round';
+      miniCtx.lineCap = 'round';
+      for (var camada = 0; camada < 2; camada++) {
+        miniCtx.strokeStyle = camada === 0 ? '#8a6d00' : '#ffd60a';
+        miniCtx.lineWidth = camada === 0 ? 11 : 7;
+        miniCtx.beginPath();
+        for (var rc = 0; rc < rotaMinimapa.length; rc++) {
+          var rxm = cx + (rotaMinimapa[rc][0] - fx) * esc;
+          var rzm = cy + (rotaMinimapa[rc][1] - fz) * esc;
+          if (rc === 0) miniCtx.moveTo(rxm, rzm);
+          else miniCtx.lineTo(rxm, rzm);
+        }
+        miniCtx.stroke();
+      }
+    }
+    function pontoNoMapa(x, z, cor, raio) {
+      var dx = (x - fx) * esc, dz = (z - fz) * esc;
+      var dist = Math.hypot(dx, dz), maxDist = cx - 16;
+      if (dist > maxDist) { dx = dx / dist * maxDist; dz = dz / dist * maxDist; }
+      miniCtx.fillStyle = cor;
+      miniCtx.beginPath();
+      miniCtx.arc(cx + dx, cy + dz, raio, 0, Math.PI * 2);
+      miniCtx.fill();
+      miniCtx.strokeStyle = '#0b1e3a'; miniCtx.lineWidth = 3; miniCtx.stroke();
+    }
+    // ponto com passageiros (amarelo) e destino do GPS (vermelho)
+    if (passageiros.some(function (p) { return !p.embarcou; })) {
+      pontoNoMapa(ponto.position.x, ponto.position.z, '#ffb703', 11);
+    }
+    if (rotaMinimapa.length > 1) {
+      pontoNoMapa(rotaMinimapa[0][0], rotaMinimapa[0][1], '#2a9d8f', 10); // origem
+    }
+    if (marcadorChegada) {
+      pontoNoMapa(marcadorChegada.position.x, marcadorChegada.position.z, '#e63946', 11);
+    }
+    // ônibus (ou você a pé) no centro, seta na direção que olha
+    var angulo = cameraModo === 2 ? pessoa.angulo : onibus.rotation.y;
+    var dirX = -Math.sin(angulo), dirZ = -Math.cos(angulo);
+    miniCtx.fillStyle = '#1e6fd9';
+    miniCtx.beginPath();
+    miniCtx.moveTo(cx + dirX * 20, cy + dirZ * 20);
+    miniCtx.lineTo(cx - dirZ * 12 - dirX * 10, cy + dirX * 12 - dirZ * 10);
+    miniCtx.lineTo(cx + dirZ * 12 - dirX * 10, cy - dirX * 12 - dirZ * 10);
+    miniCtx.closePath(); miniCtx.fill();
+    miniCtx.strokeStyle = '#ffffff'; miniCtx.lineWidth = 3; miniCtx.stroke();
+    // norte
+    miniCtx.fillStyle = noite ? '#ffffff' : '#0b1e3a';
+    miniCtx.font = 'bold 26px Arial';
+    miniCtx.textAlign = 'center';
+    miniCtx.fillText('N', cx, 32);
+  }
+
+
+  // ===== cabine do motorista (painel, volante, espelhos e letreiro) =====
+  var cabineEl = document.getElementById('cabine');
+  var volanteCabineEl = document.getElementById('volanteCabine');
+  var agulhaCabineEl = document.getElementById('agulhaVelocimetro');
+  var velocidadeCabineEl = document.getElementById('velocidadeCabine');
+  var marchaCabineEl = document.getElementById('marchaCabine');
+  var altCabineEl = document.getElementById('altCabine');
+  var passCabineEl = document.getElementById('passCabine');
+  var destinoCabineEl = document.getElementById('cabineDestino');
+  var anguloVolante = 0;
+  function atualizarDestinoCabine(nome) {
+    var texto = (nome || '').trim();
+    destinoCabineEl.textContent = texto || 'Escolha o destino no GPS';
+    destinoCabineEl.title = destinoCabineEl.textContent;
+  }
+  function atualizarCabine(passo, altitude) {
+    var mostrar = cameraModo === 1;
+    cabineEl.style.display = mostrar ? 'block' : 'none';
+    if (!mostrar) { anguloVolante *= 0.8; return; }
+    var alvoVolante = 0;
+    if (teclas['a'] || teclas['arrowleft']) alvoVolante = -125;
+    if (teclas['d'] || teclas['arrowright']) alvoVolante = 125;
+    anguloVolante += (alvoVolante - anguloVolante) * Math.min(1, 0.16 * passo);
+    volanteCabineEl.style.transform = 'rotate(' + anguloVolante.toFixed(1) + 'deg)';
+    var kmh = Math.round(Math.abs(velocidade) * 60 * 3.6);
+    var anguloAgulha = -120 + Math.min(kmh, 120) / 120 * 240;
+    agulhaCabineEl.style.transform =
+      'translateX(-50%) rotate(' + anguloAgulha.toFixed(1) + 'deg)';
+    velocidadeCabineEl.textContent = kmh;
+    marchaCabineEl.textContent = velocidade > 0.015 ? 'D' : (velocidade < -0.015 ? 'R' : 'N');
+    marchaCabineEl.style.color = velocidade < -0.015 ? '#ffb703' : '#37ff9a';
+    altCabineEl.textContent = altitude === null ? 'alt — m' : 'alt ' + Math.round(altitude) + ' m';
+    passCabineEl.textContent = passageirosEmbarcados +
+      (passageirosEmbarcados === 1 ? ' passageiro' : ' passageiros');
+  }
+
+  // ===== dirigir: WASD ou setas (e botões de toque no celular) =====
+  var velocidade = 0;
+  var teclas = {};
+  var cameraModo = 0; // 0 Longe, 1 Motorista, 2 Explorar a pé
+  var nomesCamera = ['Longe', 'Motorista', 'Explorar a pé'];
+  var pessoa = { x: 4, z: 30, angulo: 0 };
+  function trocarCamera() {
+    cameraModo = (cameraModo + 1) % 3;
+    if (cameraModo === 2) {
+      pessoa.x = onibus.position.x + 4;
+      pessoa.z = onibus.position.z;
+      pessoa.angulo = onibus.rotation.y;
+      velocidade = 0;
+    }
+    onibus.visible = cameraModo !== 1;
+    cabineEl.style.display = cameraModo === 1 ? 'block' : 'none';
+    statusEl.textContent = 'Câmera: ' + nomesCamera[cameraModo] +
+      (cameraModo === 2 ? '. Ande com W/A/S/D. Aperte C para voltar ao ônibus.' :
+      cameraModo === 1 ? '. Cabine: volante gira com A/D e B buzina. Aperte C para trocar.' : '. Aperte C para trocar.');
+  }
+  addEventListener('keydown', function (e) {
+    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    var tecla = e.key.toLowerCase();
+    teclas[tecla] = true;
+    if (tecla === 'c' && !e.repeat) trocarCamera();
+    if (tecla === 'e' && !e.repeat) embarcarPassageiros();
+    if (tecla === 'n' && !e.repeat) alternarNoite();
+    if (tecla === 'b' && !e.repeat) buzinar();
+  });
+  addEventListener('keyup', function (e) { teclas[e.key.toLowerCase()] = false; });
+
+  document.getElementById('botaoCamera').addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    trocarCamera();
+  });
+  document.getElementById('botaoSom').addEventListener('click', function () {
+    ligarSom(!somLigado);
+    this.blur();
+  });
+  document.getElementById('botaoBuzina').addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    buzinar();
+  });
+  document.getElementById('botaoEmbarcar').addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    embarcarPassageiros();
+  });
+  document.querySelectorAll('.toque button[data-tecla]').forEach(function (botao) {
+    var tecla = botao.getAttribute('data-tecla');
+    botao.addEventListener('pointerdown', function (e) { e.preventDefault(); teclas[tecla] = true; });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evento) {
+      botao.addEventListener(evento, function () { teclas[tecla] = false; });
+    });
+  });
+
+  var ultimoCheck = 0, tempoAnterior = 0, ultimoLOD = 0;
+  var alturaOnibusSuave = null, pitchOnibusSuave = 0, rollOnibusSuave = 0;
+  // objetos pequenos longe somem da renderização (não da cidade): placa,
+  // nome de rua, letreiro e prédio muito longe não pesam nem viram vulto
+  function atualizarLOD(tempo, focoX, focoZ) {
+    if (tempo - ultimoLOD < 1100) return;
+    ultimoLOD = tempo;
+    objetosRelevo.forEach(function (entrada) {
+      if (!entrada.obj.parent) return;
+      var limite = entrada.obj.userData.distanciaVisivel || 720;
+      entrada.obj.visible = Math.hypot(entrada.obj.position.x - focoX,
+                                       entrada.obj.position.z - focoZ) <= limite;
+    });
+    prediosNaCena.forEach(function (item) {
+      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= 1150;
+      item.malha.visible = perto;
+      if (item.telhado) item.telhado.visible = perto;
+    });
+    postesRelevo.forEach(function (entrada) {
+      if (!entrada.posicoes.length) return;
+      var primeiroPoste = entrada.posicoes[0];
+      var pertoPostes = Math.hypot(primeiroPoste.x - focoX, primeiroPoste.z - focoZ) <= 1250;
+      entrada.partes.forEach(function(parte){ parte.malha.visible = pertoPostes; });
+    });
+    arvoresRelevo.forEach(function (entrada) {
+      if (!entrada.posicoes.length) return;
+      var primeira = entrada.posicoes[0];
+      var pertoArvores = Math.hypot(primeira[0] - focoX, primeira[1] - focoZ) <= 1250;
+      entrada.troncos.visible = pertoArvores;
+      entrada.copas.visible = pertoArvores;
+      if (entrada.copas2) entrada.copas2.visible = pertoArvores;
+    });
+  }
+  function animar(tempo) {
+    requestAnimationFrame(animar);
+    var passo = Math.min((tempo - tempoAnterior) / 16.7, 3) || 1; // 1 = quadro de 60 fps
+    tempoAnterior = tempo;
+
+    var andarPessoa = 0;
+    if (cameraModo === 2) {
+      // explorar a pé: WASD anda e vira, ônibus fica parado esperando
+      velocidade = 0;
+      if (teclas['a'] || teclas['arrowleft']) pessoa.angulo += 0.03 * passo;
+      if (teclas['d'] || teclas['arrowright']) pessoa.angulo -= 0.03 * passo;
+      if (teclas['w'] || teclas['arrowup']) andarPessoa = 0.18 * passo;
+      if (teclas['s'] || teclas['arrowdown']) andarPessoa = -0.12 * passo;
+      pessoa.x -= Math.sin(pessoa.angulo) * andarPessoa;
+      pessoa.z -= Math.cos(pessoa.angulo) * andarPessoa;
+    } else {
+      if (teclas['w'] || teclas['arrowup']) velocidade = Math.min(velocidade + 0.02 * passo, 0.55);
+      else if (teclas['s'] || teclas['arrowdown']) velocidade = Math.max(velocidade - 0.03 * passo, -0.15);
+      else velocidade *= Math.pow(0.985, passo);
+
+      var rotAnterior = onibus.rotation.y;
+      if (teclas['a'] || teclas['arrowleft']) onibus.rotation.y += 0.02 * passo;
+      if (teclas['d'] || teclas['arrowright']) onibus.rotation.y -= 0.02 * passo;
+      if (onibus.rotation.y !== rotAnterior &&
+          veiculoColidindo(onibus.position.x, onibus.position.z, onibus.rotation.y)) {
+        onibus.rotation.y = rotAnterior;
+      }
+
+      // semáforo de verdade p/ o jogador: freia e para no vermelho por
+      // poucos segundos; no verde segue. Amarelo em cima: passa.
+      var sinalJogador = velocidade > 0 ? sinalAFrenteJogador(tempo) : null;
+      var fracaoMovimento = 1;
+      if (sinalJogador && sinalJogador.estado !== 'verde' &&
+          sinalJogador.distParada > -1) {
+        var passoMovimento = Math.max(0.001, velocidade * passo);
+        if (sinalJogador.estado === 'vermelho' || sinalJogador.distParada > 9) {
+          if (sinalJogador.distParada <= passoMovimento) {
+            fracaoMovimento = Math.max(0, sinalJogador.distParada / passoMovimento);
+            velocidade = 0;
+            statusEl.textContent = '🚦 Sinal vermelho: pare e espere o verde.';
+          } else if (sinalJogador.distParada < 30) {
+            velocidade = Math.min(velocidade,
+              Math.max(0.035, sinalJogador.distParada / 55));
+            statusEl.textContent = '🚦 Sinal ' + sinalJogador.estado +
+              ' à frente: reduza e pare.';
+          }
+        }
+      }
+
+      var novoX = onibus.position.x -
+        Math.sin(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
+      var novoZ = onibus.position.z -
+        Math.cos(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
+      if ((novoX !== onibus.position.x || novoZ !== onibus.position.z) &&
+          veiculoColidindo(novoX, novoZ, onibus.rotation.y)) {
+        velocidade = 0;
+        statusEl.textContent = '🚌 Veículo à frente: pare e espere abrir espaço.';
+      } else {
+        onibus.position.x = novoX;
+        onibus.position.z = novoZ;
+      }
+    }
+
+    var focoX = cameraModo === 2 ? pessoa.x : onibus.position.x;
+    var focoZ = cameraModo === 2 ? pessoa.z : onibus.position.z;
+    focoAtualX = focoX; focoAtualZ = focoZ;
+    atualizarLOD(tempo, focoX, focoZ);
+
+    // a cidade acompanha você: carrega a região nova ao redor
+    if (tempo - ultimoCheck > 800) {
+      ultimoCheck = tempo;
+      var aqui = paraLatLon(focoX, focoZ);
+      carregarRegiao(aqui.lat, aqui.lon);
+      garantirRelevoLatLon(aqui.lat, aqui.lon);
+    }
+
+    // ônibus e pessoa sobre o relevo real, com inclinação da ladeira
+    var fxOnibus = -Math.sin(onibus.rotation.y), fzOnibus = -Math.cos(onibus.rotation.y);
+    // suspensão: altura e inclinação filtradas, sem pulo no asfalto;
+    // teleporte de rota continua instantâneo (diferença grande)
+    var alturaAlvo = alturaTerreno(onibus.position.x, onibus.position.z) + 0.06;
+    if (alturaOnibusSuave === null || Math.abs(alturaAlvo - alturaOnibusSuave) > 4) {
+      alturaOnibusSuave = alturaAlvo;
+    } else {
+      alturaOnibusSuave += (alturaAlvo - alturaOnibusSuave) *
+        Math.min(1, 0.16 * passo);
+    }
+    onibus.position.y = alturaOnibusSuave;
+    onibus.rotation.order = 'YXZ';
+    var pitchAlvo = inclinacaoTerreno(onibus.position.x, onibus.position.z,
+                                      fxOnibus, fzOnibus, 11);
+    pitchOnibusSuave += (pitchAlvo - pitchOnibusSuave) * Math.min(1, 0.10 * passo);
+    onibus.rotation.x = pitchOnibusSuave;
+    var rollAlvo = -inclinacaoTerreno(onibus.position.x, onibus.position.z,
+                                      -fzOnibus, fxOnibus, 3) * 0.55;
+    rollOnibusSuave += (rollAlvo - rollOnibusSuave) * Math.min(1, 0.10 * passo);
+    onibus.rotation.z = rollOnibusSuave;
+    var alturaPessoa = alturaTerreno(pessoa.x, pessoa.z);
+
+    // chão em grade de 25 m: acompanha sem nadar, seguindo o relevo
+    var chaoX = Math.round(focoX / 50) * 50, chaoZ = Math.round(focoZ / 50) * 50;
+    if (chaoX !== chao.position.x || chaoZ !== chao.position.z) {
+      chao.position.x = chaoX;
+      chao.position.z = chaoZ;
+      atualizarChaoRelevo();
+    }
+
+    onibus.visible = cameraModo !== 1;
+    if (cameraModo === 2) {
+      camera.position.set(pessoa.x, alturaPessoa + 1.8, pessoa.z);
+      var olharPessoaX = pessoa.x - Math.sin(pessoa.angulo) * 10;
+      var olharPessoaZ = pessoa.z - Math.cos(pessoa.angulo) * 10;
+      camera.lookAt(olharPessoaX,
+        alturaTerreno(olharPessoaX, olharPessoaZ) + 1.8, olharPessoaZ);
+    } else if (cameraModo === 1) {
+      // motorista: primeira pessoa, ônibus invisível para não tampar a rua
+      var camMotX = onibus.position.x - Math.sin(onibus.rotation.y) * 4.8;
+      var camMotZ = onibus.position.z - Math.cos(onibus.rotation.y) * 4.8;
+      var frenteMotX = onibus.position.x - Math.sin(onibus.rotation.y) * 60;
+      var frenteMotZ = onibus.position.z - Math.cos(onibus.rotation.y) * 60;
+      camera.position.set(camMotX,
+        Math.max(onibus.position.y + 2.9, alturaTerreno(camMotX, camMotZ) + 2.6),
+        camMotZ);
+      camera.lookAt(frenteMotX,
+        alturaTerreno(frenteMotX, frenteMotZ) + 2.0, frenteMotZ);
+    } else {
+      // longe: câmera baixa e perto atrás do ônibus, enquadramento da foto
+      var camLongeX = onibus.position.x + Math.sin(onibus.rotation.y) * 12.4;
+      var camLongeZ = onibus.position.z + Math.cos(onibus.rotation.y) * 12.4;
+      camera.position.set(camLongeX,
+        Math.max(onibus.position.y + 4.2, alturaTerreno(camLongeX, camLongeZ) + 3.0),
+        camLongeZ);
+      var olharLongeX = onibus.position.x - Math.sin(onibus.rotation.y) * 22;
+      var olharLongeZ = onibus.position.z - Math.cos(onibus.rotation.y) * 22;
+      camera.lookAt(olharLongeX,
+        Math.max(onibus.position.y + 1.55, alturaTerreno(olharLongeX, olharLongeZ) + 1.55),
+        olharLongeZ);
+    }
+
+    atualizarVida(passo, tempo);
+    if (cameraModo !== 2) resolverColisaoJogador();
+    atualizarSom(tempo);
+    atualizarSetasRota(tempo);
+    // farol na frente do ônibus e estrelas acompanhando você
+    var fxFarol = -Math.sin(onibus.rotation.y), fzFarol = -Math.cos(onibus.rotation.y);
+    farol.position.set(onibus.position.x + fxFarol * 5, onibus.position.y + 2.2, onibus.position.z + fzFarol * 5);
+    farol.target.position.set(
+      onibus.position.x + fxFarol * 70, onibus.position.y + 0.4, onibus.position.z + fzFarol * 70);
+    estrelas.position.set(focoX, onibus.position.y, focoZ);
+    desenharMinimapa(tempo);
+    var altAqui = altitudeReal(focoX, focoZ);
+    var textoAltitude = altAqui === null ? '' :
+      ' • alt ' + Math.round(altAqui) + ' m';
+    atualizarCabine(passo, altAqui);
+    velocimetro.textContent = cameraModo === 2
+      ? '🚶 Explorar a pé • C volta' + textoAltitude
+      : Math.round(Math.abs(velocidade) * 60 * 3.6) + ' km/h • ' +
+        nomesCamera[cameraModo] + textoAltitude;
+    render.render(cena, camera);
+  }
+  requestAnimationFrame(animar);
+
+  addEventListener('resize', function () {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    render.setSize(innerWidth, innerHeight);
+  });
+</script>
+</body>
+</html>
