@@ -798,17 +798,44 @@
         ctx.fillRect(trilha[0],0,trilha[1],512);
       });
     } else if (tipo === 'calcada') {
-      ctx.fillStyle = '#c9c2b4'; ctx.fillRect(0,0,256,256);
-      for (var j=0;j<2600;j++) { var t2=150+Math.floor(aleatorio()*55);
-        ctx.fillStyle='rgb('+t2+','+(t2-4)+','+(t2-14)+')';
-        ctx.fillRect(aleatorio()*256,aleatorio()*256,1.7,1.7); }
-      ctx.strokeStyle='rgba(90,86,78,0.72)'; ctx.lineWidth=4;
-      for (var l=0;l<=256;l+=64) { ctx.beginPath();ctx.moveTo(l,0);ctx.lineTo(l,256);ctx.stroke();
+      // calçada de placas de concreto: tom quente, variação por placa,
+      // junta escura com luz na borda, grão, mancha e trinca discreta
+      ctx.fillStyle = '#c8bfae'; ctx.fillRect(0,0,256,256);
+      for (var px=0;px<256;px+=128) for (var py=0;py<256;py+=128) {
+        var tomPlaca=188+Math.floor(aleatorio()*22);
+        ctx.fillStyle='rgb('+tomPlaca+','+(tomPlaca-7)+','+(tomPlaca-24)+')';
+        ctx.fillRect(px+3,py+3,122,122);
+        ctx.fillStyle='rgba(255,255,255,0.20)'; ctx.fillRect(px+3,py+3,122,4);
+        ctx.fillStyle='rgba(70,64,54,0.16)'; ctx.fillRect(px+3,py+119,122,6);
+      }
+      for (var j=0;j<5200;j++) { var t2=145+Math.floor(aleatorio()*72);
+        ctx.fillStyle='rgba('+t2+','+(t2-5)+','+(t2-18)+',0.75)';
+        ctx.fillRect(aleatorio()*256,aleatorio()*256,1.6,1.6); }
+      for (var mancha=0;mancha<14;mancha++) {
+        ctx.fillStyle='rgba(96,88,72,'+(0.05+aleatorio()*0.08)+')';
+        ctx.beginPath(); ctx.ellipse(aleatorio()*256,aleatorio()*256,
+          12+aleatorio()*34,7+aleatorio()*20,aleatorio()*3,0,Math.PI*2); ctx.fill();
+      }
+      ctx.strokeStyle='rgba(74,69,60,0.88)'; ctx.lineWidth=5;
+      for (var l=0;l<=256;l+=128) { ctx.beginPath();ctx.moveTo(l,0);ctx.lineTo(l,256);ctx.stroke();
         ctx.beginPath();ctx.moveTo(0,l);ctx.lineTo(256,l);ctx.stroke(); }
-    } else if (tipo === 'grama') {
-      ctx.fillStyle = '#66784f'; ctx.fillRect(0,0,256,256);
-      for (var g=0;g<6500;g++) { var verde=78+Math.floor(aleatorio()*48);
-        ctx.fillStyle='rgb('+(52+aleatorio()*28)+','+verde+','+(38+aleatorio()*26)+')';
+      ctx.strokeStyle='rgba(92,84,70,0.42)'; ctx.lineWidth=1.4;
+      for (var trinca=0;trinca<7;trinca++) {
+        var tx=aleatorio()*256, ty=aleatorio()*256; ctx.beginPath(); ctx.moveTo(tx,ty);
+        for (var segT=0;segT<5;segT++) { tx+=(aleatorio()-0.5)*42; ty+=(aleatorio()-0.5)*42; ctx.lineTo(tx,ty); }
+        ctx.stroke();
+      }
+    } else if (tipo === 'grama' || tipo === 'mata') {
+      var densa = tipo === 'mata';
+      ctx.fillStyle = densa ? '#274d2c' : '#5d7d43'; ctx.fillRect(0,0,256,256);
+      for (var copa=0;copa<(densa?420:120);copa++) {
+        var verdeCopa=densa?58+Math.floor(aleatorio()*54):82+Math.floor(aleatorio()*48);
+        ctx.fillStyle='rgba('+(densa?24+aleatorio()*30:48+aleatorio()*34)+','+verdeCopa+','+(densa?28+aleatorio()*30:38+aleatorio()*28)+',0.72)';
+        ctx.beginPath(); ctx.ellipse(aleatorio()*256,aleatorio()*256,
+          (densa?9:6)+aleatorio()*(densa?22:14),(densa?7:5)+aleatorio()*(densa?16:10),aleatorio()*3,0,Math.PI*2); ctx.fill();
+      }
+      for (var g=0;g<(densa?9000:6500);g++) { var verde=(densa?62:78)+Math.floor(aleatorio()*(densa?62:52));
+        ctx.fillStyle='rgb('+((densa?28:50)+aleatorio()*30)+','+verde+','+((densa?30:38)+aleatorio()*28)+')';
         ctx.fillRect(aleatorio()*256,aleatorio()*256,1.5,3.2); }
     } else if (tipo === 'garagem') {
       ctx.fillStyle = '#9e2f2f'; ctx.fillRect(0,0,256,256);
@@ -830,17 +857,17 @@
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMeioFio = new THREE.MeshLambertMaterial({ color: 0xd6d3cb, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
-  var matGrama = new THREE.MeshLambertMaterial({ color: 0xa9b49b, map: texturaProcedural('grama'),
+  var matGrama = new THREE.MeshLambertMaterial({ color: 0xd7e6c8, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0x829b78, map: texturaProcedural('grama'),
+  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0xb9d3a4, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matMata = new THREE.MeshLambertMaterial({ color: 0x647f5e, map: texturaProcedural('grama'),
+  var matMata = new THREE.MeshLambertMaterial({ color: 0x9fc493, map: texturaProcedural('mata'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matAgua = new THREE.MeshLambertMaterial({ color: 0x2e6f9e, transparent:true, opacity:0.92,
+  var matAgua = new THREE.MeshPhongMaterial({ color: 0x1f7fc1, specular:0xbfe6ff, shininess:95, transparent:true, opacity:0.94,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x5f7d55, map: texturaProcedural('grama'),
+  var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x8fb573, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matCanteiro = new THREE.MeshLambertMaterial({ color: 0x7d9b6a, map: texturaProcedural('grama'),
+  var matCanteiro = new THREE.MeshLambertMaterial({ color: 0xa9c78f, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
   var matGaragem = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('garagem'),
     side: THREE.DoubleSide });
@@ -949,6 +976,55 @@
       adicionarQuadSolo(colecoes.agua,a[0],a[1],b[0],b[1],largura,0.02,4);
     }
   }
+  var usosSoloChaves = {}, totalUsosSolo = 0;
+  var matsUsoSolo = {};
+  function ehUsoSolo(tags) {
+    return ['commercial','retail','industrial','residential','construction',
+      'brownfield','quarry','landfill','railway','depot','farmyard','farmland']
+      .indexOf(tags.landuse) >= 0 || tags.amenity === 'parking' ||
+      tags.leisure === 'pitch' || tags.leisure === 'sports_centre' ||
+      tags.leisure === 'playground' || tags.leisure === 'swimming_pool' ||
+      tags.natural === 'beach' || tags.natural === 'sand' ||
+      tags.natural === 'scree' || tags.natural === 'rock';
+  }
+  function desenharUsoSolo(coords, tags) {
+    var limpos=coords.slice();
+    if (limpos.length>3 && Math.hypot(limpos[0][0]-limpos[limpos.length-1][0],
+        limpos[0][1]-limpos[limpos.length-1][1])<0.01) limpos.pop();
+    if (limpos.length<3) return;
+    var centro=centroidePoligono(limpos);
+    if (!centro || centro.area<45) return;
+    var tipoUso=tags.landuse || tags.amenity || tags.leisure || tags.natural || '';
+    var chave=tipoUso+'|'+Math.round(centro.x/3)+','+Math.round(centro.z/3)+','+Math.round(centro.area/30);
+    if (usosSoloChaves[chave]) return;
+    usosSoloChaves[chave]=true;
+    var coresUso={commercial:0xcfc8ba,retail:0xd6cfc0,industrial:0xb9bcb8,
+      residential:0xd8cdb8,construction:0xc9a876,brownfield:0xb7a582,
+      quarry:0xa9a49a,landfill:0x9a9a7d,railway:0x8f8a82,depot:0xb5b3aa,
+      farmyard:0xcbb98f,farmland:0x9db873,parking:0x777d84,pitch:0x4f8f46,
+      sports_centre:0x6f9a5d,playground:0xd9b978,swimming_pool:0x35a7d9,
+      beach:0xe4d29a,sand:0xe0cd96,scree:0xa8a29a,rock:0x8d8d88};
+    var corUso=coresUso[tipoUso] || 0xcac2b2;
+    if (!matsUsoSolo[tipoUso]) {
+      matsUsoSolo[tipoUso]=new THREE.MeshLambertMaterial({color:corUso,
+        map:(tipoUso==='pitch'||tipoUso==='farmland'||tipoUso==='sports_centre')
+          ? texturaProcedural('grama') : texturaProcedural('calcada'),
+        side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:2});
+      if (matsUsoSolo[tipoUso].map) matsUsoSolo[tipoUso].map.repeat.set(0.09,0.09);
+    }
+    var forma=new THREE.Shape();
+    limpos.forEach(function(c,idx){ if(idx===0)forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
+    var solo=new THREE.Mesh(new THREE.ShapeGeometry(forma),matsUsoSolo[tipoUso]);
+    solo.rotation.x=-Math.PI/2; solo.position.y=0.008; solo.renderOrder=0;
+    cena.add(registrarMalhaRelevo(solo,'planta'));
+    totalUsosSolo++;
+    if (tipoUso==='pitch' && centro.area>500) {
+      var circulo=new THREE.Mesh(new THREE.RingGeometry(7.5,8.15,36),
+        new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide,transparent:true,opacity:0.9}));
+      circulo.rotation.x=-Math.PI/2; circulo.position.set(centro.x,0.16,centro.z);
+      circulo.renderOrder=3; cena.add(registrarObjetoRelevo(circulo));
+    }
+  }
   function desenharAreaVerde(coords,tags) {
     var limpos=coords.slice();
     if (limpos.length>3 && Math.hypot(limpos[0][0]-limpos[limpos.length-1][0],
@@ -1007,7 +1083,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v cidade realista + linhas</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v cenário da rota</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1177,7 +1253,7 @@
       dist = 1;
     }
     var alvo = info.seg.metade + 3.9;
-    var nova = [info.x + dx / dist * alvo, info.z + dz / dist * alvo];
+    var nova = [info.x + dx / dist * alvo, info.z + dz / dist * alvo, pos[2] || 0];
     var info2 = pistaMaisPerto(nova[0], nova[1]);
     if (info2 && info2.folga < 2.9) return null; // cairia em outra pista
     return nova;
@@ -1245,7 +1321,14 @@
     if (b === 'church' || b === 'chapel' || b === 'cathedral' ||
         tags.amenity === 'place_of_worship') return 'igreja';
     if (b === 'school' || b === 'university' || b === 'kindergarten' ||
-        tags.amenity === 'school' || tags.amenity === 'university') return 'escola';
+        tags.amenity === 'school' || tags.amenity === 'university' ||
+        tags.amenity === 'childcare' || tags.amenity === 'college') return 'escola';
+    if (tags.amenity === 'townhall' || tags.amenity === 'public_building' ||
+        tags.amenity === 'police' || tags.amenity === 'fire_station' ||
+        tags.amenity === 'library' || tags.amenity === 'theatre' ||
+        tags.office === 'government' || tags.government ||
+        b === 'public' || b === 'government' || b === 'civic') return 'civico';
+    if (tags.amenity === 'bus_station' || tags.public_transport === 'station') return 'estacao';
     if (b === 'hospital' || tags.amenity === 'hospital' || tags.healthcare) return 'saude';
     if (b === 'office' || tags.office) return 'escritorio';
     if (b === 'hotel' || tags.tourism === 'hotel') return 'hotel';
@@ -1294,7 +1377,8 @@
     else if (tipo === 'comercio') estimada = area > 900 ? 7.5 : 4.8;
     else if (tipo === 'galpao') estimada = 7.5;
     else if (tipo === 'igreja') estimada = 11;
-    else if (tipo === 'escola' || tipo === 'saude') estimada = area > 1200 ? 10.5 : 7.5;
+    else if (tipo === 'escola' || tipo === 'saude' || tipo === 'civico') estimada = area > 1200 ? 10.5 : 7.5;
+    else if (tipo === 'estacao') estimada = area > 2500 ? 9.5 : 6.5;
     else if (tipo === 'apartamento') estimada = area < 420 ? 12.5 : area < 1100 ? 15.5 : 12.5;
     else if (tipo === 'escritorio' || tipo === 'hotel') estimada = area < 600 ? 12.5 : 18.5;
     else estimada = area < 200 ? 5.5 : area < 650 ? 9.5 : area < 1600 ? 12.5 : 9.5; // planta enorme sem altura = galpão/shopping baixo, não paredão
@@ -1309,7 +1393,7 @@
       comercio: [0xf7d154,0xf4a261,0xe76f51,0x90caf9,0xf5f0e1],
       apartamento: [0xd9c7a7,0xb8c4ce,0xe8dcc8,0xcbb7d9],
       galpao: [0xb0b7bd,0x9fb4c7,0xc9c2b4],
-      igreja: [0xf5f0e1,0xe8dcc8], escola: [0xf2c14e,0xa7c7e7],
+      igreja: [0xf5f0e1,0xe8dcc8], escola: [0xf2c14e,0xa7c7e7], civico: [0xf5f0e1,0xdbe7f3,0xe8dcc8], estacao: [0xd8dee6,0xc7d3df],
       saude: [0xf5f5f0,0xbfe3dd], escritorio: [0x9fc5e8,0xb8c4ce],
       hotel: [0xe8dcc8,0xd9c7a7], predio: coresPredio
     };
@@ -1991,19 +2075,32 @@
   // categoria de referência só pelo que o mapa entrega; sem nome, sem placa
   function categoriaReferencia(tags) {
     if (!tags || !tags.name) return null;
+    if (tags.amenity === 'townhall' || /prefeitura/i.test(tags.name)) return 'Prefeitura';
+    if (tags.amenity === 'police') return 'Polícia';
+    if (tags.amenity === 'fire_station') return 'Bombeiros';
+    if (tags.amenity === 'library') return 'Biblioteca';
+    if (tags.amenity === 'public_building' || tags.office === 'government' ||
+        tags.government) return 'Prédio público';
+    if (tags.leisure === 'pitch' || tags.leisure === 'sports_centre') return 'Campo/Esporte';
+    if (tags.natural === 'water' || tags.waterway === 'riverbank' ||
+        tags.landuse === 'reservoir') return 'Lagoa/Água';
+    if (tags.natural === 'wood' || tags.landuse === 'forest' ||
+        tags.leisure === 'nature_reserve') return 'Mata';
+    if (tags.shop === 'mall' || tags.shop === 'supermarket' ||
+        tags.amenity === 'marketplace') return 'Comércio';
     if (tags.leisure === 'park' || tags.leisure === 'garden' ||
         tags.place === 'square' || tags.landuse === 'recreation_ground') return 'Praça/Parque';
     if (tags.amenity === 'place_of_worship' || tags.building === 'church' ||
         tags.building === 'chapel' || tags.building === 'cathedral') return 'Igreja';
     if (tags.amenity === 'school' || tags.amenity === 'university' ||
-        tags.amenity === 'college' || tags.amenity === 'kindergarten' ||
+        tags.amenity === 'college' || tags.amenity === 'kindergarten' || tags.amenity === 'childcare' ||
         tags.building === 'school' || tags.building === 'university') return 'Escola';
     if (tags.amenity === 'hospital' || tags.amenity === 'clinic' ||
         tags.building === 'hospital' ||
         tags.healthcare === 'hospital' || tags.healthcare === 'clinic' ||
         tags.healthcare === 'centre') return 'Saúde';
     if (tags.railway === 'station' || tags.railway === 'halt' ||
-        tags.public_transport === 'station' || tags.amenity === 'bus_station') return 'Estação';
+        tags.public_transport === 'station' || tags.amenity === 'bus_station') return 'Terminal';
     if (tags.tourism === 'attraction' || tags.tourism === 'museum' ||
         tags.historic) return 'Referência';
     return null;
@@ -2048,6 +2145,30 @@
     m.position.set(x, y, z); if (rotY) m.rotation.y = rotY;
     cena.add(registrarObjetoRelevo(m)); return m;
   }
+  var marcadoresReferenciaFeitos = {};
+  function marcadorReferencia(x, z, categoria, alturaBase) {
+    var chave = categoria+'|'+Math.round(x/10)+','+Math.round(z/10);
+    if (marcadoresReferenciaFeitos[chave]) return;
+    marcadoresReferenciaFeitos[chave] = true;
+    var y = Math.max(5, Math.min(22, (alturaBase || 8) + 1.2));
+    if (categoria === 'Saúde') {
+      caixaEstrutura(4.8,1.15,0.42,0xd23b3b,x,y,z);
+      caixaEstrutura(1.15,4.8,0.42,0xd23b3b,x,y,z);
+    } else if (categoria === 'Prefeitura' || categoria === 'Prédio público' ||
+               categoria === 'Escola' || categoria === 'Polícia') {
+      caixaEstrutura(0.16,9.5,0.16,0xe8ecef,x,4.75,z);
+      var corBandeira = categoria === 'Escola' ? 0x2a9d8f :
+                        categoria === 'Polícia' ? 0x1e4f9c : 0x1f7a3d;
+      caixaEstrutura(2.7,1.55,0.09,corBandeira,x+1.42,8.65,z);
+      caixaEstrutura(2.7,0.42,0.11,0xffd60a,x+1.42,8.08,z);
+    } else if (categoria === 'Bombeiros') {
+      caixaEstrutura(0.16,9.5,0.16,0xe8ecef,x,4.75,z);
+      caixaEstrutura(2.7,1.55,0.09,0xd23b3b,x+1.42,8.65,z);
+    } else if (categoria === 'Igreja') {
+      caixaEstrutura(0.32,3.4,0.32,0xf5f0e1,x,y+1.2,z);
+      caixaEstrutura(1.9,0.34,0.34,0xf5f0e1,x,y+1.75,z);
+    }
+  }
   function volumeReferencia(coords, tags, categoria) {
     // footprint/área do mapa vira volume reconhecível por tipo; praça/parque
     // continua aberto (canteiro, bancos, árvores) em vez de prédio inventado
@@ -2060,6 +2181,8 @@
     var chave = categoria + '|' + Math.round(centro.x/4) + ',' + Math.round(centro.z/4);
     if (volumesReferenciaFeitos[chave]) return;
     volumesReferenciaFeitos[chave] = true;
+    if (categoria === 'Lagoa/Água' || categoria === 'Mata') return;
+    if (categoria === 'Campo/Esporte') { totalVolumesReferencia++; return; }
     if (categoria === 'Praça/Parque') {
       // praça reconhecível: piso claro, canteiro central e bancos na área real
       var formaP = new THREE.Shape();
@@ -2079,9 +2202,18 @@
     }
     // se já há building desenhado neste footprint, não duplica volume
     var chavePredio = Math.round(centro.x*2)+','+Math.round(centro.z*2)+','+Math.round(centro.area);
-    if (prediosChaves[chavePredio]) return;
-    var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Estação':8,'Referência':9};
-    var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Estação':0xd8dee6,'Referência':0xe6dcc8};
+    if (prediosChaves[chavePredio]) {
+      var existente = null;
+      for (var ep=0; ep<prediosNaCena.length; ep++) {
+        if (Math.hypot(prediosNaCena[ep].centro.x-centro.x,
+                       prediosNaCena[ep].centro.z-centro.z) < 6) { existente = prediosNaCena[ep]; break; }
+      }
+      marcadorReferencia(centro.x, centro.z, categoria,
+        existente ? existente.altura : parseFloat(tags.height) || 8);
+      return;
+    }
+    var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Terminal':8,'Prefeitura':10,'Prédio público':9,'Polícia':8,'Bombeiros':8,'Biblioteca':8,'Comércio':8,'Campo/Esporte':5,'Referência':9};
+    var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Terminal':0xd8dee6,'Prefeitura':0xf5f0e1,'Prédio público':0xdbe7f3,'Polícia':0xdbe7f3,'Bombeiros':0xf3d9d7,'Biblioteca':0xe8dcc8,'Comércio':0xf7d154,'Referência':0xe6dcc8};
     var altura = parseFloat(tags.height) || (parseFloat(tags['building:levels'])*3.05) ||
                  alturas[categoria] || 9;
     altura = Math.max(5, Math.min(centro.area > 6000 ? 12 : 34, altura)); // sem paredão inventado
@@ -2092,13 +2224,14 @@
     corpo.rotation.x = -Math.PI/2;
     cena.add(registrarMalhaRelevo(corpo,'planta'));
     prediosChaves[chavePredio] = true; totalVolumesReferencia++;
+    marcadorReferencia(centro.x, centro.z, categoria, altura);
     if (categoria === 'Igreja') {
       // torre sineira reconhecível no centro do footprint real
       caixaEstrutura(3.2, altura+9, 3.2, 0xf2e8d5, centro.x, (altura+9)/2, centro.z);
       var pinaculo = new THREE.Mesh(new THREE.ConeGeometry(2.6,4.5,4), materialCor(0x9a4a3a));
       pinaculo.position.set(centro.x, altura+11.2, centro.z); pinaculo.rotation.y = Math.PI/4;
       cena.add(registrarObjetoRelevo(pinaculo));
-    } else if (categoria === 'Estação') {
+    } else if (categoria === 'Terminal') {
       // cobertura de plataforma sobre o footprint
       var cob = new THREE.Mesh(new THREE.CylinderGeometry(Math.sqrt(centro.area)/2.4,
         Math.sqrt(centro.area)/2.4, 0.35, 18), materialCor(0x3a6ea5));
@@ -2115,7 +2248,7 @@
     if (volumesReferenciaFeitos[chave]) return;
     volumesReferenciaFeitos[chave] = true;
     caixaEstrutura(0.35,4.6,0.35,0x0b1e3a,x,2.3,z);
-    caixaEstrutura(3.6,0.28,2.4, categoria==='Estação'?0x3a6ea5:0x8a5a3b, x,4.75,z);
+    caixaEstrutura(3.6,0.28,2.4, categoria==='Terminal'?0x3a6ea5:0x8a5a3b, x,4.75,z);
     if (categoria === 'Igreja') caixaEstrutura(0.28,1.8,0.28,0xf2e8d5,x,5.8,z);
     totalVolumesReferencia++;
   }
@@ -2205,6 +2338,23 @@
     }
     var alvo = Math.max(seg.metade + 3.1, Math.min(dist, seg.metade + 10));
     var rx = info.x + dx / dist * alvo, rz = info.z + dz / dist * alvo;
+    // ponto do OSM sobre/perto de pegada real (OSM/Overture): placa e
+    // marcador na construção de verdade, sem totem solto na calçada
+    var predioReal = null, melhorDistPredio = 1e9;
+    for (var pi2=0; pi2<prediosNaCena.length; pi2++) {
+      var candP = prediosNaCena[pi2];
+      var dP = Math.hypot(candP.centro.x-item.pos[0], candP.centro.z-item.pos[1]);
+      if (dP > 70) continue;
+      var dentro = pontoNoPoligono(item.pos[0], item.pos[1], candP.planta);
+      var notaP = dentro ? dP - 1000 : dP;
+      if (notaP < melhorDistPredio) { melhorDistPredio = notaP; predioReal = candP; }
+    }
+    if (predioReal && melhorDistPredio < 48) {
+      marcadorReferencia(predioReal.centro.x, predioReal.centro.z, categoria,
+        predioReal.altura || 8);
+      placaReferencia(rx, rz, item.tags, categoria);
+      return;
+    }
     estruturaLeveNo(rx, rz, categoria, info);
     placaReferencia(rx, rz, item.tags, categoria);
   }
@@ -2312,6 +2462,49 @@
     });
   }
 
+  var arvoresAreaPos = [];
+  function gerarArvoresAreaVerde(candidatas, prediosLocais, destino) {
+    var criadas = 0;
+    candidatas.forEach(function(cand){
+      if (criadas >= 190) return;
+      var tags = cand.tags || {};
+      var mata = tags.landuse==='forest'||tags.natural==='wood'||tags.natural==='scrub'||
+                 tags.leisure==='nature_reserve'||tags.landuse==='orchard';
+      var parque = tags.leisure==='park'||tags.leisure==='garden'||
+                   tags.landuse==='recreation_ground'||tags.landuse==='village_green';
+      if (!mata && !parque) return;
+      var coords = cand.coords.slice();
+      if (coords.length>3 && Math.hypot(coords[0][0]-coords[coords.length-1][0],
+          coords[0][1]-coords[coords.length-1][1])<0.01) coords.pop();
+      var centro = centroidePoligono(coords);
+      if (!centro || centro.area < 450) return;
+      var xs=coords.map(function(c){return c[0];}), zs=coords.map(function(c){return c[1];});
+      var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs);
+      var z0=Math.min.apply(null,zs), z1=Math.max.apply(null,zs);
+      var passo = mata ? 13 : 19;
+      var teto = Math.min(mata?150:55, Math.floor(centro.area/(mata?190:420)));
+      var feitasAqui = 0;
+      for (var gx=x0+passo/2; gx<x1 && criadas<190 && feitasAqui<teto; gx+=passo) {
+        for (var gz=z0+passo/2; gz<z1 && criadas<190 && feitasAqui<teto; gz+=passo) {
+          var jx=gx+(hashPosicao(gx,gz)-0.5)*passo*0.72;
+          var jz=gz+(hashPosicao(gz,gx)-0.5)*passo*0.72;
+          if (hashPosicao(jx*1.7,jz*1.3) > (mata?0.82:0.55)) continue;
+          if (!pontoNoPoligono(jx,jz,coords)) continue;
+          var info=pistaMaisPerto(jx,jz);
+          if (!info || info.folga < 3.4) continue;
+          if (pontoEmPredio(jx,jz,prediosLocais)) continue;
+          var perto=false;
+          for (var i=0;i<arvoresAreaPos.length;i++) {
+            if (Math.hypot(arvoresAreaPos[i][0]-jx,arvoresAreaPos[i][1]-jz)<11) { perto=true; break; }
+          }
+          if (perto) continue;
+          arvoresAreaPos.push([jx,jz]);
+          destino.push([jx,jz,mata?1:0]);
+          criadas++; feitasAqui++;
+        }
+      }
+    });
+  }
   var canteirosFeitos = {};
   // divisão de pistas: duas mãos únicas paralelas e opostas (avenida dividida
   // do OSM) ganham canteiro central entre elas, com meio-fio e defensa nas
@@ -2386,7 +2579,7 @@
     var nosPontoOnibus = []; // highway=bus_stop / public_transport do OSM
     var referenciasCandidatas = [];
     var nosPostes = [];      // power=pole/tower e street_lamp do OSM
-    var areasVerdesCandidatas = [];
+    var areasVerdesCandidatas = [], usosSoloCandidatos = [];
     var aguasCandidatas = [], cursosAgua = [], barreiras = [];
     var trechosCalcada = [];
     var prediosLocais = [];
@@ -2547,6 +2740,9 @@
       if (ehAgua(tagsVia) && coords.length >= 3) {
         aguasCandidatas.push({ coords: coords, tags: tagsVia });
       }
+      if (ehUsoSolo(tagsVia) && coords.length >= 3) {
+        usosSoloCandidatos.push({ coords: coords, tags: tagsVia });
+      }
       if (tagsVia.waterway) cursosAgua.push({ coords: coords, tags: tagsVia });
       if (tagsVia.barrier) barreiras.push({ coords: coords, tags: tagsVia });
       var fechada = coords.length >= 4 &&
@@ -2573,7 +2769,8 @@
       }
       if (!tagsRel.building && !tagsRel['building:part'] && !tagsRel.shop &&
           !tagsRel.amenity && !tagsRel.office && !tagsRel.tourism &&
-          !categoriaReferencia(tagsRel) && !ehAreaVerde(tagsRel) && !ehAgua(tagsRel)) continue;
+          !categoriaReferencia(tagsRel) && !ehAreaVerde(tagsRel) && !ehAgua(tagsRel) &&
+          !ehUsoSolo(tagsRel)) continue;
       var membros = rel.querySelectorAll('member');
       var aneis = [];
       var jaCandidato = false;
@@ -2624,6 +2821,9 @@
         if (ehAgua(tagsRel)) {
           aguasCandidatas.push({ coords: anel, tags: tagsRel });
         }
+        if (ehUsoSolo(tagsRel)) {
+          usosSoloCandidatos.push({ coords: anel, tags: tagsRel });
+        }
       }
       // anéis externos restantes (prédio com vários corpos) também no crivo
       aneis.forEach(function (resto) {
@@ -2640,6 +2840,9 @@
         }
         if (resto.length >= 3 && ehAgua(tagsRel)) {
           aguasCandidatas.push({ coords: resto, tags: tagsRel });
+        }
+        if (resto.length >= 3 && ehUsoSolo(tagsRel)) {
+          usosSoloCandidatos.push({ coords: resto, tags: tagsRel });
         }
       });
     }
@@ -2705,7 +2908,7 @@
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
-      if (tipo === 'comercio') fachadaComercio(planta, centro, tags);
+      if (tipo === 'comercio' || ((tipo === 'civico' || tipo === 'estacao' || tipo === 'escola' || tipo === 'saude') && tags.name)) fachadaComercio(planta, centro, tags);
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
                          altura: altura, andares: dadosAltura.andares,
@@ -2729,11 +2932,36 @@
       }
     }
 
+    usosSoloCandidatos.forEach(function(cand){ desenharUsoSolo(cand.coords,cand.tags); });
     areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
     aguasCandidatas.forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
     cursosAgua.forEach(function(cand){ desenharCursoAgua(cand.coords,cand.tags,colecoesRealismo); });
     barreiras.forEach(function(cand){ desenharBarreira(cand.coords,cand.tags,colecoesRealismo); });
     gerarCanteiros(trechosCalcada,colecoesRealismo);
+    // rodovia MG/avenida rápida: defensa lateral e faixa de grama onde não
+    // há construção encostada; centro/bairro continuam com calçada e loja
+    trechosCalcada.forEach(function(trecho){
+      if (['motorway','trunk'].indexOf(trecho.tipo)<0 || trecho.comp<34) return;
+      var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
+      var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
+      [1,-1].forEach(function(lado){
+        var offDef=trecho.metade+1.15;
+        var mx=(trecho.x1+trecho.x2)/2+rx*lado*offDef;
+        var mz=(trecho.z1+trecho.z2)/2+rz*lado*offDef;
+        var info=pistaMaisPerto(mx,mz);
+        if (!info || info.folga<0.75 || pontoEmPredio(mx,mz,prediosLocais)) return;
+        adicionarQuadVertical(colecoesRealismo.defensa,mx,mz,ux,uz,comp-5,0.72,0.1,0xb9c0c7);
+        var offGrama=trecho.metade+3.4;
+        var gx=(trecho.x1+trecho.x2)/2+rx*lado*offGrama;
+        var gz=(trecho.z1+trecho.z2)/2+rz*lado*offGrama;
+        var infoG=pistaMaisPerto(gx,gz);
+        if (infoG && infoG.folga>=2.2 && !pontoEmPredio(gx,gz,prediosLocais)) {
+          adicionarQuadSolo(colecoesRealismo.grama,
+            trecho.x1+rx*lado*offGrama,trecho.z1+rz*lado*offGrama,
+            trecho.x2+rx*lado*offGrama,trecho.z2+rz*lado*offGrama,3.6,0.045,3.2);
+        }
+      });
+    });
     gerarCalcadasEGrama(trechosCalcada,prediosLocais,colecoesRealismo);
     // caminho da porta entra na mesma malha da calçada (um desenho só)
     colecoesRealismo.calcada.pos = colecoesRealismo.calcada.pos.concat(colecoesRealismo.caminhos.pos);
@@ -2780,6 +3008,7 @@
 
     // árvores: as do OSM + ritmo na calçada, fora da pista ou empurradas
     gerarArvoresRitmo(trechosCalcada, prediosLocais, posicoesArvores);
+    gerarArvoresAreaVerde(areasVerdesCandidatas, prediosLocais, posicoesArvores);
     posicoesArvores = posicoesArvores.map(ajustarArvore).filter(function (pos) { return !!pos; });
     totalArvores += posicoesArvores.length;
 
@@ -2801,10 +3030,11 @@
         new THREE.SphereGeometry(1.4, 12, 10), matCopa2, posicoesArvores.length);
       var variacoesArvores = posicoesArvores.map(function(pos,idx){
         var h1=hashPosicao(pos[0],pos[1]), h2=hashPosicao(pos[1],pos[0]);
-        var cor = h1 < 0.13 ? new THREE.Color().setHSL(0.93,0.55,0.62+h2*0.10) : h1 < 0.23 ? new THREE.Color().setHSL(0.13,0.85,0.55+h2*0.08) : new THREE.Color().setHSL(0.31+h1*0.05,0.52,0.24+h2*0.08); // ipê rosa/amarelo
+        var cor = pos[2] ? new THREE.Color().setHSL(0.34+h1*0.045,0.58,0.15+h2*0.075)
+          : h1 < 0.13 ? new THREE.Color().setHSL(0.93,0.55,0.62+h2*0.10) : h1 < 0.23 ? new THREE.Color().setHSL(0.13,0.85,0.55+h2*0.08) : new THREE.Color().setHSL(0.31+h1*0.05,0.52,0.24+h2*0.08); // mata densa / ipê rosa/amarelo
         copas.setColorAt(idx,cor);
         copas2.setColorAt(idx,cor.clone().offsetHSL(0.015,0,0.055));
-        return { altura:0.82+h1*0.34, copa:0.68+h2*0.34,
+        return { altura:(pos[2]?1.08:0.82)+h1*0.36, copa:(pos[2]?0.95:0.68)+h2*0.36,
                  dx:(h1-0.5)*2.2, dz:(h2-0.5)*2.2 };
       });
       if (copas.instanceColor) copas.instanceColor.needsUpdate=true;
@@ -3069,13 +3299,19 @@
     for (var i = filaRegioes.length - 1; i >= 0; i--) {
       var itemFila = filaRegioes[i];
       var posFila = paraXZ(itemFila.lat, itemFila.lon);
-      if (itemFila.prioridade < 2 &&
-          Math.hypot(posFila[0] - focoAtualX, posFila[1] - focoAtualZ) > 1300) {
+      var distFila = Math.hypot(posFila[0] - focoAtualX, posFila[1] - focoAtualZ);
+      if ((itemFila.prioridade < 2 && !itemFila.corredor && distFila > 1300) ||
+          (itemFila.corredor && distFila > 9800)) {
         delete regioesNaFila[itemFila.chave];
         filaRegioes.splice(i, 1);
       }
     }
-    filaRegioes.sort(function (a, b) { return b.prioridade - a.prioridade; });
+    filaRegioes.sort(function (a, b) {
+      if (b.prioridade !== a.prioridade) return b.prioridade - a.prioridade;
+      var pa = paraXZ(a.lat, a.lon), pb = paraXZ(b.lat, b.lon);
+      return Math.hypot(pa[0]-focoAtualX,pa[1]-focoAtualZ) -
+             Math.hypot(pb[0]-focoAtualX,pb[1]-focoAtualZ);
+    });
     while (carregamentosAtivos < 2 && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
@@ -3121,7 +3357,7 @@
     }
     atualizarEstadoCarga();
   }
-  function carregarRegiao(lat, lon, prioridade, expandir) {
+  function carregarRegiao(lat, lon, prioridade, expandir, corredor) {
     if (prioridade === undefined) prioridade = 2;
     if (expandir === undefined) expandir = prioridade >= 2;
     var latRegiao = Math.round(lat / PASSO_REGIAO) * PASSO_REGIAO;
@@ -3132,14 +3368,53 @@
     if (existente) {
       existente.prioridade = Math.max(existente.prioridade, prioridade);
       existente.expandir = existente.expandir || expandir;
+      existente.corredor = existente.corredor || !!corredor;
       processarFilaRegioes();
       return;
     }
     var item = { lat: latRegiao, lon: lonRegiao, chave: chave,
-                 prioridade: prioridade, expandir: expandir };
+                 prioridade: prioridade, expandir: expandir, corredor: !!corredor };
     regioesNaFila[chave] = item;
     filaRegioes.push(item);
     processarFilaRegioes();
+  }
+
+  // ===== corredor da rota pré-carregado (linha, livre e recálculo) =====
+  // Cenário chega antes do ônibus em qualquer linha intermunicipal ou
+  // rota livre: OSM a cada ~380 m até 9 km e Overture espaçado, em
+  // segundo plano, sem travar a saída nem baixar a linha inteira de uma vez.
+  var sequenciaCorredor = 0;
+  function precarregarCorredor(coords) {
+    if (!coords || coords.length < 2) return;
+    var minhaSequencia = ++sequenciaCorredor;
+    var focoCorredor = paraXZ(coords[0][1], coords[0][0]);
+    focoAtualX = focoCorredor[0]; focoAtualZ = focoCorredor[1];
+    var acumulado = 0, proximoOsm = 0, proximoOverture = 0, indiceOverture = 0;
+    for (var i = 0; i < coords.length; i++) {
+      if (i > 0) {
+        var a = paraXZ(coords[i-1][1], coords[i-1][0]);
+        var b = paraXZ(coords[i][1], coords[i][0]);
+        acumulado += Math.hypot(b[0]-a[0], b[1]-a[1]);
+      }
+      if (acumulado > 9000) break;
+      if (acumulado >= proximoOsm) {
+        var prioridade = acumulado < 1300 ? 3 : acumulado < 3800 ? 2 : 1;
+        carregarRegiao(coords[i][1], coords[i][0], prioridade, acumulado < 500, true);
+        garantirRelevoLatLon(coords[i][1], coords[i][0]);
+        proximoOsm = acumulado + 380;
+      }
+      if (acumulado >= proximoOverture) {
+        (function(lat, lon, atraso, seq){
+          setTimeout(function(){
+            if (seq === sequenciaCorredor && typeof garantirOverture === 'function') {
+              garantirOverture(lat, lon);
+            }
+          }, atraso);
+        })(coords[i][1], coords[i][0], indiceOverture * 1100, minhaSequencia);
+        indiceOverture++;
+        proximoOverture = acumulado + 1350;
+      }
+    }
   }
 
   // ===== Overture Maps: pegadas reais onde o OSM não entrega construção =====
@@ -3149,7 +3424,7 @@
   // em cache, desenha em lotes perto do jogador e deduplica contra o OSM.
   var overtureTiles = {}, overtureCandidatos = [], overtureDesenhando = false;
   var overtureRelease = null, overtureCabecalho = null, totalOverture = 0;
-  var OVERTURE_ZOOM = 14, OVERTURE_MAX = 1600;
+  var OVERTURE_ZOOM = 14, OVERTURE_MAX = 2800;
   window.BHVivoOverture = { total: 0, candidatos: 0, release: null };
   function overtureTileXY(lat, lon) {
     var n = Math.pow(2, OVERTURE_ZOOM);
@@ -3396,8 +3671,18 @@
       return !cand.desenhado && !cand.rejeitado &&
         Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= 780;
     }).sort(function (a, b) {
-      return Math.hypot(a.centro.x - focoAtualX, a.centro.z - focoAtualZ) -
-             Math.hypot(b.centro.x - focoAtualX, b.centro.z - focoAtualZ);
+      function notaCorredor(cand) {
+        var dFoco = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
+        if (typeof rotaPontos === 'undefined' || !rotaPontos.length) return dFoco;
+        var dRota = 1e9;
+        for (var ri=0; ri<rotaPontos.length; ri+=6) {
+          var d = Math.hypot(cand.centro.x-rotaPontos[ri].x, cand.centro.z-rotaPontos[ri].z);
+          if (d < dRota) dRota = d;
+          if (dRota < 45) break;
+        }
+        return dFoco + Math.max(0, dRota - 90) * 1.6;
+      }
+      return notaCorredor(a) - notaCorredor(b);
     });
     if (!perto.length) return;
     overtureDesenhando = true;
@@ -3451,7 +3736,7 @@
       prediosNaCena.push({ malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture' });
       var classeOv = String(props.class || props.subtype || props.type || '').toLowerCase();
-      if (/commercial|retail|shop|store/.test(classeOv)) {
+      if (/commercial|retail|shop|store|education|health|government|civic/.test(classeOv) && props.name) {
         fachadaComercio(planta, cand.centro, { name: props.name || '' });
       }
       cand.desenhado = true;
@@ -3942,6 +4227,16 @@
       var lateral = 1 - Math.abs(fx*vista.x + fz*vista.z);
       var nota = 100 - Math.abs(dist - 500) * 0.09 + lateral * 22 +
                  Math.max(-8, aproximacao * 14) + Math.random() * 10;
+      if (typeof contextoCenario !== 'undefined') {
+        if (contextoCenario.tipo === 'rodovia' &&
+            ['motorway','trunk','primary'].indexOf(seg.tipo) >= 0) nota += 34;
+        else if (contextoCenario.tipo === 'centro' &&
+            ['primary','secondary','tertiary'].indexOf(seg.tipo) >= 0) nota += 24;
+        else if (contextoCenario.tipo === 'bairro' &&
+            ['residential','unclassified','tertiary'].indexOf(seg.tipo) >= 0) nota += 20;
+        if ((v.tipo==='carreta'||v.tipo==='caminhao') &&
+            ['motorway','trunk','primary','secondary'].indexOf(seg.tipo) < 0) nota -= 55;
+      }
       if (!melhor || nota > melhor.nota) {
         melhor = { seg:seg, dir:dir, t:t, nota:nota };
       }
@@ -4451,28 +4746,73 @@
     return melhor;
   }
 
+  // ===== cenário adaptativo por trecho =====
+  // Rodovia MG: mata/defensa e fluxo rápido. Centro: prédios, lojas e
+  // trânsito denso. Bairro: casas e ritmo calmo. Vale p/ toda linha
+  // intermunicipal (Ibirité/Sarzedo/BH) e p/ o modo livre, conforme a
+  // rua real e a densidade de construções/comércios ao redor do ônibus.
+  var contextoCenario = { tipo:'bairro', alvoVeiculos:30, alvoMoradores:24 };
+  var ultimoContexto = 0;
+  function atualizarContextoCenario(tempo) {
+    if (tempo - ultimoContexto < 1800) return;
+    ultimoContexto = tempo;
+    var seg = typeof segmentoPerto === 'function'
+      ? segmentoPerto(onibus.position.x, onibus.position.z, 260) : null;
+    var tipoVia = seg ? seg.tipo : '';
+    var prediosPerto = 0, altosPerto = 0;
+    for (var i=0;i<prediosNaCena.length;i++) {
+      var pr = prediosNaCena[i];
+      if (Math.hypot(pr.centro.x-onibus.position.x,
+                     pr.centro.z-onibus.position.z) > 360) continue;
+      prediosPerto++;
+      if ((pr.altura || 0) > 16) altosPerto++;
+    }
+    var comerciosPerto = 0;
+    for (var j=0;j<letreirosPos.length;j++) {
+      if (Math.hypot(letreirosPos[j].x-onibus.position.x,
+                     letreirosPos[j].z-onibus.position.z) <= 360) comerciosPerto++;
+    }
+    var rodovia = tipoVia==='motorway' || tipoVia==='trunk' ||
+      ((tipoVia==='primary') && prediosPerto < 14 && comerciosPerto < 3);
+    var centro = !rodovia && (altosPerto >= 5 || comerciosPerto >= 9 ||
+      prediosPerto >= 85 ||
+      ((tipoVia==='primary'||tipoVia==='secondary') && prediosPerto >= 42));
+    if (rodovia) contextoCenario = { tipo:'rodovia', alvoVeiculos:26, alvoMoradores:4 };
+    else if (centro) contextoCenario = { tipo:'centro', alvoVeiculos:42, alvoMoradores:38 };
+    else contextoCenario = { tipo:'bairro', alvoVeiculos:31, alvoMoradores:24 };
+    window.BHVivoContexto = contextoCenario;
+  }
   var ultimoNascimento = 0;
   function atualizarVida(passo, tempo) {
+    atualizarContextoCenario(tempo);
     atualizarSemaforos(tempo);
     // nasce trânsito/moradores quando a cidade real já carregou ruas próximas
     if (tempo - ultimoNascimento > 750 && segmentosRua.length) {
       ultimoNascimento = tempo;
       var reciclados = 0;
+      var veiculosAtivos = veiculos.filter(function(v){ return !!v.seg; }).length;
       veiculos.forEach(function(v){
         if (reciclados >= 3) return;
+        if (!v.seg && veiculosAtivos >= contextoCenario.alvoVeiculos) return;
         var distReciclar = Math.hypot(v.grupo.position.x-focoAtualX,
                                       v.grupo.position.z-focoAtualZ);
         // reaproveita sem teleporte visível: só some/nasce longe da vista
         if (!v.seg || distReciclar > 1350) {
-          if (nascerVeiculo(v)) reciclados++;
+          if (nascerVeiculo(v)) { reciclados++; if (!v.seg) veiculosAtivos++; }
           else if (distReciclar > 1350) { v.seg = null; v.grupo.visible = false; }
         }
       });
       posicionarEstacionados();
       posicionarQuebrado(tempo);
+      var moradoresAtivos = moradores.filter(function(m){ return !!m.seg; }).length;
       moradores.forEach(function(m){
+        if (!m.seg && moradoresAtivos >= contextoCenario.alvoMoradores) return;
         if (!m.seg || Math.hypot(m.grupo.position.x-onibus.position.x,
-                                 m.grupo.position.z-onibus.position.z) > 700) nascerMorador(m);
+                                 m.grupo.position.z-onibus.position.z) > 700) {
+          var tinhaSeg = !!m.seg;
+          nascerMorador(m);
+          if (!tinhaSeg && m.seg) moradoresAtivos++;
+        }
       });
     }
 
@@ -4486,8 +4826,12 @@
       // rotina de cidade: velocidade do maxspeed do OSM quando há; sem
       // cadastro, ritmo urbano por tipo. Fluxo contínuo: só para por
       // motivo real (sinal, faixa, veículo na MESMA faixa, jogador).
-      var limiteVia = v.seg.maxspeed ? v.seg.maxspeed / 216 :
-        (v.tipo === 'carro' || v.tipo === 'moto' ? 50/216 : v.tipo === 'onibus' ? 45/216 : 40/216);
+      var limitePadrao = (v.seg.tipo==='motorway' || v.seg.tipo==='trunk') ? 82 :
+        v.seg.tipo==='primary' ? 62 : v.seg.tipo==='secondary' ? 54 :
+        v.seg.tipo==='residential' || v.seg.tipo==='living_street' ? 34 : 46;
+      if (v.tipo==='onibus') limitePadrao = Math.min(limitePadrao, 68);
+      if (v.tipo==='caminhao' || v.tipo==='carreta') limitePadrao = Math.min(limitePadrao, 62);
+      var limiteVia = v.seg.maxspeed ? v.seg.maxspeed / 216 : limitePadrao / 216;
       var desejada = Math.min(v.velMax, Math.max(limiteVia, 28/216));
       var motivoParada = null;
       var px = v.grupo.position.x, pz = v.grupo.position.z;
@@ -4908,6 +5252,7 @@
       if (i > 0) acumulado += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
       rotaPontos.push({ x: pts[i][0], z: pts[i][1], dist: acumulado });
     }
+    if (typeof precarregarCorredor === 'function') precarregarCorredor(coords);
     manobrasRota = [];
     for (var m = 1; m < rotaPontos.length - 1; m++) {
       var ant = rotaPontos[m - 1], atu = rotaPontos[m], dep = rotaPontos[m + 1];
