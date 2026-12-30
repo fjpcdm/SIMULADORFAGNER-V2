@@ -509,10 +509,16 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(1900, 1900, 64, 64),
-    new THREE.MeshLambertMaterial({ color: 0xb7b0a2,
+    new THREE.PlaneGeometry(1900, 1900, 96, 96),
+    new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
+  // cor por vértice: plano urbano claro, encosta/barranco verde de grama
+  (function () {
+    var qtd = chao.geometry.getAttribute('position').count;
+    chao.geometry.setAttribute('color',
+      new THREE.Float32BufferAttribute(new Float32Array(qtd * 3), 3));
+  })();
   chao.rotation.x = -Math.PI / 2;
   chao.position.y = 0;
   chao.renderOrder = -1;
@@ -666,9 +672,10 @@
   }
   // malhas com vértices no mundo ('mundo': ruas/pintura) ou em planta
   // ('planta': prédio/telhado, geometria x, -z, altura)
-  function registrarMalhaRelevo(mesh, modo) {
+  function registrarMalhaRelevo(mesh, modo, centroFixo) {
     var pos = mesh.geometry.getAttribute('position');
-    var entrada = { mesh: mesh, modo: modo, base: Float32Array.from(pos.array) };
+    var entrada = { mesh: mesh, modo: modo, centroFixo: centroFixo || null,
+                    base: Float32Array.from(pos.array) };
     malhasRelevo.push(entrada);
     aplicarMalhaRelevo(entrada);
     return mesh;
@@ -677,7 +684,13 @@
     var pos = entrada.mesh.geometry.getAttribute('position');
     var arr = pos.array, base = entrada.base;
     for (var i = 0; i < arr.length; i += 3) {
-      if (entrada.modo === 'planta') {
+      if (entrada.modo === 'predio' && entrada.centroFixo) {
+        // prédio nivelado na altura do centro da pegada: a parede não
+        // estica morro acima nem vira paredão acompanhando cada vértice
+        arr[i] = base[i]; arr[i + 1] = base[i + 1];
+        arr[i + 2] = base[i + 2] +
+          alturaTerreno(entrada.centroFixo.x, entrada.centroFixo.z);
+      } else if (entrada.modo === 'planta') {
         arr[i] = base[i]; arr[i + 1] = base[i + 1];
         arr[i + 2] = base[i + 2] + alturaTerreno(base[i], -base[i + 1]);
       } else {
@@ -718,13 +731,25 @@
   }
   function atualizarChaoRelevo() {
     var pos = chao.geometry.getAttribute('position');
-    var arr = pos.array;
+    var cor = chao.geometry.getAttribute('color');
+    var arr = pos.array, cores = cor.array;
     for (var i = 0; i < arr.length; i += 3) {
       // plano girado -90°: mundo x = chao.x + local x; mundo z = chao.z - local y
-      arr[i + 2] = alturaTerreno(chao.position.x + arr[i],
-                                 chao.position.z - arr[i + 1]) - 0.45;
+      var wx = chao.position.x + arr[i], wz = chao.position.z - arr[i + 1];
+      var h = alturaTerreno(wx, wz);
+      arr[i + 2] = h - 0.45;
+      // inclinação local: encosta vira barranco gramado, nunca parede cinza
+      var inclinacao = Math.max(
+        Math.abs(alturaTerreno(wx + 14, wz) - alturaTerreno(wx - 14, wz)),
+        Math.abs(alturaTerreno(wx, wz + 14) - alturaTerreno(wx, wz - 14))) / 28;
+      var verde = Math.max(0, Math.min(1, (inclinacao - 0.055) / 0.16));
+      var terra = Math.max(0, Math.min(1, (inclinacao - 0.30) / 0.35)) * 0.35;
+      cores[i]     = 1.12 * (1 - verde) + 0.42 * verde + terra * 0.35;
+      cores[i + 1] = 1.04 * (1 - verde) + 0.78 * verde;
+      cores[i + 2] = 0.88 * (1 - verde) + 0.34 * verde;
     }
     pos.needsUpdate = true;
+    cor.needsUpdate = true;
     chao.geometry.computeVertexNormals();
   }
   function aplicarRelevoCena() {
@@ -894,8 +919,8 @@
   var matCopa = new THREE.MeshLambertMaterial({ color: 0x2b5238, flatShading: true });
   var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x3a6b45, flatShading: true });
   matAreaVerde.map.repeat.set(0.14,0.14); matMata.map.repeat.set(0.14,0.14);
-  chao.material.map = texturaProcedural('calcada');
-  chao.material.map.repeat.set(110,110);
+  chao.material.map = texturaProcedural('grama');
+  chao.material.map.repeat.set(150,150);
   chao.material.needsUpdate = true;
   var totalPostes = 0, totalAreasVerdes = 0, totalTrechosCalcada = 0, totalCasasDetalhe = 0;
   var postesPos = [], postesRelevo = [], areasVerdesChaves = {}, casasDetalhePos = [];
@@ -1095,7 +1120,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v construções identificadas</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v barranco gramado</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1659,6 +1684,9 @@
             }
           }
           if (pontoEmPredio(cx,cz,prediosLocais)) return;
+          // barranco de verdade não ganha calçada inclinada/parede: o
+          // talude gramado cobre a encosta e a calçada recua nesse trecho
+          if (Math.abs(alturaTerreno(cx,cz) - alturaTerreno(mx,mz)) > 1.35) return;
           adicionarQuadSolo(colecoes.meioFio,
             ax+rx*lado*(trecho.metade+0.13),az+rz*lado*(trecho.metade+0.13),
             bx+rx*lado*(trecho.metade+0.13),bz+rz*lado*(trecho.metade+0.13),0.26,0.115,2.2);
@@ -2649,6 +2677,72 @@
       }
     });
   }
+
+  // barranco/talude gramado ao lado da via: onde o terreno sobe ou desce
+  // forte (saída de estação pegando a BR, corte de rodovia), a encosta é
+  // uma rampa de grama/terra distribuída em ~11 m, nunca parede vertical
+  // nem prédio. Muro de contenção só onde o OSM marca barrier, e baixo.
+  function gerarTaludes(trechos, prediosLocais, colecao) {
+    var tipos = {motorway:1,trunk:1,primary:1,secondary:1,tertiary:1};
+    trechos.forEach(function (trecho) {
+      if (!tipos[trecho.tipo] || trecho.comp < 10) return;
+      var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
+      var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
+      var pedacos=Math.max(1,Math.ceil(comp/7));
+      for (var i=0;i<pedacos;i++) {
+        var ax=trecho.x1+dx*i/pedacos, az=trecho.z1+dz*i/pedacos;
+        var bx=trecho.x1+dx*(i+1)/pedacos, bz=trecho.z1+dz*(i+1)/pedacos;
+        var mx=(ax+bx)/2, mz=(az+bz)/2;
+        [1,-1].forEach(function (lado) {
+          var offDentro=trecho.metade+0.35, larguraTalude=11;
+          var ix=mx+rx*lado*offDentro, iz=mz+rz*lado*offDentro;
+          var ox=mx+rx*lado*(offDentro+larguraTalude), oz=mz+rz*lado*(offDentro+larguraTalude);
+          var hDentro=alturaTerreno(ix,iz), hFora=alturaTerreno(ox,oz);
+          var diferenca=hFora-hDentro;
+          if (Math.abs(diferenca) < 1.15) return; // plano: calçada/grama comum
+          var infoFora=pistaMaisPerto(ox,oz);
+          if (!infoFora || infoFora.folga < 1.2) return; // outra pista no caminho
+          if (pontoEmPredio(ox,oz,prediosLocais) || pontoEmPredio(ix,iz,prediosLocais)) return;
+          var fracoes=[0,0.16,0.38,0.66,1];
+          var baseVert=colecao.pos.length/3;
+          fracoes.forEach(function (f, fi) {
+            var off=offDentro+larguraTalude*f;
+            var variacao=(hashPosicao(mx+fi*3.1,mz+lado)-0.5)*0.14;
+            // grama verde na rampa, terra só no corte mais íngreme
+            var terra=Math.max(0,Math.min(0.55,(Math.abs(diferenca)/larguraTalude-0.28)));
+            var cor=[0.34+terra*0.55+variacao,0.62-terra*0.18+variacao,0.26+variacao];
+            [[ax,az],[bx,bz]].forEach(function (ponta) {
+              var px=ponta[0]+rx*lado*off, pz=ponta[1]+rz*lado*off;
+              colecao.pos.push(px,-0.04+f*0.07,pz);
+              colecao.uv.push(f*3.2,(ponta===undefined?0:0)+ (px+pz)/9);
+              colecao.cores.push(cor[0],cor[1],cor[2]);
+            });
+          });
+          for (var q=0;q<fracoes.length-1;q++) {
+            var a0=baseVert+q*2, b0=a0+1, a1=a0+2, b1=a0+3;
+            if (lado>0) colecao.indices.push(a0,b0,a1, b0,b1,a1);
+            else colecao.indices.push(a0,a1,b0, b0,a1,b1);
+          }
+          colecao.total = (colecao.total || 0) + 1;
+        });
+      }
+    });
+  }
+  function criarMalhaTalude(colecao) {
+    if (!colecao.pos.length) return null;
+    var geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(colecao.pos,3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute(colecao.uv,2));
+    geo.setAttribute('color',new THREE.Float32BufferAttribute(colecao.cores,3));
+    geo.setIndex(colecao.indices);
+    geo.computeVertexNormals();
+    var malha=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({
+      map:texturaProcedural('grama'), vertexColors:true, side:THREE.DoubleSide,
+      polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1 }));
+    malha.renderOrder=1;
+    cena.add(registrarMalhaRelevo(malha,'mundo'));
+    return malha;
+  }
   var canteirosFeitos = {};
   // divisão de pistas: duas mãos únicas paralelas e opostas (avenida dividida
   // do OSM) ganham canteiro central entre elas, com meio-fio e defensa nas
@@ -2700,8 +2794,8 @@
   // barreira do mapa: defensa, muro baixo, cerca e cerca-viva onde o OSM marca
   function desenharBarreira(coords, tags, colecoes) {
     var tipo=tags.barrier||'';
-    var alturas={guard_rail:0.72,jersey_barrier:0.85,cable_barrier:0.7,wall:1.5,
-      retaining_wall:1.8,fence:1.35,hedge:1.1,kerb:0.16};
+    var alturas={guard_rail:0.72,jersey_barrier:0.85,cable_barrier:0.7,wall:1.05,
+      retaining_wall:1.2,fence:1.1,hedge:1.1,kerb:0.16};
     if (!alturas[tipo]) return;
     var cores={guard_rail:0xb9c0c7,jersey_barrier:0xcac4b8,cable_barrier:0x8a8f96,
       wall:0xb8a88f,retaining_wall:0x9a958c,fence:0x7a6a55,hedge:0x3f6b45,kerb:0xd6d3cb};
@@ -2729,7 +2823,8 @@
     var prediosLocais = [];
     var colecoesRealismo = { calcada:novaColecao(), meioFio:novaColecao(), grama:novaColecao(),
       caminhos:novaColecao(), portas:novaColecao(), garagens:novaColecao(), varandas:novaColecao(),
-      agua:novaColecao(), margem:novaColecao(), canteiro:novaColecao(), defensa:novaColecao() };
+      agua:novaColecao(), margem:novaColecao(), canteiro:novaColecao(), defensa:novaColecao(),
+      talude:{pos:[],uv:[],cores:[],indices:[],total:0} };
     var limitesNovos = null; // área das ruas novas, p/ rever prédios antigos
     var nos = xml.querySelectorAll('node');
     for (var n = 0; n < nos.length; n++) {
@@ -3046,12 +3141,12 @@
       var predio = new THREE.Mesh(geoPredio,
         [materialCor(corTelhado), materialFachada(corCorpo)]);
       predio.rotation.x = -Math.PI / 2;
-      cena.add(registrarMalhaRelevo(predio, 'planta'));
+      cena.add(registrarMalhaRelevo(predio, 'predio', centro));
       var telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma),
         materialCor(corTelhado));
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
-      cena.add(registrarMalhaRelevo(telhado, 'planta'));
+      cena.add(registrarMalhaRelevo(telhado, 'predio', centro));
       if (tipo === 'comercio' && !tags.name) fachadaComercio(planta, centro, tags);
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
@@ -3113,6 +3208,7 @@
         }
       });
     });
+    gerarTaludes(trechosCalcada,prediosLocais,colecoesRealismo.talude);
     gerarCalcadasEGrama(trechosCalcada,prediosLocais,colecoesRealismo);
     // caminho da porta entra na mesma malha da calçada (um desenho só)
     colecoesRealismo.calcada.pos = colecoesRealismo.calcada.pos.concat(colecoesRealismo.caminhos.pos);
@@ -3122,6 +3218,7 @@
     criarMalhaColecao(colecoesRealismo.canteiro,matCanteiro,1);
     criarMalhaColecao(colecoesRealismo.defensa,matPortaCasa,3);
     criarMalhaColecao(colecoesRealismo.grama,matGrama,1);
+    criarMalhaTalude(colecoesRealismo.talude);
     criarMalhaColecao(colecoesRealismo.calcada,matCalcada,2);
     criarMalhaColecao(colecoesRealismo.meioFio,matMeioFio,3);
     criarMalhaColecao(colecoesRealismo.portas,matPortaCasa,3);
@@ -4084,11 +4181,11 @@
         new THREE.ExtrudeGeometry(forma, { depth: altura, bevelEnabled: false }),
         [materialCor(corTelhado), materialFachada(corCorpo)]);
       predio.rotation.x = -Math.PI / 2;
-      cena.add(registrarMalhaRelevo(predio, 'planta'));
+      cena.add(registrarMalhaRelevo(predio, 'predio', cand.centro));
       var telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma), materialCor(corTelhado));
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
-      cena.add(registrarMalhaRelevo(telhado, 'planta'));
+      cena.add(registrarMalhaRelevo(telhado, 'predio', cand.centro));
       var itemOverture = { malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
         tags: props, fonte: 'overture' };
