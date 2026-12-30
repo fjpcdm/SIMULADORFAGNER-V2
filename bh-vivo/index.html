@@ -330,6 +330,12 @@
     #cabine .luzPainel { display:none; }
   }
 
+  #visaoRua { position:fixed; top:86px; left:50%; transform:translateX(-50%); width:min(540px,76vw); aspect-ratio:16/9; z-index:18; display:none; overflow:hidden; border-radius:16px; border:3px solid rgba(255,255,255,.9); box-shadow:0 12px 34px rgba(0,0,0,.45); background:#101820; pointer-events:none; }
+  #visaoRua img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:center 58%; opacity:0; transition:opacity .45s ease; }
+  #visaoRua img.ativa { opacity:1; }
+  #visaoRua .legendaRua { position:absolute; left:8px; bottom:8px; padding:4px 8px; border-radius:999px; background:rgba(11,30,58,.86); color:#fff; font:bold 12px Arial; }
+  #varreduraRota { margin-top:8px; padding:8px; border-radius:10px; background:#eef6ff; color:#17365d; font-size:13px; line-height:1.35; }
+  @media (max-width:700px) { #visaoRua { top:118px; width:88vw; } }
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 </head>
@@ -358,9 +364,15 @@
   <button id="botaoNoite" type="button">🌙 Noite (tecla N)</button>
   <button id="botaoSom" type="button">🔇 Som: desligado</button>
   <button id="botaoChuva" type="button">🌧️ Chuva: desligada (tecla R)</button>
+  <button id="botaoSatelite" type="button">🛰️ Satélite Esri: ligado</button>
+  <label for="chaveMapillary">📷 Mapillary — cole sua chave aqui (fica só neste aparelho)</label>
+  <input id="chaveMapillary" type="password" placeholder="Chave Mapillary" autocomplete="off">
+  <button id="botaoVisaoRua" type="button">📷 Visão rua: desligada</button>
+  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture + satélite Esri carregando ao redor.</div>
   <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
 </div>
 
+<div id="visaoRua" aria-label="Visão rua Mapillary"><img id="fotoRuaA" alt="Foto real da rua"><img id="fotoRuaB" alt="Foto real da rua"><div class="legendaRua" id="legendaRua">📷 Mapillary</div></div>
 <div id="velocimetro">0 km/h</div>
 <div id="limiteVelocidade" title="Limite da via">50</div>
 
@@ -1083,11 +1095,11 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v cenário da rota</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v satélite + rua real</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
-      '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Rota OSRM • Relevo SRTM</span>';
+      '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Satélite Esri • Rua Mapillary opcional • Rota OSRM • Relevo SRTM</span>';
   }
 
   function larguraDaRua(tipo, tags) {
@@ -3403,6 +3415,9 @@
         garantirRelevoLatLon(coords[i][1], coords[i][0]);
         proximoOsm = acumulado + 380;
       }
+      if (acumulado % 700 < 60 && typeof garantirSateliteAoRedor === 'function') {
+        garantirSateliteAoRedor(coords[i][1], coords[i][0], 1);
+      }
       if (acumulado >= proximoOverture) {
         (function(lat, lon, atraso, seq){
           setTimeout(function(){
@@ -3416,6 +3431,212 @@
       }
     }
   }
+
+
+  // ===== melhor ferramenta gratuita do cenário: satélite Esri no chão =====
+  // Imagem real sob ruas/prédios 3D, alinhada pela mesma projeção e pelo
+  // relevo. Tiles z17 progressivos ao redor e adiante da rota, no máximo
+  // 3 por vez; falha de tile mantém o chão desenhado, sem travar o jogo.
+  var sateliteLigado = true, sateliteTiles = {}, sateliteFila = [], sateliteAtivos = 0;
+  var SATELITE_ZOOM = 17;
+  window.BHVivoSatelite = { total: 0, fila: 0, ligado: true };
+  function sateliteTileXY(lat, lon) {
+    var n = Math.pow(2, SATELITE_ZOOM);
+    var x = Math.floor((lon + 180) / 360 * n);
+    var y = Math.floor((1 - Math.asinh(Math.tan(lat * Math.PI / 180)) / Math.PI) / 2 * n);
+    return { x: Math.max(0, Math.min(n - 1, x)), y: Math.max(0, Math.min(n - 1, y)) };
+  }
+  function sateliteLimites(tile) {
+    var n = Math.pow(2, SATELITE_ZOOM);
+    var lonO = tile.x / n * 360 - 180, lonL = (tile.x + 1) / n * 360 - 180;
+    function latDeY(y) { return Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI; }
+    return { norte: latDeY(tile.y), sul: latDeY(tile.y + 1), oeste: lonO, leste: lonL };
+  }
+  function criarTileSatelite(tile, textura) {
+    var lim = sateliteLimites(tile);
+    var no = paraXZ(lim.norte, lim.oeste), ne = paraXZ(lim.norte, lim.leste);
+    var so = paraXZ(lim.sul, lim.oeste), se = paraXZ(lim.sul, lim.leste);
+    var seg = 8, pos = [], uv = [], idx = [];
+    for (var j = 0; j <= seg; j++) for (var i = 0; i <= seg; i++) {
+      var u = i / seg, v = j / seg;
+      var x = (no[0] * (1-u) + ne[0] * u) * (1-v) + (so[0] * (1-u) + se[0] * u) * v;
+      var z = (no[1] * (1-u) + ne[1] * u) * (1-v) + (so[1] * (1-u) + se[1] * u) * v;
+      pos.push(x, -0.38, z); uv.push(u, 1 - v);
+    }
+    for (var jj = 0; jj < seg; jj++) for (var ii = 0; ii < seg; ii++) {
+      var a = jj * (seg + 1) + ii, b = a + 1, c = a + seg + 1, d = c + 1;
+      idx.push(a, c, b, b, c, d);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    textura.anisotropy = Math.min(8, render.capabilities.getMaxAnisotropy());
+    if (THREE.sRGBEncoding) textura.encoding = THREE.sRGBEncoding;
+    var malha = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      map: textura, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 }));
+    malha.renderOrder = -1;
+    malha.visible = sateliteLigado;
+    cena.add(registrarMalhaRelevo(malha, 'mundo'));
+    return malha;
+  }
+  function processarFilaSatelite() {
+    window.BHVivoSatelite.fila = sateliteFila.length;
+    while (sateliteAtivos < 3 && sateliteFila.length) {
+      (function (tile) {
+        var chave = tile.x + '/' + tile.y;
+        sateliteAtivos++;
+        var url = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/' +
+          SATELITE_ZOOM + '/' + tile.y + '/' + tile.x;
+        new THREE.TextureLoader().setCrossOrigin('anonymous').load(url,
+          function (textura) {
+            sateliteTiles[chave] = criarTileSatelite(tile, textura);
+            sateliteAtivos--; processarFilaSatelite(); atualizarVarreduraRota();
+          },
+          undefined,
+          function () {
+            sateliteTiles[chave] = 'falhou';
+            sateliteAtivos--; processarFilaSatelite();
+          });
+      })(sateliteFila.shift());
+    }
+  }
+  function garantirSateliteTile(tile, prioridade) {
+    var chave = tile.x + '/' + tile.y;
+    if (sateliteTiles[chave]) return;
+    if (sateliteFila.some(function (t) { return t.x === tile.x && t.y === tile.y; })) return;
+    sateliteTiles[chave] = 'fila';
+    if (prioridade) sateliteFila.unshift(tile); else sateliteFila.push(tile);
+    processarFilaSatelite();
+  }
+  function garantirSateliteAoRedor(lat, lon, raioTiles) {
+    var centroTile = sateliteTileXY(lat, lon), r = raioTiles || 2;
+    for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
+      garantirSateliteTile({ x: centroTile.x + dx, y: centroTile.y + dy },
+        Math.abs(dx) + Math.abs(dy) <= 1);
+    }
+    // descarta tile longe do foco p/ não pesar a memória do celular
+    Object.keys(sateliteTiles).forEach(function (chave) {
+      var malha = sateliteTiles[chave];
+      if (!malha || typeof malha === 'string') return;
+      var partes = chave.split('/'), lim = sateliteLimites({ x:+partes[0], y:+partes[1] });
+      var c = paraXZ((lim.norte + lim.sul) / 2, (lim.oeste + lim.leste) / 2);
+      if (Math.hypot(c[0] - focoAtualX, c[1] - focoAtualZ) > 1250) {
+        cena.remove(malha);
+        malha.geometry.dispose();
+        if (malha.material.map) malha.material.map.dispose();
+        malha.material.dispose();
+        delete sateliteTiles[chave];
+      }
+    });
+    window.BHVivoSatelite.total = Object.keys(sateliteTiles).filter(function (k) {
+      return sateliteTiles[k] && typeof sateliteTiles[k] !== 'string';
+    }).length;
+  }
+  function atualizarVarreduraRota() {
+    var el = document.getElementById('varreduraRota');
+    if (!el) return;
+    var sat = Object.keys(sateliteTiles).filter(function (k) {
+      return sateliteTiles[k] && typeof sateliteTiles[k] !== 'string';
+    }).length;
+    el.textContent = '🔎 Varredura do corredor: ' + totalPredios + ' construções reais (OSM/Overture), ' +
+      totalComercios + ' comércios, ' + totalReferencias + ' referências, ' +
+      sat + ' tiles de satélite Esri. Sem pegada real, sem construção inventada.';
+    window.BHVivoVarredura = { construcoes: totalPredios, comercios: totalComercios,
+      referencias: totalReferencias, satelite: sat, overture: totalOverture };
+  }
+  setInterval(function () {
+    var ll = paraLatLon(focoAtualX, focoAtualZ);
+    garantirSateliteAoRedor(ll.lat, ll.lon, 2);
+    atualizarVarreduraRota();
+  }, 3000);
+  setTimeout(function () { garantirSateliteAoRedor(centro.lat, centro.lon, 2); }, 300);
+  document.getElementById('botaoSatelite').addEventListener('click', function () {
+    sateliteLigado = !sateliteLigado;
+    window.BHVivoSatelite.ligado = sateliteLigado;
+    Object.keys(sateliteTiles).forEach(function (k) {
+      var m = sateliteTiles[k];
+      if (m && typeof m !== 'string') m.visible = sateliteLigado;
+    });
+    this.textContent = sateliteLigado ? '🛰️ Satélite Esri: ligado' : '🛰️ Satélite Esri: desligado';
+  });
+
+  // ===== Mapillary opcional: foto real da rua, chave só neste aparelho =====
+  var visaoRuaLigada = false, visaoRuaBuscando = false, visaoRuaUltimo = null, visaoRuaFotoAtual = '';
+  var campoMapillary = document.getElementById('chaveMapillary');
+  try { campoMapillary.value = localStorage.getItem('bhVivoMapillaryToken') || ''; } catch (e) {}
+  campoMapillary.addEventListener('change', function () {
+    try {
+      if (this.value.trim()) localStorage.setItem('bhVivoMapillaryToken', this.value.trim());
+      else localStorage.removeItem('bhVivoMapillaryToken');
+    } catch (e) {}
+  });
+  function mostrarFotoRua(url, legenda) {
+    if (!url || url === visaoRuaFotoAtual) return;
+    visaoRuaFotoAtual = url;
+    var a = document.getElementById('fotoRuaA'), b = document.getElementById('fotoRuaB');
+    var proxima = a.classList.contains('ativa') ? b : a;
+    var anterior = proxima === a ? b : a;
+    proxima.onload = function () {
+      proxima.classList.add('ativa'); anterior.classList.remove('ativa');
+    };
+    proxima.src = url;
+    document.getElementById('legendaRua').textContent = legenda;
+  }
+  function atualizarVisaoRua() {
+    if (!visaoRuaLigada || visaoRuaBuscando || typeof onibus === 'undefined') return;
+    var token = campoMapillary.value.trim();
+    if (!token) {
+      document.getElementById('legendaRua').textContent = '📷 Cole sua chave Mapillary no GPS';
+      return;
+    }
+    var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
+    var alvoX = onibus.position.x + fx * 35, alvoZ = onibus.position.z + fz * 35;
+    if (visaoRuaUltimo && Math.hypot(alvoX - visaoRuaUltimo.x, alvoZ - visaoRuaUltimo.z) < 22) return;
+    visaoRuaUltimo = { x: alvoX, z: alvoZ };
+    var ll = paraLatLon(alvoX, alvoZ), d = 0.0022;
+    var bbox = [ll.lon-d, ll.lat-d, ll.lon+d, ll.lat+d].join(',');
+    var url = 'https://graph.mapillary.com/images?fields=id,thumb_1024_url,computed_geometry,compass_angle,captured_at&bbox=' +
+      encodeURIComponent(bbox) + '&limit=100';
+    visaoRuaBuscando = true;
+    fetchComTimeout(url, { headers: { Authorization: 'OAuth ' + token } }, 15000)
+      .then(function (r) { if (!r.ok) throw new Error('Mapillary ' + r.status); return r.json(); })
+      .then(function (dados) {
+        var rumo = Math.atan2(fx, -fz) * 180 / Math.PI;
+        if (rumo < 0) rumo += 360;
+        var melhor = null, melhorNota = 1e9;
+        (dados.data || []).forEach(function (img) {
+          var coord = img.computed_geometry && img.computed_geometry.coordinates;
+          if (!coord || !img.thumb_1024_url) return;
+          var pos = paraXZ(coord[1], coord[0]);
+          var dist = Math.hypot(pos[0] - alvoX, pos[1] - alvoZ);
+          var difRumo = Math.abs(((img.compass_angle || rumo) - rumo + 540) % 360 - 180);
+          var nota = dist + difRumo * 1.4;
+          if (nota < melhorNota) { melhorNota = nota; melhor = { img: img, dist: dist }; }
+        });
+        if (melhor) {
+          mostrarFotoRua(melhor.img.thumb_1024_url,
+            '📷 Mapillary • foto real a ' + Math.round(melhor.dist) + ' m');
+        } else {
+          document.getElementById('legendaRua').textContent = '📷 Mapillary: sem foto neste trecho';
+        }
+      })
+      .catch(function () {
+        document.getElementById('legendaRua').textContent = '📷 Mapillary indisponível/chave inválida';
+      })
+      .then(function () { visaoRuaBuscando = false; });
+  }
+  setInterval(atualizarVisaoRua, 2200);
+  document.getElementById('botaoVisaoRua').addEventListener('click', function () {
+    visaoRuaLigada = !visaoRuaLigada;
+    document.getElementById('visaoRua').style.display = visaoRuaLigada ? 'block' : 'none';
+    this.textContent = visaoRuaLigada ? '📷 Visão rua: ligada' : '📷 Visão rua: desligada';
+    visaoRuaUltimo = null;
+    if (visaoRuaLigada) {
+      campoMapillary.dispatchEvent(new Event('change'));
+      atualizarVisaoRua();
+    }
+  });
 
   // ===== Overture Maps: pegadas reais onde o OSM não entrega construção =====
   // PMTiles/MVT gratuito, sem chave, lido por HTTP Range direto do S3 do
@@ -5665,6 +5886,8 @@
       botaoPartidaCopia.classList.remove('ligado');
     }
     copia.querySelector('#botaoSom').textContent = '🔇 Som: desligado';
+    var visaoCopia = copia.querySelector('#visaoRua'); if (visaoCopia) { visaoCopia.style.display='none'; visaoCopia.querySelectorAll('img').forEach(function(img){img.removeAttribute('src');img.classList.remove('ativa');}); }
+    var botaoRuaCopia = copia.querySelector('#botaoVisaoRua'); if (botaoRuaCopia) botaoRuaCopia.textContent='📷 Visão rua: desligada';
     copia.querySelector('#cabine').style.display = 'none';
     copia.querySelector('#cabineDestino').textContent = 'Escolha o destino no GPS';
     copia.querySelector('#velocidadeCabine').textContent = '0';
