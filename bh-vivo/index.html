@@ -24,6 +24,22 @@
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none;
     box-shadow:0 6px 18px rgba(0,0,0,.25); backdrop-filter:blur(6px);
   }
+  #guiaGps {
+    position:fixed; top:58px; left:50%; transform:translateX(-50%); z-index:12;
+    display:none; align-items:center; gap:12px; max-width:min(520px,92vw);
+    padding:9px 18px 9px 12px; border-radius:18px; pointer-events:none;
+    background:rgba(11,30,58,.92); color:#fff; box-shadow:0 10px 28px rgba(0,0,0,.38);
+    border:2px solid #ffd60a; backdrop-filter:blur(6px);
+  }
+  #guiaGps .setaGuia { font-size:52px; line-height:.9; color:#ffd60a; font-weight:bold; text-shadow:0 3px 0 #0b1e3a; }
+  #guiaGps .textoGuia { font-size:19px; font-weight:bold; line-height:1.15; white-space:nowrap; }
+  #guiaGps .distGuia { font-size:15px; color:#ffe89a; font-weight:bold; margin-top:2px; }
+  @media (max-width:820px) {
+    #guiaGps { top:52px; padding:7px 13px 7px 9px; gap:8px; }
+    #guiaGps .setaGuia { font-size:42px; }
+    #guiaGps .textoGuia { font-size:16px; }
+    #guiaGps .distGuia { font-size:13px; }
+  }
   #botaoGps {
     position:fixed; top:12px; right:12px; z-index:13; border:0; cursor:pointer;
     padding:10px 16px; border-radius:999px; background:rgba(11,30,58,.9); color:#fff;
@@ -290,6 +306,7 @@
 
 <div id="placa">🚌 BH Vivo do Fagner<br>Carregando cidade real…</div>
 <div id="hudRua">📍 Belo Horizonte</div>
+<div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
 <button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 GPS</button>
 <button id="botaoPartida" type="button" aria-label="Dar partida ou desligar o ônibus">🔑 L • Dar partida</button>
 
@@ -663,7 +680,34 @@
       });
     }
     if (typeof setasRota !== 'undefined' && setasRota) {
-      setasRota.children.forEach(function (suporte) {
+      var guia = document.getElementById('guiaGps');
+    if (guia) {
+      var totalRota = rotaPontos[rotaPontos.length - 1].dist;
+      var restante = Math.max(0, totalRota - progresso);
+      var proximaManobra = null;
+      for (var mi = 0; mi < manobrasRota.length; mi++) {
+        if (manobrasRota[mi].dist > progresso + 4) { proximaManobra = manobrasRota[mi]; break; }
+      }
+      var setaEl = document.getElementById('setaGuia');
+      var textoEl = document.getElementById('textoGuia');
+      var distEl = document.getElementById('distGuia');
+      function fmtDist(d) { return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(10, Math.round(d / 10) * 10) + ' m'; }
+      guia.style.display = 'flex';
+      if (restante < 35) {
+        setaEl.textContent = '🏁'; textoEl.textContent = 'Chegando ao destino';
+        distEl.textContent = 'faltam ' + fmtDist(restante);
+      } else if (proximaManobra) {
+        var ateCurva = proximaManobra.dist - progresso;
+        var esquerda = proximaManobra.ang < 0; // x leste, z sul: cruzamento negativo = esquerda
+        setaEl.textContent = esquerda ? '↰' : '↱';
+        textoEl.textContent = ateCurva < 70 ? (esquerda ? 'Vire à esquerda' : 'Vire à direita') : 'Siga em frente';
+        distEl.textContent = (esquerda ? '⬅ esquerda' : 'direita ➡') + ' em ' + fmtDist(ateCurva) + ' • destino ' + fmtDist(restante);
+      } else {
+        setaEl.textContent = '⬆'; textoEl.textContent = 'Siga em frente';
+        distEl.textContent = 'destino em ' + fmtDist(restante);
+      }
+    }
+    setasRota.children.forEach(function (suporte) {
         suporte.position.y = alturaTerreno(suporte.position.x, suporte.position.z);
       });
     }
@@ -859,7 +903,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v pontes e túneis</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v sinalização e GPS</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1535,10 +1579,10 @@
     var dx = x2 - x1, dz = z2 - z1, comp = Math.hypot(dx, dz);
     if (comp < 7) return;
     var ux = dx / comp, uz = dz / comp, rx = -uz, rz = ux;
-    for (var d = 1.5; d + 3 <= comp - 1; d += 7) {
+    for (var d = 1.2; d + 4 <= comp - 0.8; d += 8) {
       quadFaixa(vertices,
         x1 + ux * d + rx * desloc, z1 + uz * d + rz * desloc,
-        x1 + ux * (d + 3) + rx * desloc, z1 + uz * (d + 3) + rz * desloc,
+        x1 + ux * (d + 4) + rx * desloc, z1 + uz * (d + 3) + rz * desloc,
         largura, y);
     }
   }
@@ -1583,8 +1627,8 @@
                        tags.oneway === '1' || tags.oneway === '-1';
     var faixas = parseInt(tags.lanes, 10) || 0;
     // linhas de bordo brancas
-    faixaContinua(vBranco, x1, z1, x2, z2, metade - 0.28, 0.18, 0.14);
-    faixaContinua(vBranco, x1, z1, x2, z2, -(metade - 0.28), 0.18, 0.14);
+    faixaContinua(vBranco, x1, z1, x2, z2, metade - 0.3, 0.3, 0.17);
+    faixaContinua(vBranco, x1, z1, x2, z2, -(metade - 0.3), 0.3, 0.17);
     var faixaBus = faixaOnibusDoMapa(tags);
     if (faixaBus && metade >= 3.4) {
       // faixa preferencial: piso avermelhado no bordo + divisória branca
@@ -1593,7 +1637,7 @@
         if (ladoBus === 1 && !faixaBus.direita) return;
         if (ladoBus === -1 && !faixaBus.esquerda) return;
         faixaContinua(vOnibus, x1, z1, x2, z2, ladoBus*(metade-1.62), 3.0, 0.125);
-        faixaContinua(vBranco, x1, z1, x2, z2, ladoBus*(metade-3.18), 0.24, 0.16);
+        faixaContinua(vBranco, x1, z1, x2, z2, ladoBus*(metade-3.18), 0.34, 0.19);
       });
       if (comp > 42) {
         var uxBus=(x2-x1)/comp, uzBus=(z2-z1)/comp, rxBus=-uzBus, rzBus=uxBus;
@@ -1607,24 +1651,24 @@
       if (faixas >= 2) {
         for (var f = 1; f < faixas; f++) {
           var desloc = -metade + (2 * metade) * f / faixas;
-          faixaTracejada(vBranco, x1, z1, x2, z2, desloc, 0.2, 0.15);
+          faixaTracejada(vBranco, x1, z1, x2, z2, desloc, 0.32, 0.18);
         }
       }
     } else {
       // eixo amarelo: duplo contínuo em avenida, tracejado em rua comum
       if (tipo === 'primary' || tipo === 'secondary' || tipo === 'trunk' ||
           tipo === 'motorway') {
-        faixaContinua(vAmarelo, x1, z1, x2, z2, 0.2, 0.2, 0.15);
-        faixaContinua(vAmarelo, x1, z1, x2, z2, -0.2, 0.2, 0.15);
+        faixaContinua(vAmarelo, x1, z1, x2, z2, 0.24, 0.32, 0.18);
+        faixaContinua(vAmarelo, x1, z1, x2, z2, -0.24, 0.32, 0.18);
       } else {
-        faixaTracejada(vAmarelo, x1, z1, x2, z2, 0, 0.2, 0.15);
+        faixaTracejada(vAmarelo, x1, z1, x2, z2, 0, 0.34, 0.18);
       }
       // divisórias brancas quando o mapa cadastra 4+ faixas
       if (faixas >= 4) {
         for (var g = 1; g < faixas; g++) {
           if (g * 2 === faixas) continue; // o eixo amarelo já marca o meio
           var desloc2 = -metade + (2 * metade) * g / faixas;
-          faixaTracejada(vBranco, x1, z1, x2, z2, desloc2, 0.2, 0.15);
+          faixaTracejada(vBranco, x1, z1, x2, z2, desloc2, 0.32, 0.18);
         }
       }
     }
@@ -1652,18 +1696,18 @@
   // seta pintada no asfalto: sentido da mão única e conversão cadastrada
   function setaPintada(vertices, cx, cz, ux, uz, curva) {
     var rx = -uz, rz = ux;
-    quadFaixa(vertices, cx - ux * 2.5, cz - uz * 2.5, cx + ux * 1.2, cz + uz * 1.2, 0.42, 0.165);
+    quadFaixa(vertices, cx - ux * 2.5, cz - uz * 2.5, cx + ux * 1.2, cz + uz * 1.2, 0.62, 0.2);
     if (curva === 'left' || curva === 'right') {
       var ladoC = curva === 'left' ? -1 : 1;
       quadFaixa(vertices, cx + ux * 0.7, cz + uz * 0.7,
-        cx + ux * 0.7 + rx * ladoC * 2.1, cz + uz * 0.7 + rz * ladoC * 2.1, 0.42, 0.165);
+        cx + ux * 0.7 + rx * ladoC * 2.1, cz + uz * 0.7 + rz * ladoC * 2.1, 0.62, 0.2);
       quadFaixa(vertices, cx + ux * 0.7 + rx * ladoC * 2.1, cz + uz * 0.7 + rz * ladoC * 2.1,
-        cx + ux * 2.2 + rx * ladoC * 1.1, cz + uz * 2.2 + rz * ladoC * 1.1, 0.42, 0.165);
+        cx + ux * 2.2 + rx * ladoC * 1.1, cz + uz * 2.2 + rz * ladoC * 1.1, 0.62, 0.2);
     } else {
       quadFaixa(vertices, cx + ux * 2.7, cz + uz * 2.7,
-        cx + ux * 0.9 + rx * 1.15, cz + uz * 0.9 + rz * 1.15, 0.42, 0.165);
+        cx + ux * 0.9 + rx * 1.15, cz + uz * 0.9 + rz * 1.15, 0.62, 0.2);
       quadFaixa(vertices, cx + ux * 2.7, cz + uz * 2.7,
-        cx + ux * 0.9 - rx * 1.15, cz + uz * 0.9 - rz * 1.15, 0.42, 0.165);
+        cx + ux * 0.9 - rx * 1.15, cz + uz * 0.9 - rz * 1.15, 0.62, 0.2);
     }
   }
   function texturaPlacaVelocidade(valor) {
@@ -2560,25 +2604,25 @@
         travessias.push({ x: cx, z: cz, ux: ux, uz: uz,
                           metade: seg.metade, seg: seg, t: dTrav.t });
         // zebra atravessando a pista, listras ao longo do sentido da rua
-        for (var lado = -seg.metade + 0.7; lado < seg.metade - 0.4; lado += 1.15) {
+        for (var lado = -seg.metade + 0.7; lado < seg.metade - 0.4; lado += 1.25) {
           quadFaixa(vZebra,
             cx - ux * 1.6 + rx * lado, cz - uz * 1.6 + rz * lado,
             cx + ux * 1.6 + rx * lado, cz + uz * 1.6 + rz * lado,
-            0.62, 0.16);
+            0.88, 0.2);
         }
         // retenção antes da faixa, nos dois sentidos de aproximação
         [-4.4, 4.4].forEach(function (recuoR) {
           quadFaixa(vZebra, cx + ux * recuoR - rx * seg.metade,
             cz + uz * recuoR - rz * seg.metade,
             cx + ux * recuoR + rx * seg.metade,
-            cz + uz * recuoR + rz * seg.metade, 0.42, 0.165);
+            cz + uz * recuoR + rz * seg.metade, 0.62, 0.2);
         });
         placaSinal('pedestre', cx - ux * 5, cz - uz * 5, ux, uz, seg.metade);
       } else if (item.tags.highway === 'stop' || item.tags.highway === 'give_way' ||
                  item.tags.traffic_sign) {
         // linha de retenção branca atravessando a pista no nó de parada
         quadFaixa(vZebra, cx - rx * seg.metade, cz - rz * seg.metade,
-                  cx + rx * seg.metade, cz + rz * seg.metade, 0.45, 0.165);
+                  cx + rx * seg.metade, cz + rz * seg.metade, 0.68, 0.21);
         var sinalTxt = String(item.tags.traffic_sign || '');
         var tipoPlaca = item.tags.highway === 'stop' || /stop/i.test(sinalTxt) ? 'pare' :
           item.tags.highway === 'give_way' || /give_way|yield/i.test(sinalTxt) ? 'preferencia' :
@@ -2591,7 +2635,7 @@
           quadFaixa(vZebra, cx + ux * recuoS - rx * seg.metade,
             cz + uz * recuoS - rz * seg.metade,
             cx + ux * recuoS + rx * seg.metade,
-            cz + uz * recuoS + rz * seg.metade, 0.45, 0.165);
+            cz + uz * recuoS + rz * seg.metade, 0.68, 0.21);
         });
         // semáforo na calçada, fora da pista, virado para a via
         var sx = cx + rx * (seg.metade + 1.7), sz = cz + rz * (seg.metade + 1.7);
@@ -3948,7 +3992,8 @@
   var escolhidos = { saida: null, chegada: null };
   var setasRota = null, marcadorChegada = null;
   var rotaPontos = []; // {x,z,dist} p/ setas aparecerem adiante e sumirem ao passar
-  var rotaMinimapa = []; // rota GPS em XZ, p/ desenhar inteira no minimapa
+  var rotaMinimapa = [];
+  var manobrasRota = []; // rota GPS em XZ, p/ desenhar inteira no minimapa
 
   function fetchComTimeout(url, opcoes, limiteMs) {
     opcoes = opcoes || {};
@@ -4079,6 +4124,21 @@
       if (i > 0) acumulado += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
       rotaPontos.push({ x: pts[i][0], z: pts[i][1], dist: acumulado });
     }
+    manobrasRota = [];
+    for (var m = 1; m < rotaPontos.length - 1; m++) {
+      var ant = rotaPontos[m - 1], atu = rotaPontos[m], dep = rotaPontos[m + 1];
+      var v1x = atu.x - ant.x, v1z = atu.z - ant.z, v2x = dep.x - atu.x, v2z = dep.z - atu.z;
+      if (Math.hypot(v1x, v1z) < 4 || Math.hypot(v2x, v2z) < 4) continue;
+      var cruz = v1x * v2z - v1z * v2x;
+      var ponto = v1x * v2x + v1z * v2z;
+      var ang = Math.atan2(cruz, ponto);
+      if (Math.abs(ang) > 0.48) {
+        var ultima = manobrasRota[manobrasRota.length - 1];
+        if (ultima && atu.dist - ultima.dist < 28) {
+          if (Math.abs(ang) > Math.abs(ultima.ang)) { ultima.dist = atu.dist; ultima.ang = ang; }
+        } else manobrasRota.push({ dist: atu.dist, ang: ang });
+      }
+    }
     // forma de seta (chevron) deitada no chão, apontando p/ -Z local
     var formaSeta = new THREE.Shape();
     formaSeta.moveTo(0, 2.6);
@@ -4094,7 +4154,7 @@
       color: 0xffd60a, side: THREE.DoubleSide, transparent: true, opacity: 0.96, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 });
     var matBorda = new THREE.MeshBasicMaterial({
       color: 0x0b1e3a, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -11, polygonOffsetUnits: -11 });
-    var proximaSeta = 9; // primeira seta logo adiante da saída, já visível
+    var proximaSeta = 7; // primeira seta logo adiante da saída, já visível
     for (var j = 1; j < rotaPontos.length; j++) {
       var a = rotaPontos[j - 1], b = rotaPontos[j];
       var comp = b.dist - a.dist;
@@ -4105,9 +4165,9 @@
         var angulo = Math.atan2(-(b.x - a.x), -(b.z - a.z));
         var borda = new THREE.Mesh(geoSeta, matBorda);
         borda.rotation.set(-Math.PI / 2, 0, 0);
-        borda.scale.set(1.32, 1.32, 1);
+        borda.scale.set(1.62, 1.62, 1);
         var seta = new THREE.Mesh(geoSeta, matSeta);
-        seta.scale.set(1.16, 1.16, 1);
+        seta.scale.set(1.42, 1.42, 1);
         seta.rotation.set(-Math.PI / 2, 0, 0);
         var suporte = new THREE.Group();
         suporte.add(borda); suporte.add(seta);
@@ -4116,7 +4176,7 @@
         suporte.rotation.y = angulo;
         suporte.userData.distRota = proximaSeta;
         grupo.add(suporte);
-        proximaSeta += 22;
+        proximaSeta += 16;
       }
     }
     return grupo;
@@ -4126,7 +4186,7 @@
   var ultimoSetas = 0;
   function atualizarSetasRota(tempo) {
     if (!setasRota || rotaPontos.length < 2) return;
-    if (tempo && tempo - ultimoSetas < 160) return;
+    if (tempo && tempo - ultimoSetas < 80) return;
     ultimoSetas = tempo || 0;
     var melhorDist = 1e12, progresso = 0;
     for (var i = 1; i < rotaPontos.length; i++) {
@@ -4145,7 +4205,7 @@
     }
     setasRota.children.forEach(function (suporte) {
       var adiante = suporte.userData.distRota - progresso;
-      suporte.visible = adiante > 5 && adiante < 260;
+      suporte.visible = adiante > 2.5 && adiante < 450;
       if (suporte.visible) {
         suporte.position.y = alturaTerreno(suporte.position.x, suporte.position.z);
       }
@@ -4258,6 +4318,7 @@
     copia.querySelector('#opcoesChegada').innerHTML = '';
     copia.querySelector('#status').textContent = 'Digite e escolha nas opções que aparecerem.';
     copia.querySelector('#velocimetro').textContent = '0 km/h';
+    var guiaCopia = copia.querySelector('#guiaGps'); if (guiaCopia) guiaCopia.style.display = 'none';
     var botaoPartidaCopia = copia.querySelector('#botaoPartida');
     if (botaoPartidaCopia) {
       botaoPartidaCopia.textContent = '🔑 L • Dar partida';
