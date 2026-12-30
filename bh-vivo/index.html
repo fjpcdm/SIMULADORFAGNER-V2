@@ -368,7 +368,7 @@
   <label for="chaveMapillary">📷 Mapillary — cole sua chave aqui (fica só neste aparelho)</label>
   <input id="chaveMapillary" type="password" placeholder="Chave Mapillary" autocomplete="off">
   <button id="botaoVisaoRua" type="button">📷 Visão rua: desligada</button>
-  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture identificando construções da rota. Satélite opcional desligado.</div>
+  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture Buildings/Places identificando construções, nomes e categorias da rota. Satélite opcional desligado.</div>
   <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
 </div>
 
@@ -1120,11 +1120,11 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v barranco gramado</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v Overture Places</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
-      '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Satélite opcional • Mapillary só foto de referência • Rota OSRM • Relevo SRTM</span>';
+      '<br><span class="creditos">Cidade © OpenStreetMap/Overture Buildings+Places • BHMap depois, se viável • Satélite opcional • Mapillary só foto • Rota OSRM • Relevo SRTM</span>';
   }
 
   function larguraDaRua(tipo, tags) {
@@ -2306,7 +2306,7 @@
     var largura = Math.min(16, Math.max(4, melhor.comp * 0.72));
     var coresCat = {'Saúde':0xd23b3b,'Escola':0x2a9d8f,'Igreja':0x9a4a3a,
       'Prefeitura':0x1f7a3d,'Prédio público':0x1e4f9c,'Polícia':0x1e4f9c,
-      'Bombeiros':0xd23b3b,'Biblioteca':0x6a4c93,'Terminal':0x1e6fd9,'Referência':0x8a5a3b};
+      'Bombeiros':0xd23b3b,'Biblioteca':0x6a4c93,'Terminal':0x1e6fd9,'Referência':0x8a5a3b,'Serviço':0x5b5bd6};
     var corCat = coresCat[categoria] || 0x243b53;
     var entrada = new THREE.Mesh(new THREE.BoxGeometry(Math.min(7,largura*0.55),2.7,0.14),
       new THREE.MeshPhongMaterial({color:0x223f52,shininess:95,specular:0xb9d7ea}));
@@ -3647,6 +3647,7 @@
           setTimeout(function(){
             if (seq === sequenciaCorredor && typeof garantirOverture === 'function') {
               garantirOverture(lat, lon);
+              if (typeof garantirPlaces === 'function') garantirPlaces(lat, lon);
             }
           }, atraso);
         })(coords[i][1], coords[i][0], indiceOverture * 1100, minhaSequencia);
@@ -3767,14 +3768,18 @@
     var cats = Object.keys(poisPorCategoria).map(function (k) {
       return k + ' ' + poisPorCategoria[k];
     }).join(', ');
-    el.textContent = '🔎 Varredura da rota: ' + totalPredios + ' construções reais (OSM/Overture), ' +
+    var placesTxt = (typeof totalPlacesLidos !== 'undefined' && totalPlacesLidos)
+      ? totalPlacesLidos + ' Places lidos, ' + totalPlacesEnfileirados + ' nomes/categorias na fila da pegada. ' : '';
+    el.textContent = '🔎 Varredura da rota: ' + totalPredios + ' construções reais (OSM/Overture), ' + placesTxt +
       poisLigados + ' identificadas na pegada' + (cats ? ' (' + cats + ')' : '') + ', ' +
       poisPendentes.length + ' aguardando pegada, ' + totalReferencias + ' placas. ' +
       (sateliteLigado ? sat + ' tiles de satélite ligados. ' : 'Satélite desligado. ') +
       'Mapillary só foto de referência. Sem pegada real, sem construção inventada.';
     window.BHVivoVarredura = { construcoes: totalPredios, comercios: totalComercios,
       referencias: totalReferencias, satelite: sat, overture: totalOverture,
-      identificados: poisLigados, pendentes: poisPendentes.length, porCategoria: poisPorCategoria };
+      identificados: poisLigados, pendentes: poisPendentes.length, porCategoria: poisPorCategoria,
+      placesLidos: (typeof totalPlacesLidos !== 'undefined' ? totalPlacesLidos : 0),
+      placesEnfileirados: (typeof totalPlacesEnfileirados !== 'undefined' ? totalPlacesEnfileirados : 0) };
   }
   setInterval(function () {
     var ll = paraLatLon(focoAtualX, focoAtualZ);
@@ -3876,7 +3881,7 @@
   // inventado. Tile z14 é pesado no centro, então carrega um por vez, fica
   // em cache, desenha em lotes perto do jogador e deduplica contra o OSM.
   var overtureTiles = {}, overtureCandidatos = [], overtureDesenhando = false;
-  var overtureRelease = null, overtureCabecalho = null, totalOverture = 0;
+  var overtureRelease = null, overtureCabecalho = null, overtureCabecalhos = {}, totalOverture = 0;
   var OVERTURE_ZOOM = 14, OVERTURE_MAX = 2800;
   window.BHVivoOverture = { total: 0, candidatos: 0, release: null };
   function overtureTileXY(lat, lon) {
@@ -3955,33 +3960,35 @@
     }
     return achada;
   }
-  function overturePreparar() {
-    if (overtureCabecalho) return Promise.resolve(overtureCabecalho);
-    return fetchComTimeout('https://stac.overturemaps.org/catalog.json', {}, 20000)
-      .then(function (r) { if (!r.ok) throw new Error('STAC ' + r.status); return r.json(); })
-      .then(function (catalogo) {
-        overtureRelease = catalogo.latest;
-        window.BHVivoOverture.release = overtureRelease;
-        var url = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/' +
-          overtureRelease + '/buildings.pmtiles';
-        return overtureFetchRange(url, 0, 126).then(function (buffer) {
-          var vista = new DataView(buffer);
-          function u64(off) {
-            return Number(vista.getBigUint64(off, true));
-          }
-          overtureCabecalho = {
-            url: url, rootOffset: u64(8), rootLength: u64(16),
-            leafOffset: u64(40), leafLength: u64(48), tileOffset: u64(56)
-          };
-          return overtureDiretorio(url, overtureCabecalho.rootOffset,
-                                   overtureCabecalho.rootLength)
-            .then(function (raiz) {
-              overtureCabecalho.raiz = raiz;
-              return overtureCabecalho;
-            });
+  function overturePrepararTema(tema) {
+    if (overtureCabecalhos[tema]) return Promise.resolve(overtureCabecalhos[tema]);
+    var releasePronta = overtureRelease ? Promise.resolve(overtureRelease) :
+      fetchComTimeout('https://stac.overturemaps.org/catalog.json', {}, 20000)
+        .then(function (r) { if (!r.ok) throw new Error('STAC ' + r.status); return r.json(); })
+        .then(function (catalogo) {
+          overtureRelease = catalogo.latest;
+          window.BHVivoOverture.release = overtureRelease;
+          return overtureRelease;
         });
+    return releasePronta.then(function (release) {
+      var url = 'https://overturemaps-extras-us-west-2.s3.amazonaws.com/tiles/' +
+        release + '/' + tema + '.pmtiles';
+      return overtureFetchRange(url, 0, 126).then(function (buffer) {
+        var vista = new DataView(buffer);
+        function u64(off) { return Number(vista.getBigUint64(off, true)); }
+        var cab = { url: url, tema: tema, rootOffset: u64(8), rootLength: u64(16),
+          leafOffset: u64(40), leafLength: u64(48), tileOffset: u64(56) };
+        return overtureDiretorio(url, cab.rootOffset, cab.rootLength)
+          .then(function (raiz) {
+            cab.raiz = raiz;
+            overtureCabecalhos[tema] = cab;
+            if (tema === 'buildings') overtureCabecalho = cab;
+            return cab;
+          });
       });
+    });
   }
+  function overturePreparar() { return overturePrepararTema('buildings'); }
   function overtureCacheTile(chave, buscar) {
     if (typeof caches === 'undefined') return buscar();
     var pedido = 'https://cache.bh-vivo.local/overture/' + chave;
@@ -4248,14 +4255,206 @@
       overtureTiles[chave] = 'falhou'; // OSM continua; tenta outro tile depois
     });
   }
+
+  // ===== Overture Places: nomes/categorias ligados à pegada real =====
+  // Opção 1 do Fagner: comércio, escola, hospital e serviços com nome real
+  // do Overture Places (PMTiles z14, sem chave, CORS liberado), ligados ao
+  // footprint OSM/Overture Buildings já desenhado. Place é ponto: não cria
+  // construção; sem pegada real perto, no máximo placa institucional.
+  // BHMap/PBH fica para depois: WFS oficial responde com CORS, mas a
+  // prioridade agora é Places em toda a rota (BH, Ibirité, Sarzedo, MG).
+  var placesTiles = {}, placesFila = [], placesBaixando = false;
+  var placesCandidatos = [], placesVistos = {};
+  var totalPlacesLidos = 0, totalPlacesEnfileirados = 0;
+  window.BHVivoPlaces = { lidos: 0, enfileirados: 0, candidatos: 0, release: null };
+  function categoriaPlaces(props) {
+    var cat = String(props.basic_category || '').toLowerCase();
+    var tax = String(props.taxonomy || '').toLowerCase();
+    var tudo = cat + ' ' + tax;
+    if (/hospital|health_care|clinic|medical|doctor|dentist|dental|urgent_care|emergency/.test(tudo)) return 'Saúde';
+    if (/school|university|college|kindergarten|education|place_of_learning|vocational|technical_school/.test(tudo)) return 'Escola';
+    if (/place_of_worship|church|cathedral|mosque|temple|synagogue/.test(tudo)) return 'Igreja';
+    if (/city_hall|town_hall|government_office|public_administration/.test(tudo)) return 'Prefeitura';
+    if (/police/.test(tudo)) return 'Polícia';
+    if (/fire_station|fire_department/.test(tudo)) return 'Bombeiros';
+    if (/library/.test(tudo)) return 'Biblioteca';
+    if (/bus_station|train_station|transit_station|transportation|airport|ferry_terminal/.test(tudo)) return 'Terminal';
+    if (/shopping|store|restaurant|cafe|bakery|supermarket|grocery|pharmacy|drug_store|bank|financial|gas_station|fuel|market|food_and_drink|bar|hotel|lodging/.test(tudo)) return 'Comércio';
+    if (/beauty|salon|automotive|repair|professional_service|real_estate|attorney|law_firm|technical_service|personal_service|wellness|fitness|gym/.test(tudo)) return 'Serviço';
+    return null;
+  }
+  function nomePlaces(props) {
+    var nome = String(props['@name'] || '').trim();
+    if (!nome && props.names) {
+      try { nome = String(JSON.parse(props.names).primary || '').trim(); } catch (e) {}
+    }
+    return nome.replace(/\s+/g, ' ').slice(0, 80);
+  }
+  function normalizarNomePlaces(nome) {
+    return String(nome || '').toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function mvtPonto(buffer, tile) {
+    var comandos = overtureVarints(buffer), x = 0, y = 0;
+    if (comandos.length < 3 || (comandos[0] & 7) !== 1) return null;
+    var dx = comandos[1], dy = comandos[2];
+    x += (dx % 2 ? -(dx + 1) / 2 : dx / 2);
+    y += (dy % 2 ? -(dy + 1) / 2 : dy / 2);
+    var n = Math.pow(2, tile.z);
+    var lon = (tile.x + x / 4096) / n * 360 - 180;
+    var lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (tile.y + y / 4096) / n))) * 180 / Math.PI;
+    return paraXZ(lat, lon);
+  }
+  function placesDecodificarTile(buffer, tile) {
+    var candidatos = [];
+    mvtCampos(buffer).forEach(function (campoTile) {
+      if (campoTile.campo !== 3) return;
+      var nomeCamada = '', chaves = [], valores = [], features = [];
+      mvtCampos(campoTile.valor).forEach(function (c) {
+        if (c.campo === 1) nomeCamada = new TextDecoder().decode(new Uint8Array(c.valor));
+        else if (c.campo === 2) features.push(c.valor);
+        else if (c.campo === 3) chaves.push(new TextDecoder().decode(new Uint8Array(c.valor)));
+        else if (c.campo === 4) valores.push(mvtValor(c.valor));
+      });
+      if (nomeCamada !== 'place') return;
+      features.forEach(function (featureBuffer) {
+        var tags = [], geometria = null, tipoGeom = 0;
+        mvtCampos(featureBuffer).forEach(function (c) {
+          if (c.campo === 3) tipoGeom = c.valor;
+          else if (c.campo === 2) tags = overtureVarints(c.valor);
+          else if (c.campo === 4) geometria = c.valor;
+        });
+        if (tipoGeom !== 1 || !geometria) return; // Places é ponto
+        var props = {};
+        for (var t = 0; t + 1 < tags.length; t += 2) props[chaves[tags[t]]] = valores[tags[t + 1]];
+        if (/closed/i.test(String(props.operating_status || ''))) return;
+        var categoria = categoriaPlaces(props);
+        var nome = nomePlaces(props);
+        if (!categoria || !nome) return;
+        var confianca = parseFloat(props.confidence);
+        if (!(confianca >= 0)) confianca = 0.5;
+        var institucional = ['Saúde','Escola','Igreja','Prefeitura','Polícia','Bombeiros','Biblioteca','Terminal'].indexOf(categoria) >= 0;
+        // centro tem milhares de Places e dado velho: confiança maior p/
+        // comércio/serviço, menor p/ instituição reconhecível da rota
+        if (confianca < (institucional ? 0.34 : 0.62)) return;
+        var pos = mvtPonto(geometria, tile);
+        if (!pos) return;
+        candidatos.push({ x: pos[0], z: pos[1], nome: nome, categoria: categoria,
+          confianca: confianca, institucional: institucional, id: props.id || '',
+          basica: props.basic_category || '', feito: false });
+      });
+    });
+    totalPlacesLidos += candidatos.length;
+    window.BHVivoPlaces.lidos = totalPlacesLidos;
+    // teto por tile: instituição e confiança primeiro, sem travar o celular
+    candidatos.sort(function (a, b) {
+      return (b.institucional - a.institucional) || (b.confianca - a.confianca);
+    });
+    return candidatos.slice(0, 2600);
+  }
+  function placesProcessarPerto() {
+    if (!placesCandidatos.length) return;
+    var perto = placesCandidatos.filter(function (cand) {
+      if (cand.feito) return false;
+      var dFoco = Math.hypot(cand.x - focoAtualX, cand.z - focoAtualZ);
+      if (dFoco <= 920) return true;
+      if (typeof rotaPontos !== 'undefined' && rotaPontos.length) {
+        for (var i = 0; i < rotaPontos.length; i += 4) {
+          if (Math.hypot(cand.x - rotaPontos[i].x, cand.z - rotaPontos[i].z) <= 240) return true;
+        }
+      }
+      return false;
+    }).sort(function (a, b) {
+      return (b.institucional - a.institucional) ||
+        (Math.hypot(a.x-focoAtualX,a.z-focoAtualZ) - Math.hypot(b.x-focoAtualX,b.z-focoAtualZ)) ||
+        (b.confianca - a.confianca);
+    }).slice(0, 170);
+    var novos = 0;
+    perto.forEach(function (cand) {
+      cand.feito = true;
+      var chave = cand.id || (normalizarNomePlaces(cand.nome) + '|' + cand.categoria + '|' +
+        Math.round(cand.x/25) + ',' + Math.round(cand.z/25));
+      if (placesVistos[chave]) return;
+      placesVistos[chave] = true;
+      // não duplica identificação OSM já ligada na mesma pegada/categoria
+      var poiTeste = { x: cand.x, z: cand.z, poligono: null };
+      var predio = (typeof predioRealParaPoi === 'function') ? predioRealParaPoi(poiTeste) : null;
+      if (predio && predio.categoria === cand.categoria && predio.nome) {
+        var a = normalizarNomePlaces(predio.nome), b = normalizarNomePlaces(cand.nome);
+        if (a === b || a.indexOf(b) >= 0 || b.indexOf(a) >= 0) return;
+      }
+      enfileirarPoi(cand.x, cand.z,
+        { name: cand.nome, overture_places: cand.basica, confidence: cand.confianca },
+        cand.categoria, null,
+        cand.institucional ? cand.x : null,
+        cand.institucional ? cand.z : null);
+      totalPlacesEnfileirados++; novos++;
+    });
+    window.BHVivoPlaces.enfileirados = totalPlacesEnfileirados;
+    window.BHVivoPlaces.candidatos = placesCandidatos.length;
+    if (novos && typeof atualizarVarreduraRota === 'function') atualizarVarreduraRota();
+  }
+  function placesProcessarFila() {
+    if (placesBaixando || !placesFila.length) return;
+    var item = placesFila.shift(), tile = item.tile, chave = item.chave;
+    placesBaixando = true;
+    overturePrepararTema('places').then(function (cab) {
+      window.BHVivoPlaces.release = overtureRelease;
+      var tileId = overtureTileId(tile.z, tile.x, tile.y);
+      var entrada = overtureAcharEntrada(cab.raiz, tileId);
+      if (!entrada) throw new Error('tile Places fora do PMTiles');
+      var buscarTile = function (entradaTile) {
+        return overtureCacheTile(overtureRelease + '/places/' + chave, function () {
+          return overtureFetchRange(cab.url, cab.tileOffset + entradaTile.offset,
+                                    cab.tileOffset + entradaTile.offset +
+                                    entradaTile.length - 1);
+        });
+      };
+      if (entrada.run === 0) {
+        return overtureDiretorio(cab.url, cab.leafOffset + entrada.offset, entrada.length)
+          .then(function (folha) {
+            var entradaTile = overtureAcharEntrada(folha, tileId);
+            if (!entradaTile || entradaTile.id !== tileId) throw new Error('sem tile Places');
+            return buscarTile(entradaTile);
+          });
+      }
+      if (entrada.id !== tileId) throw new Error('sem tile Places');
+      return buscarTile(entrada);
+    }).then(overtureDescomprimir).then(function (buffer) {
+      var novos = placesDecodificarTile(buffer, tile);
+      placesCandidatos = placesCandidatos.concat(novos);
+      if (placesCandidatos.length > 9000) {
+        placesCandidatos = placesCandidatos.filter(function (c) { return !c.feito; }).slice(-7000);
+      }
+      placesTiles[chave] = 'pronto';
+      placesProcessarPerto();
+      if (typeof atualizarVarreduraRota === 'function') atualizarVarreduraRota();
+    }).catch(function () {
+      placesTiles[chave] = 'falhou'; // OSM/Overture Buildings continuam
+    }).then(function () {
+      placesBaixando = false;
+      setTimeout(placesProcessarFila, 250);
+    });
+  }
+  function garantirPlaces(lat, lon) {
+    var tile = overtureTileXY(lat, lon);
+    var chave = tile.z + '/' + tile.x + '/' + tile.y;
+    if (placesTiles[chave]) { placesProcessarPerto(); return; }
+    placesTiles[chave] = 'fila';
+    placesFila.push({ tile: tile, chave: chave });
+    placesProcessarFila();
+  }
   setInterval(function () {
     var ll = paraLatLon(focoAtualX, focoAtualZ);
     garantirOverture(ll.lat, ll.lon);
+    garantirPlaces(ll.lat, ll.lon);
+    placesProcessarPerto();
     overtureDesenharLote();
   }, 4000);
 
   carregarRegiao(centro.lat, centro.lon);
   garantirOverture(centro.lat, centro.lon);
+  garantirPlaces(centro.lat, centro.lon);
 
   // ===== nosso ônibus protagonista, bem modelado visto de trás =====
   var onibus = new THREE.Group();
