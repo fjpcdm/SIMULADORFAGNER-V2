@@ -122,7 +122,7 @@ body.jogando #pedais{display:flex}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 #fonteMapaHud{position:fixed;left:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:46;display:none;padding:5px 9px;border-radius:999px;background:rgba(4,20,46,.78);border:1px solid rgba(255,255,255,.38);color:#e0f2fe;font-size:11px;font-weight:900;pointer-events:none;backdrop-filter:blur(6px)}body.jogando #fonteMapaHud{display:block}
 
-/* ===== v visão rua rápido: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v teste 1033 visão rua: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -191,7 +191,7 @@ body.jogando #btnRapido{display:grid}
 }
 #vinhetaMotorista{position:fixed;left:0;right:0;bottom:0;height:12vh;pointer-events:none;z-index:4;background:linear-gradient(to top,rgba(2,8,20,.34),rgba(2,8,20,.10) 48%,transparent);opacity:0;transition:opacity .25s}body.visaoOutroApp.motoristaOutroApp #vinhetaMotorista{opacity:1}
 
-/* ===== v visão rua rápido: foto da rua opcional na visao Motorista =====
+/* ===== v teste 1033 visão rua: foto da rua opcional na visao Motorista =====
    Overlay acima do 3D e abaixo do HUD/controles. Recorte maior que a tela
    (118% x 112%, centrado) corta laterais/baixo: pista no centro, menos
    calcada. Sem foto/token/cobertura, some e volta o mapa atual. */
@@ -210,10 +210,12 @@ body.jogando #btnRapido{display:grid}
 .mapillaryBox button.ativo{background:linear-gradient(180deg,#38bdf8,#0369a1)}
 .mapillaryBox small{display:block;color:#c7dcfb;margin-top:8px;line-height:1.45}
 
-/* ===== v visão rua rápido: entrada clara + foto persistente ===== */
+/* ===== v teste 1033 visão rua: entrada clara + foto persistente ===== */
 #btnModoLivre{width:min(520px,100%);margin:2px 0 12px;border:2px solid #fff;border-radius:16px;padding:16px 14px;background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;font-size:clamp(19px,4.8vw,24px);font-weight:950;letter-spacing:.4px;box-shadow:0 14px 30px #000a,inset 0 2px 0 #fff7;cursor:pointer}
 #btnModoLivre small{display:block;margin-top:3px;font-size:13px;font-weight:850;letter-spacing:0;color:#dcfce7}
 #btnEntrarModoLivre{background:linear-gradient(180deg,#22c55e,#14532d)!important;color:#fff;box-shadow:0 8px 18px #0007}
+#btnTeste1033{width:min(520px,100%);margin:0 0 12px;border:2px solid #fde68a;border-radius:16px;padding:14px;background:linear-gradient(180deg,#f59e0b,#b45309);color:#fff;font-size:clamp(17px,4.4vw,22px);font-weight:950;letter-spacing:.3px;box-shadow:0 14px 30px #000a,inset 0 2px 0 #fff7;cursor:pointer}
+#btnTeste1033 small{display:block;margin-top:3px;font-size:12.5px;font-weight:850;letter-spacing:0;color:#fef3c7}
 .card.gps.destacado{outline:3px solid #22c55e;box-shadow:0 0 0 5px rgba(34,197,94,.22),0 16px 36px #0009}
 .campoGPS{position:relative}.paradaLinha .campoGPS{flex:1;min-width:0}
 .sugestoesGPS{position:absolute;left:0;right:0;top:calc(100% + 5px);z-index:80;display:none;max-height:248px;overflow-y:auto;border:1px solid rgba(125,211,252,.75);border-radius:13px;background:rgba(3,17,38,.98);box-shadow:0 18px 38px #000c}
@@ -237,10 +239,11 @@ body.jogando.modoLivreAtivo #localLivreHud{display:block}
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v visão rua rápido • Mapa Google híbrido</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v teste 1033 visão rua • Mapa Google híbrido</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real do Mapa Google híbrido, com ruas e nomes na foto.</p>
     <button id="btnModoLivre" type="button">🧭 MODO LIVRE<small>Escolha de onde sai e para onde vai — GPS automático</small></button>
+    <button id="btnTeste1033" type="button">🚌 TESTE LINHA 1033<small>Terminal Ibirité → Recanto Verde • Modo Livre • Visão rua ligada</small></button>
     <div class="paineis">
       <div class="card gps">
         <div class="rotulo">🧭 MODO LIVRE — SUA ROTA NO MAPA REAL</div>
@@ -305,15 +308,15 @@ body.jogando.modoLivreAtivo #localLivreHud{display:block}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v visão rua rápido • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar (na Visão rua, ao aparecer a foto ele anda automático devagar e aumenta com o tempo, sem acelerar); automático 60 km/h no início e 100 durante o trajeto, reduzindo nas curvas acentuadas, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v teste 1033 visão rua • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar (na Visão rua, ao aparecer a foto ele anda automático devagar e aumenta com o tempo, sem acelerar); automático 60 km/h no início e 100 durante o trajeto, reduzindo nas curvas acentuadas, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v visão rua rápido • Mapa Google híbrido</div>
-<div id="fonteMapaHud">🗺️ v visão rua rápido • carregando mapa…</div>
+<div class="hud" id="versaoHud">v teste 1033 visão rua • Mapa Google híbrido</div>
+<div id="fonteMapaHud">🗺️ v teste 1033 visão rua • carregando mapa…</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -2638,7 +2641,7 @@ const nomesCamera=['Motorista','Longe','Lateral','Frente do ônibus','Dentro do 
 let avisoTimer=0;
 function aviso(t){$('aviso').textContent=t;$('aviso').style.display='block';avisoTimer=2.6;}
 
-// ===== v visão rua rápido: foto da rua OPCIONAL na visao Motorista =====
+// ===== v teste 1033 visão rua: foto da rua OPCIONAL na visao Motorista =====
 // Segue a rota atual (linha ou trajeto livre origem -> destino do GPS):
 // a playlist de fotos e refeita a cada rota nova e no recalculo imediato
 // fora da rota (aplicarRota chama mapillaryNovaRota). Visualizador criado
@@ -3409,7 +3412,7 @@ const CAMERA_SEM_ZOOM={cabine:{
 function parametrosCabineMotorista(){return innerWidth<innerHeight?
  CAMERA_SEM_ZOOM.cabine.retrato:CAMERA_SEM_ZOOM.cabine.paisagem;}
 const CAMERA_TESTE_LONGE=CAMERA_SEM_ZOOM; // compatibilidade com testes/exports
-// v visão rua rápido: Motorista vendo de longe e sem o ônibus aparecer,
+// v teste 1033 visão rua: Motorista vendo de longe e sem o ônibus aparecer,
 // mantendo o zoom de 20% (FOV 56°). Para aproximar o chão em 50%, recuo,
 // altura e olhar foram reduzidos proporcionalmente a 50% dos valores da
 // Longe (28/112/42 -> 14/56/21), preservando o ângulo de inclinação.
@@ -3504,7 +3507,7 @@ function anguloMaxDirecaoPara(vel){ // rad: ~29° a 49 km/h, ~27° a 60, contido
 function escalaManualPara(vel){const v=Math.abs(vel);
  return v<=19.5?1:v<=28?.88:.72;} // toque lateral vira cheio até ~70 km/h
 function velocidadeAutomaticaPara(distancia){return (distancia<1000?60:100)/3.6;}
-// v visão rua rápido: a foto do Mapillary visível na tela é o gatilho.
+// v teste 1033 visão rua: a foto do Mapillary visível na tela é o gatilho.
 // Começa devagar (alvo inicial de 15 km/h) e o alvo sobe com o tempo até
 // o automático já existente (60 km/h no 1º km, 100 km/h no trajeto).
 function imagemVisaoRuaVisivel(){
@@ -3783,7 +3786,7 @@ function passo(dt){
   estado._autoVisaoRuaTempo=Math.max(0,(Math.abs(estado.vel)*3.6-15)/4.5);
   estado.modoFreio=null;estado.reContagem=0;}
  estado.freioAnterior=!!freio;
- // ----- v visão rua rápido: imagem na tela = ônibus anda sozinho -----
+ // ----- v teste 1033 visão rua: imagem na tela = ônibus anda sozinho -----
  // Sem exigir acelerar (nem L): liga, engata o automático e sai devagar,
  // aumentando com o tempo. Freio, ré, portas/serviço e desligar no D são
  // comandos manuais e continuam mandando; acelerador manual também.
@@ -4560,7 +4563,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v visão rua rápido • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v teste 1033 visão rua • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -4717,7 +4720,7 @@ function atualizarFonteMapaHud(){
  const el=document.getElementById('fonteMapaHud');if(!el)return;
  const nomes={googleHibrido:'Google híbrido',esriReserva:'Esri reserva',osmReserva:'OpenStreetMap reserva',cartoReserva:'ruas reserva',local:'tile local'};
  const fonte=nomes[SAT.ultimaFonte]||'carregando mapa';
- el.textContent='🗺️ v visão rua rápido • '+fonte+(SAT.fila.length||SAT.ativos?' • carregando…':'')+(SAT.falhas?' • tentando de novo':'');}
+ el.textContent='🗺️ v teste 1033 visão rua • '+fonte+(SAT.fila.length||SAT.ativos?' • carregando…':'')+(SAT.falhas?' • tentando de novo':'');}
 cena.add(SAT.grupo);
 function tileXY(lon,lat,z){const n=2**z,lr=lat*Math.PI/180;
  return [Math.floor((lon+180)/360*n),Math.floor((1-Math.log(Math.tan(lr)+1/Math.cos(lr))/Math.PI)/2*n)];}
@@ -5535,7 +5538,7 @@ async function carregarCidadeOSM(coords){
   (sucessos<trechos.length?' (alguns trechos não responderam)':'')+'.');
  return contagem;}
 
-// ===== v visão rua rápido: local automatico + coordenadas exatas =====
+// ===== v teste 1033 visão rua: local automatico + coordenadas exatas =====
 function localExatoCampo(el){
  if(!el||!el.dataset)return null;
  const lat=Number(el.dataset.lat),lon=Number(el.dataset.lon);
@@ -6698,6 +6701,32 @@ $('btnEntrarModoLivre').onclick=()=>{
  ativarModoLivre(false);
  rotaTracadaChave='__forcar_modo_livre__'; // traca origem->destino ao entrar
  $('btnJogar').click();};
+// v teste 1033 visão rua: atalho do trajeto Terminal Ibirite -> Recanto
+// Verde no Modo Livre. O video do YouTube e so referencia do caminho:
+// nada baixado, copiado ou incorporado. Abre na Motorista com a Visao rua
+// ligada; ao aparecer a foto, o automatico rapido e continuo ja existente
+// faz o onibus andar devagar no inicio e aumentar com o tempo.
+function iniciarTeste1033(){
+ const origem=$('gpsOrigem'),destino=$('gpsDestino');
+ origem.value='Terminal Ibirité, MG';
+ origem.dataset.lat='-20.0175704';origem.dataset.lon='-44.0660080';
+ origem.dataset.nome=origem.value;
+ destino.value='Recanto Verde, Ibirité, MG';
+ destino.dataset.lat='-20.0402010';destino.dataset.lon='-44.0642284';
+ destino.dataset.nome=destino.value;
+ $('paradasBox').innerHTML=''; // teste direto, sem paradas intermediarias
+ MAPILLARY_FOTO.ativo=true;estado._autoVisaoRuaManualOff=false;
+ try{localStorage.setItem(MAPILLARY_ATIVO_KEY,'1');}catch(_){}
+ estado.camera=0; // abre na visao Motorista
+ atualizarBotoesMapillary();
+ ativarModoLivre(false);
+ rotaTracadaChave='__forcar_teste_1033__'; // traca Terminal -> Recanto ao entrar
+ $('btnJogar').click();
+ atualizarBotoesMapillary();atualizarMapillaryFoto(true);
+ aviso(MAPILLARY_FOTO.token
+  ?'🚌 Teste 1033: Terminal Ibirité → Recanto Verde — Visão rua ligada'
+  :'🚌 Teste 1033 aberto — cole o token do Mapillary no menu para ver a foto da rua');}
+$('btnTeste1033').onclick=iniciarTeste1033;
 atualizarLocalLivreHud();atualizarBotoesMapillary();
 
 // ===== Layout de jogo: minimapa + botão da porta =====
@@ -6939,7 +6968,7 @@ function loop(agora){requestAnimationFrame(loop);
   camera.lookAt(estado.pos.x,1.6,estado.pos.z);
   posicionarSol(estado.pos);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,CAMERA_ESTAVEL,rumoCameraEstavel,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,velocidadeAutomaticaPara,imagemVisaoRuaVisivel,velocidadeAutomaticaVisaoRuaPara,parametrosEstabilidadeLinha,linhaTrajetoAtiva,TIPOS_TRANSITO,velocidadeTipoTransito,meiaLarguraVeiculo,decidirDesvioPonto,tetoVelocidadeCurva,giroPara,versao:'v visão rua rápido',MAPILLARY_FOTO,atualizarMapillaryFoto,alternarMapillaryFoto,mapillaryNovaRota,manterUltimaFotoMapillary,melhorFotoMapillary,segmentoFotoMapillary,renderizarVisaoRuaContinua,precarregarFotosMapillary,ativarModoLivre,atualizarLocalLivreHud,localExatoCampo,limparExatoCampo,chaveRota,get modoLivreAtivo(){return modoLivreAtivo;},SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,urlTileReservaOSM,fontesTileSatelite,atualizarFonteMapaHud,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,CAMERA_ESTAVEL,rumoCameraEstavel,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,velocidadeAutomaticaPara,imagemVisaoRuaVisivel,velocidadeAutomaticaVisaoRuaPara,parametrosEstabilidadeLinha,linhaTrajetoAtiva,TIPOS_TRANSITO,velocidadeTipoTransito,meiaLarguraVeiculo,decidirDesvioPonto,tetoVelocidadeCurva,giroPara,versao:'v teste 1033 visão rua',MAPILLARY_FOTO,atualizarMapillaryFoto,alternarMapillaryFoto,mapillaryNovaRota,manterUltimaFotoMapillary,melhorFotoMapillary,segmentoFotoMapillary,renderizarVisaoRuaContinua,precarregarFotosMapillary,ativarModoLivre,iniciarTeste1033,atualizarLocalLivreHud,localExatoCampo,limparExatoCampo,chaveRota,get modoLivreAtivo(){return modoLivreAtivo;},SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,urlTileReservaOSM,fontesTileSatelite,atualizarFonteMapaHud,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
