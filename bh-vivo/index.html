@@ -84,10 +84,24 @@
   #minimapa {
     position:fixed; left:14px; z-index:10; width:150px; height:150px;
     bottom:calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    border:3px solid rgba(11,30,58,.9); border-radius:14px; background:#dce8d5;
+    border:3px solid rgba(11,30,58,.9); border-radius:50%; background:#dce8d5;
     box-shadow:0 8px 24px rgba(0,0,0,.25); pointer-events:none;
   }
 
+  #limiteVelocidade {
+    position:fixed; right:16px; z-index:10; width:56px; height:56px; border-radius:50%;
+    bottom:calc(86px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:#fff; color:#111; border:7px solid #d90429; font-weight:bold; font-size:21px;
+    display:flex; align-items:center; justify-content:center; pointer-events:none;
+    box-shadow:0 6px 18px rgba(0,0,0,.3);
+  }
+  #marcoRegiao {
+    position:fixed; top:52px; left:50%; transform:translateX(-50%); z-index:9;
+    max-width:min(420px,60vw); padding:4px 13px; border-radius:999px; display:none;
+    background:rgba(255,183,3,.92); color:#231900; font-weight:bold; font-size:13px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none;
+  }
+  @media (max-width:820px){ #marcoRegiao{ top:46px; font-size:12px; } #limiteVelocidade{ width:48px;height:48px;font-size:18px;border-width:6px; right:10px; bottom:190px; } }
   #velocimetro {
     position:fixed; left:50%; transform:translateX(-50%); z-index:10;
     bottom:calc(14px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -306,6 +320,7 @@
 
 <div id="placa">🚌 BH Vivo do Fagner<br>Carregando cidade real…</div>
 <div id="hudRua">📍 Belo Horizonte</div>
+<div id="marcoRegiao"></div>
 <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
 <button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 GPS</button>
 <button id="botaoPartida" type="button" aria-label="Dar partida ou desligar o ônibus">🔑 L • Dar partida</button>
@@ -322,10 +337,12 @@
   <div id="status">Digite e escolha nas opções que aparecerem.</div>
   <button id="botaoNoite" type="button">🌙 Noite (tecla N)</button>
   <button id="botaoSom" type="button">🔇 Som: desligado</button>
+  <button id="botaoChuva" type="button">🌧️ Chuva: desligada (tecla R)</button>
   <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
 </div>
 
 <div id="velocimetro">0 km/h</div>
+<div id="limiteVelocidade" title="Limite da via">50</div>
 
 <div id="cabine" aria-hidden="true">
   <div class="teto"></div>
@@ -420,6 +437,41 @@
     new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false }));
   estrelas.visible = false;
   cena.add(estrelas);
+  // céu em degradê (assets próprios): esfera com gradiente por período
+  function texturaCeu(topo, meio, horizonte) {
+    var tela = document.createElement('canvas'); tela.width = 4; tela.height = 256;
+    var ctx = tela.getContext('2d');
+    var grad = ctx.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, topo); grad.addColorStop(0.55, meio); grad.addColorStop(1, horizonte);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 4, 256);
+    return new THREE.CanvasTexture(tela);
+  }
+  var ceusPeriodo = [
+    texturaCeu('#5b9bd5', '#a8cdea', '#e8f0e9'),   // dia
+    texturaCeu('#7f9fc4', '#e8b98a', '#f7d9ae'),   // fim de tarde
+    texturaCeu('#05081c', '#0b1026', '#1c2748')    // noite
+  ];
+  var ceu = new THREE.Mesh(new THREE.SphereGeometry(2800, 24, 14),
+    new THREE.MeshBasicMaterial({ map: ceusPeriodo[1], side: THREE.BackSide, fog: false, depthWrite: false }));
+  ceu.renderOrder = -10;
+  cena.add(ceu);
+  // chuva opcional (tecla R): gotas ao redor do ônibus
+  var chuvaLigada = false, totalGotas = 900, posGotas = new Float32Array(totalGotas * 3);
+  for (var gi = 0; gi < totalGotas; gi++) {
+    posGotas[gi*3] = (Math.random()-0.5)*160; posGotas[gi*3+1] = Math.random()*55; posGotas[gi*3+2] = (Math.random()-0.5)*160;
+  }
+  var geoChuva = new THREE.BufferGeometry();
+  geoChuva.setAttribute('position', new THREE.BufferAttribute(posGotas, 3));
+  var chuva = new THREE.Points(geoChuva, new THREE.PointsMaterial({
+    color:0xcfe4ff, size:0.55, transparent:true, opacity:0.75 }));
+  chuva.visible = false; chuva.frustumCulled = false;
+  cena.add(chuva);
+  // cone de luz do farol (tarde/noite/chuva)
+  var coneFarol = new THREE.Mesh(new THREE.ConeGeometry(8.5, 58, 20, 1, true),
+    new THREE.MeshBasicMaterial({ color:0xffe9a8, transparent:true, opacity:0.10,
+      blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false }));
+  coneFarol.visible = false;
+  cena.add(coneFarol);
 
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
@@ -923,7 +975,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa real e GPS</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v vista da cidade + construções</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1220,7 +1272,7 @@
     var daTag = corDaTag(tags['building:colour'] || tags['building:color']);
     if (daTag) return daTag;
     var paletas = {
-      casa: [0xf2e2b6,0xe8b4b8,0xa7c7e7,0xf5f0e1,0xd9a37e,0xbfe3dd,0xf6c6a5,0xd7c7e8,0xfff3b0],
+      casa: [0xf2e2b6,0xe8b4b8,0xf6c6a5,0xf5f0e1,0xd9a37e,0xf4a261,0xe76f51,0xfff3b0,0xe9c46a,0xf1fa8c],
       comercio: [0xf7d154,0xf4a261,0xe76f51,0x90caf9,0xf5f0e1],
       apartamento: [0xd9c7a7,0xb8c4ce,0xe8dcc8,0xcbb7d9],
       galpao: [0xb0b7bd,0x9fb4c7,0xc9c2b4],
@@ -1276,7 +1328,7 @@
     var angulo = Math.atan2(-dz, dx);
     var largura = Math.min(9, Math.max(3.5, melhor.comp * 0.62));
     var toldo = new THREE.Mesh(new THREE.BoxGeometry(largura, 0.18, 0.95),
-      materialCor(0xe63946));
+      materialCor([0xe63946,0x2a9d8f,0xffb703,0x4361ee,0xfb8500][Math.abs(Math.round(melhor.mx+melhor.mz))%5]));
     toldo.position.set(melhor.mx + nx * 0.32, 3.05, melhor.mz + nz * 0.32);
     toldo.rotation.y = angulo;
     cena.add(registrarObjetoRelevo(toldo));
@@ -1999,8 +2051,92 @@
       caixaEstrutura(1.1,4.5,0.4,0xd23b3b, centro.x, altura+0.8, centro.z);
     }
   }
-  function estruturaLeveNo(x, z, categoria) {
-    // só ponto no OSM: placa + estrutura leve (totem/cobertura), sem inventar prédio
+  var volumesEstimadosPos = [];
+  function volumeEstimadoNo(x, z, categoria, info) {
+    // TESTE aprovado pelo Fagner: onde o OSM só entrega ponto nomeado, cria
+    // volume estimado conforme o tipo, atrás da placa e fora da pista.
+    // Ferramenta aberta pesquisada: Overture Maps reúne OSM + Microsoft ML
+    // Buildings + Google Open Buildings em PMTiles sem chave e com CORS,
+    // mas o tile urbano z14 pode passar de 1 MB e duplicaria corpos do OSM;
+    // por ora fica o volume leve, sem pesar o celular nem duplicar prédio.
+    if (!info || !info.seg || volumesEstimadosPos.length >= 260) return false;
+    var seg = info.seg;
+    var ux = (seg.x2-seg.x1)/seg.comp, uz = (seg.z2-seg.z1)/seg.comp;
+    var dx = x-info.x, dz = z-info.z, dist = Math.hypot(dx,dz);
+    if (dist < 0.1) { dx=-uz; dz=ux; dist=1; }
+    var nx=dx/dist, nz=dz/dist;
+    var medidas = {
+      'Igreja':   { frente:15, profundidade:11, altura:8.5, cor:0xf2e8d5, telhado:0x9a4a3a },
+      'Escola':   { frente:20, profundidade:12, altura:7.5, cor:0xf0d9a8, telhado:0x8a5a3b },
+      'Comércio': { frente:12, profundidade:9,  altura:5.2, cor:0xf3e2c7, telhado:0x707a84 },
+      'Saúde':    { frente:18, profundidade:12, altura:10.5,cor:0xe8f0f2, telhado:0x5a7a8a },
+      'Estação':  { frente:22, profundidade:10, altura:6.5, cor:0xd8dee6, telhado:0x3a6ea5 },
+      'Referência':{ frente:14, profundidade:10, altura:7.5, cor:0xe6dcc8, telhado:0x8a5a3b }
+    };
+    var m = medidas[categoria] || medidas['Referência'];
+    // centro recuado: frente do volume fica atrás da placa/calçada
+    var cx = x + nx*(m.profundidade/2 + 1.2);
+    var cz = z + nz*(m.profundidade/2 + 1.2);
+    var chave = 'estimado|'+categoria+'|'+Math.round(cx/10)+','+Math.round(cz/10);
+    if (volumesReferenciaFeitos[chave]) return false;
+    // cantos do volume estimado para o crivo de pista e duplicação
+    var cantos = [];
+    [[-1,-1],[1,-1],[1,1],[-1,1]].forEach(function(par){
+      cantos.push([
+        cx + nx*par[0]*m.profundidade/2 + ux*par[1]*m.frente/2,
+        cz + nz*par[0]*m.profundidade/2 + uz*par[1]*m.frente/2
+      ]);
+    });
+    var centro = { x:cx, z:cz, area:m.frente*m.profundidade };
+    if (poligonoInvadePista(cantos, centro)) return false;
+    // não duplica onde já existe prédio real desenhado ou outro estimado
+    for (var i=0;i<prediosNaCena.length;i++) {
+      var pr = prediosNaCena[i];
+      if (Math.hypot(pr.centro.x-cx, pr.centro.z-cz) < 16 &&
+          pontoNoPoligono(cx, cz, pr.planta)) return false;
+    }
+    for (var j=0;j<volumesEstimadosPos.length;j++) {
+      if (Math.hypot(volumesEstimadosPos[j].x-cx, volumesEstimadosPos[j].z-cz) < 15) return false;
+    }
+    volumesReferenciaFeitos[chave] = true;
+    volumesEstimadosPos.push({ x:cx, z:cz, categoria:categoria });
+    var rotY = Math.atan2(ux, uz);
+    var corpo = new THREE.Mesh(
+      new THREE.BoxGeometry(m.profundidade, m.altura, m.frente),
+      materialFachada(m.cor));
+    corpo.position.set(cx, m.altura/2, cz); corpo.rotation.y = rotY;
+    cena.add(registrarObjetoRelevo(corpo));
+    caixaEstrutura(m.profundidade+0.7, 0.45, m.frente+0.7, m.telhado,
+                   cx, m.altura+0.22, cz, rotY);
+    // detalhes reconhecíveis por tipo, sem inventar nome nem forma real
+    var frenteX = cx - nx*(m.profundidade/2+0.18);
+    var frenteZ = cz - nz*(m.profundidade/2+0.18);
+    if (categoria === 'Igreja') {
+      var tx = cx - nx*(m.profundidade/2-1.6), tz = cz - nz*(m.profundidade/2-1.6);
+      caixaEstrutura(3.0, m.altura+6.5, 3.0, 0xf2e8d5, tx, (m.altura+6.5)/2, tz, rotY);
+      var pin = new THREE.Mesh(new THREE.ConeGeometry(2.5,4.2,4), materialCor(0x9a4a3a));
+      pin.position.set(tx, m.altura+8.6, tz); pin.rotation.y = rotY+Math.PI/4;
+      cena.add(registrarObjetoRelevo(pin));
+      caixaEstrutura(0.22,1.7,0.22,0xf7f3ea,tx,m.altura+11.4,tz,rotY);
+      caixaEstrutura(1.0,0.22,0.22,0xf7f3ea,tx,m.altura+11.6,tz,rotY);
+    } else if (categoria === 'Comércio') {
+      caixaEstrutura(0.25,0.28,m.frente*0.82,0xc0392b,frenteX,3.15,frenteZ,rotY);
+      caixaEstrutura(0.18,2.2,m.frente*0.72,0x263645,frenteX,1.45,frenteZ,rotY);
+    } else if (categoria === 'Saúde') {
+      caixaEstrutura(0.3,3.4,1.0,0xd23b3b,frenteX,m.altura-1.8,frenteZ,rotY);
+      caixaEstrutura(0.3,1.0,3.4,0xd23b3b,frenteX,m.altura-1.8,frenteZ,rotY);
+    } else if (categoria === 'Estação') {
+      caixaEstrutura(m.profundidade+2.4,0.35,m.frente+2.4,0x3a6ea5,cx,m.altura+1.15,cz,rotY);
+    } else if (categoria === 'Escola') {
+      caixaEstrutura(0.25,0.3,m.frente*0.7,0x2e7d6b,frenteX,3.4,frenteZ,rotY);
+    }
+    totalVolumesReferencia++;
+    return true;
+  }
+  function estruturaLeveNo(x, z, categoria, info) {
+    // ponto nomeado: volume estimado por tipo; se não couber fora da pista,
+    // mantém só placa + estrutura leve, sem invadir a rua
+    if (volumeEstimadoNo(x, z, categoria, info)) return;
     var chave = 'leve|'+Math.round(x/8)+','+Math.round(z/8);
     if (volumesReferenciaFeitos[chave]) return;
     volumesReferenciaFeitos[chave] = true;
@@ -2095,7 +2231,7 @@
     }
     var alvo = Math.max(seg.metade + 3.1, Math.min(dist, seg.metade + 10));
     var rx = info.x + dx / dist * alvo, rz = info.z + dz / dist * alvo;
-    estruturaLeveNo(rx, rz, categoria);
+    estruturaLeveNo(rx, rz, categoria, info);
     placaReferencia(rx, rz, item.tags, categoria);
   }
   // referência em polígono (praça, parque, escola, hospital...): placa na
@@ -2574,7 +2710,7 @@
         else forma.lineTo(c[0], -c[1]);
       });
       var corTelhado = corDaTag(tags['roof:colour'] || tags['roof:color']) ||
-        (tipo === 'casa' ? 0xa8574a : tipo === 'galpao' ? 0x8a939c : 0x6b7280);
+        (tipo === 'casa' ? [0xa8574a,0xb5654d,0x9c4a38,0xc17c5b][Math.abs(Math.round(centro.x+centro.z))%4] : tipo === 'galpao' ? 0x8a939c : 0x6b7280); // telha cerâmica
       var corCorpo = corPredio(tags, tipo, totalPredios * 7 + Math.round(centro.x));
       var geoPredio = new THREE.ExtrudeGeometry(forma,
         { depth: Math.max(2.4, altura - basePredio), bevelEnabled: false });
@@ -2684,7 +2820,7 @@
         new THREE.SphereGeometry(1.4, 12, 10), matCopa2, posicoesArvores.length);
       var variacoesArvores = posicoesArvores.map(function(pos,idx){
         var h1=hashPosicao(pos[0],pos[1]), h2=hashPosicao(pos[1],pos[0]);
-        var cor=new THREE.Color().setHSL(0.31+h1*0.05,0.52,0.24+h2*0.08);
+        var cor = h1 < 0.13 ? new THREE.Color().setHSL(0.93,0.55,0.62+h2*0.10) : h1 < 0.23 ? new THREE.Color().setHSL(0.13,0.85,0.55+h2*0.08) : new THREE.Color().setHSL(0.31+h1*0.05,0.52,0.24+h2*0.08); // ipê rosa/amarelo
         copas.setColorAt(idx,cor);
         copas2.setColorAt(idx,cor.clone().offsetHSL(0.015,0,0.055));
         return { altura:0.82+h1*0.34, copa:0.68+h2*0.34,
@@ -2804,7 +2940,7 @@
     }
 
     // comércio/serviço em nó do OSM: letreiro com o nome real, na calçada,
-    // sem inventar prédio onde o mapa só entregou o ponto
+    // com volume estimado de loja atrás do letreiro
     nosComercio.forEach(function (item) {
       if (letreirosPos.length >= 460) return;
       var info = pistaMaisPerto(item.pos[0], item.pos[1]);
@@ -2832,6 +2968,7 @@
         materialCor(0x495057));
       posteL.position.set(px, 1.5, pz); cena.add(registrarObjetoRelevo(posteL));
       letreirosPos.push({ x: px, z: pz });
+      volumeEstimadoNo(px, pz, 'Comércio', info);
       totalComercios++;
     });
 
@@ -4561,6 +4698,7 @@
   var noite = false, periodoDia = 1; // abre no fim de tarde da referência; N alterna noite/dia/tarde
   function alternarNoite() {
     periodoDia = (periodoDia + 1) % 3;
+    ceu.material.map = ceusPeriodo[periodoDia]; ceu.material.needsUpdate = true;
     noite = periodoDia === 2;
     document.body.classList.toggle('noite', noite);
     if (periodoDia === 1) {
@@ -4628,6 +4766,7 @@
       alcance = Math.max(650, Math.min(12000, maisLonge * 1.08));
     }
     var esc = cx / alcance;
+    miniCtx.save(); miniCtx.beginPath(); miniCtx.arc(cx, cy, cx - 3, 0, Math.PI * 2); miniCtx.clip();
     miniCtx.fillStyle = noite ? '#16213d' : '#dce8d5';
     miniCtx.fillRect(0, 0, W, H);
     // ruas reais próximas
@@ -4694,6 +4833,9 @@
     miniCtx.font = 'bold 26px Arial';
     miniCtx.textAlign = 'center';
     miniCtx.fillText('N', cx, 32);
+    miniCtx.restore();
+    miniCtx.strokeStyle = 'rgba(11,30,58,.9)'; miniCtx.lineWidth = 7;
+    miniCtx.beginPath(); miniCtx.arc(cx, cy, cx - 4, 0, Math.PI * 2); miniCtx.stroke();
   }
 
 
@@ -4765,10 +4907,10 @@
   var velocidade = 0;
   var teclas = {};
   var cameraModo = 0; // 0 Longe, 1 Motorista, 2 Explorar a pé
-  var nomesCamera = ['Longe', 'Motorista', 'Explorar a pé'];
+  var nomesCamera = ['Externa', 'Motorista', 'Explorar a pé', 'De cima'];
   var pessoa = { x: 4, z: 30, angulo: 0 };
   function trocarCamera() {
-    cameraModo = (cameraModo + 1) % 3;
+    cameraModo = (cameraModo + 1) % 4;
     if (cameraModo === 2) {
       pessoa.x = onibus.position.x + 4;
       pessoa.z = onibus.position.z;
@@ -4791,6 +4933,7 @@
     if (tecla === 'n' && !e.repeat) alternarNoite();
     if (tecla === 'b' && !e.repeat) buzinar();
     if (tecla === 'l' && !e.repeat) alternarPartida();
+    if (tecla === 'r' && !e.repeat) alternarChuva();
   });
   addEventListener('keyup', function (e) { teclas[e.key.toLowerCase()] = false; });
 
@@ -4801,6 +4944,16 @@
   document.getElementById('botaoCamera').addEventListener('pointerdown', function (e) {
     e.preventDefault();
     trocarCamera();
+  });
+  function alternarChuva() {
+    chuvaLigada = !chuvaLigada;
+    chuva.visible = chuvaLigada;
+    document.getElementById('botaoChuva').textContent =
+      chuvaLigada ? '🌧️ Chuva: ligada (tecla R)' : '🌧️ Chuva: desligada (tecla R)';
+    statusEl.textContent = chuvaLigada ? '🌧️ Chuva ligada. Farol aceso, dirija com cuidado.' : '☀️ Chuva desligada.';
+  }
+  document.getElementById('botaoChuva').addEventListener('click', function () {
+    alternarChuva(); this.blur();
   });
   document.getElementById('botaoSom').addEventListener('click', function () {
     ligarSom(!somLigado);
@@ -5041,8 +5194,18 @@
         camMotZ);
       camera.lookAt(frenteMotX,
         alturaTerreno(frenteMotX, frenteMotZ) + 2.0, frenteMotZ);
+    } else if (cameraModo === 3) {
+      // de cima: orientação, ônibus pequeno e ruas ao redor
+      var camCimaX = onibus.position.x + Math.sin(onibus.rotation.y) * 42;
+      var camCimaZ = onibus.position.z + Math.cos(onibus.rotation.y) * 42;
+      camera.position.set(camCimaX,
+        Math.max(onibus.position.y + 92, alturaTerreno(camCimaX, camCimaZ) + 70),
+        camCimaZ);
+      var olharCimaX = onibus.position.x - Math.sin(onibus.rotation.y) * 26;
+      var olharCimaZ = onibus.position.z - Math.cos(onibus.rotation.y) * 26;
+      camera.lookAt(olharCimaX, onibus.position.y, olharCimaZ);
     } else {
-      // longe: câmera baixa e perto atrás do ônibus, enquadramento da foto
+      // externa baixa: câmera baixa e perto atrás do ônibus, enquadramento da foto
       var camLongeX = onibus.position.x + Math.sin(onibus.rotation.y) * 12.4;
       var camLongeZ = onibus.position.z + Math.cos(onibus.rotation.y) * 12.4;
       camera.position.set(camLongeX,
@@ -5065,6 +5228,26 @@
     farol.target.position.set(
       onibus.position.x + fxFarol * 70, onibus.position.y + 0.4, onibus.position.z + fzFarol * 70);
     estrelas.position.set(focoX, onibus.position.y, focoZ);
+    ceu.position.set(focoX, onibus.position.y, focoZ);
+    if (chuvaLigada) {
+      chuva.position.set(focoX, onibus.position.y, focoZ);
+      var posC = geoChuva.attributes.position.array;
+      for (var gc = 0; gc < totalGotas; gc++) {
+        posC[gc*3+1] -= 1.15 * passo; posC[gc*3] -= 0.12 * passo;
+        if (posC[gc*3+1] < 0) posC[gc*3+1] = 55;
+        if (posC[gc*3] < -80) posC[gc*3] = 80;
+      }
+      geoChuva.attributes.position.needsUpdate = true;
+      farol.intensity = Math.max(farol.intensity, 0.9);
+    }
+    coneFarol.visible = periodoDia !== 0 || chuvaLigada;
+    if (coneFarol.visible) {
+      coneFarol.position.set(onibus.position.x + fxFarol * 33, onibus.position.y + 1.5,
+        onibus.position.z + fzFarol * 33);
+      coneFarol.rotation.order = 'YXZ';
+      coneFarol.rotation.y = onibus.rotation.y;
+      coneFarol.rotation.x = -Math.PI / 2 + 0.045;
+    }
     desenharMinimapa(tempo);
     var altAqui = altitudeReal(focoX, focoZ);
     var textoAltitude = altAqui === null ? '' :
@@ -5078,6 +5261,20 @@
       var hudRuaEl = document.getElementById('hudRua');
       var textoHudRua = nomeRuaHud ? '📍 ' + nomeRuaHud : '📍 Belo Horizonte';
       if (hudRuaEl.textContent !== textoHudRua) hudRuaEl.textContent = textoHudRua;
+      var limiteEl = document.getElementById('limiteVelocidade');
+      var limiteVia = infoRua && infoRua.seg && infoRua.seg.maxspeed ? infoRua.seg.maxspeed : 50;
+      if (limiteEl.textContent !== String(limiteVia)) limiteEl.textContent = limiteVia;
+      var marcoEl = document.getElementById('marcoRegiao');
+      var marcoPerto = null, marcoDist = 420;
+      for (var mr = 0; mr < referenciasPos.length; mr++) {
+        var dMarco = Math.hypot(referenciasPos[mr].x - focoX, referenciasPos[mr].z - focoZ);
+        if (dMarco < marcoDist) { marcoDist = dMarco; marcoPerto = referenciasPos[mr]; }
+      }
+      if (marcoPerto) {
+        marcoEl.style.display = 'block';
+        var textoMarco = '🏛 ' + marcoPerto.nome + ' • ' + Math.round(marcoDist) + ' m';
+        if (marcoEl.textContent !== textoMarco) marcoEl.textContent = textoMarco;
+      } else marcoEl.style.display = 'none';
     }
     velocimetro.textContent = cameraModo === 2
       ? '🚶 Explorar a pé • C volta' + textoAltitude
