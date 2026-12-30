@@ -364,11 +364,11 @@
   <button id="botaoNoite" type="button">🌙 Noite (tecla N)</button>
   <button id="botaoSom" type="button">🔇 Som: desligado</button>
   <button id="botaoChuva" type="button">🌧️ Chuva: desligada (tecla R)</button>
-  <button id="botaoSatelite" type="button">🛰️ Satélite Esri: ligado</button>
+  <button id="botaoSatelite" type="button">🛰️ Satélite Esri (opcional): desligado</button>
   <label for="chaveMapillary">📷 Mapillary — cole sua chave aqui (fica só neste aparelho)</label>
   <input id="chaveMapillary" type="password" placeholder="Chave Mapillary" autocomplete="off">
   <button id="botaoVisaoRua" type="button">📷 Visão rua: desligada</button>
-  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture + satélite Esri carregando ao redor.</div>
+  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture identificando construções da rota. Satélite opcional desligado.</div>
   <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
 </div>
 
@@ -1095,11 +1095,11 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v satélite + rua real</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v construções identificadas</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
-      '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Satélite Esri • Rua Mapillary opcional • Rota OSRM • Relevo SRTM</span>';
+      '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Satélite opcional • Mapillary só foto de referência • Rota OSRM • Relevo SRTM</span>';
   }
 
   function larguraDaRua(tipo, tags) {
@@ -1324,6 +1324,26 @@
   }
   function tipoPredio(tags) {
     var b = tags.building || tags['building:part'] || '';
+    if (b === 'hospital' || b === 'clinic' || tags.amenity === 'hospital' ||
+        tags.amenity === 'clinic' || tags.amenity === 'doctors' || tags.healthcare) return 'saude';
+    if (b === 'school' || b === 'university' || b === 'kindergarten' || b === 'college' ||
+        tags.amenity === 'school' || tags.amenity === 'university' ||
+        tags.amenity === 'childcare' || tags.amenity === 'college' ||
+        tags.amenity === 'kindergarten' || tags.education) return 'escola';
+    if (b === 'church' || b === 'chapel' || b === 'cathedral' || b === 'mosque' ||
+        b === 'temple' || b === 'synagogue' || tags.amenity === 'place_of_worship') return 'igreja';
+    if (tags.amenity === 'townhall' || tags.amenity === 'public_building' ||
+        tags.amenity === 'police' || tags.amenity === 'fire_station' ||
+        tags.amenity === 'library' || tags.amenity === 'courthouse' ||
+        tags.office === 'government' || tags.government ||
+        b === 'public' || b === 'government' || b === 'civic') return 'civico';
+    if (tags.amenity === 'bus_station' || tags.public_transport === 'station' ||
+        tags.railway === 'station' || tags.railway === 'halt' || b === 'transportation' ||
+        b === 'train_station') return 'estacao';
+    if (tags.shop || tags.amenity === 'marketplace' || tags.amenity === 'restaurant' ||
+        tags.amenity === 'cafe' || tags.amenity === 'fast_food' || tags.amenity === 'bank' ||
+        tags.amenity === 'fuel' || tags.amenity === 'pharmacy' || b === 'retail' ||
+        b === 'commercial' || b === 'supermarket' || b === 'kiosk') return 'comercio';
     if (tags.shop || b === 'retail' || b === 'commercial' || b === 'supermarket' ||
         b === 'kiosk' || tags.amenity === 'marketplace') return 'comercio';
     if (b === 'house' || b === 'detached' || b === 'semidetached_house' ||
@@ -2085,36 +2105,48 @@
     }
   }
   // categoria de referência só pelo que o mapa entrega; sem nome, sem placa
-  function categoriaReferencia(tags) {
-    if (!tags || !tags.name) return null;
-    if (tags.amenity === 'townhall' || /prefeitura/i.test(tags.name)) return 'Prefeitura';
+  function categoriaReferencia(tags, exigirNome) {
+    if (!tags || (exigirNome !== false && !tags.name)) return null;
+    var nome = String(tags.name || '');
+    if (tags.amenity === 'townhall' || /prefeitura/i.test(nome)) return 'Prefeitura';
     if (tags.amenity === 'police') return 'Polícia';
     if (tags.amenity === 'fire_station') return 'Bombeiros';
     if (tags.amenity === 'library') return 'Biblioteca';
-    if (tags.amenity === 'public_building' || tags.office === 'government' ||
-        tags.government) return 'Prédio público';
-    if (tags.leisure === 'pitch' || tags.leisure === 'sports_centre') return 'Campo/Esporte';
+    if (tags.amenity === 'public_building' || tags.amenity === 'courthouse' ||
+        tags.office === 'government' || tags.government ||
+        tags.building === 'government' || tags.building === 'civic' ||
+        tags.building === 'public') return 'Prédio público';
+    if (tags.amenity === 'hospital' || tags.amenity === 'clinic' ||
+        tags.amenity === 'doctors' || tags.building === 'hospital' ||
+        tags.building === 'clinic' || tags.healthcare) return 'Saúde';
+    if (tags.amenity === 'school' || tags.amenity === 'university' ||
+        tags.amenity === 'college' || tags.amenity === 'kindergarten' ||
+        tags.amenity === 'childcare' || tags.building === 'school' ||
+        tags.building === 'university' || tags.building === 'kindergarten' ||
+        tags.building === 'college' || tags.education) return 'Escola';
+    if (tags.amenity === 'place_of_worship' || tags.building === 'church' ||
+        tags.building === 'chapel' || tags.building === 'cathedral' ||
+        tags.building === 'mosque' || tags.building === 'temple' ||
+        tags.building === 'synagogue') return 'Igreja';
+    if (tags.railway === 'station' || tags.railway === 'halt' ||
+        tags.public_transport === 'station' || tags.amenity === 'bus_station' ||
+        tags.building === 'transportation' || tags.building === 'train_station') return 'Terminal';
     if (tags.natural === 'water' || tags.waterway === 'riverbank' ||
-        tags.landuse === 'reservoir') return 'Lagoa/Água';
+        tags.landuse === 'reservoir' || tags.water) return 'Lagoa/Água';
     if (tags.natural === 'wood' || tags.landuse === 'forest' ||
         tags.leisure === 'nature_reserve') return 'Mata';
-    if (tags.shop === 'mall' || tags.shop === 'supermarket' ||
-        tags.amenity === 'marketplace') return 'Comércio';
     if (tags.leisure === 'park' || tags.leisure === 'garden' ||
-        tags.place === 'square' || tags.landuse === 'recreation_ground') return 'Praça/Parque';
-    if (tags.amenity === 'place_of_worship' || tags.building === 'church' ||
-        tags.building === 'chapel' || tags.building === 'cathedral') return 'Igreja';
-    if (tags.amenity === 'school' || tags.amenity === 'university' ||
-        tags.amenity === 'college' || tags.amenity === 'kindergarten' || tags.amenity === 'childcare' ||
-        tags.building === 'school' || tags.building === 'university') return 'Escola';
-    if (tags.amenity === 'hospital' || tags.amenity === 'clinic' ||
-        tags.building === 'hospital' ||
-        tags.healthcare === 'hospital' || tags.healthcare === 'clinic' ||
-        tags.healthcare === 'centre') return 'Saúde';
-    if (tags.railway === 'station' || tags.railway === 'halt' ||
-        tags.public_transport === 'station' || tags.amenity === 'bus_station') return 'Terminal';
-    if (tags.tourism === 'attraction' || tags.tourism === 'museum' ||
-        tags.historic) return 'Referência';
+        tags.place === 'square' || tags.landuse === 'recreation_ground' ||
+        tags.landuse === 'village_green') return 'Praça/Parque';
+    if (tags.leisure === 'pitch' || tags.leisure === 'sports_centre' ||
+        tags.leisure === 'stadium') return 'Campo/Esporte';
+    if (tags.shop || tags.amenity === 'marketplace' || tags.amenity === 'restaurant' ||
+        tags.amenity === 'cafe' || tags.amenity === 'fast_food' ||
+        tags.amenity === 'bank' || tags.amenity === 'fuel' ||
+        tags.amenity === 'pharmacy' || tags.building === 'retail' ||
+        tags.building === 'commercial' || tags.building === 'supermarket') return 'Comércio';
+    if (tags.tourism === 'hotel' || tags.tourism === 'attraction' ||
+        tags.tourism === 'museum' || tags.historic) return 'Referência';
     return null;
   }
   function placaReferencia(x, z, tags, categoria) {
@@ -2181,6 +2213,154 @@
       caixaEstrutura(1.9,0.34,0.34,0xf5f0e1,x,y+1.75,z);
     }
   }
+
+  // ===== identificação POI -> pegada real (OSM/Overture) =====
+  // O ponto nomeado do OSM (hospital, escola, igreja, comércio, prefeitura,
+  // terminal) nem sempre chega junto da construção: o Overture pode vir
+  // depois. Por isso o POI fica pendente e é ligado à pegada real próxima
+  // quando ela aparece, ganhando fachada/letreiro/marcador reconhecível.
+  // Sem pegada real, nada é inventado: depois da espera vira só placa.
+  var poisPendentes = [], poisLigados = 0, poisPorCategoria = {};
+  window.BHVivoIdentificacao = { ligados: 0, pendentes: 0, porCategoria: poisPorCategoria };
+  function distanciaPontoPoligono(x, z, planta) {
+    if (pontoNoPoligono(x, z, planta)) return 0;
+    var melhor = 1e9;
+    for (var i = 0; i < planta.length; i++) {
+      var a = planta[i], b = planta[(i + 1) % planta.length];
+      var seg = { x1:a[0], z1:a[1], x2:b[0], z2:b[1],
+                  comp: Math.hypot(b[0]-a[0], b[1]-a[1]) };
+      var d = distanciaAoTrecho(x, z, seg).dist;
+      if (d < melhor) melhor = d;
+    }
+    return melhor;
+  }
+  function predioRealParaPoi(poi) {
+    var melhor = null, melhorNota = 1e9;
+    for (var i = 0; i < prediosNaCena.length; i++) {
+      var cand = prediosNaCena[i];
+      if (!cand.planta || !cand.centro) continue;
+      var dCentro = Math.hypot(cand.centro.x - poi.x, cand.centro.z - poi.z);
+      if (dCentro > 240) continue;
+      var dBorda = distanciaPontoPoligono(poi.x, poi.z, cand.planta);
+      var dentroTerreno = poi.poligono &&
+        pontoNoPoligono(cand.centro.x, cand.centro.z, poi.poligono);
+      var dentroPredio = dBorda === 0;
+      // dentro da pegada manda; depois dentro do terreno da instituição;
+      // depois borda mais perto (hospital/escola grande: centro longe)
+      var nota = dentroPredio ? dCentro - 2000 :
+                 dentroTerreno ? dBorda - 1000 : dBorda + dCentro * 0.08;
+      if (nota < melhorNota) { melhorNota = nota; melhor = cand; }
+    }
+    if (!melhor) return null;
+    var dFinal = distanciaPontoPoligono(poi.x, poi.z, melhor.planta);
+    var noTerreno = poi.poligono &&
+      pontoNoPoligono(melhor.centro.x, melhor.centro.z, poi.poligono);
+    return (dFinal <= 42 || noTerreno) ? melhor : null;
+  }
+  function fachadaIdentificada(predio, tags, categoria) {
+    var planta = predio.planta, centro = predio.centro;
+    if (categoria === 'Comércio') { fachadaComercio(planta, centro, tags); return; }
+    // frente para a rua: entrada de vidro, marquise na cor da categoria e
+    // letreiro com categoria + nome real do mapa, sem avançar p/ a pista
+    var melhor = null;
+    for (var i = 0; i < planta.length; i++) {
+      var a = planta[i], b = planta[(i + 1) % planta.length];
+      var comp = Math.hypot(b[0]-a[0], b[1]-a[1]); if (comp < 4) continue;
+      var mx = (a[0]+b[0])/2, mz = (a[1]+b[1])/2;
+      var info = pistaMaisPerto(mx, mz), folga = info ? info.folga : 99;
+      if (!melhor || folga < melhor.folga) melhor = {a:a,b:b,comp:comp,mx:mx,mz:mz,folga:folga};
+    }
+    if (!melhor || melhor.folga < 2.05 || melhor.folga > 34) return;
+    var dx = (melhor.b[0]-melhor.a[0])/melhor.comp, dz = (melhor.b[1]-melhor.a[1])/melhor.comp;
+    var nx = -dz, nz = dx;
+    if ((melhor.mx-centro.x)*nx + (melhor.mz-centro.z)*nz < 0) { nx=-nx; nz=-nz; }
+    var angulo = Math.atan2(-dz, dx);
+    var largura = Math.min(16, Math.max(4, melhor.comp * 0.72));
+    var coresCat = {'Saúde':0xd23b3b,'Escola':0x2a9d8f,'Igreja':0x9a4a3a,
+      'Prefeitura':0x1f7a3d,'Prédio público':0x1e4f9c,'Polícia':0x1e4f9c,
+      'Bombeiros':0xd23b3b,'Biblioteca':0x6a4c93,'Terminal':0x1e6fd9,'Referência':0x8a5a3b};
+    var corCat = coresCat[categoria] || 0x243b53;
+    var entrada = new THREE.Mesh(new THREE.BoxGeometry(Math.min(7,largura*0.55),2.7,0.14),
+      new THREE.MeshPhongMaterial({color:0x223f52,shininess:95,specular:0xb9d7ea}));
+    entrada.position.set(melhor.mx+nx*0.1,1.45,melhor.mz+nz*0.1); entrada.rotation.y=angulo;
+    cena.add(registrarObjetoRelevo(entrada));
+    var marquise = new THREE.Mesh(new THREE.BoxGeometry(largura,0.22,1.25), materialCor(corCat));
+    marquise.position.set(melhor.mx+nx*0.48,3.05,melhor.mz+nz*0.48); marquise.rotation.y=angulo;
+    cena.add(registrarObjetoRelevo(marquise));
+    var faixa = new THREE.Mesh(new THREE.BoxGeometry(largura,0.55,0.1), materialCor(corCat));
+    faixa.position.set(melhor.mx+nx*0.08,3.45,melhor.mz+nz*0.08); faixa.rotation.y=angulo;
+    cena.add(registrarObjetoRelevo(faixa));
+    if (tags.name) {
+      var infoT = texturaLetreiro(categoria + ' • ' + tags.name);
+      var altL = Math.min(1.3, largura / infoT.aspecto);
+      var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(altL*infoT.aspecto, altL),
+        new THREE.MeshBasicMaterial({map:infoT.textura, side:THREE.DoubleSide}));
+      letreiro.position.set(melhor.mx+nx*0.14,4.25,melhor.mz+nz*0.14);
+      letreiro.rotation.y = Math.atan2(nx,nz);
+      cena.add(registrarObjetoRelevo(letreiro));
+      letreirosPos.push({x:melhor.mx,z:melhor.mz});
+    }
+    if (categoria === 'Terminal') {
+      var cob = new THREE.Mesh(new THREE.BoxGeometry(largura+2,0.24,3.2), materialCor(0x1e6fd9));
+      cob.position.set(melhor.mx+nx*1.15,4.7,melhor.mz+nz*1.15); cob.rotation.y=angulo;
+      cena.add(registrarObjetoRelevo(cob));
+    }
+  }
+  function identificarPredio(predio, tags, categoria) {
+    if (!predio || !categoria) return false;
+    var chave = categoria + '|' + String(tags.name || '') + '|' +
+      Math.round(predio.centro.x/3) + ',' + Math.round(predio.centro.z/3);
+    predio.identificacoes = predio.identificacoes || {};
+    if (predio.identificacoes[chave]) return true;
+    predio.identificacoes[chave] = true;
+    predio.categoria = categoria; predio.nome = tags.name || predio.nome || '';
+    marcadorReferencia(predio.centro.x, predio.centro.z, categoria, predio.altura || 8);
+    fachadaIdentificada(predio, tags, categoria);
+    poisLigados++; poisPorCategoria[categoria] = (poisPorCategoria[categoria] || 0) + 1;
+    window.BHVivoIdentificacao.ligados = poisLigados;
+    return true;
+  }
+  function enfileirarPoi(x, z, tags, categoria, poligono, placaX, placaZ) {
+    if (!categoria || !tags.name) return;
+    var chave = categoria + '|' + String(tags.name).toLowerCase() + '|' +
+      Math.round(x/18) + ',' + Math.round(z/18);
+    for (var i = 0; i < poisPendentes.length; i++) {
+      if (poisPendentes[i].chave === chave) return;
+    }
+    var poi = { chave:chave, x:x, z:z, tags:tags, categoria:categoria,
+                poligono:poligono || null, placaX:placaX, placaZ:placaZ,
+                desde:Date.now(), tentativas:0 };
+    var predio = predioRealParaPoi(poi);
+    if (predio && identificarPredio(predio, tags, categoria)) {
+      if (placaX != null) placaReferencia(placaX, placaZ, tags, categoria);
+      return;
+    }
+    poisPendentes.push(poi);
+    window.BHVivoIdentificacao.pendentes = poisPendentes.length;
+  }
+  function tentarLigarPoisPendentes(forcarPlaca) {
+    if (!poisPendentes.length) return;
+    var restantes = [];
+    poisPendentes.forEach(function (poi) {
+      poi.tentativas++;
+      var predio = predioRealParaPoi(poi);
+      if (predio && identificarPredio(predio, poi.tags, poi.categoria)) {
+        if (poi.placaX != null) placaReferencia(poi.placaX, poi.placaZ, poi.tags, poi.categoria);
+        return;
+      }
+      var esperou = Date.now() - poi.desde;
+      if (forcarPlaca || esperou > 75000 || poi.tentativas > 40) {
+        // sem pegada real OSM/Overture: só placa, sem inventar construção
+        if (poi.placaX != null) placaReferencia(poi.placaX, poi.placaZ, poi.tags, poi.categoria);
+        return;
+      }
+      restantes.push(poi);
+    });
+    poisPendentes = restantes;
+    window.BHVivoIdentificacao.pendentes = poisPendentes.length;
+    if (typeof atualizarVarreduraRota === 'function') atualizarVarreduraRota();
+  }
+  setInterval(function () { tentarLigarPoisPendentes(false); }, 3500);
   function volumeReferencia(coords, tags, categoria) {
     // footprint/área do mapa vira volume reconhecível por tipo; praça/parque
     // continua aberto (canteiro, bancos, árvores) em vez de prédio inventado
@@ -2212,46 +2392,11 @@
       }
       totalVolumesReferencia++; return;
     }
-    // se já há building desenhado neste footprint, não duplica volume
-    var chavePredio = Math.round(centro.x*2)+','+Math.round(centro.z*2)+','+Math.round(centro.area);
-    if (prediosChaves[chavePredio]) {
-      var existente = null;
-      for (var ep=0; ep<prediosNaCena.length; ep++) {
-        if (Math.hypot(prediosNaCena[ep].centro.x-centro.x,
-                       prediosNaCena[ep].centro.z-centro.z) < 6) { existente = prediosNaCena[ep]; break; }
-      }
-      marcadorReferencia(centro.x, centro.z, categoria,
-        existente ? existente.altura : parseFloat(tags.height) || 8);
-      return;
-    }
-    var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Terminal':8,'Prefeitura':10,'Prédio público':9,'Polícia':8,'Bombeiros':8,'Biblioteca':8,'Comércio':8,'Campo/Esporte':5,'Referência':9};
-    var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Terminal':0xd8dee6,'Prefeitura':0xf5f0e1,'Prédio público':0xdbe7f3,'Polícia':0xdbe7f3,'Bombeiros':0xf3d9d7,'Biblioteca':0xe8dcc8,'Comércio':0xf7d154,'Referência':0xe6dcc8};
-    var altura = parseFloat(tags.height) || (parseFloat(tags['building:levels'])*3.05) ||
-                 alturas[categoria] || 9;
-    altura = Math.max(5, Math.min(centro.area > 6000 ? 12 : 34, altura)); // sem paredão inventado
-    var forma = new THREE.Shape();
-    limpos.forEach(function(c,i){ if(i===0) forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
-    var corpo = new THREE.Mesh(new THREE.ExtrudeGeometry(forma,{depth:altura,bevelEnabled:false}),
-      [materialCor(categoria==='Igreja'?0x9a4a3a:0x707a84), materialFachada(cores[categoria]||0xe6dcc8)]);
-    corpo.rotation.x = -Math.PI/2;
-    cena.add(registrarMalhaRelevo(corpo,'planta'));
-    prediosChaves[chavePredio] = true; totalVolumesReferencia++;
-    marcadorReferencia(centro.x, centro.z, categoria, altura);
-    if (categoria === 'Igreja') {
-      // torre sineira reconhecível no centro do footprint real
-      caixaEstrutura(3.2, altura+9, 3.2, 0xf2e8d5, centro.x, (altura+9)/2, centro.z);
-      var pinaculo = new THREE.Mesh(new THREE.ConeGeometry(2.6,4.5,4), materialCor(0x9a4a3a));
-      pinaculo.position.set(centro.x, altura+11.2, centro.z); pinaculo.rotation.y = Math.PI/4;
-      cena.add(registrarObjetoRelevo(pinaculo));
-    } else if (categoria === 'Terminal') {
-      // cobertura de plataforma sobre o footprint
-      var cob = new THREE.Mesh(new THREE.CylinderGeometry(Math.sqrt(centro.area)/2.4,
-        Math.sqrt(centro.area)/2.4, 0.35, 18), materialCor(0x3a6ea5));
-      cob.position.set(centro.x, altura+1.1, centro.z); cena.add(registrarObjetoRelevo(cob));
-    } else if (categoria === 'Saúde') {
-      caixaEstrutura(4.5,1.1,0.4,0xd23b3b, centro.x, altura+0.8, centro.z);
-      caixaEstrutura(1.1,4.5,0.4,0xd23b3b, centro.x, altura+0.8, centro.z);
-    }
+    // Categoria construída: a pegada real é do candidato OSM/Overture.
+    // O polígono de escola/hospital/prefeitura muitas vezes é o terreno
+    // inteiro; extrudar isso viraria paredão. Liga o POI ao prédio real
+    // dentro/perto do terreno, ou deixa pendente até o Overture chegar.
+    enfileirarPoi(centro.x, centro.z, tags, categoria, limpos, null, null);
   }
   function estruturaLeveNo(x, z, categoria, info) {
     // Construção só com pegada real do OSM ou do Overture. Ponto nomeado
@@ -2350,32 +2495,15 @@
     }
     var alvo = Math.max(seg.metade + 3.1, Math.min(dist, seg.metade + 10));
     var rx = info.x + dx / dist * alvo, rz = info.z + dz / dist * alvo;
-    // ponto do OSM sobre/perto de pegada real (OSM/Overture): placa e
-    // marcador na construção de verdade, sem totem solto na calçada
-    var predioReal = null, melhorDistPredio = 1e9;
-    for (var pi2=0; pi2<prediosNaCena.length; pi2++) {
-      var candP = prediosNaCena[pi2];
-      var dP = Math.hypot(candP.centro.x-item.pos[0], candP.centro.z-item.pos[1]);
-      if (dP > 70) continue;
-      var dentro = pontoNoPoligono(item.pos[0], item.pos[1], candP.planta);
-      var notaP = dentro ? dP - 1000 : dP;
-      if (notaP < melhorDistPredio) { melhorDistPredio = notaP; predioReal = candP; }
-    }
-    if (predioReal && melhorDistPredio < 48) {
-      marcadorReferencia(predioReal.centro.x, predioReal.centro.z, categoria,
-        predioReal.altura || 8);
-      placaReferencia(rx, rz, item.tags, categoria);
-      return;
-    }
-    estruturaLeveNo(rx, rz, categoria, info);
-    placaReferencia(rx, rz, item.tags, categoria);
+    // liga à pegada real agora ou quando OSM/Overture entregar depois;
+    // sem pegada, placa de calçada após a espera, sem totem/construção falsa
+    enfileirarPoi(item.pos[0], item.pos[1], item.tags, categoria, null, rx, rz);
   }
   // referência em polígono (praça, parque, escola, hospital...): placa na
   // borda mais perto da rua, fora da pista; o volume continua sendo o do mapa
   function referenciaPoligono(coords, tags) {
     var categoria = categoriaReferencia(tags);
     if (!categoria || !coords || coords.length < 3) return;
-    volumeReferencia(coords, tags, categoria);
     var limpos = coords.slice();
     var primeiro = limpos[0], ultimo = limpos[limpos.length - 1];
     if (limpos.length > 3 && Math.hypot(primeiro[0]-ultimo[0], primeiro[1]-ultimo[1]) < 0.01) limpos.pop();
@@ -2391,14 +2519,18 @@
     if (!melhor) return;
     var x = melhor.x, z = melhor.z;
     if (melhor.info && melhor.folga < 2.4) {
-      // empurra para dentro do terreno, longe da pista
       var dx = centro.x - x, dz = centro.z - z, dist = Math.hypot(dx, dz) || 1;
       var empurra = Math.min(8, 2.5 - melhor.folga + 1.4);
       x += dx / dist * empurra; z += dz / dist * empurra;
     }
-    if (placaReferencia(x, z, tags, categoria)) return;
-    // praça/parque grande: tenta perto do centro real do polígono
-    if (categoria === 'Praça/Parque') placaReferencia(centro.x, centro.z, tags, categoria);
+    if (categoria === 'Praça/Parque' || categoria === 'Lagoa/Água' ||
+        categoria === 'Mata' || categoria === 'Campo/Esporte') {
+      volumeReferencia(coords, tags, categoria);
+      if (placaReferencia(x, z, tags, categoria)) return;
+      if (categoria === 'Praça/Parque') placaReferencia(centro.x, centro.z, tags, categoria);
+      return;
+    }
+    enfileirarPoi(centro.x, centro.z, tags, categoria, limpos, x, z);
   }
 
   var totalFios = 0, arvoresRitmoPos = [];
@@ -2920,13 +3052,20 @@
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
-      if (tipo === 'comercio' || ((tipo === 'civico' || tipo === 'estacao' || tipo === 'escola' || tipo === 'saude') && tags.name)) fachadaComercio(planta, centro, tags);
+      if (tipo === 'comercio' && !tags.name) fachadaComercio(planta, centro, tags);
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
                          altura: altura, andares: dadosAltura.andares,
                          fonteAltura: dadosAltura.fonte };
+      itemPredio.tags = tags; itemPredio.tipo = tipo; itemPredio.fonte = 'osm';
       prediosNaCena.push(itemPredio);
       prediosLocais.push(itemPredio);
+      var categoriaPredio = categoriaReferencia(tags, false);
+      if (categoriaPredio && (tags.name || ['Saúde','Escola','Igreja','Terminal','Prefeitura'].indexOf(categoriaPredio) >= 0)) {
+        identificarPredio(itemPredio, tags, categoriaPredio);
+      } else if (tags.name && (tipo === 'civico' || tipo === 'estacao' || tipo === 'escola' || tipo === 'saude')) {
+        fachadaComercio(planta, centro, tags);
+      }
     });
 
     // rua nova pode revelar prédio antigo invadindo a pista: remove
@@ -3162,8 +3301,8 @@
       cena.add(registrarMalhaRelevo(malhaZebra, 'mundo'));
     }
 
-    // comércio/serviço em nó do OSM: letreiro com o nome real, na calçada,
-    // com volume estimado de loja atrás do letreiro
+    // comércio/serviço em nó do OSM: liga o nome real à pegada OSM/Overture;
+    // sem pegada depois da espera, só placa na calçada, sem loja inventada
     nosComercio.forEach(function (item) {
       if (letreirosPos.length >= 900) return;
       var info = pistaMaisPerto(item.pos[0], item.pos[1]);
@@ -3177,21 +3316,8 @@
       var px = info.x + dx / dist * alvo, pz = info.z + dz / dist * alvo;
       var info2 = pistaMaisPerto(px, pz);
       if (info2 && info2.folga < 2.1) return;
-      for (var j = 0; j < letreirosPos.length; j++) {
-        if (Math.hypot(letreirosPos[j].x - px, letreirosPos[j].z - pz) < 7) return;
-      }
-      var infoT = texturaLetreiro(item.tags.name);
-      var altL = 1.0, largL = Math.min(8.5, altL * infoT.aspecto); altL = largL / infoT.aspecto;
-      var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(largL, altL),
-        new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
-      letreiro.position.set(px, 3.4, pz);
-      letreiro.rotation.y = Math.atan2(info.x - px, info.z - pz);
-      cena.add(registrarObjetoRelevo(letreiro));
-      var posteL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 8),
-        materialCor(0x495057));
-      posteL.position.set(px, 1.5, pz); cena.add(registrarObjetoRelevo(posteL));
-      letreirosPos.push({ x: px, z: pz });
-      // sem pegada real OSM/Overture: só letreiro, sem inventar loja
+      var categoriaComercio = categoriaReferencia(item.tags) || 'Comércio';
+      enfileirarPoi(item.pos[0], item.pos[1], item.tags, categoriaComercio, null, px, pz);
       totalComercios++;
     });
 
@@ -3258,6 +3384,7 @@
     referenciasCandidatas.forEach(function (cand) {
       referenciaPoligono(cand.coords, cand.tags);
     });
+    tentarLigarPoisPendentes(false);
 
     atualizarPlaca();
     // ponto com passageiros nasce fora da pista, ao lado de rua real
@@ -3437,9 +3564,9 @@
   // Imagem real sob ruas/prédios 3D, alinhada pela mesma projeção e pelo
   // relevo. Tiles z17 progressivos ao redor e adiante da rota, no máximo
   // 3 por vez; falha de tile mantém o chão desenhado, sem travar o jogo.
-  var sateliteLigado = true, sateliteTiles = {}, sateliteFila = [], sateliteAtivos = 0;
+  var sateliteLigado = false, sateliteTiles = {}, sateliteFila = [], sateliteAtivos = 0;
   var SATELITE_ZOOM = 17;
-  window.BHVivoSatelite = { total: 0, fila: 0, ligado: true };
+  window.BHVivoSatelite = { total: 0, fila: 0, ligado: false };
   function sateliteTileXY(lat, lon) {
     var n = Math.pow(2, SATELITE_ZOOM);
     var x = Math.floor((lon + 180) / 360 * n);
@@ -3502,6 +3629,7 @@
     }
   }
   function garantirSateliteTile(tile, prioridade) {
+    if (!sateliteLigado) return; // desligado por padrão: nem baixa tile
     var chave = tile.x + '/' + tile.y;
     if (sateliteTiles[chave]) return;
     if (sateliteFila.some(function (t) { return t.x === tile.x && t.y === tile.y; })) return;
@@ -3539,18 +3667,24 @@
     var sat = Object.keys(sateliteTiles).filter(function (k) {
       return sateliteTiles[k] && typeof sateliteTiles[k] !== 'string';
     }).length;
-    el.textContent = '🔎 Varredura do corredor: ' + totalPredios + ' construções reais (OSM/Overture), ' +
-      totalComercios + ' comércios, ' + totalReferencias + ' referências, ' +
-      sat + ' tiles de satélite Esri. Sem pegada real, sem construção inventada.';
+    var cats = Object.keys(poisPorCategoria).map(function (k) {
+      return k + ' ' + poisPorCategoria[k];
+    }).join(', ');
+    el.textContent = '🔎 Varredura da rota: ' + totalPredios + ' construções reais (OSM/Overture), ' +
+      poisLigados + ' identificadas na pegada' + (cats ? ' (' + cats + ')' : '') + ', ' +
+      poisPendentes.length + ' aguardando pegada, ' + totalReferencias + ' placas. ' +
+      (sateliteLigado ? sat + ' tiles de satélite ligados. ' : 'Satélite desligado. ') +
+      'Mapillary só foto de referência. Sem pegada real, sem construção inventada.';
     window.BHVivoVarredura = { construcoes: totalPredios, comercios: totalComercios,
-      referencias: totalReferencias, satelite: sat, overture: totalOverture };
+      referencias: totalReferencias, satelite: sat, overture: totalOverture,
+      identificados: poisLigados, pendentes: poisPendentes.length, porCategoria: poisPorCategoria };
   }
   setInterval(function () {
     var ll = paraLatLon(focoAtualX, focoAtualZ);
     garantirSateliteAoRedor(ll.lat, ll.lon, 2);
     atualizarVarreduraRota();
   }, 3000);
-  setTimeout(function () { garantirSateliteAoRedor(centro.lat, centro.lon, 2); }, 300);
+  // satélite não carrega na abertura; só se Fagner ligar o botão opcional
   document.getElementById('botaoSatelite').addEventListener('click', function () {
     sateliteLigado = !sateliteLigado;
     window.BHVivoSatelite.ligado = sateliteLigado;
@@ -3558,7 +3692,8 @@
       var m = sateliteTiles[k];
       if (m && typeof m !== 'string') m.visible = sateliteLigado;
     });
-    this.textContent = sateliteLigado ? '🛰️ Satélite Esri: ligado' : '🛰️ Satélite Esri: desligado';
+    this.textContent = sateliteLigado ? '🛰️ Satélite Esri (opcional): ligado' : '🛰️ Satélite Esri (opcional): desligado';
+    if (sateliteLigado) { var llSat = paraLatLon(focoAtualX, focoAtualZ); garantirSateliteAoRedor(llSat.lat, llSat.lon, 2); }
   });
 
   // ===== Mapillary opcional: foto real da rua, chave só neste aparelho =====
@@ -3954,10 +4089,20 @@
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
-      prediosNaCena.push({ malha: predio, telhado: telhado, planta: planta,
-        centro: cand.centro, altura: altura, fonteAltura: 'overture' });
+      var itemOverture = { malha: predio, telhado: telhado, planta: planta,
+        centro: cand.centro, altura: altura, fonteAltura: 'overture',
+        tags: props, fonte: 'overture' };
+      prediosNaCena.push(itemOverture);
       var classeOv = String(props.class || props.subtype || props.type || '').toLowerCase();
-      if (/commercial|retail|shop|store|education|health|government|civic/.test(classeOv) && props.name) {
+      var categoriaOv = /hospital|health|clinic/.test(classeOv) ? 'Saúde' :
+        /education|school|university|college/.test(classeOv) ? 'Escola' :
+        /religion|church|worship/.test(classeOv) ? 'Igreja' :
+        /government|civic|public/.test(classeOv) ? 'Prédio público' :
+        /transport|station|terminal/.test(classeOv) ? 'Terminal' :
+        /commercial|retail|shop|store|restaurant|food/.test(classeOv) ? 'Comércio' : null;
+      if (categoriaOv && props.name) {
+        identificarPredio(itemOverture, { name: props.name }, categoriaOv);
+      } else if (categoriaOv === 'Comércio') {
         fachadaComercio(planta, cand.centro, { name: props.name || '' });
       }
       cand.desenhado = true;
@@ -3965,6 +4110,7 @@
       window.BHVivoOverture.total = totalOverture;
     });
     overtureDesenhando = false;
+    if (feitos > 0) tentarLigarPoisPendentes(false);
     if (feitos > 0) {
       setTimeout(overtureDesenharLote, 120);
     }
