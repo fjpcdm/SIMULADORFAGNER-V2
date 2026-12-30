@@ -680,34 +680,7 @@
       });
     }
     if (typeof setasRota !== 'undefined' && setasRota) {
-      var guia = document.getElementById('guiaGps');
-    if (guia) {
-      var totalRota = rotaPontos[rotaPontos.length - 1].dist;
-      var restante = Math.max(0, totalRota - progresso);
-      var proximaManobra = null;
-      for (var mi = 0; mi < manobrasRota.length; mi++) {
-        if (manobrasRota[mi].dist > progresso + 4) { proximaManobra = manobrasRota[mi]; break; }
-      }
-      var setaEl = document.getElementById('setaGuia');
-      var textoEl = document.getElementById('textoGuia');
-      var distEl = document.getElementById('distGuia');
-      function fmtDist(d) { return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(10, Math.round(d / 10) * 10) + ' m'; }
-      guia.style.display = 'flex';
-      if (restante < 35) {
-        setaEl.textContent = '🏁'; textoEl.textContent = 'Chegando ao destino';
-        distEl.textContent = 'faltam ' + fmtDist(restante);
-      } else if (proximaManobra) {
-        var ateCurva = proximaManobra.dist - progresso;
-        var esquerda = proximaManobra.ang < 0; // x leste, z sul: cruzamento negativo = esquerda
-        setaEl.textContent = esquerda ? '↰' : '↱';
-        textoEl.textContent = ateCurva < 70 ? (esquerda ? 'Vire à esquerda' : 'Vire à direita') : 'Siga em frente';
-        distEl.textContent = (esquerda ? '⬅ esquerda' : 'direita ➡') + ' em ' + fmtDist(ateCurva) + ' • destino ' + fmtDist(restante);
-      } else {
-        setaEl.textContent = '⬆'; textoEl.textContent = 'Siga em frente';
-        distEl.textContent = 'destino em ' + fmtDist(restante);
-      }
-    }
-    setasRota.children.forEach(function (suporte) {
+      setasRota.children.forEach(function (suporte) {
         suporte.position.y = alturaTerreno(suporte.position.x, suporte.position.z);
       });
     }
@@ -779,6 +752,12 @@
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMata = new THREE.MeshLambertMaterial({ color: 0x647f5e, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matAgua = new THREE.MeshLambertMaterial({ color: 0x2e6f9e, transparent:true, opacity:0.92,
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x5f7d55, map: texturaProcedural('grama'),
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matCanteiro = new THREE.MeshLambertMaterial({ color: 0x7d9b6a, map: texturaProcedural('grama'),
+    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
   var matGaragem = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('garagem'),
     side: THREE.DoubleSide });
   var matPortaCasa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
@@ -841,9 +820,50 @@
   }
   function ehAreaVerde(tags) {
     return tags.leisure==='park' || tags.leisure==='garden' || tags.leisure==='pitch' ||
+      tags.leisure==='nature_reserve' || tags.leisure==='common' ||
       tags.landuse==='grass' || tags.landuse==='forest' || tags.landuse==='meadow' ||
       tags.landuse==='recreation_ground' || tags.landuse==='village_green' ||
-      tags.natural==='wood' || tags.natural==='grassland' || tags.natural==='scrub';
+      tags.landuse==='orchard' || tags.landuse==='vineyard' || tags.landuse==='cemetery' ||
+      tags.landuse==='greenfield' || tags.natural==='wood' || tags.natural==='grassland' ||
+      tags.natural==='scrub' || tags.natural==='heath' || tags.natural==='wetland';
+  }
+  function ehAgua(tags) {
+    return tags.natural==='water' || tags.natural==='bay' || tags.waterway==='riverbank' ||
+      tags.landuse==='reservoir' || tags.landuse==='basin' || tags.leisure==='marina' ||
+      tags.amenity==='fountain' && tags.area==='yes';
+  }
+  var aguasChaves = {};
+  function desenharAgua(coords, tags) {
+    var limpos=coords.slice();
+    if (limpos.length>3 && Math.hypot(limpos[0][0]-limpos[limpos.length-1][0],
+        limpos[0][1]-limpos[limpos.length-1][1])<0.01) limpos.pop();
+    if (limpos.length<3) return;
+    var centro=centroidePoligono(limpos);
+    if (centro.area<12) return;
+    var chave=Math.round(centro.x)+','+Math.round(centro.z)+','+Math.round(centro.area/20);
+    if (aguasChaves[chave]) return;
+    aguasChaves[chave]=true;
+    var forma=new THREE.Shape();
+    limpos.forEach(function(c,idx){ if(idx===0)forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
+    var agua=new THREE.Mesh(new THREE.ShapeGeometry(forma), matAgua);
+    agua.rotation.x=-Math.PI/2; agua.position.y=0.012; agua.renderOrder=0;
+    cena.add(registrarMalhaRelevo(agua,'planta'));
+  }
+  // rio/ribeirão/córrego em linha: largura do mapa (width) ou típica do tipo,
+  // com margem verde dos dois lados; ponte por cima continua ponte de verdade
+  function desenharCursoAgua(coords, tags, colecoes) {
+    var tipo=tags.waterway||'';
+    if (['river','stream','canal','drain','ditch'].indexOf(tipo)<0) return;
+    if (tags.tunnel && tags.tunnel!=='no') return; // canalizado/enterrado não vira rio aberto
+    var largura=parseFloat(String(tags.width||'').replace(',','.'));
+    if (!(largura>0)) largura = tipo==='river'?16 : tipo==='canal'?9 : tipo==='stream'?4.5 : 2.2;
+    largura=Math.max(1.6,Math.min(42,largura));
+    for (var i=0;i<coords.length-1;i++) {
+      var a=coords[i], b=coords[i+1];
+      if (Math.hypot(b[0]-a[0],b[1]-a[1])<1) continue;
+      adicionarQuadSolo(colecoes.margem,a[0],a[1],b[0],b[1],largura+3.4,0.014,4);
+      adicionarQuadSolo(colecoes.agua,a[0],a[1],b[0],b[1],largura,0.02,4);
+    }
   }
   function desenharAreaVerde(coords,tags) {
     var limpos=coords.slice();
@@ -857,7 +877,7 @@
     areasVerdesChaves[chave]=true;
     var forma=new THREE.Shape();
     limpos.forEach(function(c,idx){ if(idx===0)forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
-    var mata=tags.landuse==='forest'||tags.natural==='wood'||tags.natural==='scrub';
+    var mata=tags.landuse==='forest'||tags.landuse==='orchard'||tags.natural==='wood'||tags.natural==='scrub'||tags.leisure==='nature_reserve';
     var area=new THREE.Mesh(new THREE.ShapeGeometry(forma), mata?matMata:matAreaVerde);
     area.rotation.x=-Math.PI/2; area.position.y=0.018; area.renderOrder=0;
     cena.add(registrarMalhaRelevo(area,'planta'));
@@ -903,7 +923,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v sinalização e GPS</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa real e GPS</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1190,9 +1210,9 @@
     else if (tipo === 'galpao') estimada = 7.5;
     else if (tipo === 'igreja') estimada = 11;
     else if (tipo === 'escola' || tipo === 'saude') estimada = area > 1200 ? 10.5 : 7.5;
-    else if (tipo === 'apartamento') estimada = area < 420 ? 12.5 : area < 1100 ? 18.5 : 24.5;
+    else if (tipo === 'apartamento') estimada = area < 420 ? 12.5 : area < 1100 ? 15.5 : 12.5;
     else if (tipo === 'escritorio' || tipo === 'hotel') estimada = area < 600 ? 12.5 : 18.5;
-    else estimada = area < 200 ? 5.5 : area < 650 ? 9.5 : area < 1600 ? 15.5 : 18.5;
+    else estimada = area < 200 ? 5.5 : area < 650 ? 9.5 : area < 1600 ? 12.5 : 9.5; // planta enorme sem altura = galpão/shopping baixo, não paredão
     return { altura: estimada, base: 0,
              andares: Math.max(1, Math.round(estimada / 3.05)), fonte: 'estimada' };
   }
@@ -1509,45 +1529,52 @@
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
-    if (nomesRuaPos.length >= 700) return;
+    if (nomesRuaPos.length >= 1600) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
-    if (comp < 34) return; // trecho curto: nome não cabe legível
-    var mx = (x1 + x2) / 2, mz = (z1 + z2) / 2;
-    for (var i = 0; i < nomesRuaPos.length; i++) {
-      var outro = nomesRuaPos[i];
-      var dist = Math.hypot(outro.x - mx, outro.z - mz);
-      if (outro.nome === nome && dist < 110) return; // mesmo nome: espaça
-      if (dist < 38) return;                          // outro nome: não polui
-    }
-    var info = texturaNomeRua(nome);
-    var altura = (tipo === 'residential' || tipo === 'living_street') ? 2.7 : 3.4;
-    var largura = altura * info.aspecto;
-    if (largura > Math.min(comp * 0.62, 27)) {
-      largura = Math.min(comp * 0.62, 27);
-      altura = largura / info.aspecto;
-      if (altura < 1.55) return; // ficaria pequeno demais p/ ler
-    }
-    // orienta ao longo da via, legível de cima (sem ficar de cabeça p/ baixo)
+    if (comp < 20) return;
     var ox = dx / comp, oz = dz / comp;
     if (ox < 0) { ox = -ox; oz = -oz; }
-    var geoNome = new THREE.PlaneGeometry(largura, altura, 10, 1);
-    geoNome.rotateX(-Math.PI / 2);
-    var rotulo = new THREE.Mesh(geoNome,
-      new THREE.MeshBasicMaterial({
-        map: info.textura, transparent: true, depthWrite: false,
-        side: THREE.DoubleSide, polygonOffset: true,
-        polygonOffsetFactor: -8, polygonOffsetUnits: -8
-      })
-    );
-    rotulo.rotation.y = Math.atan2(-oz, ox);
-    rotulo.position.set(mx, 0.24, mz);
-    rotulo.renderOrder = 6;
-    rotulo.userData.distanciaVisivel = 540;
-    var itemNome = { mesh: rotulo, mx: mx, mz: mz, ox: ox, oz: oz };
-    nomesRelevo.push(itemNome); aplicarNomeRelevo(itemNome);
-    cena.add(registrarObjetoRelevo(rotulo));
-    nomesRuaPos.push({ nome: nome, x: mx, z: mz });
+    // nome a todo momento: repete ao longo do trecho a cada ~62 m
+    var posicoes = [];
+    if (comp <= 85) posicoes.push(0.5);
+    else for (var dNome = 34; dNome < comp - 14; dNome += 62) posicoes.push(dNome / comp);
+    posicoes.forEach(function (fracao) {
+      if (nomesRuaPos.length >= 1600) return;
+      var mx = x1 + dx * fracao, mz = z1 + dz * fracao;
+      for (var i = 0; i < nomesRuaPos.length; i++) {
+        var outro = nomesRuaPos[i];
+        var dist = Math.hypot(outro.x - mx, outro.z - mz);
+        if (outro.nome === nome && dist < 54) return;
+        if (dist < 21) return;
+      }
+      var info = texturaNomeRua(nome);
+      var altura = (tipo === 'residential' || tipo === 'living_street') ? 3.0 : 3.7;
+      var largura = altura * info.aspecto;
+      var maxLargura = Math.min(comp * 0.8, 30);
+      if (largura > maxLargura) {
+        largura = maxLargura;
+        altura = largura / info.aspecto;
+        if (altura < 1.7) return;
+      }
+      var geoNome = new THREE.PlaneGeometry(largura, altura, 10, 1);
+      geoNome.rotateX(-Math.PI / 2);
+      var rotulo = new THREE.Mesh(geoNome,
+        new THREE.MeshBasicMaterial({
+          map: info.textura, transparent: true, depthWrite: false,
+          side: THREE.DoubleSide, polygonOffset: true,
+          polygonOffsetFactor: -8, polygonOffsetUnits: -8
+        })
+      );
+      rotulo.rotation.y = Math.atan2(-oz, ox);
+      rotulo.position.set(mx, 0.26, mz);
+      rotulo.renderOrder = 6;
+      rotulo.userData.distanciaVisivel = 680;
+      var itemNome = { mesh: rotulo, mx: mx, mz: mz, ox: ox, oz: oz };
+      nomesRelevo.push(itemNome); aplicarNomeRelevo(itemNome);
+      cena.add(registrarObjetoRelevo(rotulo));
+      nomesRuaPos.push({ nome: nome, x: mx, z: mz });
+    });
   }
 
 
@@ -1948,7 +1975,7 @@
     var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Estação':0xd8dee6,'Referência':0xe6dcc8};
     var altura = parseFloat(tags.height) || (parseFloat(tags['building:levels'])*3.05) ||
                  alturas[categoria] || 9;
-    altura = Math.max(5, Math.min(60, altura));
+    altura = Math.max(5, Math.min(centro.area > 6000 ? 12 : 34, altura)); // sem paredão inventado
     var forma = new THREE.Shape();
     limpos.forEach(function(c,i){ if(i===0) forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
     var corpo = new THREE.Mesh(new THREE.ExtrudeGeometry(forma,{depth:altura,bevelEnabled:false}),
@@ -1985,6 +2012,15 @@
   function desenharEstruturaVia(coords, tags) {
     var ponte = tags.bridge && tags.bridge !== 'no';
     var tunel = tags.tunnel && tags.tunnel !== 'no';
+    // só estrutura de verdade: via de veículo/pedestre ou ferrovia.
+    // Bueiro de córrego, canal e tag solta não viram viaduto/paredão.
+    var viaEstrutura = tags.highway || tags.railway;
+    if (!viaEstrutura) return;
+    if (tunel && tags.tunnel === 'culvert') return;
+    if (ponte && !tags.highway && !tags.railway) return;
+    var compTotalEstrutura = 0;
+    for (var ce=0;ce<coords.length-1;ce++) compTotalEstrutura += Math.hypot(coords[ce+1][0]-coords[ce][0], coords[ce+1][1]-coords[ce][1]);
+    if (compTotalEstrutura < 9) return; // trecho miúdo: sem estrutura gigante
     var passarela = ponte && (tags.highway==='footway'||tags.highway==='path'||tags.highway==='steps'||tags.footway);
     if (!ponte && !tunel) return;
     var metade = Math.max(2.2, larguraDaRua(tags.highway||'residential', tags)/2);
@@ -2030,11 +2066,12 @@
           caixaEstrutura(0.45,1.05,comp,0xc8ccd2,mx+nx*(metade+0.55)*lado,0.62,mz+nz*(metade+0.55)*lado,rotY);
           caixaEstrutura(0.18,0.18,comp,0x3a6ea5,mx+nx*(metade+0.55)*lado,1.22,mz+nz*(metade+0.55)*lado,rotY);
         });
-        var nPilar = Math.max(1, Math.floor(comp/26));
+        // pilastra só em ponte/viaduto longo de verdade, espaçada
+        var nPilar = compTotalEstrutura > 42 ? Math.max(1, Math.floor(comp/44)) : 0;
         for (var pi=0; pi<nPilar; pi++) {
           var fp=(pi+0.5)/nPilar, cx=x1+dx*fp, cz=z1+dz*fp;
           [-1,1].forEach(function(lado){
-            caixaEstrutura(1.1,9,1.1,0x8a8f96,cx+nx*(metade-0.6)*lado,-4.7,cz+nz*(metade-0.6)*lado,rotY);
+            caixaEstrutura(1.0,6.5,1.0,0x8a8f96,cx+nx*(metade-0.6)*lado,-3.45,cz+nz*(metade-0.6)*lado,rotY);
           });
           caixaEstrutura((metade)*2,0.9,1.0,0x8a8f96,cx,-1.1,cz,rotY);
         }
@@ -2165,6 +2202,70 @@
     });
   }
 
+  var canteirosFeitos = {};
+  // divisão de pistas: duas mãos únicas paralelas e opostas (avenida dividida
+  // do OSM) ganham canteiro central entre elas, com meio-fio e defensa nas
+  // vias rápidas. Sem par paralelo no mapa, não inventa canteiro.
+  function gerarCanteiros(trechos, colecoes) {
+    var tipos = {motorway:1,trunk:1,primary:1,secondary:1};
+    function sentidoDe(tags) {
+      if (!tags) return 0;
+      if (tags.oneway==='yes'||tags.oneway==='true'||tags.oneway==='1') return 1;
+      if (tags.oneway==='-1') return -1;
+      return 0;
+    }
+    trechos.forEach(function(a){
+      if (!tipos[a.tipo] || !sentidoDe(a.tags) || a.comp < 26) return;
+      var ux=(a.x2-a.x1)/a.comp, uz=(a.z2-a.z1)/a.comp, rx=-uz, rz=ux;
+      trechos.forEach(function(b){
+        if (b===a || !tipos[b.tipo] || !sentidoDe(b.tags) || b.comp < 26) return;
+        var vx=(b.x2-b.x1)/b.comp, vz=(b.z2-b.z1)/b.comp;
+        if (ux*vx+uz*vz > -0.93) return; // precisa ser pista oposta paralela
+        var mx=(b.x1+b.x2)/2, mz=(b.z1+b.z2)/2;
+        var relX=mx-a.x1, relZ=mz-a.z1;
+        var lateral=relX*rx+relZ*rz, aoLongo=relX*ux+relZ*uz;
+        if (Math.abs(lateral)<9 || Math.abs(lateral)>36) return;
+        if (aoLongo < -b.comp*0.4 || aoLongo > a.comp + b.comp*0.4) return;
+        var folga=Math.abs(lateral)-a.metade-b.metade;
+        if (folga < 1.4) return; // pistas coladas: só pintura, sem canteiro
+        var ini=Math.max(4, aoLongo-b.comp/2+6), fim=Math.min(a.comp-4, aoLongo+b.comp/2-6);
+        if (fim-ini < 18) return;
+        var lado=lateral>0?1:-1;
+        var off=a.metade+folga/2;
+        var cx=a.x1+ux*(ini+fim)/2+rx*lado*off, cz=a.z1+uz*(ini+fim)/2+rz*lado*off;
+        var chave=Math.round(cx/24)+','+Math.round(cz/24);
+        if (canteirosFeitos[chave]) return;
+        canteirosFeitos[chave]=true;
+        var ax=a.x1+ux*ini+rx*lado*off, az=a.z1+uz*ini+rz*lado*off;
+        var bx=a.x1+ux*fim+rx*lado*off, bz=a.z1+uz*fim+rz*lado*off;
+        adicionarQuadSolo(colecoes.canteiro,ax,az,bx,bz,Math.min(folga,9),0.1,3);
+        [-1,1].forEach(function(s){
+          var o2=off+s*Math.min(folga,9)/2;
+          adicionarQuadSolo(colecoes.meioFio,a.x1+ux*ini+rx*lado*o2,a.z1+uz*ini+rz*lado*o2,
+            a.x1+ux*fim+rx*lado*o2,a.z1+uz*fim+rz*lado*o2,0.28,0.14,2.2);
+        });
+        if ((a.tipo==='motorway'||a.tipo==='trunk'||a.tipo==='primary') && folga>2.6) {
+          adicionarQuadVertical(colecoes.defensa,cx,cz,ux,uz,fim-ini,0.72,0.12,0xb9c0c7);
+        }
+      });
+    });
+  }
+  // barreira do mapa: defensa, muro baixo, cerca e cerca-viva onde o OSM marca
+  function desenharBarreira(coords, tags, colecoes) {
+    var tipo=tags.barrier||'';
+    var alturas={guard_rail:0.72,jersey_barrier:0.85,cable_barrier:0.7,wall:1.5,
+      retaining_wall:1.8,fence:1.35,hedge:1.1,kerb:0.16};
+    if (!alturas[tipo]) return;
+    var cores={guard_rail:0xb9c0c7,jersey_barrier:0xcac4b8,cable_barrier:0x8a8f96,
+      wall:0xb8a88f,retaining_wall:0x9a958c,fence:0x7a6a55,hedge:0x3f6b45,kerb:0xd6d3cb};
+    for (var i=0;i<coords.length-1;i++) {
+      var a=coords[i], b=coords[i+1], comp=Math.hypot(b[0]-a[0],b[1]-a[1]);
+      if (comp<1.5) continue;
+      adicionarQuadVertical(colecoes.defensa,(a[0]+b[0])/2,(a[1]+b[1])/2,
+        (b[0]-a[0])/comp,(b[1]-a[1])/comp,comp,alturas[tipo],0.03,cores[tipo]);
+    }
+  }
+
   function desenharCidade(xml) {
     var pontos = {};
     var posicoesArvores = [];
@@ -2175,10 +2276,12 @@
     var referenciasCandidatas = [];
     var nosPostes = [];      // power=pole/tower e street_lamp do OSM
     var areasVerdesCandidatas = [];
+    var aguasCandidatas = [], cursosAgua = [], barreiras = [];
     var trechosCalcada = [];
     var prediosLocais = [];
     var colecoesRealismo = { calcada:novaColecao(), meioFio:novaColecao(), grama:novaColecao(),
-      caminhos:novaColecao(), portas:novaColecao(), garagens:novaColecao(), varandas:novaColecao() };
+      caminhos:novaColecao(), portas:novaColecao(), garagens:novaColecao(), varandas:novaColecao(),
+      agua:novaColecao(), margem:novaColecao(), canteiro:novaColecao(), defensa:novaColecao() };
     var limitesNovos = null; // área das ruas novas, p/ rever prédios antigos
     var nos = xml.querySelectorAll('node');
     for (var n = 0; n < nos.length; n++) {
@@ -2324,6 +2427,11 @@
       if (ehAreaVerde(tagsVia) && coords.length >= 3) {
         areasVerdesCandidatas.push({ coords: coords, tags: tagsVia });
       }
+      if (ehAgua(tagsVia) && coords.length >= 3) {
+        aguasCandidatas.push({ coords: coords, tags: tagsVia });
+      }
+      if (tagsVia.waterway) cursosAgua.push({ coords: coords, tags: tagsVia });
+      if (tagsVia.barrier) barreiras.push({ coords: coords, tags: tagsVia });
       var fechada = coords.length >= 4 &&
         Math.hypot(coords[0][0] - coords[coords.length - 1][0],
                    coords[0][1] - coords[coords.length - 1][1]) < 1.5;
@@ -2348,7 +2456,7 @@
       }
       if (!tagsRel.building && !tagsRel['building:part'] && !tagsRel.shop &&
           !tagsRel.amenity && !tagsRel.office && !tagsRel.tourism &&
-          !categoriaReferencia(tagsRel) && !ehAreaVerde(tagsRel)) continue;
+          !categoriaReferencia(tagsRel) && !ehAreaVerde(tagsRel) && !ehAgua(tagsRel)) continue;
       var membros = rel.querySelectorAll('member');
       var aneis = [];
       var jaCandidato = false;
@@ -2396,6 +2504,9 @@
         if (ehAreaVerde(tagsRel)) {
           areasVerdesCandidatas.push({ coords: anel, tags: tagsRel });
         }
+        if (ehAgua(tagsRel)) {
+          aguasCandidatas.push({ coords: anel, tags: tagsRel });
+        }
       }
       // anéis externos restantes (prédio com vários corpos) também no crivo
       aneis.forEach(function (resto) {
@@ -2409,6 +2520,9 @@
         }
         if (resto.length >= 3 && ehAreaVerde(tagsRel)) {
           areasVerdesCandidatas.push({ coords: resto, tags: tagsRel });
+        }
+        if (resto.length >= 3 && ehAgua(tagsRel)) {
+          aguasCandidatas.push({ coords: resto, tags: tagsRel });
         }
       });
     }
@@ -2499,10 +2613,18 @@
     }
 
     areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
+    aguasCandidatas.forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
+    cursosAgua.forEach(function(cand){ desenharCursoAgua(cand.coords,cand.tags,colecoesRealismo); });
+    barreiras.forEach(function(cand){ desenharBarreira(cand.coords,cand.tags,colecoesRealismo); });
+    gerarCanteiros(trechosCalcada,colecoesRealismo);
     gerarCalcadasEGrama(trechosCalcada,prediosLocais,colecoesRealismo);
     // caminho da porta entra na mesma malha da calçada (um desenho só)
     colecoesRealismo.calcada.pos = colecoesRealismo.calcada.pos.concat(colecoesRealismo.caminhos.pos);
     colecoesRealismo.calcada.uv = colecoesRealismo.calcada.uv.concat(colecoesRealismo.caminhos.uv);
+    criarMalhaColecao(colecoesRealismo.margem,matMargemAgua,0);
+    criarMalhaColecao(colecoesRealismo.agua,matAgua,1);
+    criarMalhaColecao(colecoesRealismo.canteiro,matCanteiro,1);
+    criarMalhaColecao(colecoesRealismo.defensa,matPortaCasa,3);
     criarMalhaColecao(colecoesRealismo.grama,matGrama,1);
     criarMalhaColecao(colecoesRealismo.calcada,matCalcada,2);
     criarMalhaColecao(colecoesRealismo.meioFio,matMeioFio,3);
@@ -2752,7 +2874,7 @@
           if (!r.ok) throw new Error(r.status);
           if (typeof caches !== 'undefined') {
             var copia = r.clone();
-            caches.open('bh-vivo-osm-v2').then(function (cache) {
+            caches.open('bh-vivo-osm-v3').then(function (cache) {
               cache.put(url, copia);
             }).catch(function () {});
           }
@@ -2760,7 +2882,7 @@
         });
     };
     if (typeof caches === 'undefined') return buscarRede();
-    return caches.open('bh-vivo-osm-v2')
+    return caches.open('bh-vivo-osm-v3')
       .then(function (cache) { return cache.match(url); })
       .then(function (resposta) { return resposta ? resposta.text() : buscarRede(); })
       .catch(buscarRede);
@@ -3994,6 +4116,8 @@
   var rotaPontos = []; // {x,z,dist} p/ setas aparecerem adiante e sumirem ao passar
   var rotaMinimapa = [];
   var manobrasRota = []; // rota GPS em XZ, p/ desenhar inteira no minimapa
+  var destinoRota = null; // {lat,lon,nome} p/ recalcular se sair da rota
+  var recalculandoRota = false, ultimoRecalculo = 0, sequenciaRota = 0;
 
   function fetchComTimeout(url, opcoes, limiteMs) {
     opcoes = opcoes || {};
@@ -4182,7 +4306,91 @@
     return grupo;
   }
 
-  // só as setas adiante aparecem; ao aproximar/passar, somem
+  // guia do GPS sempre visível com antecedência: seta grande no HUD +
+  // setas amarelas no asfalto adiante. Saiu da rota: recalcula na hora.
+  function fmtDistGuia(d) {
+    return d >= 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km'
+      : Math.max(10, Math.round(d / 10) * 10) + ' m';
+  }
+  function atualizarGuiaGps(progresso, distFora) {
+    var guia = document.getElementById('guiaGps');
+    if (!guia || !destinoRota || rotaPontos.length < 2) return;
+    var setaEl = document.getElementById('setaGuia');
+    var textoEl = document.getElementById('textoGuia');
+    var distEl = document.getElementById('distGuia');
+    guia.style.display = 'flex';
+    if (recalculandoRota) {
+      // seta provisória apontando p/ o destino enquanto a nova rota vem
+      var destXZ = paraXZ(destinoRota.lat, destinoRota.lon);
+      var angDest = Math.atan2(-(destXZ[0]-onibus.position.x), -(destXZ[1]-onibus.position.z));
+      var rel = angDest - onibus.rotation.y;
+      while (rel > Math.PI) rel -= Math.PI*2;
+      while (rel < -Math.PI) rel += Math.PI*2;
+      setaEl.textContent = Math.abs(rel) < 0.45 ? '⬆' : (rel > 0 ? '↰' : '↱');
+      textoEl.textContent = 'Recalculando rota…';
+      distEl.textContent = 'siga a seta • destino ' +
+        fmtDistGuia(Math.hypot(destXZ[0]-onibus.position.x, destXZ[1]-onibus.position.z));
+      return;
+    }
+    var totalRota = rotaPontos[rotaPontos.length - 1].dist;
+    var restante = Math.max(0, totalRota - progresso);
+    var proximaManobra = null;
+    for (var mi = 0; mi < manobrasRota.length; mi++) {
+      if (manobrasRota[mi].dist > progresso + 4) { proximaManobra = manobrasRota[mi]; break; }
+    }
+    if (restante < 35 && distFora < 40) {
+      setaEl.textContent = '🏁'; textoEl.textContent = 'Chegando ao destino';
+      distEl.textContent = 'faltam ' + fmtDistGuia(restante);
+    } else if (proximaManobra) {
+      var ateCurva = proximaManobra.dist - progresso;
+      var esquerda = proximaManobra.ang < 0;
+      setaEl.textContent = esquerda ? '↰' : '↱';
+      textoEl.textContent = ateCurva < 70
+        ? (esquerda ? 'Vire à esquerda' : 'Vire à direita') : 'Siga em frente';
+      distEl.textContent = (esquerda ? '⬅ esquerda' : 'direita ➡') + ' em ' +
+        fmtDistGuia(ateCurva) + ' • destino ' + fmtDistGuia(restante);
+    } else {
+      setaEl.textContent = '⬆'; textoEl.textContent = 'Siga em frente';
+      distEl.textContent = 'destino em ' + fmtDistGuia(restante);
+    }
+  }
+  function recalcularRotaAgora() {
+    if (!destinoRota || recalculandoRota) return;
+    var agora = Date.now();
+    if (agora - ultimoRecalculo < 4500) return;
+    ultimoRecalculo = agora;
+    recalculandoRota = true;
+    var minhaSequencia = ++sequenciaRota;
+    var aqui = paraLatLon(onibus.position.x, onibus.position.z);
+    statusEl.textContent = '🧭 Você saiu da rota: recalculando o caminho mais rápido…';
+    var url = 'https://router.project-osrm.org/route/v1/driving/' +
+      aqui.lon + ',' + aqui.lat + ';' + destinoRota.lon + ',' + destinoRota.lat +
+      '?overview=full&geometries=geojson';
+    fetchComTimeout(url, {}, 12000)
+      .then(function (r) { if (!r.ok) throw new Error('OSRM'); return r.json(); })
+      .then(function (dados) {
+        if (minhaSequencia !== sequenciaRota) return;
+        if (!dados || dados.code !== 'Ok' || !dados.routes || !dados.routes.length) {
+          throw new Error('sem rota');
+        }
+        var coords = dados.routes[0].geometry.coordinates;
+        if (setasRota) cena.remove(setasRota);
+        setasRota = criarSetasRota(coords);
+        cena.add(setasRota);
+        rotaMinimapa = coords.map(function (c) { return paraXZ(c[1], c[0]); });
+        recalculandoRota = false;
+        ultimoSetas = 0;
+        atualizarSetasRota(0);
+        statusEl.textContent = '✅ Nova rota traçada: siga as setas amarelas. Faltam ' +
+          fmtDistGuia(dados.routes[0].distance) + ' para ' + destinoRota.nome + '.';
+      })
+      .catch(function () {
+        if (minhaSequencia !== sequenciaRota) return;
+        recalculandoRota = false;
+        ultimoRecalculo = Date.now() - 1500; // tenta de novo em ~3 s
+        statusEl.textContent = '🧭 Recálculo falhou agora; siga a seta do topo e eu tento de novo.';
+      });
+  }
   var ultimoSetas = 0;
   function atualizarSetasRota(tempo) {
     if (!setasRota || rotaPontos.length < 2) return;
@@ -4203,6 +4411,10 @@
         progresso = aR.dist + (bR.dist - aR.dist) * tR;
       }
     }
+    // saiu da rota (mais de 26 m do caminho): recalcula imediatamente,
+    // sem teleportar o ônibus nem desligar o motor
+    if (melhorDist > 26 && destinoRota && !recalculandoRota) recalcularRotaAgora();
+    atualizarGuiaGps(progresso, melhorDist);
     setasRota.children.forEach(function (suporte) {
       var adiante = suporte.userData.distRota - progresso;
       suporte.visible = adiante > 2.5 && adiante < 450;
@@ -4253,10 +4465,13 @@
         var a = resultado.a, b = resultado.b, rota = resultado.rota;
         var coords = rota.geometry.coordinates;
 
+        sequenciaRota++; recalculandoRota = false;
+        destinoRota = { lat: b.lat, lon: b.lon, nome: b.nome };
         if (setasRota) cena.remove(setasRota);
         setasRota = criarSetasRota(coords);
         cena.add(setasRota);
         rotaMinimapa = coords.map(function (c) { return paraXZ(c[1], c[0]); });
+        ultimoSetas = 0;
         atualizarSetasRota(0);
 
         if (marcadorChegada) cena.remove(marcadorChegada);
