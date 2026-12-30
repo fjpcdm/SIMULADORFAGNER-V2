@@ -122,7 +122,7 @@ body.jogando #pedais{display:flex}
 #atribuicao{position:fixed;right:8px;bottom:4px;z-index:15;font-size:10px;color:#ffffffd9;text-shadow:0 1px 3px #000;pointer-events:none}
 #fonteMapaHud{position:fixed;left:10px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:46;display:none;padding:5px 9px;border-radius:999px;background:rgba(4,20,46,.78);border:1px solid rgba(255,255,255,.38);color:#e0f2fe;font-size:11px;font-weight:900;pointer-events:none;backdrop-filter:blur(6px)}body.jogando #fonteMapaHud{display:block}
 
-/* ===== v teste 1033 visão rua: só o essencial dirigindo; resto no botão ☰ ===== */
+/* ===== v visão rua contínua livre: só o essencial dirigindo; resto no botão ☰ ===== */
 #topo,#passageiros,#progresso,#versaoHud{display:none!important}
 /* GPS em quadro quadrado/retangular limpo (sem bússola redonda) */
 #minimapa{width:154px;height:124px;top:calc(10px + env(safe-area-inset-top));left:10px;border:2px solid rgba(255,255,255,.55);border-radius:14px;opacity:.97;background:#0a2a52}
@@ -191,11 +191,11 @@ body.jogando #btnRapido{display:grid}
 }
 #vinhetaMotorista{position:fixed;left:0;right:0;bottom:0;height:12vh;pointer-events:none;z-index:4;background:linear-gradient(to top,rgba(2,8,20,.34),rgba(2,8,20,.10) 48%,transparent);opacity:0;transition:opacity .25s}body.visaoOutroApp.motoristaOutroApp #vinhetaMotorista{opacity:1}
 
-/* ===== v teste 1033 visão rua: foto da rua opcional na visao Motorista =====
+/* ===== v visão rua contínua livre: foto da rua opcional na visao Motorista =====
    Overlay acima do 3D e abaixo do HUD/controles. Recorte maior que a tela
    (118% x 112%, centrado) corta laterais/baixo: pista no centro, menos
    calcada. Sem foto/token/cobertura, some e volta o mapa atual. */
-#mapillaryFoto{position:fixed;inset:0;z-index:3;display:none;overflow:hidden;background:#0a2a52;pointer-events:none}
+#mapillaryFoto{position:fixed;inset:0;z-index:3;display:none;overflow:hidden;background:#0a2a52;pointer-events:none;user-select:none;-webkit-user-select:none;touch-action:none}
 #mapillaryFoto.visivel{display:block}
 #mapillaryViewer,.mapillaryCamada{position:absolute;width:138%;height:126%;left:-19%;top:-10%;transform-origin:50% 46%}
 .mapillaryCamada{object-fit:cover;object-position:50% 47%;display:none;opacity:0;will-change:transform,opacity;backface-visibility:hidden}
@@ -210,7 +210,7 @@ body.jogando #btnRapido{display:grid}
 .mapillaryBox button.ativo{background:linear-gradient(180deg,#38bdf8,#0369a1)}
 .mapillaryBox small{display:block;color:#c7dcfb;margin-top:8px;line-height:1.45}
 
-/* ===== v teste 1033 visão rua: entrada clara + foto persistente ===== */
+/* ===== v visão rua contínua livre: entrada clara + foto persistente ===== */
 #btnModoLivre{width:min(520px,100%);margin:2px 0 12px;border:2px solid #fff;border-radius:16px;padding:16px 14px;background:linear-gradient(180deg,#22c55e,#15803d);color:#fff;font-size:clamp(19px,4.8vw,24px);font-weight:950;letter-spacing:.4px;box-shadow:0 14px 30px #000a,inset 0 2px 0 #fff7;cursor:pointer}
 #btnModoLivre small{display:block;margin-top:3px;font-size:13px;font-weight:850;letter-spacing:0;color:#dcfce7}
 #btnEntrarModoLivre{background:linear-gradient(180deg,#22c55e,#14532d)!important;color:#fff;box-shadow:0 8px 18px #0007}
@@ -232,14 +232,14 @@ body.jogando #btnVisaoRua{display:flex}
 body.jogando.modoLivreAtivo #localLivreHud{display:block}
 @media(max-width:700px){#btnVisaoRua{top:calc(130px + env(safe-area-inset-top));padding:7px 9px;font-size:11.5px}#localLivreHud{max-width:46vw;font-size:11px}}
 </style></head><body>
-<div id="cena"></div><div id="mapillaryFoto" aria-hidden="true"><div id="mapillaryViewer"></div><img id="mapillaryThumb" class="mapillaryCamada" alt=""><img id="mapillaryThumbProxima" class="mapillaryCamada" alt=""><div id="mapillarySelo">📷 Visão rua • Mapillary</div></div><div id="vinhetaMotorista"></div>
+<div id="cena"></div><div id="mapillaryFoto" aria-hidden="true"><div id="mapillaryViewer"></div><img id="mapillaryThumb" class="mapillaryCamada" alt="" draggable="false"><img id="mapillaryThumbProxima" class="mapillaryCamada" alt="" draggable="false"><div id="mapillarySelo">📷 Visão rua • Mapillary</div></div><div id="vinhetaMotorista"></div>
 <div id="menu">
   <div class="menuTopo">
     <div class="logo"><div class="logoIcone">🚌</div><div>FAGNER<br>TRANSPORTES</div></div>
     <div class="nivelChip">⭐ Nível <b>1</b> &nbsp;•&nbsp; Empresa do Fagner</div>
   </div>
   <div class="menuMiolo">
-    <div class="tag">PROJETO NOVO • MAPA REAL • v teste 1033 visão rua • Mapa Google híbrido</div>
+    <div class="tag">PROJETO NOVO • MAPA REAL • v visão rua contínua livre • Mapa Google híbrido</div>
     <h1>Simulador<br><span>Ultimate</span> do Fagner</h1>
     <p class="sub">Modo Livre igual ao nosso simulador: escolha origem, paradas e destino, trace pelo GPS e dirija na paisagem real do Mapa Google híbrido, com ruas e nomes na foto.</p>
     <button id="btnModoLivre" type="button">🧭 MODO LIVRE<small>Escolha de onde sai e para onde vai — GPS automático</small></button>
@@ -308,15 +308,15 @@ body.jogando.modoLivreAtivo #localLivreHud{display:block}
     <button id="btnEcoMenu" style="margin-top:12px;width:min(520px,100%);border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px;background:rgba(6,22,48,.78);color:#fff;font-weight:900;cursor:pointer">🔋 Economia: automática</button>
     <div id="bootErro" style="display:none;margin-top:12px;width:min(520px,100%);background:#7f1d1d;border:2px solid #fecaca;border-radius:12px;padding:12px 14px;font-weight:800;line-height:1.45"></div>
     <button id="btnJogar">▶ &nbsp;JOGAR</button>
-    <div class="controlesDica">📱 v teste 1033 visão rua • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar (na Visão rua, ao aparecer a foto ele anda automático devagar e aumenta com o tempo, sem acelerar); automático 60 km/h no início e 100 durante o trajeto, reduzindo nas curvas acentuadas, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
+    <div class="controlesDica">📱 v visão rua contínua livre • Mapa Google híbrido: escolha a linha no seletor grande da tela inicial (Ida, Volta ou Ida e volta): traça pelo trajeto cadastrado do dados_rotas.js e, onde já tem ponto cadastrado, as paradas entram no passeio à direita com embarque e desembarque; linha sem ponto fica só com o trajeto por enquanto; ou cole a lista de endereços onde o ônibus passa e ele traça passando por todos na ordem • Modo Livre de verdade: você passa onde quiser — virou uma rua manualmente, a seta acompanha a nova rua e o GPS recalcula a partir dali, sem puxar o ônibus de volta à rota antiga; a curva automática só ajuda quando você não comanda (topo do volante não vira) e o nome da rua aparece na imagem de satélite &nbsp;•&nbsp; 🔑 ônibus começa desligado: aperte L p/ ligar (na Visão rua, ao aparecer a foto ele anda automático devagar e aumenta com o tempo, sem acelerar); automático 60 km/h no início e 100 durante o trajeto, reduzindo nas curvas acentuadas, segure ACELERAR até 160, FREIO para (ré no 2º aperto parado), A/D vira, C câmera, H buzina</div>
   </div>
 </div>
 <div class="hud" id="topo">
   <div class="pill" id="linhaInfo"><b>🧭 Modo Livre</b> Ibirité → BH<div id="proxParada">Trace a rota no GPS para começar</div></div>
   <div class="pill" id="dinheiro">⭐ Nível 1<small>Empresa do Fagner</small></div>
 </div>
-<div class="hud" id="versaoHud">v teste 1033 visão rua • Mapa Google híbrido</div>
-<div id="fonteMapaHud">🗺️ v teste 1033 visão rua • carregando mapa…</div>
+<div class="hud" id="versaoHud">v visão rua contínua livre • Mapa Google híbrido</div>
+<div id="fonteMapaHud">🗺️ v visão rua contínua livre • carregando mapa…</div>
 <div class="hud" id="minimapa" aria-label="GPS"><div id="gpsQuadroTopo"><span id="gpsSeta">⬆️</span><span id="gpsManobra">GPS</span><b id="gpsDist"></b></div><canvas id="minimapaCanvas" width="308" height="248"></canvas><div id="gpsRua">🛣️ —</div></div>
 <div class="hud pill" id="passageiros">👥 Passageiros: <span id="passageirosNum">0</span>/42<small id="portaStatus">Portas fechadas</small></div>
 <div class="hud" id="progresso"><div id="progressoBarra"></div></div>
@@ -2641,7 +2641,7 @@ const nomesCamera=['Motorista','Longe','Lateral','Frente do ônibus','Dentro do 
 let avisoTimer=0;
 function aviso(t){$('aviso').textContent=t;$('aviso').style.display='block';avisoTimer=2.6;}
 
-// ===== v teste 1033 visão rua: foto da rua OPCIONAL na visao Motorista =====
+// ===== v visão rua contínua livre: foto da rua OPCIONAL na visao Motorista =====
 // Segue a rota atual (linha ou trajeto livre origem -> destino do GPS):
 // a playlist de fotos e refeita a cada rota nova e no recalculo imediato
 // fora da rota (aplicarRota chama mapillaryNovaRota). Visualizador criado
@@ -2657,7 +2657,7 @@ const MAPILLARY_FOTO={ativo:false,token:'',viewer:null,viewerToken:'',
  status:'',fotoAtualObj:null,fotoProximaObj:null,camadaAtual:0,
  progressoMaximo:-9999,precarregadas:new Map(),substituicaoPendente:false,
  transicaoAtrasadaInicio:0,transicaoAtrasadaId:'',alphaAtual:0,alphaFotoId:'',ultimoRenderEm:0,substituicaoInicio:0,ultimaBuscaEm:0,
- ultimoProgressoBusca:-9999};
+ ultimoProgressoBusca:-9999,progressoVisual:null,ultimoVisualEm:0};
 try{MAPILLARY_FOTO.ativo=localStorage.getItem(MAPILLARY_ATIVO_KEY)==='1';
  MAPILLARY_FOTO.token=localStorage.getItem(MAPILLARY_TOKEN_KEY)||'';}catch(_){}
 function statusMapillary(txt){
@@ -2694,6 +2694,7 @@ function mapillaryNovaRota(manterViagem){
  MAPILLARY_FOTO.trechos.clear();MAPILLARY_FOTO.buscando.clear();
  MAPILLARY_FOTO.pendente=null;MAPILLARY_FOTO.ultimoProgresso=-9999;
  MAPILLARY_FOTO.progressoMaximo=-9999;MAPILLARY_FOTO.fotoProximaObj=null;
+ MAPILLARY_FOTO.progressoVisual=null;MAPILLARY_FOTO.ultimoVisualEm=0;
  MAPILLARY_FOTO.substituicaoPendente=!!MAPILLARY_FOTO.fotoAtualObj;
  MAPILLARY_FOTO.transicaoAtrasadaInicio=0;MAPILLARY_FOTO.transicaoAtrasadaId='';MAPILLARY_FOTO.alphaAtual=0;MAPILLARY_FOTO.alphaFotoId='';MAPILLARY_FOTO.substituicaoInicio=0;
  MAPILLARY_FOTO.assinatura=assinaturaRotaMapillary();
@@ -2731,7 +2732,7 @@ function mesclarFotosMapillary(novas){
  const espacadas=[];
  for(const f of ordenadas){
   const ant=espacadas[espacadas.length-1];
-  if(!ant||f.prog-ant.prog>=5)espacadas.push(f);
+  if(!ant||f.prog-ant.prog>=2.5)espacadas.push(f);
   else{ // perto demais: fica a panoramica, a mais central na pista e alinhada
    const nota=i=>(i.pano?100:0)-i.lateral*2-i.difRumo*.5+i.capturadaEm/1e13;
    if(nota(f)>nota(ant))espacadas[espacadas.length-1]=f;}}
@@ -2749,7 +2750,7 @@ async function buscarTrechoMapillary(indice){
  const cLon=lon0+centro.x/mLon,cLat=lat0-centro.z/mLat;
  const dLat=.0056,dLon=dLat/Math.max(.25,Math.cos(cLat*Math.PI/180));
  const params=new URLSearchParams({
-  fields:'id,geometry,computed_geometry,compass_angle,computed_compass_angle,captured_at,is_pano,thumb_1024_url',
+  fields:'id,geometry,computed_geometry,compass_angle,computed_compass_angle,captured_at,is_pano,thumb_1024_url,sequence',
   bbox:[cLon-dLon,cLat-dLat,cLon+dLon,cLat+dLat].join(','),limit:'2000'});
  const pedido=(async()=>{
   try{
@@ -2782,7 +2783,7 @@ async function buscarTrechoMapillary(indice){
     if(!pano&&difRumo>55)continue;
     aceitas.push({id:String(img.id),prog:proj.prog,lateral:proj.lateral,
      difRumo,pano,thumb:img.thumb_1024_url||'',
-     capturadaEm:Number(img.captured_at||0)});}
+     capturadaEm:Number(img.captured_at||0),sequencia:String(img.sequence||'')});}
    mesclarFotosMapillary(aceitas);
    M.trechos.add(indice);
    if(!aceitas.length)
@@ -2918,14 +2919,46 @@ async function mostrarFotoMapillary(foto){
   try{if(M.viewer.setCenter)M.viewer.setCenter([.5,.46]);}catch(_){}
   seloVisaoRua('📷 Visão rua • Mapillary');
  }catch(_){manterUltimaFotoMapillary('📷 Visão rua • mantendo última foto');}}
-function renderizarVisaoRuaContinua(progresso){
+function renderizarVisaoRuaContinua(progressoBruto){
  const M=MAPILLARY_FOTO;
  if(!M.ativo||!M.token||!estado.jogando||estado.camera!==0)return false;
+ // Progresso VISUAL amortecido: a imagem anda como video continuo, sem
+ // clique e sem pulo quando o progresso real oscila ou a foto chega tarde.
+ // Ele persegue a distancia real conforme a velocidade (parado nao avanca
+ // sozinho; devagar passa devagar; rapido acompanha) e nunca volta atras
+ // na mesma rota, salvo re inicializacao de rota.
+ const agoraVisual=performance.now();
+ const dtVisual=M.ultimoVisualEm?Math.min(.08,(agoraVisual-M.ultimoVisualEm)/1000):.016;
+ M.ultimoVisualEm=agoraVisual;
+ if(M.progressoVisual==null||M.substituicaoPendente||
+    Math.abs(progressoBruto-M.progressoVisual)>110)
+  M.progressoVisual=progressoBruto;
+ else{
+  const erroVisual=progressoBruto-M.progressoVisual;
+  const velBus=Math.abs(estado.vel||0);
+  if(erroVisual>0){
+   const velVisual=Math.max(0,Math.min(Math.max(velBus*1.45,velBus+5),
+    velBus+erroVisual*1.35));
+   M.progressoVisual=Math.min(progressoBruto,M.progressoVisual+velVisual*dtVisual);
+  }else if(estado.vel<-.2){ // re de verdade: volta suave, sem salto
+   M.progressoVisual=Math.max(progressoBruto,M.progressoVisual-velBus*dtVisual);
+  }else if(erroVisual<-18){ // oscilacao grande sem re: aproxima devagar
+   M.progressoVisual=Math.max(progressoBruto,M.progressoVisual-2.2*dtVisual);
+  }}
+ const progresso=M.progressoVisual;
  const seg=segmentoFotoMapillary(progresso);
  if(!seg||!seg.atual){
   manterUltimaFotoMapillary('📷 Visão rua • sem foto aqui, mantendo última');
   return false;}
- const {atual,proxima}=seg;
+ let atual=seg.atual,proxima=seg.proxima;
+ // Mantem a foto-base ate o crossfade terminar: trocar a base no meio da
+ // mistura era o pulo. A proxima e sempre a seguinte da base atual.
+ if(M.fotoAtualObj&&!M.substituicaoPendente){
+  const posBase=M.playlist.findIndex(f=>f.id===M.fotoAtualObj.id);
+  if(posBase>=0){atual=M.fotoAtualObj;proxima=M.playlist[posBase+1]||null;}
+  else if(M.fotoAtualObj.prog<=progresso+280){
+   atual=M.fotoAtualObj;
+   proxima=M.playlist.find(f=>f.prog>atual.prog+.01)||null;}}
  precarregarFotosMapillary(progresso);
  if(proxima)precarregarFotoMapillary(proxima,true);
  const camadas=camadasMapillary();
@@ -2934,13 +2967,13 @@ function renderizarVisaoRuaContinua(progresso){
  // promove a proxima quando a distancia dela chega: a camada que ja estava
  // entrando em crossfade vira a base, sem corte nem salto de imagem
  if(proxima&&!M.substituicaoPendente&&progresso>=proxima.prog&&
-    fotoPrecarregadaMapillary(proxima)&&topo.dataset.fotoId===proxima.id){
+    fotoPrecarregadaMapillary(proxima)&&topo.dataset.fotoId===proxima.id&&
+    M.alphaAtual>.94){
   M.camadaAtual=1-M.camadaAtual;base=camadas[M.camadaAtual];topo=camadas[1-M.camadaAtual];
   M.fotoAtualObj=proxima;M.transicaoAtrasadaInicio=0;M.transicaoAtrasadaId='';
   return renderizarVisaoRuaContinua(progresso);}
- if(!M.fotoAtualObj||M.substituicaoPendente)M.fotoAtualObj=atual;
- else if(!M.substituicaoPendente&&atual.prog>=M.fotoAtualObj.prog-.01)
-  M.fotoAtualObj=atual;
+ if(!M.fotoAtualObj||M.substituicaoPendente&&!M.fotoAtualObj)M.fotoAtualObj=atual;
+ else if(!M.substituicaoPendente)M.fotoAtualObj=atual;
  if(!prepararCamadaMapillary(base,M.fotoAtualObj)){
   manterUltimaFotoMapillary('📷 Visão rua • mantendo última foto');return false;}
  const viewerEl=$('mapillaryViewer');if(viewerEl)viewerEl.style.display='none';
@@ -2949,19 +2982,19 @@ function renderizarVisaoRuaContinua(progresso){
  let alpha=0,fracMov=0;
  if(proxima&&proxima.id!==M.fotoAtualObj.id&&prepararCamadaMapillary(topo,proxima)){
   const trecho=Math.max(1,proxima.prog-M.fotoAtualObj.prog);
-  fracMov=Math.max(0,Math.min(1,(progresso-M.fotoAtualObj.prog)/Math.min(trecho,70)));
+  fracMov=Math.max(0,Math.min(1,(progresso-M.fotoAtualObj.prog)/trecho));
   // janela de crossfade curta pela velocidade: cerca de 0,42 s devagar,
   // 0,28 s a 60 km/h, 0,20 s a 100 km/h e 0,16 s no maximo; a distancia
   // continua mandando, entao parado a cena nao avanca sozinha
-  const duracaoTransicao=vel<=0?.42:
-   Math.max(.16,Math.min(.42,7/(vel+8)));
-  const janela=Math.max(1.6,Math.min(14,vel*duracaoTransicao));
+  // Mistura longa e continua: comeca bem antes da proxima foto e usa
+  // grande parte do trecho entre elas, proporcional a velocidade.
+  const janela=Math.max(5,Math.min(trecho*.82,Math.max(9,vel*1.55+7)));
   const inicio=proxima.prog-janela;
   let bruto;
   if(M.substituicaoPendente){
    if(!fotoPrecarregadaMapillary(proxima)){bruto=0;M.substituicaoInicio=0;}
    else{if(!M.substituicaoInicio)M.substituicaoInicio=performance.now();
-    bruto=Math.min(1,(performance.now()-M.substituicaoInicio)/220);}
+    bruto=Math.min(1,(performance.now()-M.substituicaoInicio)/650);}
   }else bruto=(progresso-inicio)/janela;
   if(progresso>=proxima.prog&&!fotoPrecarregadaMapillary(proxima)){
    bruto=0; // ainda carregando: mantem a atual, nao pula nem apaga
@@ -2973,7 +3006,7 @@ function renderizarVisaoRuaContinua(progresso){
    bruto=0;
   }
   if(M.transicaoAtrasadaId===proxima.id&&M.transicaoAtrasadaInicio){
-   bruto=Math.min(1,(performance.now()-M.transicaoAtrasadaInicio)/150);
+   bruto=Math.min(1,(performance.now()-M.transicaoAtrasadaInicio)/520);
    if(bruto>=1){M.transicaoAtrasadaInicio=0;M.transicaoAtrasadaId='';}}
   bruto=Math.max(0,Math.min(1,bruto));
   alpha=bruto*bruto*(3-2*bruto); // smoothstep: entra e sai macio
@@ -2984,19 +3017,21 @@ function renderizarVisaoRuaContinua(progresso){
   if(M.alphaFotoId!==proxima.id){M.alphaFotoId=proxima.id;M.alphaAtual=0;}
   const dtRender=M.ultimoRenderEm?Math.min(.1,(agoraRender-M.ultimoRenderEm)/1000):.016;
   M.ultimoRenderEm=agoraRender;
-  const passoAlpha=dtRender/.14;
+  const duracaoAlpha=Math.max(.38,Math.min(1.15,
+   janela/Math.max(2.2,vel||2.2)));
+  const passoAlpha=dtRender/duracaoAlpha;
   alpha=Math.max(M.alphaAtual-passoAlpha,Math.min(M.alphaAtual+passoAlpha,alpha));
   M.alphaAtual=alpha;
  }else{topo.style.opacity='0';fracMov=Math.max(0,Math.min(1,
   (progresso-M.fotoAtualObj.prog)/70));}
  // interpolacao de movimento: a cena atual cresce como se o onibus avancasse
  // nela; a proxima nasce um pouco menor e chega ao tamanho normal
- const escalaBase=1.012+fracMov*.078;
- const escalaTopo=.986+alpha*.026;
+ const escalaBase=1.004+fracMov*.112;
+ const escalaTopo=.942+alpha*.078;
  base.style.opacity='1';
- base.style.transform='scale('+escalaBase.toFixed(4)+') translateY('+(-fracMov*.7).toFixed(3)+'%)';
+ base.style.transform='scale('+escalaBase.toFixed(4)+') translateY('+(-fracMov*1.15).toFixed(3)+'%)';
  topo.style.opacity=alpha.toFixed(3);
- topo.style.transform='scale('+escalaTopo.toFixed(4)+') translateY('+((1-alpha)*.35).toFixed(3)+'%)';
+ topo.style.transform='scale('+escalaTopo.toFixed(4)+') translateY('+((1-alpha)*.8-alpha*.25).toFixed(3)+'%)';
  M.fotoProximaObj=proxima||null;
  M.fotoId=M.fotoAtualObj.id;
  M.fotoVisivelId=alpha>.55&&proxima?proxima.id:M.fotoAtualObj.id;
@@ -3006,8 +3041,8 @@ function renderizarVisaoRuaContinua(progresso){
   M.substituicaoPendente=false;M.substituicaoInicio=0;M.alphaAtual=0;M.alphaFotoId='';M.fotoVisivelId=proxima.id;}
  if(!(progresso>=(proxima?proxima.prog:Infinity)&&
       proxima&&!fotoPrecarregadaMapillary(proxima)))
-  seloVisaoRua('📷 Visão rua • rápido');
- statusMapillary('📷 Visão rua rápida na visão Motorista — transição curta conforme a velocidade, sem pular.');
+  seloVisaoRua('📷 Visão rua • contínua e livre');
+ statusMapillary('📷 Visão rua contínua na visão Motorista — imagem sem clique e sem pulos, cenas conforme a velocidade.');
  return true;}
 function atualizarMapillaryFoto(forcar){
  const M=MAPILLARY_FOTO;
@@ -3016,13 +3051,14 @@ function atualizarMapillaryFoto(forcar){
   esconderFotoMapillary();return;}
  const agora=performance.now(),progresso=estado.progresso||0;
  // busca de trechos com respiro; a renderizacao continua roda todo quadro
- if(forcar||agora-M.ultimaBuscaEm>450||
-    Math.abs(progresso-M.ultimoProgressoBusca)>80){
+ if(forcar||agora-M.ultimaBuscaEm>260||
+    Math.abs(progresso-M.ultimoProgressoBusca)>45){
   M.ultimaBuscaEm=agora;M.ultimoProgressoBusca=progresso;
   const indice=Math.floor(progresso/MAPILLARY_TRECHO_M);
   buscarTrechoMapillary(Math.max(0,indice-1));buscarTrechoMapillary(indice);
   buscarTrechoMapillary(indice+1);buscarTrechoMapillary(indice+2);
-  buscarTrechoMapillary(indice+3);buscarTrechoMapillary(indice+4);}
+  buscarTrechoMapillary(indice+3);buscarTrechoMapillary(indice+4);
+  buscarTrechoMapillary(indice+5);buscarTrechoMapillary(indice+6);}
  M.ultimoEm=agora;M.ultimoProgresso=progresso;
  const seg=segmentoFotoMapillary(progresso);
  if(!seg||!seg.atual){
@@ -3412,7 +3448,7 @@ const CAMERA_SEM_ZOOM={cabine:{
 function parametrosCabineMotorista(){return innerWidth<innerHeight?
  CAMERA_SEM_ZOOM.cabine.retrato:CAMERA_SEM_ZOOM.cabine.paisagem;}
 const CAMERA_TESTE_LONGE=CAMERA_SEM_ZOOM; // compatibilidade com testes/exports
-// v teste 1033 visão rua: Motorista vendo de longe e sem o ônibus aparecer,
+// v visão rua contínua livre: Motorista vendo de longe e sem o ônibus aparecer,
 // mantendo o zoom de 20% (FOV 56°). Para aproximar o chão em 50%, recuo,
 // altura e olhar foram reduzidos proporcionalmente a 50% dos valores da
 // Longe (28/112/42 -> 14/56/21), preservando o ângulo de inclinação.
@@ -3507,7 +3543,7 @@ function anguloMaxDirecaoPara(vel){ // rad: ~29° a 49 km/h, ~27° a 60, contido
 function escalaManualPara(vel){const v=Math.abs(vel);
  return v<=19.5?1:v<=28?.88:.72;} // toque lateral vira cheio até ~70 km/h
 function velocidadeAutomaticaPara(distancia){return (distancia<1000?60:100)/3.6;}
-// v teste 1033 visão rua: a foto do Mapillary visível na tela é o gatilho.
+// v visão rua contínua livre: a foto do Mapillary visível na tela é o gatilho.
 // Começa devagar (alvo inicial de 15 km/h) e o alvo sobe com o tempo até
 // o automático já existente (60 km/h no 1º km, 100 km/h no trajeto).
 function imagemVisaoRuaVisivel(){
@@ -3515,6 +3551,14 @@ function imagemVisaoRuaVisivel(){
  return !!(MAPILLARY_FOTO.ativo&&MAPILLARY_FOTO.token&&estado.jogando&&
   estado.camera===0&&MAPILLARY_FOTO.fotoVisivelId&&el&&
   el.classList.contains('visivel'));}
+function liberarAutomaticoTeste1033(){
+ // Ao abrir o teste 1033 libera logo: nao espera clique, L nem a primeira
+ // foto chegar. Freio/re/portas/desligar na mao continuam mandando.
+ estado._teste1033Livre=true;estado._teste1033AutomaticoLiberado=true;
+ estado._autoVisaoRuaManualOff=false;estado._autoVisaoRuaTempo=0;
+ estado.ligado=true;estado.paradoFreio=false;estado.cruzeiroAtivo=true;
+ if(typeof atualizarBotaoIgnicao==='function')atualizarBotaoIgnicao();
+ if(typeof iniciarMotor==='function')iniciarMotor();}
 function velocidadeAutomaticaVisaoRuaPara(distancia,tempo){
  const rampaKmh=15+Math.max(0,tempo||0)*4.5;
  return Math.min(velocidadeAutomaticaPara(distancia),
@@ -3786,11 +3830,12 @@ function passo(dt){
   estado._autoVisaoRuaTempo=Math.max(0,(Math.abs(estado.vel)*3.6-15)/4.5);
   estado.modoFreio=null;estado.reContagem=0;}
  estado.freioAnterior=!!freio;
- // ----- v teste 1033 visão rua: imagem na tela = ônibus anda sozinho -----
+ // ----- v visão rua contínua livre: imagem na tela = ônibus anda sozinho -----
  // Sem exigir acelerar (nem L): liga, engata o automático e sai devagar,
  // aumentando com o tempo. Freio, ré, portas/serviço e desligar no D são
  // comandos manuais e continuam mandando; acelerador manual também.
- const imagemRuaVisivel=imagemVisaoRuaVisivel();
+ const imagemRuaVisivel=imagemVisaoRuaVisivel()||
+  !!(estado._teste1033AutomaticoLiberado&&MAPILLARY_FOTO.ativo&&estado.jogando&&estado.camera===0);
  if(imagemRuaVisivel&&!estado._autoVisaoRuaManualOff){
   if(!estado._autoVisaoRua){
    estado._autoVisaoRua=true;
@@ -3800,7 +3845,7 @@ function passo(dt){
     if(typeof atualizarBotaoIgnicao==='function')atualizarBotaoIgnicao();
     if(typeof iniciarMotor==='function')iniciarMotor();}
    if(Math.abs(estado.vel)<1)
-    aviso('📷 Visão rua — ônibus andando automático, devagar no início');}
+    aviso('📷 Visão rua contínua — liberado automático, devagar no início');}
   if(!freio&&!emServico&&!portasAbertas&&!estado.reAtiva&&
      estado.modoFreio!=='aguardandoRe'&&
      agora>=(estado._autoVisaoRuaRetomarEm||0)){
@@ -3922,10 +3967,11 @@ function passo(dt){
  if(querAndar&&Math.abs(estado.vel)<.45){
   estado._tempoTravado=(estado._tempoTravado||0)+dt;
   const t=estado._tempoTravado;
-  if(t>1.8&&!estado._destravaAvisou){estado._destravaAvisou=true;
+  const limiteDestrava=estado._teste1033Livre?.7:1.8;
+  if(t>limiteDestrava&&!estado._destravaAvisou){estado._destravaAvisou=true;
    estado._filaDestravaAte=agora+12000;
    if(!semaforoSegurando)aviso('🚗 Fila à frente — carros desviando e abrindo espaço');}
-  if(t>2.8&&!semaforoSegurando){
+  if(t>(estado._teste1033Livre?1.35:2.8)&&!semaforoSegurando){
    estado.cruzeiroAtivo=true;estado.paradoFreio=false; // automático religa
    const filaParada=veiculos.some(v=>v.mesmoSentido&&v.g.visible&&
     v.dist-estado.progresso>0&&v.dist-estado.progresso<55&&v.vel<2.2&&
@@ -3939,10 +3985,10 @@ function passo(dt){
    if(ultrapassagemSegura&&!estado._ultrapassagemAssistida){
     estado._ultrapassagemAssistida=true;
     aviso('⬅ Ultrapassando a fila pela esquerda, com a outra mão livre');}}
-  if(t>6){estado._filaDestravaAte=agora+12000; // reforça: fila desvia e anda
+  if(t>(estado._teste1033Livre?2.8:6)){estado._filaDestravaAte=agora+12000; // reforça: fila desvia e anda
    veiculos.forEach(v=>{if(v.ativo&&v.sentido>0&&
      v.dist-estado.progresso>0&&v.dist-estado.progresso<110)v.desvioAlvo=1;});}
-  if(t>9){estado._filaDestravaAte=agora+12000;
+  if(t>(estado._teste1033Livre?4.5:9)){estado._filaDestravaAte=agora+12000;
    if(semaforoSegurando&&t>13)estado._ignorarSemaforoAte=agora+6000;
    if(agora-(estado._avisoDestrava||0)>9000){estado._avisoDestrava=agora;
     aviso('✅ Destravei — a fila está andando e abrindo espaço');}}
@@ -4321,6 +4367,11 @@ function atualizarTransito(dt){
     alvo=Math.max(alvo,5.6);
    if(performance.now()<(estado._filaDestravaAte||0)&&relJogador>0&&relJogador<95&&menorGap>6.5)
     alvo=Math.max(alvo,v.velAlvo);
+   // Teste 1033 / Visao rua: o fluxo a frente abre logo e encosta a
+   // direita; engarrafamento nao segura o onibus (sem atravessar ninguem).
+   if(estado._teste1033Livre&&relJogador>0&&relJogador<230&&menorGap>7){
+    alvo=Math.max(alvo,Math.min(v.velAlvo,Math.max(10.5,Math.max(0,estado.vel)+2.2)));
+    if(v.vel<Math.max(0,estado.vel)+.8&&!v.ultrapassando)v.desvioAlvo=1;}
    // carro parado desvia p/ a direita e anda abrindo espaço (nunca preso)
    const destrave=velocidadeDestraveFila(menorGap,v.paradoTempo||0,relJogador,
     performance.now()<(estado._filaDestravaAte||0)&&relJogador>0&&relJogador<110);
@@ -4563,7 +4614,7 @@ function atualizarInfoRapida(){
   '⭐ Nível '+EMPRESA.nivel+' • 💰 R$ '+EMPRESA.dinheiro.toFixed(2).replace('.',',')+'<br>'+
   '⛽ '+Math.round(EMPRESA.combustivel)+'% • 🔧 '+Math.round(EMPRESA.manutencao)+'%<br>'+
   '🎯 '+textoMissaoAtual()+'<br>🏆 Conquistas: <b>'+EMPRESA.conquistas.length+'/'+CONQUISTAS.length+
-  '</b><br><small>v teste 1033 visão rua • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
+  '</b><br><small>v visão rua contínua livre • Mapa Google híbrido • economia '+(window.__ecoAtiva?'ligada':'desligada')+'</small>';}
 // chuva leve em pontos ao redor do ônibus; economia desenha menos gotas
 const CHUVA_QTD=900,chuvaPos=new Float32Array(CHUVA_QTD*3);
 for(let i=0;i<CHUVA_QTD;i++){chuvaPos[i*3]=(Math.random()-.5)*95;
@@ -4720,7 +4771,7 @@ function atualizarFonteMapaHud(){
  const el=document.getElementById('fonteMapaHud');if(!el)return;
  const nomes={googleHibrido:'Google híbrido',esriReserva:'Esri reserva',osmReserva:'OpenStreetMap reserva',cartoReserva:'ruas reserva',local:'tile local'};
  const fonte=nomes[SAT.ultimaFonte]||'carregando mapa';
- el.textContent='🗺️ v teste 1033 visão rua • '+fonte+(SAT.fila.length||SAT.ativos?' • carregando…':'')+(SAT.falhas?' • tentando de novo':'');}
+ el.textContent='🗺️ v visão rua contínua livre • '+fonte+(SAT.fila.length||SAT.ativos?' • carregando…':'')+(SAT.falhas?' • tentando de novo':'');}
 cena.add(SAT.grupo);
 function tileXY(lon,lat,z){const n=2**z,lr=lat*Math.PI/180;
  return [Math.floor((lon+180)/360*n),Math.floor((1-Math.log(Math.tan(lr)+1/Math.cos(lr))/Math.PI)/2*n)];}
@@ -5538,7 +5589,7 @@ async function carregarCidadeOSM(coords){
   (sucessos<trechos.length?' (alguns trechos não responderam)':'')+'.');
  return contagem;}
 
-// ===== v teste 1033 visão rua: local automatico + coordenadas exatas =====
+// ===== v visão rua contínua livre: local automatico + coordenadas exatas =====
 function localExatoCampo(el){
  if(!el||!el.dataset)return null;
  const lat=Number(el.dataset.lat),lon=Number(el.dataset.lon);
@@ -5572,6 +5623,37 @@ let rotaTracadaChave='';
 function chaveRota(){return [chaveCampoGPS($('gpsOrigem')),
  ...[...document.querySelectorAll('.gpsParada')].filter(i=>i.value.trim()).map(chaveCampoGPS),
  chaveCampoGPS($('gpsDestino'))].join('|');}
+function ehTrajetoTeste1033(locais){
+ if(!locais||locais.length!==2)return false;
+ const perto=(l,lat,lon)=>Math.abs(l.lat-lat)<.004&&Math.abs(l.lon-lon)<.004;
+ return perto(locais[0],-20.0175704,-44.0660080)&&
+  perto(locais[1],-20.0402010,-44.0642284);}
+function escolherRotaMaisLivre(rotas,evitarEngarrafamento){
+ // Sem inventar itinerario e sem prometer transito ao vivo (OSRM nao tem):
+ // entre as alternativas reais do OSRM p/ os mesmos pontos, escolhe a de
+ // menor tempo estimado/ritmo mais livre, sem aceitar desvio absurdo.
+ if(!rotas||!rotas.length)return null;
+ if(!evitarEngarrafamento||rotas.length<2)return rotas[0];
+ const base=rotas[0];
+ const pontuar=r=>{
+  const curvas=(r.legs||[]).reduce((n,l)=>n+(l.steps||[]).filter(st=>
+   st.maneuver&&/turn|roundabout|fork|merge/.test(st.maneuver.type||'')).length,0);
+  return (r.duration||0)+r.distance/22+curvas*7;};
+ // No 1033 ele relatou um trecho com engarrafamento: se houver alternativa
+ // real razoavel (ate ~25% mais longa e ~30% mais demorada no papel),
+ // prefere fugir desse trecho em vez de insistir na rota principal.
+ const alternativas=rotas.slice(1).filter(r=>
+  r.distance<=base.distance*1.25+400&&
+  (r.duration||0)<=(base.duration||0)*1.30+120);
+ if(alternativas.length)
+  return alternativas.slice().sort((a,b)=>pontuar(a)-pontuar(b))[0];
+ const candidatas=rotas.filter(r=>r.distance<=base.distance*1.45+600);
+ return candidatas.slice().sort((a,b)=>pontuar(a)-pontuar(b))[0]||base;}
+function urlRotaOSRM(locais,evitarEngarrafamento){
+ return 'https://router.project-osrm.org/route/v1/driving/'
+  +locais.map(l=>l.lon+','+l.lat).join(';')
+  +'?overview=full&geometries=geojson&steps=true'
+  +(evitarEngarrafamento&&locais.length===2?'&alternatives=3':'');}
 async function tracarGPS(){
  const seq=++gpsSeq;modoLivreAtivo=true;atualizarLocalLivreHud();
  const origem=$('gpsOrigem').value.trim(),destino=$('gpsDestino').value.trim();
@@ -5585,7 +5667,7 @@ async function tracarGPS(){
  mostrarProvisoria(camposGPS.map(el=>localExatoCampo(el)||
   cacheLocais.get(el.value.trim().toLowerCase())||null));
  try{
-  const chaveCache='rotaCache:'+chaveRota();
+  const chaveCache='rotaCache:'+chaveRota()+(/Terminal Ibirité/.test(origem)&&/Recanto Verde/.test(destino)?':1033-livre-v2':'');
   const cacheRaw=localStorage.getItem(chaveCache);
   if(cacheRaw){const c=JSON.parse(cacheRaw);
    modoGPS=true;pontosGroup.visible=false;
@@ -5602,13 +5684,14 @@ async function tracarGPS(){
   if(seq!==gpsSeq)return false; // ele já mudou de novo: vale a mais nova
   mostrarProvisoria(locais);statusGPS('🧭 Endereços achados — traçando pelas ruas…');
   const a=locais[0],b=locais[locais.length-1];
-  const u='https://router.project-osrm.org/route/v1/driving/'
-   +locais.map(l=>l.lon+','+l.lat).join(';')
-   +'?overview=full&geometries=geojson&steps=true';
+  const evitarEngarrafamento=ehTrajetoTeste1033(locais);
+  const u=urlRotaOSRM(locais,evitarEngarrafamento);
   const r=await fetch(u,{signal:AbortSignal.timeout?AbortSignal.timeout(12000):undefined});if(!r.ok)throw new Error('rota');
   const d=await r.json();if(seq!==gpsSeq)return false;
   if(!d.routes||!d.routes.length)throw new Error('sem rota');
-  const rota=d.routes[0],coords=rota.geometry.coordinates;
+  const rota=escolherRotaMaisLivre(d.routes,evitarEngarrafamento);
+  const coords=rota.geometry.coordinates;
+  const rotaAlternativaLivre=evitarEngarrafamento&&d.routes.length>1&&rota!==d.routes[0];
   modoGPS=true;pontosGroup.visible=false;locaisRotaAtual=locais;
   atualizarLetreiroOnibus({codigo:'MODO LIVRE',titulo:'MODO LIVRE',origem:a.nome,destino:b.nome});
   aplicarRota(coords,'<b>🧭 GPS</b> '+a.nome+' → '+b.nome);
@@ -5625,9 +5708,11 @@ async function tracarGPS(){
  prepararParadasLivres(locais,rota.legs,rotaTotal/Math.max(1,rota.distance));
   rotaTracadaChave=chaveRota();
   gpsEstado='pronto';statusGPS('✅ GPS pronto: '+a.nome+' → '+b.nome+' • '+(rota.distance/1000).toFixed(1).replace('.',',')
-   +' km • ~'+Math.round(rota.duration/60)+' min de carro. Aperte JOGAR e siga as setas azuis!');
+   +' km • ~'+Math.round(rota.duration/60)+' min de carro'
+   +(evitarEngarrafamento?' • rota mais livre entre as alternativas reais, evitando o trecho pesado quando possível':'')
+   +'. Aperte JOGAR e siga as setas azuis!');
   try{localStorage.setItem(chaveCache,JSON.stringify({coords,locais,legs:rota.legs,
-   distancia:rota.distance,a:a.nome,b:b.nome,passos:passosGPS}));}catch(_){}
+   distancia:rota.distance,a:a.nome,b:b.nome,passos:passosGPS,rotaAlternativaLivre}));}catch(_){}
   carregarCidadeOSM(coords); // economia também carrega, em modo leve/cache
   return true;
  }catch(e){
@@ -5673,15 +5758,14 @@ async function recalcularForaRota(){
  aviso('🧭 Fora da rota — recalculando…');
  mostrarProvisoria(locais); // caminho provisório imediato no quadro/chão
  try{
-  const u='https://router.project-osrm.org/route/v1/driving/'
-   +locais.map(l=>l.lon+','+l.lat).join(';')
-   +'?overview=full&geometries=geojson&steps=true';
+  const evitarEngarrafamento=!!estado._teste1033Livre&&locais.length===2;
+  const u=urlRotaOSRM(locais,evitarEngarrafamento);
   const r=await fetch(u,{signal:AbortSignal.timeout?AbortSignal.timeout(10000):undefined});
   if(!r.ok)throw new Error('rota');
   const d=await r.json();
   if(seq!==gpsSeq){recalcEmAndamento=false;return false;} // rota mais nova venceu
   if(!d.routes||!d.routes.length)throw new Error('sem rota');
-  const rota=d.routes[0],coords=rota.geometry.coordinates;
+  const rota=escolherRotaMaisLivre(d.routes,evitarEngarrafamento),coords=rota.geometry.coordinates;
   locaisRotaAtual=locais;
   aplicarRota(coords,'<b>🧭 GPS</b> recalculado → '+restantes[restantes.length-1].nome,
    {manterViagem:true});
@@ -6668,12 +6752,12 @@ $('btnBuzina').onclick=buzinar;
 $('btnSom').onclick=()=>{somMotor=!somMotor;if(somMotor)iniciarMotor();
  $('btnSom').innerHTML=somMotor?'🔊<small>MOTOR</small>':'🔇<small>MOTOR</small>';
  aviso(somMotor?'🔊 Som do motor ligado':'🔇 Som do motor desligado');};
-$('btnMenu').onclick=()=>{$('painelRapido').classList.remove('aberto');esconderFotoMapillary();document.body.classList.remove('jogando');estado.jogando=false;};
+$('btnMenu').onclick=()=>{$('painelRapido').classList.remove('aberto');esconderFotoMapillary();estado._teste1033Livre=false;estado._teste1033AutomaticoLiberado=false;document.body.classList.remove('jogando');estado.jogando=false;};
 function sairDoJogo(){const emViagem=estado.jogando&&(estado.distanciaRodada>30||Math.abs(estado.vel)>1||estado.ligado);
  if(emViagem&&!confirm('Sair do jogo e voltar ao menu? A viagem atual será encerrada.'))return;
  $('painelRapido').classList.remove('aberto');fecharGaragem();
  $('resumoViagem').style.display='none';$('pausaEco').style.display='none';
- estado.jogando=false;estado.vel=0;estado.ligado=false;estado.cruzeiroAtivo=false;
+ estado.jogando=false;estado.vel=0;estado.ligado=false;estado.cruzeiroAtivo=false;estado._teste1033Livre=false;estado._teste1033AutomaticoLiberado=false;
  esconderFotoMapillary();
  atualizarBotaoIgnicao();document.body.classList.remove('jogando');}
 $('btnSair').onclick=sairDoJogo;
@@ -6698,10 +6782,11 @@ $('btnJogar').onclick=()=>{try{window.__limparErroBoot();
 // e o botao discreto Visao rua sempre visivel dirigindo.
 $('btnModoLivre').onclick=()=>ativarModoLivre(true);
 $('btnEntrarModoLivre').onclick=()=>{
+ estado._teste1033Livre=false;estado._teste1033AutomaticoLiberado=false;
  ativarModoLivre(false);
  rotaTracadaChave='__forcar_modo_livre__'; // traca origem->destino ao entrar
  $('btnJogar').click();};
-// v teste 1033 visão rua: atalho do trajeto Terminal Ibirite -> Recanto
+// v visão rua contínua livre: atalho do trajeto Terminal Ibirite -> Recanto
 // Verde no Modo Livre. O video do YouTube e so referencia do caminho:
 // nada baixado, copiado ou incorporado. Abre na Motorista com a Visao rua
 // ligada; ao aparecer a foto, o automatico rapido e continuo ja existente
@@ -6722,10 +6807,11 @@ function iniciarTeste1033(){
  ativarModoLivre(false);
  rotaTracadaChave='__forcar_teste_1033__'; // traca Terminal -> Recanto ao entrar
  $('btnJogar').click();
+ liberarAutomaticoTeste1033(); // libera logo, sem clique/L/esperar a foto
  atualizarBotoesMapillary();atualizarMapillaryFoto(true);
  aviso(MAPILLARY_FOTO.token
-  ?'🚌 Teste 1033: Terminal Ibirité → Recanto Verde — Visão rua ligada'
-  :'🚌 Teste 1033 aberto — cole o token do Mapillary no menu para ver a foto da rua');}
+  ?'🚌 Teste 1033 liberado automático — Visão rua contínua, rota mais livre'
+  :'🚌 Teste 1033 liberado automático — cole o token do Mapillary no menu para ver a foto da rua');}
 $('btnTeste1033').onclick=iniciarTeste1033;
 atualizarLocalLivreHud();atualizarBotoesMapillary();
 
@@ -6968,7 +7054,7 @@ function loop(agora){requestAnimationFrame(loop);
   camera.lookAt(estado.pos.x,1.6,estado.pos.z);
   posicionarSol(estado.pos);}
  desenharMinimapa(agora);renderer.render(cena,camera);}
-window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,CAMERA_ESTAVEL,rumoCameraEstavel,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,velocidadeAutomaticaPara,imagemVisaoRuaVisivel,velocidadeAutomaticaVisaoRuaPara,parametrosEstabilidadeLinha,linhaTrajetoAtiva,TIPOS_TRANSITO,velocidadeTipoTransito,meiaLarguraVeiculo,decidirDesvioPonto,tetoVelocidadeCurva,giroPara,versao:'v teste 1033 visão rua',MAPILLARY_FOTO,atualizarMapillaryFoto,alternarMapillaryFoto,mapillaryNovaRota,manterUltimaFotoMapillary,melhorFotoMapillary,segmentoFotoMapillary,renderizarVisaoRuaContinua,precarregarFotosMapillary,ativarModoLivre,iniciarTeste1033,atualizarLocalLivreHud,localExatoCampo,limparExatoCampo,chaveRota,get modoLivreAtivo(){return modoLivreAtivo;},SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,urlTileReservaOSM,fontesTileSatelite,atualizarFonteMapaHud,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
+window.__sim={estado,touch,bus,detectarCurvaAutomatica,veiculos,atualizarTransito,tracarGPS,agendarGPS,EMPRESA,mostrarResumoDestino,ESCALA_ONIBUS,CAMERA_ANTERIOR,CAMERA_TESTE_LONGE,CAMERA_SEM_ZOOM,CAMERA_OUTRO_APP,CAMERA_ESTAVEL,rumoCameraEstavel,PREVIA_OUTRO_APP,anguloMaxDirecaoPara,escalaManualPara,velocidadeAutomaticaPara,imagemVisaoRuaVisivel,liberarAutomaticoTeste1033,ehTrajetoTeste1033,escolherRotaMaisLivre,urlRotaOSRM,velocidadeAutomaticaVisaoRuaPara,parametrosEstabilidadeLinha,linhaTrajetoAtiva,TIPOS_TRANSITO,velocidadeTipoTransito,meiaLarguraVeiculo,decidirDesvioPonto,tetoVelocidadeCurva,giroPara,versao:'v visão rua contínua livre',MAPILLARY_FOTO,atualizarMapillaryFoto,alternarMapillaryFoto,mapillaryNovaRota,manterUltimaFotoMapillary,melhorFotoMapillary,segmentoFotoMapillary,renderizarVisaoRuaContinua,precarregarFotosMapillary,ativarModoLivre,iniciarTeste1033,atualizarLocalLivreHud,localExatoCampo,limparExatoCampo,chaveRota,get modoLivreAtivo(){return modoLivreAtivo;},SAT,VERSAO_TILES_MAPA,urlTileMapaIgual,urlTileReservaEsri,urlTileReservaOSM,fontesTileSatelite,atualizarFonteMapaHud,projetarPontoLinha,garantirPessoasParada,get paradasLivres(){return paradasLivres;},get pontosLinhaAtiva(){return pontosLinhaAtiva;},coordsTrajetoLinha,aplicarTrajetoLinha,usarLinhaSalva,mesclarLinhasSalvas,preencherSelectLinhas,carregarLinhasJson,VERSAO_LINHAS_JSON,get linhasSalvas(){return linhasSalvas;},parsearItinerario,selecionarPontosItinerario,limparEnderecoItinerario,papelItinerario,aplicarItinerarioTexto,MAX_PARADAS_ITINERARIO,MAX_PONTOS_ITINERARIO,classificarConstrucaoOSM,dividirRotaCidade,montarConsultaCidadeOSM,processarElementosCidade,chaveCidadeOSM,carregarCidadeOSM,get cidadeBruta(){return cidadeBruta;},get construcoesCidade(){return cidadeGroup.userData.construcoes||null;},avaliarViradaManual,velocidadeAlvoFluxo,LATERAL_PONTO_PASSEIO,pontosIdentificadosGroup,deveRecalcularForaRota,recalcularForaRota,verificarForaRota,
  faseSemaforo,pedestrePodeAtravessar,atualizarSemaforosPedestres,
  construirSemaforosPedestres,construirPontosOnibusIdentificados,tipoReferenciaOSM,registrarReferenciasOSM,velocidadeDestraveFila,get referenciasRota(){return referenciasRota;},
  get semaforos(){return semaforos;},CONQUISTAS,verificarConquistas,atualizarLetreiroOnibus,get letreiroOnibus(){return LETREIRO_ONIBUS;},passosRuasOSM,veiculoColide,construirTravessias,
