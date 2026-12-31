@@ -180,14 +180,14 @@
     overflow:hidden; font-family:Arial, Helvetica, sans-serif;
   }
   #cabine .coluna {
-    position:absolute; top:0; bottom:18vh; width:34px;
+    position:absolute; top:0; bottom:18vh; width:18px;
     background:linear-gradient(90deg,#101820,#2b3540 55%,#0d1218);
     box-shadow:0 0 18px rgba(0,0,0,.35);
   }
   #cabine .coluna.esq { left:0; transform:skewX(7deg); transform-origin:top left; }
   #cabine .coluna.dir { right:0; transform:skewX(-7deg); transform-origin:top right; }
   #cabine .teto {
-    position:absolute; top:0; left:0; right:0; height:34px;
+    position:absolute; top:0; left:0; right:0; height:22px;
     background:linear-gradient(#111820,#27313c); box-shadow:0 8px 18px rgba(0,0,0,.28);
   }
   #letreiroCabine {
@@ -224,7 +224,7 @@
     background:linear-gradient(115deg,rgba(255,255,255,.42),transparent 38%);
   }
   #painelCabine {
-    position:absolute; left:0; right:0; bottom:0; height:25vh; min-height:150px;
+    position:absolute; left:0; right:0; bottom:0; height:18vh; min-height:112px;
     background:
       radial-gradient(ellipse at 50% -35%,rgba(255,255,255,.18),transparent 55%),
       linear-gradient(#303a45,#151c24 42%,#0b1016);
@@ -274,8 +274,8 @@
   #altCabine { margin-top:5px; font-size:clamp(11px,1.5vw,16px); font-weight:bold; color:#d7dee6; }
   #passCabine { margin-top:3px; font-size:clamp(10px,1.3vw,14px); color:#ffb703; font-weight:bold; }
   #volanteCabine {
-    position:relative; flex:0 0 auto; width:clamp(170px,27vw,270px); aspect-ratio:1;
-    margin-bottom:-42px; border:clamp(15px,2.4vw,24px) solid #11161d; border-radius:50%;
+    position:relative; flex:0 0 auto; width:clamp(118px,19vw,196px); aspect-ratio:1;
+    margin-bottom:-30px; border:clamp(15px,2.4vw,24px) solid #11161d; border-radius:50%;
     box-shadow:inset 0 0 0 4px #39434e,0 12px 26px rgba(0,0,0,.5);
     transform:rotate(0deg); will-change:transform;
   }
@@ -311,8 +311,8 @@
     #espelhoInterno { top:118px; width:46vw; height:54px; }
     #letreiroCabine { top:178px; }
     #cabine .espelho { top:238px; width:46px; height:70px; }
-    #painelCabine { height:20vh; min-height:118px; }
-    #volanteCabine { width:138px; }
+    #painelCabine { height:16vh; min-height:100px; }
+    #volanteCabine { width:112px; }
     .mostrador { width:82px; }
   }
   @media (max-width:640px) {
@@ -322,7 +322,7 @@
     #letreiroCabine small { font-size:8px; }
     #cabine .espelho { top:214px; width:54px; height:82px; padding:5px; border-radius:11px; }
     #cabine .espelho.esq { left:16px; } #cabine .espelho.dir { right:16px; }
-    #painelCabine { height:23vh; min-height:132px; }
+    #painelCabine { height:17vh; min-height:104px; }
     #quadroCabine { width:96vw; bottom:8px; gap:8px; }
     .mostrador { width:92px; border-width:5px; }
     .mostrador .numero { transform:rotate(var(--a)) translateY(-36px) rotate(calc(var(--a) * -1)) translate(-50%,-50%); }
@@ -507,7 +507,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(1900, 1900, 64, 64),
+    new THREE.PlaneGeometry(1900, 1900, 96, 96),
     new THREE.MeshLambertMaterial({ color: 0xb7b0a2,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -535,10 +535,10 @@
   // ===== relevo real de BH (elevação gratuita, sem chave) =====
   // Fonte: AWS Terrain Tiles (formato Terrarium, base SRTM), tile z13.
   // Altitude real (velocímetro) é a da fonte; no jogo a diferença p/ a
-  // Praça Sete entra reduzida (0,35) e bem suavizada: subida perceptível
+  // Praça Sete entra reduzida (0,20) e bem suavizada: subida perceptível
   // sem paredão de chão cobrindo a cidade. Se falhar, continua plano.
   var ALTITUDE_REFERENCIA = 882;
-  var ESCALA_RELEVO_JOGO = 0.35;
+  var ESCALA_RELEVO_JOGO = 0.20;
   var tilesRelevo = {}, tilesRelevoCarregando = {};
   var relevoDisponivel = false, relevoAvisouFalha = false;
   var objetosRelevo = [], malhasRelevo = [], arvoresRelevo = [];
@@ -618,16 +618,17 @@
   // e câmera usam ela, então nada flutua nem enterra em relação ao resto.
   // Média ponderada numa janela larga (até 70 m) apaga degrau de pixel do
   // SRTM e a escala reduzida mantém a ladeira jogável.
-  var PASSO_GRADE_ALTURA = 12;
+  var PASSO_GRADE_ALTURA = 15;
   function alturaGradeTerreno(gx, gz) {
     var chaveCache = gx + ',' + gz;
     if (cacheAlturaTerreno.has(chaveCache)) return cacheAlturaTerreno.get(chaveCache);
     var x = gx * PASSO_GRADE_ALTURA, z = gz * PASSO_GRADE_ALTURA;
     var alt = altitudeReal(x, z);
     if (alt === null) return 0;
-    var soma = alt * 4, pesos = 4;
-    [[45,0,2],[-45,0,2],[0,45,2],[0,-45,2],
-     [70,70,1],[70,-70,1],[-70,70,1],[-70,-70,1]].forEach(function (o) {
+    var soma = alt * 3, pesos = 3;
+    [[60,0,2],[-60,0,2],[0,60,2],[0,-60,2],
+     [95,95,1],[95,-95,1],[-95,95,1],[-95,-95,1],
+     [130,0,1],[-130,0,1],[0,130,1],[0,-130,1]].forEach(function (o) {
       var vizinha = altitudeReal(x + o[0], z + o[1]);
       if (vizinha !== null) { soma += vizinha * o[2]; pesos += o[2]; }
     });
@@ -652,7 +653,7 @@
     var frente = alturaTerreno(x + fx * metade, z + fz * metade);
     var tras = alturaTerreno(x - fx * metade, z - fz * metade);
     var angulo = Math.atan2(frente - tras, metade * 2);
-    return Math.max(-0.07, Math.min(0.07, angulo)); // pitch limitado e suave
+    return Math.max(-0.055, Math.min(0.055, angulo)); // pitch limitado e suave
   }
   // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
   function registrarObjetoRelevo(obj) {
@@ -1027,10 +1028,10 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v partida exata leve</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v 90 motorista viadutos relevo</span><br>' +
       estadoCargaCidade + '<br>' +
-      (toqueTela ? '🔑 partida • automático 40 km/h • volante p/ virar' :
-        'L partida • automático 40 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
+      (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
+        'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
       '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Rota OSRM • Relevo SRTM</span>';
   }
 
@@ -2397,7 +2398,7 @@
       if (aoLongo >= 0 && aoLongo <= comp) elev = e.altura;
       else {
         var fora = aoLongo < 0 ? -aoLongo : aoLongo - comp;
-        if (fora < 58) { var f = 1 - fora/58; elev = e.altura * f*f*(3-2*f); }
+        if (fora < 85) { var f = 1 - fora/85; elev = e.altura * f*f*(3-2*f); }
       }
       if (elev > melhor) melhor = elev;
     }
@@ -2444,13 +2445,13 @@
         }
       } else if (passarela) {
         // passarela elevada sobre a via, com parapeito e escadas/pilares nas pontas
-        caixaEstrutura(2.6,0.45,comp,0xb8bec6,mx,5.6,mz,rotY);
+        caixaEstrutura(2.6,0.45,comp,0xb8bec6,mx,6.8,mz,rotY);
         [-1,1].forEach(function(lado){
-          caixaEstrutura(0.16,1.05,comp,0x3a6ea5,mx+nx*1.25*lado,6.35,mz+nz*1.25*lado,rotY);
+          caixaEstrutura(0.16,1.05,comp,0x3a6ea5,mx+nx*1.25*lado,7.55,mz+nz*1.25*lado,rotY);
         });
         if (i===0 || i===coords.length-2) {
           var qx=i===0?x1:x2,qz=i===0?z1:z2;
-          caixaEstrutura(0.8,5.6,0.8,0x8a8f96,qx,2.8,qz,rotY);
+          caixaEstrutura(0.8,6.8,0.8,0x8a8f96,qx,3.4,qz,rotY);
         }
       } else {
         // viaduto/ponte estruturado: tabuleiro suspenso com asfalto em cima,
@@ -2459,11 +2460,14 @@
         // Ônibus/trânsito sobem pela rampa e rodam sobre o tabuleiro;
         // quem cruza por baixo fica no terreno (alturaEstruturaEm).
         var camada = parseFloat(tags.layer);
-        var alturaEstr = parseFloat(tags['bridge:height'] || tags.maxheight || tags.clearance);
-        if (!(alturaEstr >= 3.4 && alturaEstr <= 18)) {
-          alturaEstr = tags.railway ? 6.4 : 5.6;
-          if (camada > 1) alturaEstr = Math.min(14, alturaEstr * camada);
+        // maxheight/clearance é o gabarito livre POR BAIXO, não a altura do
+        // tabuleiro: o tabuleiro fica acima das vigas p/ ônibus passar embaixo
+        var gabarito = parseFloat(tags.clearance || tags.maxheight || tags['bridge:height']);
+        var alturaEstr = tags.railway ? 8.0 : 7.6;
+        if (gabarito >= 3 && gabarito <= 16) {
+          alturaEstr = Math.max(alturaEstr, Math.min(17, gabarito + 2.4));
         }
+        if (camada > 1) alturaEstr = Math.min(16, alturaEstr + (camada - 1) * 6.8);
         if (tags.highway && !ehViaPedestre(tags.highway)) {
           estruturasElevadas.push({ x1:x1, z1:z1, x2:x2, z2:z2,
             metade: metade, altura: alturaEstr });
@@ -2513,7 +2517,7 @@
         if (i===0 || i===coords.length-2) {
           var sinalPonta = i===0 ? -1 : 1;
           var pxp = i===0?x1:x2, pzp = i===0?z1:z2;
-          var compRampa = 58;
+          var compRampa = 85;
           var rampa = caixaEstrutura((metade+0.55)*2,0.5,compRampa,0x454b52,
             pxp+ux*sinalPonta*compRampa/2, alturaEstr/2-0.25,
             pzp+uz*sinalPonta*compRampa/2, rotY);
@@ -2527,8 +2531,11 @@
             guarda.rotation.order='YXZ';
             guarda.rotation.x = rampa.rotation.x;
           });
-          caixaEstrutura((metade+1.1)*2,alturaEstr,1.6,0x8a8f96,
-            pxp-ux*sinalPonta*0.6,alturaEstr/2-0.6,pzp-uz*sinalPonta*0.6,rotY);
+          [-1,1].forEach(function(lado){
+            caixaEstrutura(1.6,alturaEstr,1.6,0x8a8f96,
+              pxp-ux*sinalPonta*0.6+nx*(metade+0.55)*lado,alturaEstr/2-0.6,
+              pzp-uz*sinalPonta*0.6+nz*(metade+0.55)*lado,rotY);
+          });
         }
       }
     }
@@ -2838,7 +2845,7 @@
           var ex1 = x1 - uxRua * extensao, ez1 = z1 - uzRua * extensao;
           var ex2 = x2 + uxRua * extensao, ez2 = z2 + uzRua * extensao;
           var edx = ex2 - ex1, edz = ez2 - ez1;
-          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / 16));
+          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / 10));
           for (var pc = 0; pc < pedacos; pc++) {
             var ta = pc / pedacos, tb = (pc + 1) / pedacos;
             var ax = ex1 + edx * ta, az = ez1 + edz * ta;
@@ -5801,7 +5808,7 @@
           (snapSaida.dist > 3
             ? ', a ' + Math.round(snapSaida.dist) + ' m do ponto pesquisado (cone azul)'
             : ', no ponto pesquisado') +
-          '. Pode dar partida já (L): o cenário adiante carrega em segundo plano. Automático a 40 km/h, siga a seta.';
+          '. Pode dar partida já (L): o cenário adiante carrega em segundo plano. Automático a 90 km/h, siga a seta.';
       })
       .catch(function (erro) {
         var mensagem = erro && erro.message ? erro.message : '';
@@ -5919,7 +5926,7 @@
       (paradasLinha.length
         ? paradasLinha.length + ' pontos cadastrados, passageiros no próximo ponto.'
         : 'só trajeto cadastrado, sem pontos no arquivo.') +
-      ' Ônibus na saída, pronto: aperte L, automático a 40 km/h, siga as setas.';
+      ' Ônibus na saída, pronto: aperte L, automático a 90 km/h, siga as setas.';
   }
   (function montarSeletorLinhas() {
     var seletor = document.getElementById('seletorLinha');
@@ -6168,12 +6175,12 @@
 
   // ===== partida e automático: viagem só começa depois da partida =====
   var motorLigado = false;
-  var VELOCIDADE_AUTOMATICA = 40 / 216; // 40 km/h na unidade do jogo
-  var VELOCIDADE_MAXIMA = 0.55;         // ~119 km/h acelerando manual
+  var VELOCIDADE_AUTOMATICA = 90 / 216; // 90 km/h padrão na unidade do jogo
+  var VELOCIDADE_MAXIMA = 0.62;         // ~134 km/h acelerando manual
   function atualizarBotaoPartida() {
     var botaoP = document.getElementById('botaoPartida');
     if (!botaoP) return;
-    botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 40 km/h' : '🔑 L • Dar partida';
+    botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 90 km/h' : '🔑 L • Dar partida';
     botaoP.classList.toggle('ligado', motorLigado);
   }
   function desligarMotor() {
@@ -6190,7 +6197,7 @@
     if (!motorLigado) velocidade = 0;
     atualizarBotaoPartida();
     statusEl.textContent = motorLigado
-      ? '🔑 Partida dada! Ônibus automático a 40 km/h. Acelere para aumentar, S para frear.'
+      ? '🔑 Partida dada! Ônibus automático a 90 km/h. Acelere para aumentar, S para frear.'
       : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
   }
 
@@ -6377,21 +6384,22 @@
         // freio firme; segurando já parado, entra a ré devagar
         velocidade = Math.max(velocidade - 0.035 * passo, -0.15);
       } else if (teclas['w'] || teclas['arrowup']) {
-        // acelerar manual aumenta além dos 60 km/h automáticos
+        // acelerar manual aumenta além dos 90 km/h automáticos
         velocidade = Math.min(velocidade + 0.016 * passo, VELOCIDADE_MAXIMA);
       } else if (velocidade < VELOCIDADE_AUTOMATICA) {
-        // automático: sobe suave até 60 km/h e mantém
+        // automático: sobe suave até 90 km/h e mantém
         velocidade = Math.min(VELOCIDADE_AUTOMATICA,
-          velocidade + 0.006 * passo);
+          velocidade + 0.009 * passo);
       } else {
-        // soltou o acelerador: volta suave para os 60 km/h
+        // soltou o acelerador: volta suave para os 90 km/h
         velocidade = Math.max(VELOCIDADE_AUTOMATICA,
           velocidade - 0.008 * passo);
       }
 
       var rotAnterior = onibus.rotation.y;
-      if (teclas['a'] || teclas['arrowleft']) onibus.rotation.y += 0.02 * passo;
-      if (teclas['d'] || teclas['arrowright']) onibus.rotation.y -= 0.02 * passo;
+      var giroVolante = 0.02 * Math.max(0.58, Math.min(1, 0.34 / (0.16 + Math.abs(velocidade))));
+      if (teclas['a'] || teclas['arrowleft']) onibus.rotation.y += giroVolante * passo;
+      if (teclas['d'] || teclas['arrowright']) onibus.rotation.y -= giroVolante * passo;
       if (onibus.rotation.y !== rotAnterior &&
           veiculoColidindo(onibus.position.x, onibus.position.z, onibus.rotation.y)) {
         onibus.rotation.y = rotAnterior;
@@ -6478,6 +6486,7 @@
     }
 
     onibus.visible = cameraModo !== 1;
+    if (cameraModo !== 1 && camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
     if (cameraModo === 2) {
       camera.position.set(pessoa.x, alturaPessoa + 1.8, pessoa.z);
       var olharPessoaX = pessoa.x - Math.sin(pessoa.angulo) * 10;
@@ -6485,16 +6494,16 @@
       camera.lookAt(olharPessoaX,
         alturaTerreno(olharPessoaX, olharPessoaZ) + 1.8, olharPessoaZ);
     } else if (cameraModo === 1) {
-      // motorista: primeira pessoa, ônibus invisível para não tampar a rua
-      var camMotX = onibus.position.x - Math.sin(onibus.rotation.y) * 4.8;
-      var camMotZ = onibus.position.z - Math.cos(onibus.rotation.y) * 4.8;
-      var frenteMotX = onibus.position.x - Math.sin(onibus.rotation.y) * 60;
-      var frenteMotZ = onibus.position.z - Math.cos(onibus.rotation.y) * 60;
-      camera.position.set(camMotX,
-        Math.max(onibus.position.y + 2.9, alturaTerreno(camMotX, camMotZ) + 2.6),
-        camMotZ);
-      camera.lookAt(frenteMotX,
-        alturaTerreno(frenteMotX, frenteMotZ) + 2.0, frenteMotZ);
+      // motorista: banco esquerdo, cabine limpa, rua ampla à frente;
+      // altura segue o ônibus (viaduto/túnel), sem mergulhar no relevo
+      var fxMot = -Math.sin(onibus.rotation.y), fzMot = -Math.cos(onibus.rotation.y);
+      var camMotX = onibus.position.x + fxMot * 3.9 + fzMot * 0.78;
+      var camMotZ = onibus.position.z + fzMot * 3.9 - fxMot * 0.78;
+      var frenteMotX = onibus.position.x + fxMot * 85 + fzMot * 0.35;
+      var frenteMotZ = onibus.position.z + fzMot * 85 - fxMot * 0.35;
+      if (camera.fov !== 66) { camera.fov = 66; camera.updateProjectionMatrix(); }
+      camera.position.set(camMotX, onibus.position.y + 2.78, camMotZ);
+      camera.lookAt(frenteMotX, onibus.position.y + 1.85, frenteMotZ);
     } else if (cameraModo === 3) {
       // de cima: orientação, ônibus pequeno e ruas ao redor
       var camCimaX = onibus.position.x + Math.sin(onibus.rotation.y) * 42;
