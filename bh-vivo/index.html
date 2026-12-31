@@ -557,7 +557,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(celularLeve ? 900 : 1900, celularLeve ? 900 : 1900, celularLeve ? 1 : 96, celularLeve ? 1 : 96),
+    new THREE.PlaneGeometry(celularLeve ? 900 : 1900, celularLeve ? 900 : 1900, celularLeve ? 36 : 96, celularLeve ? 36 : 96),
     new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -601,7 +601,6 @@
   var cacheAlturaTerreno = new Map(); // evita recalcular o relevo a cada vértice/quadro
 
   function carregarTileRelevo(tx, ty) {
-    if (essencialCelular) return; // sem relevo no celular
     var chave = tx + ',' + ty;
     if (tilesRelevo[chave] || tilesRelevoCarregando[chave]) return;
     tilesRelevoCarregando[chave] = true;
@@ -642,7 +641,6 @@
              px: (fx - Math.floor(fx)) * 256, py: (fy - Math.floor(fy)) * 256 };
   }
   function garantirRelevoLatLon(lat, lon) {
-    if (essencialCelular) return;
     var t = tileDeLatLon(lat, lon);
     carregarTileRelevo(t.tx, t.ty);
     // pré-carrega o vizinho quando perto da borda, p/ não cair no plano
@@ -659,7 +657,6 @@
   }
   // altitude real em metros, ou null se o tile ainda não chegou
   function altitudeReal(x, z) {
-    if (essencialCelular) return null;
     var ll = paraLatLon(x, z);
     var t = tileDeLatLon(ll.lat, ll.lon);
     var dados = tilesRelevo[t.tx + ',' + t.ty];
@@ -677,7 +674,7 @@
   // e câmera usam ela, então nada flutua nem enterra em relação ao resto.
   // Média ponderada numa janela larga (até 70 m) apaga degrau de pixel do
   // SRTM e a escala reduzida mantém a ladeira jogável.
-  var PASSO_GRADE_ALTURA = 12;
+  var PASSO_GRADE_ALTURA = celularLeve ? 24 : 12; // celular: grade larga, morro sem pesar
   function alturaGradeTerreno(gx, gz) {
     var chaveCache = gx + ',' + gz;
     if (cacheAlturaTerreno.has(chaveCache)) return cacheAlturaTerreno.get(chaveCache);
@@ -699,7 +696,6 @@
   // interpolação bilinear entre pontos da grade: altura contínua, sem o
   // degrau que fazia o ônibus pular a cada 10 m de rua
   function alturaTerreno(x, z) {
-    if (essencialCelular) return 0; // plano estável no celular
     var gx = x / PASSO_GRADE_ALTURA, gz = z / PASSO_GRADE_ALTURA;
     var x0 = Math.floor(gx), z0 = Math.floor(gz);
     var fx = gx - x0, fz = gz - z0;
@@ -717,7 +713,6 @@
   }
   // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
   function registrarObjetoRelevo(obj) {
-    if (essencialCelular) return obj;
     if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = 720;
     var entrada = { obj: obj, baseY: obj.position.y };
     objetosRelevo.push(entrada);
@@ -727,7 +722,6 @@
   // malhas com vértices no mundo ('mundo': ruas/pintura) ou em planta
   // ('planta': prédio/telhado, geometria x, -z, altura)
   function registrarMalhaRelevo(mesh, modo, centroFixo) {
-    if (essencialCelular) return mesh; // sem cópia/aplicação de relevo
     var pos = mesh.geometry.getAttribute('position');
     var entrada = { mesh: mesh, modo: modo, centroFixo: centroFixo || null,
                     base: Float32Array.from(pos.array) };
@@ -785,7 +779,6 @@
     if (entrada.copas2) entrada.copas2.instanceMatrix.needsUpdate = true;
   }
   function atualizarChaoRelevo() {
-    if (essencialCelular) { chao.position.y = -0.45; return; }
     var pos = chao.geometry.getAttribute('position');
     var cor = chao.geometry.getAttribute('color');
     var arr = pos.array, cores = cor.array;
@@ -806,10 +799,9 @@
     }
     pos.needsUpdate = true;
     cor.needsUpdate = true;
-    chao.geometry.computeVertexNormals();
+    if (!celularLeve) chao.geometry.computeVertexNormals();
   }
   function aplicarRelevoCena() {
-    if (essencialCelular) { atualizarChaoRelevo(); atualizarPlaca(); return; }
     var focoRelevoX = typeof focoAtualX !== 'undefined' ? focoAtualX : 0;
     var focoRelevoZ = typeof focoAtualZ !== 'undefined' ? focoAtualZ : 0;
     objetosRelevo.forEach(function (entrada) {
@@ -1183,7 +1175,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v essencial estável</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v morros e viadutos</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -2554,6 +2546,14 @@
     var passarela = ponte && (tags.highway==='footway'||tags.highway==='path'||tags.highway==='steps'||tags.footway);
     if (!ponte && !tunel) return;
     var metade = Math.max(2.2, larguraDaRua(tags.highway||'residential', tags)/2);
+    // subdivide p/ acompanhar o morro sem flutuar nem enterrar as pontas
+    var coordsEstrutura = [coords[0]];
+    for (var ci=0;ci<coords.length-1;ci++) {
+      var cdx=coords[ci+1][0]-coords[ci][0], cdz=coords[ci+1][1]-coords[ci][1];
+      var ccomp=Math.hypot(cdx,cdz), cpartes=Math.max(1,Math.ceil(ccomp/24));
+      for (var cp=1;cp<=cpartes;cp++) coordsEstrutura.push([coords[ci][0]+cdx*cp/cpartes, coords[ci][1]+cdz*cp/cpartes]);
+    }
+    coords = coordsEstrutura;
     for (var i=0;i<coords.length-1;i++) {
       var x1=coords[i][0],z1=coords[i][1],x2=coords[i+1][0],z2=coords[i+1][1];
       var dx=x2-x1,dz=z2-z1,comp=Math.hypot(dx,dz); if(comp<3) continue;
@@ -2566,7 +2566,7 @@
           caixaEstrutura(0.7,7.2,comp,0x5a6068, mx+nx*(metade+0.7)*lado,3.6,mz+nz*(metade+0.7)*lado, rotY);
         });
         caixaEstrutura((metade+1.1)*2,0.8,comp,0x3c4148,mx,7.4,mz,rotY);
-        var nLuz = Math.max(1, Math.floor(comp/14));
+        var nLuz = celularLeve ? 0 : Math.max(1, Math.floor(comp/14));
         for (var li=0; li<nLuz; li++) {
           var f=(li+0.5)/nLuz;
           caixaEstrutura(1.6,0.18,0.5,0xffe9a8, x1+dx*f,6.9,z1+dz*f,rotY);
@@ -2586,7 +2586,18 @@
         });
         if (i===0 || i===coords.length-2) {
           var qx=i===0?x1:x2,qz=i===0?z1:z2;
-          caixaEstrutura(0.8,5.6,0.8,0x8a8f96,qx,2.8,qz,rotY);
+          var infoQ = pistaMaisPerto(qx,qz);
+          // pilar da ponta só fora da pista de veículo: passarela completa
+          // sem obstáculo para quem passa embaixo
+          if (!infoQ || infoQ.folga > 1.6) caixaEstrutura(0.8,5.6,0.8,0x8a8f96,qx,2.8,qz,rotY);
+          // escada/rampa descendo na ponta, para fora da via
+          var dirQ = i===0 ? -1 : 1;
+          for (var deg=0; deg<4; deg++) {
+            var ex2=qx+ux*dirQ*(1.6+deg*1.7), ez2=qz+uz*dirQ*(1.6+deg*1.7);
+            var infoE=pistaMaisPerto(ex2,ez2);
+            if (infoE && infoE.folga < 1.2) continue;
+            caixaEstrutura(2.4,0.35,1.8,0xaab2bc,ex2,5.0-deg*1.25,ez2,rotY);
+          }
         }
       } else {
         // ponte/viaduto: tabuleiro no nível da pista (ônibus roda sobre ele),
@@ -2601,13 +2612,81 @@
         for (var pi=0; pi<nPilar; pi++) {
           var fp=(pi+0.5)/nPilar, cx=x1+dx*fp, cz=z1+dz*fp;
           [-1,1].forEach(function(lado){
-            caixaEstrutura(1.0,6.5,1.0,0x8a8f96,cx+nx*(metade-0.6)*lado,-3.45,cz+nz*(metade-0.6)*lado,rotY);
+            // pilar fora do tabuleiro e sem viga atravessada: quem passa
+            // embaixo do viaduto não encontra obstáculo
+            var pxp=cx+nx*(metade+1.6)*lado, pzp=cz+nz*(metade+1.6)*lado;
+            var infoP=pistaMaisPerto(pxp,pzp);
+            if (infoP && infoP.folga < 1.4) return;
+            caixaEstrutura(1.0,6.5,1.0,0x8a8f96,pxp,-3.45,pzp,rotY);
           });
-          caixaEstrutura((metade)*2,0.9,1.0,0x8a8f96,cx,-1.1,cz,rotY);
         }
       }
     }
     totalEstruturas++;
+  }
+
+
+  var ferroviasFeitas = {}, totalFerrovias = 0;
+  function desenharFerrovia(coords, tags) {
+    // linha de trem/metrô: elevada onde o mapa marca ponte/layer/aterro ou
+    // metrô leve; no nível só onde é ferrovia de superfície. Nunca embaixo
+    // da rua nem atravessando a pista como obstáculo.
+    var camada = parseInt(tags.layer, 10) || 0;
+    var elevada = (tags.bridge && tags.bridge !== 'no') || camada > 0 ||
+      tags.embankment === 'yes' || tags.railway === 'light_rail' ||
+      tags.railway === 'subway';
+    var tunelFerrovia = tags.tunnel && tags.tunnel !== 'no';
+    var yDeck = elevada ? 6.4 : 0.28;
+    var compTotal = 0;
+    for (var ce=0;ce<coords.length-1;ce++) compTotal += Math.hypot(coords[ce+1][0]-coords[ce][0], coords[ce+1][1]-coords[ce][1]);
+    if (compTotal < 8) return;
+    var coordsF = [coords[0]];
+    for (var ci=0;ci<coords.length-1;ci++) {
+      var cdx=coords[ci+1][0]-coords[ci][0], cdz=coords[ci+1][1]-coords[ci][1];
+      var ccomp=Math.hypot(cdx,cdz), cpartes=Math.max(1,Math.ceil(ccomp/24));
+      for (var cp=1;cp<=cpartes;cp++) coordsF.push([coords[ci][0]+cdx*cp/cpartes, coords[ci][1]+cdz*cp/cpartes]);
+    }
+    var desdePilar = 14;
+    for (var i=0;i<coordsF.length-1;i++) {
+      var x1=coordsF[i][0],z1=coordsF[i][1],x2=coordsF[i+1][0],z2=coordsF[i+1][1];
+      var dx=x2-x1,dz=z2-z1,comp=Math.hypot(dx,dz); if(comp<2) continue;
+      var ux=dx/comp,uz=dz/comp,nx=-uz,nz=ux,mx=(x1+x2)/2,mz=(z1+z2)/2;
+      var rotY = Math.atan2(ux,uz);
+      if (tunelFerrovia) {
+        if (i===0 || i===coordsF.length-2) {
+          var px2=i===0?x1:x2, pz2=i===0?z1:z2;
+          caixaEstrutura(7.5,1.4,1.0,0x8a8f96,px2,7.2,pz2,rotY);
+          [-1,1].forEach(function(lado){
+            caixaEstrutura(1.2,7.6,1.1,0x9aa0a8,px2+nx*3.4*lado,3.8,pz2+nz*3.4*lado,rotY);
+          });
+        }
+        continue;
+      }
+      caixaEstrutura(4.6,0.5,comp,elevada?0x9aa0a8:0x6e6257,mx,yDeck-0.25,mz,rotY);
+      [-1,1].forEach(function(lado){
+        caixaEstrutura(0.16,0.22,comp,0x3c4148,mx+nx*0.75*lado,yDeck+0.12,mz+nz*0.75*lado,rotY);
+        if (elevada) caixaEstrutura(0.14,0.9,comp,0x3a6ea5,mx+nx*2.2*lado,yDeck+0.65,mz+nz*2.2*lado,rotY);
+      });
+      if (elevada) {
+        desdePilar += comp;
+        if (desdePilar >= 28) {
+          desdePilar = 0;
+          var infoC = pistaMaisPerto(mx,mz);
+          if (!infoC || infoC.folga > 2.2) {
+            caixaEstrutura(1.1,6.4,1.1,0x8a8f96,mx,3.0,mz,rotY);
+          } else {
+            // sobre a rua: pilares dos lados, vão livre para o ônibus
+            [-1,1].forEach(function(lado){
+              var pxp=mx+nx*3.6*lado, pzp=mz+nz*3.6*lado;
+              var infoP=pistaMaisPerto(pxp,pzp);
+              if (infoP && infoP.folga < 1.4) return;
+              caixaEstrutura(0.95,6.4,0.95,0x8a8f96,pxp,3.0,pzp,rotY);
+            });
+          }
+        }
+      }
+    }
+    totalFerrovias++;
   }
 
   // referência em nó: placa na calçada perto do ponto real do OSM
@@ -3013,7 +3092,7 @@
         if ((tagsVia.bridge && tagsVia.bridge !== 'no') ||
             (tagsVia.tunnel && tagsVia.tunnel !== 'no')) {
           if (!estruturasFeitas[viaId]) { estruturasFeitas[viaId]=true;
-            if (!celularLeve) desenharEstruturaVia(coords, tagsVia); }
+            desenharEstruturaVia(coords, tagsVia); }
         }
         var metade = larguraDaRua(tagsVia.highway, tagsVia) / 2;
         for (var i = 0; i < coords.length - 1; i++) {
@@ -3031,7 +3110,7 @@
           var ex1 = x1 - uxRua * extensao, ez1 = z1 - uzRua * extensao;
           var ex2 = x2 + uxRua * extensao, ez2 = z2 + uzRua * extensao;
           var edx = ex2 - ex1, edz = ez2 - ez1;
-          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / (celularLeve ? 48 : 16)));
+          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / (celularLeve ? 32 : 16)));
           for (var pc = 0; pc < pedacos; pc++) {
             var ta = pc / pedacos, tb = (pc + 1) / pedacos;
             var ax = ex1 + edx * ta, az = ez1 + edz * ta;
@@ -3081,7 +3160,11 @@
 
       if (!tagsVia.highway && ((tagsVia.bridge && tagsVia.bridge !== 'no') ||
           (tagsVia.tunnel && tagsVia.tunnel !== 'no')) && !estruturasFeitas[viaId]) {
-        estruturasFeitas[viaId]=true; if (!celularLeve) desenharEstruturaVia(coords, tagsVia);
+        estruturasFeitas[viaId]=true; desenharEstruturaVia(coords, tagsVia);
+      }
+      if (tagsVia.railway && ['rail','light_rail','subway','tram','narrow_gauge'].indexOf(tagsVia.railway) >= 0 &&
+          !ferroviasFeitas[viaId]) {
+        ferroviasFeitas[viaId]=true; desenharFerrovia(coords, tagsVia);
       }
       if (!celularLeve && categoriaReferencia(tagsVia) && coords.length >= 3) {
         referenciasCandidatas.push({ coords: coords, tags: tagsVia });
