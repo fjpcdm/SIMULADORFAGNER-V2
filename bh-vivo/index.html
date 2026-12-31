@@ -60,7 +60,7 @@
 
   #gps {
     position:fixed; top:58px; right:12px; z-index:11; width:min(300px, calc(100vw - 24px));
-    background:rgba(255,255,255,.96); border-radius:14px; padding:12px;
+    background:rgba(255,255,255,.96); border-radius:14px; padding:12px; max-height:calc(100dvh - 70px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
     box-shadow:0 8px 24px rgba(0,0,0,.25); color:#0b1e3a;
   }
   #gps h3 { margin:0 0 8px; font-size:17px; }
@@ -345,11 +345,26 @@
 <div id="hudRua">📍 Belo Horizonte</div>
 <div id="marcoRegiao"></div>
 <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
-<button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 GPS</button>
+<button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🚌 Linhas / GPS</button>
 <button id="botaoPartida" type="button" aria-label="Dar partida ou desligar o ônibus">🔑 L • Dar partida</button>
 
 <div id="gps">
   <h3>🧭 GPS — onde você vai?</h3>
+  <label for="seletorLinha">🚌 Modo Linha — escolha a linha</label>
+  <select id="seletorLinha">
+    <option value="33">33 - Estação Barreiro x Centro x Hospitais • só trajeto</option>
+    <option value="329_barreiro_jatoba_tirol">329 - Estação Barreiro / Jatobá via Tirol • só trajeto</option>
+    <option value="303M" selected>303M - Terminal Ibirité / Estação Metrô Eldorado • 54 pontos</option>
+    <option value="301C">301C - Terminal Ibirité / BH via Amazonas • 68 pontos</option>
+    <option value="306R">306R - Terminal Ibirité / BH Shopping • 43 pontos</option>
+    <option value="833R">833R - Terminal Sarzedo / Carrefour / Makro • só trajeto</option>
+    <option value="313M">313M - Terminal Sarzedo /Estação Eldorado • só trajeto</option>
+    <option value="300C">300C - Terminal Ibirité / BH via Expressa (Semi-Direta) • só trajeto</option>
+    <option value="310C">310C - Terminal Sarzedo / Belo Horizonte - Paradora • só trajeto</option>
+    <option value="UNIDA_CONS_LAFAIETE_RIO_ESPERA">Unida - Conselheiro Lafaiete x Rio Espera • só trajeto</option>
+  </select>
+  <button id="dirigirLinha" type="button">🚌 Dirigir esta linha</button>
+  <label>🧭 Modo Livre — GPS</label>
   <label for="saida">De onde vou sair?</label>
   <input id="saida" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
   <div class="opcoes" id="opcoesSaida"></div>
@@ -357,9 +372,6 @@
   <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
   <div class="opcoes" id="opcoesChegada"></div>
   <button id="tracar" type="button">Traçar rota e dirigir</button>
-  <label for="seletorLinha">🚌 Modo Linha — linhas cadastradas</label>
-  <select id="seletorLinha"></select>
-  <button id="dirigirLinha" type="button">Dirigir esta linha</button>
   <div id="status">Digite e escolha nas opções que aparecerem.</div>
   <button id="botaoNoite" type="button">🌙 Noite (tecla N)</button>
   <button id="botaoSom" type="button">🔇 Som: desligado</button>
@@ -1129,7 +1141,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v BHMap PBH</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v linhas de volta</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -6604,6 +6616,7 @@
   }
   (function montarSeletorLinhas() {
     var seletor = document.getElementById('seletorLinha');
+    seletor.innerHTML = '';
     Object.keys(LINHAS_BH).forEach(function (chave) {
       var linha = LINHAS_BH[chave];
       var opcao = document.createElement('option');
