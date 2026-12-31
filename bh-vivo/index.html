@@ -1027,7 +1027,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v cenário real da rota</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v construção no lugar da placa</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 40 km/h • volante p/ virar' :
         'L partida • automático 40 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -2005,6 +2005,8 @@
   var travessias = [];  // {x,z,ux,uz,metade,seg,t}
   var referenciasPos = [];
   var referenciasChaves = {};
+  var lugaresNomeadosPendentes = [], lugaresNomeadosChaves = {};
+  var totalLugaresEmConstrucao = 0;
   var CICLO_SEMAFORO = 16000; // 6 s verde, 1,5 s amarelo, 8,5 s vermelho
   function estadoSemaforo(sinal, tempo) {
     // defasagem por cruzamento: nem todos os sinais do trajeto fecham
@@ -2043,11 +2045,191 @@
         tags.healthcare === 'centre') return 'Saúde';
     if (tags.railway === 'station' || tags.railway === 'halt' ||
         tags.public_transport === 'station' || tags.amenity === 'bus_station') return 'Estação';
+    if (tags.amenity === 'townhall' || tags.amenity === 'police' ||
+        tags.amenity === 'fire_station' || tags.amenity === 'library' ||
+        tags.amenity === 'courthouse' || tags.amenity === 'post_office' ||
+        tags.amenity === 'community_centre' || tags.building === 'public' ||
+        tags.building === 'civic' || tags.building === 'government') return 'Público';
     if (tags.tourism === 'attraction' || tags.tourism === 'museum' ||
         tags.historic) return 'Referência';
     return null;
   }
-  function placaReferencia(x, z, tags, categoria) {
+
+  // Placa não substitui construção: lugar nomeado procura a pegada real
+  // vista de cima no OSM/Overture (dentro dela, dentro do terreno ou na
+  // borda compatível mais perto). Achou: nome vai p/ fachada da construção
+  // e nenhuma placa solta nasce. Não achou ainda: fica pendente enquanto
+  // os lotes chegam; só depois ganha identificação discreta removível.
+  function normalizarNomeLugar(nome) {
+    return String(nome || '').toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function tipoEsperadoLugar(tags, categoria) {
+    if (categoria === 'Igreja') return 'igreja';
+    if (categoria === 'Escola') return 'escola';
+    if (categoria === 'Saúde') return 'saude';
+    if (categoria === 'Público') return 'publico';
+    if (categoria === 'Comércio') return 'comercio';
+    if (categoria === 'Estação') return 'publico';
+    return tipoPredio(tags || {});
+  }
+  function tipoCompativelLugar(esperado, tipo, categoria) {
+    if (!tipo || tipo === esperado || tipo === 'predio') return true;
+    if (categoria === 'Estação') return ['publico','comercio','galpao','escritorio'].indexOf(tipo) >= 0;
+    if (categoria === 'Comércio') return ['comercio','publico','escritorio','hotel','galpao'].indexOf(tipo) >= 0;
+    if (esperado === 'escola' || esperado === 'saude') return tipo === 'publico';
+    if (esperado === 'publico') return tipo === 'escritorio';
+    return false;
+  }
+  function distanciaPontoPoligono(x, z, coords) {
+    if (pontoNoPoligono(x, z, coords)) return 0;
+    var melhor = 1e12;
+    for (var i = 0; i < coords.length; i++) {
+      var a = coords[i], b = coords[(i + 1) % coords.length];
+      var dx = b[0] - a[0], dz = b[1] - a[1];
+      var comp2 = dx * dx + dz * dz;
+      var t = comp2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / comp2)) : 0;
+      melhor = Math.min(melhor, Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t)));
+    }
+    return melhor;
+  }
+  function aplicarNomeNaConstrucao(predio, lugar) {
+    if (!predio || !lugar) return false;
+    var nome = String((lugar.tags || {}).name || '').trim();
+    if (!nome) return false;
+    if (predio.nomeAplicado === nome) return true;
+    predio.nomeAplicado = nome;
+    if (!predio.nome) predio.nome = nome;
+    var esperado = tipoEsperadoLugar(lugar.tags, lugar.categoria);
+    if ((!predio.tipo || predio.tipo === 'predio') && esperado !== 'predio') predio.tipo = esperado;
+    // nome real na fachada da pegada, virado p/ rua; sem placa solta
+    fachadaComercio(predio.planta, predio.centro, { name: nome });
+    if (!predio.marcadorCategoria && lugar.categoria === 'Igreja') {
+      predio.marcadorCategoria = true;
+      caixaEstrutura(0.28, 2.6, 0.28, 0xf2e8d5, predio.centro.x, predio.altura + 1.3, predio.centro.z);
+      caixaEstrutura(1.5, 0.28, 0.28, 0xf2e8d5, predio.centro.x, predio.altura + 1.8, predio.centro.z);
+    } else if (!predio.marcadorCategoria && lugar.categoria === 'Saúde') {
+      predio.marcadorCategoria = true;
+      caixaEstrutura(3.6, 0.9, 0.35, 0xd23b3b, predio.centro.x, predio.altura + 0.65, predio.centro.z);
+      caixaEstrutura(0.9, 3.6, 0.35, 0xd23b3b, predio.centro.x, predio.altura + 0.65, predio.centro.z);
+    }
+    totalLugaresEmConstrucao++;
+    return true;
+  }
+  function acharConstrucaoRealLugar(lugar) {
+    var esperado = tipoEsperadoLugar(lugar.tags, lugar.categoria);
+    var nomeNorm = normalizarNomeLugar((lugar.tags || {}).name);
+    var melhor = null, melhorNota = 1e12;
+    for (var i = 0; i < prediosNaCena.length; i++) {
+      var predio = prediosNaCena[i];
+      if (!predio.planta || !predio.centro) continue;
+      var distCentro = Math.hypot(predio.centro.x - lugar.x, predio.centro.z - lugar.z);
+      var raio = Math.sqrt(Math.max(20, predio.centro.area || 80) / Math.PI);
+      var dentroTerreno = !!(lugar.terreno && lugar.terreno.length >= 3 &&
+        pontoNoPoligono(predio.centro.x, predio.centro.z, lugar.terreno));
+      if (!dentroTerreno && distCentro > raio + 85) continue;
+      var distBorda = distanciaPontoPoligono(lugar.x, lugar.z, predio.planta);
+      var mesmoNome = !!(nomeNorm && predio.nome &&
+        normalizarNomeLugar(predio.nome) === nomeNorm);
+      var compativel = tipoCompativelLugar(esperado, predio.tipo, lugar.categoria);
+      if (!mesmoNome && !compativel && distBorda > 2) continue;
+      var limite = dentroTerreno ? 1e9 : (lugar.categoria === 'Comércio' ? 24 : 34);
+      if (distBorda > limite && !mesmoNome) continue;
+      // vista de cima manda: dentro da pegada > dentro do terreno >
+      // mesmo nome > categoria compatível > borda mais perto. Área da
+      // pegada entra só como desempate suave, sem inventar tamanho.
+      var nota = distBorda * 3 + distCentro * 0.22;
+      if (distBorda === 0) nota -= 1200;
+      if (dentroTerreno) nota -= 900;
+      if (mesmoNome) nota -= 700;
+      if (compativel && predio.tipo === esperado) nota -= 260;
+      else if (compativel) nota -= 90;
+      if (lugar.categoria === 'Comércio' && (predio.centro.area || 0) > 9000 && !mesmoNome) nota += 180;
+      if (nota < melhorNota) { melhorNota = nota; melhor = predio; }
+    }
+    return melhor;
+  }
+  function removerIdentificacaoDiscreta(lugar) {
+    if (!lugar || !lugar.identificacao) return;
+    var idf = lugar.identificacao;
+    (idf.malhas || []).forEach(function (malha) { cena.remove(malha); });
+    if (idf.chaveReferencia) delete referenciasChaves[idf.chaveReferencia];
+    for (var i = referenciasPos.length - 1; i >= 0; i--) {
+      if (referenciasPos[i] === idf.entradaReferencia) referenciasPos.splice(i, 1);
+    }
+    for (var j = letreirosPos.length - 1; j >= 0; j--) {
+      if (idf.posLetreiro && Math.hypot(letreirosPos[j].x - idf.posLetreiro.x,
+          letreirosPos[j].z - idf.posLetreiro.z) < 0.01) letreirosPos.splice(j, 1);
+    }
+    lugar.identificacao = null;
+  }
+  function desenharIdentificacaoDiscreta(lugar) {
+    if (!lugar || lugar.identificacao || lugar.resolvido) return;
+    if (lugar.tipoFallback === 'comercio') {
+      lugar.identificacao = desenharLetreiroComercioDiscreto(lugar);
+    } else if (lugar.categoria !== 'Praça/Parque') {
+      lugar.identificacao = placaReferencia(lugar.fallbackX, lugar.fallbackZ,
+        lugar.tags, lugar.categoria, true);
+    }
+  }
+  function resolverLugarNomeado(lugar, forcarFallback) {
+    if (!lugar || lugar.resolvido) return true;
+    var predio = acharConstrucaoRealLugar(lugar);
+    if (predio) {
+      removerIdentificacaoDiscreta(lugar);
+      aplicarNomeNaConstrucao(predio, lugar);
+      lugar.resolvido = true;
+      delete lugaresNomeadosChaves[lugar.chave];
+      return true;
+    }
+    if (forcarFallback || Date.now() - lugar.criadoEm > 9000) {
+      desenharIdentificacaoDiscreta(lugar);
+    }
+    return false;
+  }
+  function resolverLugaresPendentes() {
+    for (var i = lugaresNomeadosPendentes.length - 1; i >= 0; i--) {
+      var lugar = lugaresNomeadosPendentes[i];
+      var longe = Math.hypot(lugar.x - focoAtualX, lugar.z - focoAtualZ) > 1900;
+      if (longe && Date.now() - lugar.criadoEm > 25000 && !lugar.identificacao) {
+        delete lugaresNomeadosChaves[lugar.chave];
+        lugaresNomeadosPendentes.splice(i, 1);
+        continue;
+      }
+      if (resolverLugarNomeado(lugar, false)) lugaresNomeadosPendentes.splice(i, 1);
+    }
+  }
+  function enfileirarLugarNomeado(x, z, tags, categoria, opcoes) {
+    opcoes = opcoes || {};
+    if (!tags || !tags.name || categoria === 'Praça/Parque') return false;
+    var chave = normalizarNomeLugar(tags.name) + '|' + categoria + '|' +
+      Math.round(x / 35) + ',' + Math.round(z / 35);
+    if (lugaresNomeadosChaves[chave]) return true;
+    var lugar = { chave: chave, x: x, z: z, tags: tags, categoria: categoria,
+      terreno: opcoes.terreno || null,
+      fallbackX: opcoes.fallbackX != null ? opcoes.fallbackX : x,
+      fallbackZ: opcoes.fallbackZ != null ? opcoes.fallbackZ : z,
+      tipoFallback: opcoes.tipoFallback || 'referencia',
+      criadoEm: Date.now(), resolvido: false, identificacao: null };
+    if (resolverLugarNomeado(lugar, false)) return true;
+    if (lugaresNomeadosPendentes.length >= 520) return false;
+    lugaresNomeadosChaves[chave] = true;
+    lugaresNomeadosPendentes.push(lugar);
+    return true;
+  }
+  function registrarConstrucaoReal(item) {
+    prediosNaCena.push(item);
+    // pegada nova pode ser a construção de uma placa pendente
+    for (var i = lugaresNomeadosPendentes.length - 1; i >= 0; i--) {
+      var lugar = lugaresNomeadosPendentes[i];
+      if (Math.hypot(lugar.x - item.centro.x, lugar.z - item.centro.z) > 220 &&
+          !lugar.terreno) continue;
+      if (resolverLugarNomeado(lugar, false)) lugaresNomeadosPendentes.splice(i, 1);
+    }
+    return item;
+  }
+  setInterval(resolverLugaresPendentes, 2500);
+  function placaReferencia(x, z, tags, categoria, discreta) {
     if (referenciasPos.length >= 220) return false;
     var nome = String(tags.name).trim();
     if (!nome) return false;
@@ -2063,20 +2245,56 @@
     if (info && info.folga < 2.25) return false; // placa nunca na pista nem sobre ela
     var texto = categoria + ' • ' + nome;
     var infoT = texturaLetreiro(texto);
-    var altL = 1.15, largL = Math.min(9.5, altL * infoT.aspecto);
+    var altL = discreta ? 0.72 : 1.15, largL = Math.min(discreta ? 6 : 9.5, altL * infoT.aspecto);
     altL = largL / infoT.aspecto;
     var placa = new THREE.Mesh(new THREE.PlaneGeometry(largL, altL),
       new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
-    placa.position.set(x, 4.35, z);
+    placa.position.set(x, discreta ? 3.05 : 4.35, z);
     if (info && info.seg) placa.rotation.y = Math.atan2(info.x - x, info.z - z);
     cena.add(registrarObjetoRelevo(placa));
-    var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.9, 8),
+    var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, discreta ? 2.7 : 3.9, 8),
       materialCor(0x0b1e3a));
-    poste.position.set(x, 1.95, z); cena.add(registrarObjetoRelevo(poste));
+    poste.position.set(x, discreta ? 1.35 : 1.95, z); cena.add(registrarObjetoRelevo(poste));
     referenciasChaves[chave] = true;
-    referenciasPos.push({ x: x, z: z, nome: nome });
+    var entrada = { x: x, z: z, nome: nome };
+    referenciasPos.push(entrada);
     totalReferencias++;
-    return true;
+    return { malhas: [placa, poste], chaveReferencia: chave, entradaReferencia: entrada };
+  }
+
+  function desenharLetreiroComercioDiscreto(lugar) {
+    var item = { pos: [lugar.x, lugar.z], tags: lugar.tags };
+    if (letreirosPos.length >= 900) return null;
+    var info = pistaMaisPerto(item.pos[0], item.pos[1]);
+    if (!info || !info.seg || info.folga > 30) return null;
+    var seg = info.seg;
+    var dx = item.pos[0] - info.x, dz = item.pos[1] - info.z;
+    var dist = Math.hypot(dx, dz);
+    if (dist < 0.1) {
+      var ux0 = (seg.x2 - seg.x1) / seg.comp, uz0 = (seg.z2 - seg.z1) / seg.comp;
+      dx = -uz0; dz = ux0; dist = 1;
+    }
+    var alvo = Math.max(seg.metade + 2.8, Math.min(dist, seg.metade + 9));
+    var px = info.x + dx / dist * alvo, pz = info.z + dz / dist * alvo;
+    var info2 = pistaMaisPerto(px, pz);
+    if (info2 && info2.folga < 2.1) return null;
+    for (var j = 0; j < letreirosPos.length; j++) {
+      if (Math.hypot(letreirosPos[j].x - px, letreirosPos[j].z - pz) < 7) return null;
+    }
+    var infoT = texturaLetreiro(item.tags.name);
+    var altL = 0.8, largL = Math.min(6, altL * infoT.aspecto); altL = largL / infoT.aspecto;
+    var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(largL, altL),
+      new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
+    letreiro.position.set(px, 3.0, pz);
+    letreiro.rotation.y = Math.atan2(info.x - px, info.z - pz);
+    cena.add(registrarObjetoRelevo(letreiro));
+    var posteL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
+      materialCor(0x495057));
+    posteL.position.set(px, 1.3, pz); cena.add(registrarObjetoRelevo(posteL));
+    var pos = { x: px, z: pz };
+    letreirosPos.push(pos);
+    totalComercios++;
+    return { malhas: [letreiro, posteL], posLetreiro: pos };
   }
 
   // ===== construções e estruturas reais do OSM: ponte, túnel, passarela =====
@@ -2116,9 +2334,9 @@
       }
       totalVolumesReferencia++; return;
     }
-    // lote grande de instituição sem building: piso do terreno + placa,
-    // sem extrudir o lote inteiro como prédio inventado
-    if (!tags.building && !tags['building:part'] && centro.area > 1400) {
+    // lote de instituição sem building: só piso do terreno. A construção
+    // é a pegada real dentro dele (OSM/Overture), nunca o lote extrudido.
+    if (!tags.building && !tags['building:part']) {
       var formaLote = new THREE.Shape();
       limpos.forEach(function(c,i){ if(i===0) formaLote.moveTo(c[0],-c[1]); else formaLote.lineTo(c[0],-c[1]); });
       var pisoLote = new THREE.Mesh(new THREE.ShapeGeometry(formaLote),
@@ -2130,11 +2348,13 @@
     // se já há building desenhado neste footprint, não duplica volume
     var chavePredio = Math.round(centro.x*2)+','+Math.round(centro.z*2)+','+Math.round(centro.area);
     if (prediosChaves[chavePredio]) return;
-    var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Estação':8,'Referência':9};
-    var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Estação':0xd8dee6,'Referência':0xe6dcc8};
-    var altura = parseFloat(tags.height) || (parseFloat(tags['building:levels'])*3.05) ||
-                 alturas[categoria] || 9;
-    altura = Math.max(5, Math.min(centro.area > 6000 ? 12 : 34, altura)); // sem paredão inventado
+    if (poligonoInvadePista(limpos, centro)) return;
+    var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Estação':8,'Referência':9,'Público':10,'Comércio':6};
+    var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Estação':0xd8dee6,'Referência':0xe6dcc8,'Público':0xe8dcc8,'Comércio':0xf5f0e1};
+    var dadosAlt = dadosAlturaPredio(tags, tipoEsperadoLugar(tags, categoria), centro.area);
+    var altura = dadosAlt.altura;
+    if (dadosAlt.fonte === 'estimada') altura = alturas[categoria] || altura;
+    altura = Math.max(3.2, Math.min(160, altura)); // altura do mapa manda; sem paredão inventado
     var forma = new THREE.Shape();
     limpos.forEach(function(c,i){ if(i===0) forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
     var corpo = new THREE.Mesh(new THREE.ExtrudeGeometry(forma,{depth:altura,bevelEnabled:false}),
@@ -2142,6 +2362,9 @@
     corpo.rotation.x = -Math.PI/2;
     cena.add(registrarMalhaRelevo(corpo,'planta'));
     prediosChaves[chavePredio] = true; totalVolumesReferencia++;
+    registrarConstrucaoReal({ malha: corpo, planta: limpos, centro: centro,
+      altura: altura, tipo: tipoEsperadoLugar(tags, categoria),
+      nome: tags.name || '', tags: tags, fonte: 'osm' });
     if (categoria === 'Igreja') {
       // torre sineira reconhecível no centro do footprint real
       caixaEstrutura(3.2, altura+9, 3.2, 0xf2e8d5, centro.x, (altura+9)/2, centro.z);
@@ -2157,17 +2380,6 @@
       caixaEstrutura(4.5,1.1,0.4,0xd23b3b, centro.x, altura+0.8, centro.z);
       caixaEstrutura(1.1,4.5,0.4,0xd23b3b, centro.x, altura+0.8, centro.z);
     }
-  }
-  function estruturaLeveNo(x, z, categoria, info) {
-    // Construção só com pegada real do OSM ou do Overture. Ponto nomeado
-    // sem pegada continua apenas placa + totem leve, sem inventar lugar.
-    var chave = 'leve|'+Math.round(x/8)+','+Math.round(z/8);
-    if (volumesReferenciaFeitos[chave]) return;
-    volumesReferenciaFeitos[chave] = true;
-    caixaEstrutura(0.35,4.6,0.35,0x0b1e3a,x,2.3,z);
-    caixaEstrutura(3.6,0.28,2.4, categoria==='Estação'?0x3a6ea5:0x8a5a3b, x,4.75,z);
-    if (categoria === 'Igreja') caixaEstrutura(0.28,1.8,0.28,0xf2e8d5,x,5.8,z);
-    totalVolumesReferencia++;
   }
   function desenharEstruturaVia(coords, tags) {
     var ponte = tags.bridge && tags.bridge !== 'no';
@@ -2255,8 +2467,9 @@
     }
     var alvo = Math.max(seg.metade + 3.1, Math.min(dist, seg.metade + 10));
     var rx = info.x + dx / dist * alvo, rz = info.z + dz / dist * alvo;
-    estruturaLeveNo(rx, rz, categoria, info);
-    placaReferencia(rx, rz, item.tags, categoria);
+    // construção real no lugar da placa/totem; discreta só sem pegada
+    enfileirarLugarNomeado(item.pos[0], item.pos[1], item.tags, categoria,
+      { fallbackX: rx, fallbackZ: rz });
   }
   // referência em polígono (praça, parque, escola, hospital...): placa na
   // borda mais perto da rua, fora da pista; o volume continua sendo o do mapa
@@ -2284,9 +2497,14 @@
       var empurra = Math.min(8, 2.5 - melhor.folga + 1.4);
       x += dx / dist * empurra; z += dz / dist * empurra;
     }
-    if (placaReferencia(x, z, tags, categoria)) return;
-    // praça/parque grande: tenta perto do centro real do polígono
-    if (categoria === 'Praça/Parque') placaReferencia(centro.x, centro.z, tags, categoria);
+    if (categoria === 'Praça/Parque') {
+      placaReferencia(x, z, tags, categoria, true);
+      return;
+    }
+    // escola/igreja/saúde/estação/público: nome na construção real dentro
+    // do terreno ou na pegada do próprio polígono, sem placa solta
+    enfileirarLugarNomeado(centro.x, centro.z, tags, categoria,
+      { terreno: limpos, fallbackX: x, fallbackZ: z });
   }
 
   var totalFios = 0, arvoresRitmoPos = [];
@@ -2709,9 +2927,8 @@
       // não o prédio: não vira paredão; os corpos reais dentro dele desenham
       var tagsCand = cand.tags || {};
       if (!tagsCand.building && !tagsCand['building:part'] && centro.area > 1400 &&
-          (tagsCand.amenity === 'school' || tagsCand.amenity === 'university' ||
-           tagsCand.amenity === 'kindergarten' || tagsCand.amenity === 'hospital' ||
-           tagsCand.amenity === 'place_of_worship' || tagsCand.leisure)) return;
+          (categoriaReferencia(tagsCand) || tagsCand.amenity || tagsCand.shop ||
+           tagsCand.office || tagsCand.tourism || tagsCand.healthcare || tagsCand.leisure)) return;
       var chavePredio = Math.round(centro.x * 2) + ',' + Math.round(centro.z * 2) +
                         ',' + Math.round(centro.area);
       if (prediosChaves[chavePredio]) return; // mesmo corpo já desenhado
@@ -2766,8 +2983,9 @@
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
                          altura: altura, andares: dadosAltura.andares,
-                         fonteAltura: dadosAltura.fonte };
-      prediosNaCena.push(itemPredio);
+                         fonteAltura: dadosAltura.fonte, tipo: tipo,
+                         nome: tags.name || '', tags: tags, fonte: 'osm' };
+      registrarConstrucaoReal(itemPredio);
       prediosLocais.push(itemPredio);
     });
 
@@ -2977,37 +3195,11 @@
       cena.add(registrarMalhaRelevo(malhaZebra, 'mundo'));
     }
 
-    // comércio/serviço em nó do OSM: letreiro com o nome real, na calçada,
-    // com volume estimado de loja atrás do letreiro
+    // comércio/serviço em nó do OSM: primeiro a construção real da pegada
+    // (OSM/Overture) com nome na fachada; letreiro discreto só sem pegada
     nosComercio.forEach(function (item) {
-      if (letreirosPos.length >= 900) return;
-      var info = pistaMaisPerto(item.pos[0], item.pos[1]);
-      if (!info || !info.seg || info.folga > 30) return;
-      var seg = info.seg;
-      var ux = (seg.x2 - seg.x1) / seg.comp, uz = (seg.z2 - seg.z1) / seg.comp;
-      var dx = item.pos[0] - info.x, dz = item.pos[1] - info.z;
-      var dist = Math.hypot(dx, dz);
-      if (dist < 0.1) { dx = -uz; dz = ux; dist = 1; }
-      var alvo = Math.max(seg.metade + 2.8, Math.min(dist, seg.metade + 9));
-      var px = info.x + dx / dist * alvo, pz = info.z + dz / dist * alvo;
-      var info2 = pistaMaisPerto(px, pz);
-      if (info2 && info2.folga < 2.1) return;
-      for (var j = 0; j < letreirosPos.length; j++) {
-        if (Math.hypot(letreirosPos[j].x - px, letreirosPos[j].z - pz) < 7) return;
-      }
-      var infoT = texturaLetreiro(item.tags.name);
-      var altL = 1.0, largL = Math.min(8.5, altL * infoT.aspecto); altL = largL / infoT.aspecto;
-      var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(largL, altL),
-        new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
-      letreiro.position.set(px, 3.4, pz);
-      letreiro.rotation.y = Math.atan2(info.x - px, info.z - pz);
-      cena.add(registrarObjetoRelevo(letreiro));
-      var posteL = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 3.0, 8),
-        materialCor(0x495057));
-      posteL.position.set(px, 1.5, pz); cena.add(registrarObjetoRelevo(posteL));
-      letreirosPos.push({ x: px, z: pz });
-      // sem pegada real OSM/Overture: só letreiro, sem inventar loja
-      totalComercios++;
+      enfileirarLugarNomeado(item.pos[0], item.pos[1], item.tags, 'Comércio',
+        { tipoFallback: 'comercio' });
     });
 
     // pontos de ônibus reais do OSM: abrigo, placa, banco e passageiros
@@ -3073,6 +3265,7 @@
     referenciasCandidatas.forEach(function (cand) {
       referenciaPoligono(cand.coords, cand.tags);
     });
+    resolverLugaresPendentes();
 
     atualizarPlaca();
     // ponto com passageiros nasce fora da pista, ao lado de rua real
@@ -3497,6 +3690,13 @@
       var dFoco = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
       var infoRota = distanciaRotaXZ(cand.centro.x, cand.centro.z);
       cand._scoreRota = dFoco + 500;
+      // pegada que pode substituir placa pendente entra antes no lote
+      for (var lp = 0; lp < lugaresNomeadosPendentes.length; lp++) {
+        var lugarP = lugaresNomeadosPendentes[lp];
+        var dLugar = Math.hypot(cand.centro.x - lugarP.x, cand.centro.z - lugarP.z);
+        var noTerreno = !!(lugarP.terreno && pontoNoPoligono(cand.centro.x, cand.centro.z, lugarP.terreno));
+        if (noTerreno || dLugar <= 95) cand._scoreRota = Math.min(cand._scoreRota, dLugar - 900);
+      }
       if (infoRota && infoRota.dist <= 280 &&
           infoRota.progresso >= rotaProgressoAtual - 180 &&
           infoRota.progresso <= rotaProgressoAtual + 1900) {
@@ -3504,7 +3704,7 @@
           Math.max(0, infoRota.progresso - rotaProgressoAtual) * 0.32;
         return true;
       }
-      return dFoco <= 780;
+      return dFoco <= 780 || cand._scoreRota < 0;
     }).sort(function (a, b) { return a._scoreRota - b._scoreRota; });
     if (!perto.length) return;
     overtureDesenhando = true;
@@ -3571,8 +3771,9 @@
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
-      prediosNaCena.push({ malha: predio, telhado: telhado, planta: planta,
-        centro: cand.centro, altura: altura, fonteAltura: 'overture' });
+      registrarConstrucaoReal({ malha: predio, telhado: telhado, planta: planta,
+        centro: cand.centro, altura: altura, fonteAltura: 'overture',
+        tipo: tipoOv, nome: props.name || '', tags: props, fonte: 'overture' });
       if (tipoOv === 'comercio' ||
           ((tipoOv === 'escola' || tipoOv === 'igreja' || tipoOv === 'saude' ||
             tipoOv === 'publico') && props.name)) {
