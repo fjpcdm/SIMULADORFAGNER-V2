@@ -1141,7 +1141,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v linhas de volta</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v linha carrega</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -6546,12 +6546,35 @@
   }
   function iniciarLinha(chave) {
     var linha = LINHAS_BH[chave];
-    if (!linha || !linha.trajeto || linha.trajeto.length < 2) return;
-    var coords = linha.trajeto;
+    if (!linha || !linha.trajeto || linha.trajeto.length < 2) {
+      statusEl.textContent = '⚠️ Linha não encontrada no arquivo. Escolha outra linha e tente de novo.';
+      return false;
+    }
+    var coords = linha.trajeto.filter(function (c) {
+      return c && isFinite(c[0]) && isFinite(c[1]);
+    });
+    if (coords.length < 2) {
+      statusEl.textContent = '⚠️ Trajeto da linha inválido no arquivo. Escolha outra linha.';
+      return false;
+    }
+    statusEl.textContent = '⏳ Carregando linha ' + linha.nome + '…';
     sequenciaRota++; recalculandoRota = false;
     modoLinhaAtual = { chave: chave, nome: linha.nome };
     var fim = coords[coords.length - 1];
     destinoRota = { lat: fim[1], lon: fim[0], nome: linha.nome };
+    // ônibus na saída logo no começo: mesmo se algum cenário demorar ou
+    // falhar, a linha já carregou e ele fica pronto p/ a partida (L)
+    var inicioCedo = paraXZ(coords[0][1], coords[0][0]);
+    var proximoCedo = inicioCedo;
+    for (var ic = 1; ic < coords.length; ic++) {
+      proximoCedo = paraXZ(coords[ic][1], coords[ic][0]);
+      if (Math.hypot(proximoCedo[0]-inicioCedo[0], proximoCedo[1]-inicioCedo[1]) > 3) break;
+    }
+    onibus.position.set(inicioCedo[0], alturaTerreno(inicioCedo[0], inicioCedo[1]), inicioCedo[1]);
+    onibus.rotation.y = Math.atan2(-(proximoCedo[0]-inicioCedo[0]), -(proximoCedo[1]-inicioCedo[1]));
+    velocidade = 0; desligarMotor(); alturaOnibusSuave = null;
+    try { garantirRelevoLatLon(coords[0][1], coords[0][0]); } catch (e) {}
+    try { carregarRegiao(coords[0][1], coords[0][0], 3, true); } catch (e) {}
     if (setasRota) cena.remove(setasRota);
     setasRota = criarSetasRota(coords);
     cena.add(setasRota);
@@ -6613,6 +6636,10 @@
         ? paradasLinha.length + ' pontos cadastrados, passageiros no próximo ponto.'
         : 'só trajeto cadastrado, sem pontos no arquivo.') +
       ' Ônibus na saída, pronto: aperte L, automático a 60 km/h, siga as setas.';
+    // fecha o painel p/ a rua aparecer (no celular ele cobria a tela e
+    // parecia que a linha não tinha carregado)
+    document.getElementById('gps').classList.add('fechado');
+    return true;
   }
   (function montarSeletorLinhas() {
     var seletor = document.getElementById('seletorLinha');
@@ -6626,9 +6653,28 @@
       seletor.appendChild(opcao);
     });
     if (LINHAS_BH['303M']) seletor.value = '303M';
-    document.getElementById('dirigirLinha').addEventListener('click', function () {
-      iniciarLinha(seletor.value);
-      this.blur();
+    var botaoLinha = document.getElementById('dirigirLinha');
+    botaoLinha.addEventListener('click', function () {
+      if (botaoLinha.disabled) return;
+      var chaveEscolhida = seletor.value;
+      var nomeEscolhida = LINHAS_BH[chaveEscolhida] ? LINHAS_BH[chaveEscolhida].nome : chaveEscolhida;
+      botaoLinha.disabled = true;
+      botaoLinha.textContent = '⏳ Carregando linha…';
+      statusEl.textContent = '⏳ Carregando linha ' + nomeEscolhida + '…';
+      // deixa a mensagem pintar antes do trabalho pesado do cenário
+      setTimeout(function () {
+        try {
+          var okLinha = iniciarLinha(chaveEscolhida);
+          if (!okLinha) document.getElementById('gps').classList.remove('fechado');
+        } catch (erroLinha) {
+          document.getElementById('gps').classList.remove('fechado');
+          statusEl.textContent = '⚠️ Não consegui carregar a linha ' + nomeEscolhida +
+            ' agora. Toque em “Dirigir esta linha” de novo; se repetir, recarregue a página.';
+        }
+        botaoLinha.disabled = false;
+        botaoLinha.textContent = '🚌 Dirigir esta linha';
+        botaoLinha.blur();
+      }, 30);
     });
   })();
 
