@@ -1174,7 +1174,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v leve estável</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v edificações leves</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -1209,6 +1209,32 @@
   // grade espacial com todos os trechos de pista de veículos já carregados
   var gradePista = {}, celulaPista = celularLeve ? 60 : 40, consultaPista = 0;
   var prediosNaCena = []; // para remover se uma rua nova revelar invasão
+  // teto de edificações: longe sai da cena (geometria liberada) p/ o mapa
+  // não acumular milhares de volumes e travar o carregamento ao dirigir
+  function podarEdificacoesLonge() {
+    var teto = celularLeve ? 620 : 2400;
+    if (prediosNaCena.length <= teto) return;
+    var longeMin = celularLeve ? 700 : 1400;
+    var ordenados = prediosNaCena.map(function (item, idx) {
+      return { item: item, idx: idx,
+        dist: Math.hypot(item.centro.x - focoAtualX, item.centro.z - focoAtualZ) };
+    }).sort(function (a, b) { return b.dist - a.dist; });
+    var remover = {};
+    for (var i = 0; i < ordenados.length && prediosNaCena.length - Object.keys(remover).length > teto; i++) {
+      if (ordenados[i].dist < longeMin) break;
+      remover[ordenados[i].idx] = true;
+      var item = ordenados[i].item;
+      cena.remove(item.malha);
+      if (item.malha.geometry) item.malha.geometry.dispose();
+      if (item.telhado) { cena.remove(item.telhado); if (item.telhado.geometry) item.telhado.geometry.dispose(); }
+      if (item.chavePredio) delete prediosChaves[item.chavePredio];
+      if (item.candOverture) { item.candOverture.desenhado = false; totalOverture = Math.max(0, totalOverture - 1); }
+      totalPredios = Math.max(0, totalPredios - 1);
+    }
+    if (Object.keys(remover).length) {
+      prediosNaCena = prediosNaCena.filter(function (_, idx) { return !remover[idx]; });
+    }
+  }
 
   function registrarPista(seg) {
     var passos = Math.max(1, Math.ceil(seg.comp / (celularLeve ? 24 : 10)));
@@ -1360,9 +1386,10 @@
     if (!matsPorCor[cor]) matsPorCor[cor] = new THREE.MeshLambertMaterial({ color: cor });
     return matsPorCor[cor];
   }
-  var texturaFachadaCache = null, matsFachada = {};
-  function texturaFachada() {
-    if (texturaFachadaCache) return texturaFachadaCache;
+  var texturaFachadaCache = {}, matsFachada = {};
+  function texturaFachada(variante) {
+    variante = Math.abs(variante || 0) % 3;
+    if (texturaFachadaCache[variante]) return texturaFachadaCache[variante];
     var tela = document.createElement('canvas'); tela.width = tela.height = celularLeve ? 128 : 256;
     var ctx = tela.getContext('2d'); if (celularLeve) ctx.scale(0.5, 0.5);
     ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0,0,256,256);
@@ -1377,18 +1404,22 @@
       ctx.beginPath(); ctx.moveTo(x,y+75); ctx.lineTo(x+38,y+75); ctx.stroke();
       ctx.fillStyle='rgba(255,255,255,0.20)';
       ctx.beginPath(); ctx.moveTo(x+4,y+146); ctx.lineTo(x+24,y+8); ctx.lineTo(x+34,y+8); ctx.lineTo(x+14,y+146); ctx.fill();
-      if (col%2) { ctx.fillStyle='rgba(242,226,182,0.88)'; ctx.fillRect(x+3,y+4,32,58); }
+      if ((col+variante)%2) { ctx.fillStyle='rgba(242,226,182,0.88)'; ctx.fillRect(x+3,y+4,32,58); }
+      if (variante===1) { ctx.fillStyle='rgba(70,60,50,0.55)'; ctx.fillRect(x-4,196,46,7); ctx.fillRect(x-4,214,46,4); } // varanda/sacada
+      if (variante===2) { ctx.fillStyle='rgba(255,255,255,0.75)'; ctx.fillRect(x+2,y+118,34,10); } // faixa/brise
     }
     ctx.fillStyle='rgba(90,70,50,0.28)'; ctx.fillRect(0,248,256,8); // laje entre andares
-    texturaFachadaCache = new THREE.CanvasTexture(tela);
-    texturaFachadaCache.wrapS = texturaFachadaCache.wrapT = THREE.RepeatWrapping;
-    texturaFachadaCache.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m
-    texturaFachadaCache.anisotropy = celularLeve ? 1 : 8;
-    return texturaFachadaCache;
+    var texFachada = new THREE.CanvasTexture(tela);
+    texFachada.wrapS = texFachada.wrapT = THREE.RepeatWrapping;
+    texFachada.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m
+    texFachada.anisotropy = celularLeve ? 1 : 8;
+    texturaFachadaCache[variante] = texFachada;
+    return texFachada;
   }
-  function materialFachada(cor) {
-    if (!matsFachada[cor]) matsFachada[cor] = new THREE.MeshLambertMaterial({ color: cor, map: texturaFachada() });
-    return matsFachada[cor];
+  function materialFachada(cor, variante) {
+    var chaveFachada = cor + '/' + (Math.abs(variante || 0) % 3);
+    if (!matsFachada[chaveFachada]) matsFachada[chaveFachada] = new THREE.MeshLambertMaterial({ color: cor, map: texturaFachada(variante) });
+    return matsFachada[chaveFachada];
   }
   function corDaTag(valor) {
     if (!valor) return null;
@@ -2861,7 +2892,16 @@
     }
   }
 
-  function desenharCidade(xml) {
+  async function desenharCidade(xml) {
+    // carregamento progressivo: fatias curtas com respiro p/ animação e
+    // ônibus continuarem andando enquanto ruas/edificações entram
+    var ultimoRespiro = performance.now();
+    function respirarSePreciso() {
+      var agora = performance.now();
+      if (agora - ultimoRespiro < (celularLeve ? 7 : 12)) return null;
+      ultimoRespiro = agora;
+      return new Promise(function (resolve) { setTimeout(resolve, 0); });
+    }
     var pontos = {};
     var posicoesArvores = [];
     var prediosCandidatos = [];
@@ -2882,6 +2922,7 @@
     var limitesNovos = null; // área das ruas novas, p/ rever prédios antigos
     var nos = xml.querySelectorAll('node');
     for (var n = 0; n < nos.length; n++) {
+      if ((n & 255) === 255) await respirarSePreciso();
       var no = nos[n];
       var id = no.getAttribute('id');
       pontos[id] = {
@@ -2931,6 +2972,7 @@
     var mapaVias = {}; // id -> {coords, tags}, p/ prédios em relação/multipolígono
     var vias = xml.querySelectorAll('way');
     for (var v = 0; v < vias.length; v++) {
+      if ((v & 127) === 127) await respirarSePreciso();
       var via = vias[v];
       var viaId = via.getAttribute('id');
 
@@ -3143,24 +3185,36 @@
     // segunda passada: só entra prédio fora da pista, com a planta encolhida;
     // se ainda invadir, tenta encolher mais antes de desistir (recupera a
     // casa/comércio da frente sem deixar paredão dentro da rua)
-    if (celularLeve) { // construções simples e perto primeiro; longe não entra p/ não pesar
-      prediosCandidatos.sort(function (a, b) {
-        var ca = centroidePoligono(a.coords), cb = centroidePoligono(b.coords);
-        return Math.hypot(ca.x-focoAtualX, ca.z-focoAtualZ) - Math.hypot(cb.x-focoAtualX, cb.z-focoAtualZ);
-      });
-      prediosCandidatos = prediosCandidatos.slice(0, 380);
-    }
+    // edificações primeiro as que o motorista reconhece: nomeadas,
+    // comércio/instituição e perto do foco/rota; teto por região p/ leveza
     prediosCandidatos.forEach(function (cand) {
+      cand._centro = centroidePoligono(cand.coords);
+      var t = cand.tags || {};
+      cand._nota = Math.hypot(cand._centro.x - focoAtualX, cand._centro.z - focoAtualZ)
+        - (t.name ? 260 : 0)
+        - ((t.shop || t.amenity || t.office || t.tourism || t.healthcare) ? 180 : 0)
+        - Math.min(90, cand._centro.area / 25);
+    });
+    prediosCandidatos = prediosCandidatos.filter(function (cand) {
+      if (cand._centro.area < 3) return false;
+      var chaveDup = Math.round(cand._centro.x * 2) + ',' + Math.round(cand._centro.z * 2) +
+                     ',' + Math.round(cand._centro.area);
+      return !prediosChaves[chaveDup];
+    }).sort(function (a, b) { return a._nota - b._nota; })
+      .slice(0, celularLeve ? 170 : 650);
+    for (var candIdx = 0; candIdx < prediosCandidatos.length; candIdx++) {
+      if ((candIdx & 7) === 7) await respirarSePreciso();
+      var cand = prediosCandidatos[candIdx];
       var coords = cand.coords.slice();
       var primeiro = coords[0], ultimo = coords[coords.length - 1];
       if (coords.length > 3 && Math.hypot(primeiro[0]-ultimo[0], primeiro[1]-ultimo[1]) < 0.01) {
         coords.pop(); // fecha o polígono sem repetir o ponto
       }
-      var centro = centroidePoligono(coords);
-      if (centro.area < 3) return; // construção miúda demais
+      var centro = cand._centro || centroidePoligono(coords);
+      if (centro.area < 3) continue; // construção miúda demais
       var chavePredio = Math.round(centro.x * 2) + ',' + Math.round(centro.z * 2) +
                         ',' + Math.round(centro.area);
-      if (prediosChaves[chavePredio]) return; // mesmo corpo já desenhado
+      if (prediosChaves[chavePredio]) continue; // mesmo corpo já desenhado
       // footprint real primeiro; recua em passos pequenos só se invadir
       var recuos = [0, 0.25, 0.55, 0.95, 1.4];
       var aceita = null;
@@ -3179,7 +3233,7 @@
           if (!poligonoInvadePista(tentativa2, centro)) { aceita = tentativa2; break; }
         }
       }
-      if (!aceita) return; // invadia a rua de qualquer jeito: fora
+      if (!aceita) continue; // invadia a rua de qualquer jeito: fora
       planta = aceita;
       prediosChaves[chavePredio] = true;
       totalPredios++;
@@ -3193,14 +3247,18 @@
         if (idx === 0) forma.moveTo(c[0], -c[1]);
         else forma.lineTo(c[0], -c[1]);
       });
+      var sementeTelhado = Math.abs(Math.round(centro.x * 3 + centro.z));
       var corTelhado = corDaTag(tags['roof:colour'] || tags['roof:color']) ||
-        (tipo === 'casa' ? [0xa8574a,0xb5654d,0x9c4a38,0xc17c5b][Math.abs(Math.round(centro.x+centro.z))%4] : tipo === 'galpao' ? 0x8a939c : 0x6b7280); // telha cerâmica
+        (tipo === 'casa' ? [0xa8574a,0xb5654d,0x9c4a38,0xc17c5b,0x8f4a3a][sementeTelhado%5]
+          : tipo === 'comercio' ? [0x7a4a3a,0x5f6b73,0x8a5a44][sementeTelhado%3]
+          : tipo === 'galpao' ? [0x8a939c,0x9fb4c7,0xb0b7bd][sementeTelhado%3]
+          : [0x6b7280,0x7d6a5a,0x5f6b73][sementeTelhado%3]); // telha cerâmica / laje
       var corCorpo = corPredio(tags, tipo, totalPredios * 7 + Math.round(centro.x));
       var geoPredio = new THREE.ExtrudeGeometry(forma,
         { depth: Math.max(2.4, altura - basePredio), bevelEnabled: false });
       if (basePredio > 0) geoPredio.translate(0, 0, basePredio);
       var predio = new THREE.Mesh(geoPredio,
-        [materialCor(corTelhado), materialFachada(corCorpo)]);
+        [materialCor(corTelhado), materialFachada(corCorpo, sementeTelhado + (tipo === 'casa' ? 0 : tipo === 'comercio' ? 2 : 1))]);
       predio.rotation.x = -Math.PI / 2;
       cena.add(registrarMalhaRelevo(predio, 'predio', centro));
       var telhado = null;
@@ -3210,12 +3268,12 @@
         telhado.position.y = altura + 0.06;
         cena.add(registrarMalhaRelevo(telhado, 'predio', centro));
       }
-      if (tipo === 'comercio' && !tags.name) fachadaComercio(planta, centro, tags);
+      if (tipo === 'comercio') fachadaComercio(planta, centro, tags); // vitrine/toldo/letreiro real
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
                          altura: altura, andares: dadosAltura.andares,
                          fonteAltura: dadosAltura.fonte };
-      itemPredio.tags = tags; itemPredio.tipo = tipo; itemPredio.fonte = 'osm';
+      itemPredio.tags = tags; itemPredio.tipo = tipo; itemPredio.fonte = 'osm'; itemPredio.chavePredio = chavePredio;
       prediosNaCena.push(itemPredio);
       prediosLocais.push(itemPredio);
       var categoriaPredio = categoriaReferencia(tags, false);
@@ -3224,7 +3282,7 @@
       } else if (tags.name && (tipo === 'civico' || tipo === 'estacao' || tipo === 'escola' || tipo === 'saude')) {
         fachadaComercio(planta, centro, tags);
       }
-    });
+    }
 
     // rua nova pode revelar prédio antigo invadindo a pista: remove
     if (limitesNovos) {
@@ -3561,7 +3619,7 @@
   // Agora: quadrados menores (~0,58 km), região atual primeiro, vizinhos
   // depois em segundo plano, no máximo 2 pedidos e cache do navegador.
   var filaRegioes = [], regioesNaFila = {}, carregamentosAtivos = 0;
-  var PASSO_REGIAO = celularLeve ? 0.0032 : 0.004, MEIA_CAIXA_REGIAO = celularLeve ? 0.0019 : 0.0026; // celular: caixa menor
+  var PASSO_REGIAO = celularLeve ? 0.0027 : 0.004, MEIA_CAIXA_REGIAO = celularLeve ? 0.0016 : 0.0026; // celular: caixa menor
 
   function atualizarEstadoCarga() {
     var pendentes = filaRegioes.length + carregamentosAtivos;
@@ -3628,7 +3686,10 @@
             // respira um quadro p/ a placa de carregando aparecer sem travar
             return new Promise(function (resolve) { setTimeout(resolve, 0); })
               .then(function () {
-                desenharCidade(new DOMParser().parseFromString(texto, 'text/xml'));
+                return desenharCidade(new DOMParser().parseFromString(texto, 'text/xml'));
+              })
+              .then(function () {
+                podarEdificacoesLonge();
                 if (typeof overtureDesenharLote === 'function') overtureDesenharLote();
               });
           })
@@ -3701,7 +3762,7 @@
         var prioridade = acumulado < 1300 ? 3 : acumulado < 3800 ? 2 : 1;
         carregarRegiao(coords[i][1], coords[i][0], prioridade, acumulado < 500, true);
         garantirRelevoLatLon(coords[i][1], coords[i][0]);
-        proximoOsm = acumulado + (celularLeve ? 640 : 520);
+        proximoOsm = acumulado + (celularLeve ? 520 : 520);
       }
       if (acumulado % 700 < 60 && typeof garantirSateliteAoRedor === 'function') {
         garantirSateliteAoRedor(coords[i][1], coords[i][0], 1);
@@ -4195,7 +4256,8 @@
         var dFoco = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
         if (typeof rotaPontos === 'undefined' || !rotaPontos.length) return dFoco;
         var dRota = 1e9;
-        for (var ri=0; ri<rotaPontos.length; ri+=6) {
+        if (dFoco > 700) return dFoco;
+        for (var ri=0; ri<rotaPontos.length; ri+=12) {
           var d = Math.hypot(cand.centro.x-rotaPontos[ri].x, cand.centro.z-rotaPontos[ri].z);
           if (d < dRota) dRota = d;
           if (dRota < 45) break;
@@ -4206,7 +4268,8 @@
     });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, celularLeve ? 4 : 55), feitos = 0;
+    var lote = perto.slice(0, celularLeve ? 6 : 55), feitos = 0;
+    podarEdificacoesLonge();
     lote.forEach(function (cand) {
       if (totalOverture >= OVERTURE_MAX) return;
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
@@ -4243,10 +4306,10 @@
       var corCorpo = corDaTag(props.facade_color) ||
         coresPredio[sementeCor % coresPredio.length];
       var corTelhado = corDaTag(props.roof_color) ||
-        (cand.centro.area < 260 ? 0xa8574a : 0x6b7280);
+        (cand.centro.area < 260 ? [0xa8574a,0xb5654d,0x9c4a38][sementeCor%3] : [0x6b7280,0x7d6a5a,0x5f6b73][sementeCor%3]);
       var predio = new THREE.Mesh(
         new THREE.ExtrudeGeometry(forma, { depth: altura, bevelEnabled: false }),
-        [materialCor(corTelhado), materialFachada(corCorpo)]);
+        [materialCor(corTelhado), materialFachada(corCorpo, sementeCor)]);
       predio.rotation.x = -Math.PI / 2;
       cena.add(registrarMalhaRelevo(predio, 'predio', cand.centro));
       var telhado = null;
@@ -4258,7 +4321,7 @@
       }
       var itemOverture = { malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
-        tags: props, fonte: 'overture' };
+        tags: props, fonte: 'overture', candOverture: cand };
       prediosNaCena.push(itemOverture);
       var classeOv = String(props.class || props.subtype || props.type || '').toLowerCase();
       var categoriaOv = /hospital|health|clinic/.test(classeOv) ? 'Saúde' :
@@ -4311,6 +4374,14 @@
     }).then(overtureDescomprimir).then(function (buffer) {
       var novos = overtureDecodificarTile(buffer, tile);
       overtureCandidatos = overtureCandidatos.concat(novos);
+      // teto de candidatos: perto do foco primeiro, longe não acumula
+      if (overtureCandidatos.length > (celularLeve ? 900 : 6000)) {
+        overtureCandidatos = overtureCandidatos.filter(function (c) { return !c.desenhado && !c.rejeitado; })
+          .sort(function (a, b) {
+            return Math.hypot(a.centro.x-focoAtualX,a.centro.z-focoAtualZ) -
+                   Math.hypot(b.centro.x-focoAtualX,b.centro.z-focoAtualZ);
+          }).slice(0, celularLeve ? 900 : 6000);
+      }
       window.BHVivoOverture.candidatos = overtureCandidatos.length;
       overtureTiles[chave] = 'pronto';
       overtureDesenharLote();
