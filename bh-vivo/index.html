@@ -558,7 +558,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v empresas linha digitada</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v empresas plotagens pesquisadas</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -5731,17 +5731,17 @@
   // Empresas rodoviárias: redesenho próprio das cores/faixas conhecidas,
   // sem copiar logo nem foto de nenhuma empresa.
   var EMPRESAS_RODOVIARIAS = {
-    cometa:{nome:'Viação Cometa',c1:'#0b3d91',c2:'#39b5e8',c3:'#ffd60a'},
-    guanabara:{nome:'Guanabara',c1:'#0a4d8c',c2:'#00a9ce',c3:'#8dc63f'},
-    passaro:{nome:'Pássaro Verde',c1:'#0b6e2f',c2:'#37b24d',c3:'#ffd60a'},
-    gontijo:{nome:'Gontijo',c1:'#0b3d91',c2:'#e30613',c3:'#39b5e8'},
-    saritur:{nome:'Saritur',c1:'#0a4d8c',c2:'#f28c28',c3:'#39b5e8'},
-    unida:{nome:'Unida',c1:'#123a7a',c2:'#e30613',c3:'#f4f6f8'},
-    saoluiz:{nome:'Viação São Luiz',c1:'#0b6e2f',c2:'#ffd60a',c3:'#0a4d8c'},
-    aguabranca:{nome:'Água Branca',c1:'#0a6ebd',c2:'#37c8d9',c3:'#0b3d91'},
-    itapemirim:{nome:'Itapemirim',c1:'#ffd60a',c2:'#0b3d91',c3:'#e30613'},
-    teixeira:{nome:'Teixeira',c1:'#7a1f2b',c2:'#f28c28',c3:'#f4f6f8'},
-    itauna:{nome:'Itaúna',c1:'#0b6e2f',c2:'#0a4d8c',c3:'#ffd60a'}
+    cometa:{nome:'Viação Cometa',base:'#0a2a5e',c1:'#071d4d',c2:'#d4a017',c3:'#7ec8e3',nomeCor:'#ffffff'},
+    guanabara:{nome:'Guanabara',base:'#0091da',c1:'#0077c8',c2:'#e30613',c3:'#ffffff',nomeCor:'#ffffff'},
+    passaro:{nome:'Pássaro Verde',base:'#073d24',c1:'#0b6e2f',c2:'#a6ce39',c3:'#6a2a91',nomeCor:'#ffffff'},
+    gontijo:{nome:'Gontijo',base:'#f7f8f8',c1:'#0b6e2f',c2:'#ffd60a',c3:'#37b24d',nomeCor:'#0b6e2f'},
+    saritur:{nome:'Saritur',base:'#f26a1b',c1:'#f26a1b',c2:'#ffd60a',c3:'#6b3a1f',nomeCor:'#ffffff'},
+    unida:{nome:'Unida',base:'#f7e8a0',c1:'#0b6e2f',c2:'#37b24d',c3:'#ffd60a',nomeCor:'#0b6e2f'},
+    saoluiz:{nome:'Viação São Luiz',base:'#f7f8f8',c1:'#0b6e2f',c2:'#ffd60a',c3:'#0a4d8c',nomeCor:'#0b6e2f'},
+    aguabranca:{nome:'Água Branca',base:'#00a9ce',c1:'#0077c8',c2:'#37c8d9',c3:'#ffffff',nomeCor:'#ffffff'},
+    itapemirim:{nome:'Itapemirim',base:'#ffd60a',c1:'#ffd60a',c2:'#6b3a1f',c3:'#e30613',nomeCor:'#3a2a12'},
+    teixeira:{nome:'Teixeira',base:'#c8102e',c1:'#c8102e',c2:'#111820',c3:'#c7ced4',nomeCor:'#ffffff'},
+    itauna:{nome:'Itaúna',base:'#0a4d8c',c1:'#0a4d8c',c2:'#39b5e8',c3:'#ffffff',nomeCor:'#ffffff'}
   };
   var empresaRodoviariaAtual = 'gontijo';
   try { var empSalva = localStorage.getItem('bh-vivo-empresa-rodoviaria');
@@ -5872,7 +5872,8 @@
       textoCanvas(ctx, '♿', X(p), y * H, 'bold 38px Arial', '#ffffff');
     }
 
-    ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = modelo === 'rodoviario' ? empresaAtual().base : '#f7f8f8';
+    ctx.fillRect(0, 0, W, H);
     if (modelo === 'bhtrans') {
       // azul-marinho com recortes diagonais brancos da plotagem BHTrans
       if (ladoDireito) {
@@ -5990,7 +5991,7 @@
       poligono([[0.02,0.96],[0.30,0.66],[0.72,0.66],[0.98,0.84],[0.98,0.96]], emp.c2);
       poligono([[0.02,0.96],[0.30,0.76],[0.72,0.76],[0.98,0.90],[0.98,0.96]], emp.c3);
       textoCanvas(ctx, emp.nome.toUpperCase(), X(0.47), 0.545 * H,
-                  'italic bold 44px Arial', emp.c1, 'center', W * 0.52);
+                  'italic bold 44px Arial', emp.nomeCor, 'center', W * 0.52);
       textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial', '#333c42');
       textoCanvas(ctx, 'Viaggio 1050', X(0.94), 0.24 * H, 'bold 19px Arial', '#ffffff');
       if (ladoDireito) {
@@ -6011,7 +6012,8 @@
     else { arcoRoda(0.77); arcoRoda(0.21); } // rodas livres das portas
   }
   function desenharFrenteModelo(ctx, W, H, modelo) {
-    ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = modelo === 'rodoviario' ? empresaAtual().base : '#f7f8f8';
+    ctx.fillRect(0, 0, W, H);
     var cor = modelo === 'bhtrans' ? '#071d4d' : modelo === 'metropolitano' ? '#e30613' : '#ffffff';
     ctx.fillStyle = cor; ctx.fillRect(0, 0, W, modelo === 'rodoviario' ? H * 0.10 : H * 0.34);
     if (modelo !== 'rodoviario') {
@@ -6080,7 +6082,8 @@
     ctx.fillStyle = '#20262c'; ctx.fillRect(0, H * 0.96, W, H * 0.04);
   }
   function desenharTraseiraModelo(ctx, W, H, modelo) {
-    ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = modelo === 'rodoviario' ? empresaAtual().base : '#f7f8f8';
+    ctx.fillRect(0, 0, W, H);
     var cor = modelo === 'bhtrans' ? '#071d4d' : modelo === 'metropolitano' ? '#e30613' : '#ffffff';
     ctx.fillStyle = cor; ctx.fillRect(0, 0, W, modelo === 'rodoviario' ? H * 0.08 : H * 0.30);
     // vidro traseiro NÃO transparente: propaganda do Governo de Minas
@@ -6166,7 +6169,8 @@
     var altCorpo = alturaOnibus - piso;
     var centroY = piso + altCorpo / 2;
     var corBase = modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
-                  modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xffffff;
+                  modeloOnibusAtual === 'metropolitano' ? 0xe30613 :
+                  parseInt(empresaAtual().base.slice(1), 16);
     // Carroceria com perfil longitudinal das fotos (frente -z, traseira +z):
     // urbano quadrado com para-brisa inclinado; rodoviário com teto curvo,
     // frente arredondada e traseira inclinada. Extrudada na largura, com
