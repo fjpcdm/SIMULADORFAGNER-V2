@@ -484,14 +484,15 @@
 
   // ===== cena 3D (Three.js) =====
   var celularLeve = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820;
+  var essencialCelular = celularLeve; // diagnóstico: celular só ruas + edificações OSM simples + linhas
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 165 : 340, celularLeve ? 520 : 1050); // modo leve: distância curta e estável // fim de tarde com neblina suave, como a referência
+  cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 150 : 340, celularLeve ? 430 : 1050); // modo leve: distância curta e estável // fim de tarde com neblina suave, como a referência
 
-  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, celularLeve ? 950 : 6000);
+  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, celularLeve ? 650 : 6000);
   var render = new THREE.WebGLRenderer({ antialias: !celularLeve, powerPreference: 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  render.setPixelRatio(celularLeve ? 0.72 : Math.min(devicePixelRatio || 1, 1.5)); render.shadowMap.enabled = false; // sem sombras dinâmicas
+  render.setPixelRatio(celularLeve ? 0.60 : Math.min(devicePixelRatio || 1, 1.5)); render.shadowMap.enabled = false; // sem sombras dinâmicas
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (!celularLeve && THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
   document.body.appendChild(render.domElement);
@@ -508,7 +509,7 @@
   cena.add(farol.target);
   var geoEstrelas = new THREE.BufferGeometry();
   var posEstrelas = [];
-  for (var ei = 0; ei < (celularLeve ? 160 : 500); ei++) {
+  for (var ei = 0; ei < (celularLeve ? 0 : 500); ei++) {
     var angE = Math.random() * Math.PI * 2, raioE = celularLeve ? 430 + Math.random() * 260 : 700 + Math.random() * 900;
     posEstrelas.push(Math.cos(angE) * raioE, 260 + Math.random() * 500, Math.sin(angE) * raioE);
   }
@@ -536,7 +537,7 @@
   ceu.renderOrder = -10;
   cena.add(ceu);
   // chuva opcional (tecla R): gotas ao redor do ônibus
-  var chuvaLigada = false, totalGotas = celularLeve ? 320 : 900, posGotas = new Float32Array(totalGotas * 3);
+  var chuvaLigada = false, totalGotas = celularLeve ? 0 : 900, posGotas = new Float32Array(totalGotas * 3);
   for (var gi = 0; gi < totalGotas; gi++) {
     posGotas[gi*3] = (Math.random()-0.5)*160; posGotas[gi*3+1] = Math.random()*55; posGotas[gi*3+2] = (Math.random()-0.5)*160;
   }
@@ -556,7 +557,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(celularLeve ? 1150 : 1900, celularLeve ? 1150 : 1900, celularLeve ? 28 : 96, celularLeve ? 28 : 96),
+    new THREE.PlaneGeometry(celularLeve ? 900 : 1900, celularLeve ? 900 : 1900, celularLeve ? 1 : 96, celularLeve ? 1 : 96),
     new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -600,6 +601,7 @@
   var cacheAlturaTerreno = new Map(); // evita recalcular o relevo a cada vértice/quadro
 
   function carregarTileRelevo(tx, ty) {
+    if (essencialCelular) return; // sem relevo no celular
     var chave = tx + ',' + ty;
     if (tilesRelevo[chave] || tilesRelevoCarregando[chave]) return;
     tilesRelevoCarregando[chave] = true;
@@ -640,6 +642,7 @@
              px: (fx - Math.floor(fx)) * 256, py: (fy - Math.floor(fy)) * 256 };
   }
   function garantirRelevoLatLon(lat, lon) {
+    if (essencialCelular) return;
     var t = tileDeLatLon(lat, lon);
     carregarTileRelevo(t.tx, t.ty);
     // pré-carrega o vizinho quando perto da borda, p/ não cair no plano
@@ -656,6 +659,7 @@
   }
   // altitude real em metros, ou null se o tile ainda não chegou
   function altitudeReal(x, z) {
+    if (essencialCelular) return null;
     var ll = paraLatLon(x, z);
     var t = tileDeLatLon(ll.lat, ll.lon);
     var dados = tilesRelevo[t.tx + ',' + t.ty];
@@ -695,6 +699,7 @@
   // interpolação bilinear entre pontos da grade: altura contínua, sem o
   // degrau que fazia o ônibus pular a cada 10 m de rua
   function alturaTerreno(x, z) {
+    if (essencialCelular) return 0; // plano estável no celular
     var gx = x / PASSO_GRADE_ALTURA, gz = z / PASSO_GRADE_ALTURA;
     var x0 = Math.floor(gx), z0 = Math.floor(gz);
     var fx = gx - x0, fz = gz - z0;
@@ -712,6 +717,7 @@
   }
   // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
   function registrarObjetoRelevo(obj) {
+    if (essencialCelular) return obj;
     if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = 720;
     var entrada = { obj: obj, baseY: obj.position.y };
     objetosRelevo.push(entrada);
@@ -721,6 +727,7 @@
   // malhas com vértices no mundo ('mundo': ruas/pintura) ou em planta
   // ('planta': prédio/telhado, geometria x, -z, altura)
   function registrarMalhaRelevo(mesh, modo, centroFixo) {
+    if (essencialCelular) return mesh; // sem cópia/aplicação de relevo
     var pos = mesh.geometry.getAttribute('position');
     var entrada = { mesh: mesh, modo: modo, centroFixo: centroFixo || null,
                     base: Float32Array.from(pos.array) };
@@ -778,6 +785,7 @@
     if (entrada.copas2) entrada.copas2.instanceMatrix.needsUpdate = true;
   }
   function atualizarChaoRelevo() {
+    if (essencialCelular) { chao.position.y = -0.45; return; }
     var pos = chao.geometry.getAttribute('position');
     var cor = chao.geometry.getAttribute('color');
     var arr = pos.array, cores = cor.array;
@@ -801,6 +809,7 @@
     chao.geometry.computeVertexNormals();
   }
   function aplicarRelevoCena() {
+    if (essencialCelular) { atualizarChaoRelevo(); atualizarPlaca(); return; }
     var focoRelevoX = typeof focoAtualX !== 'undefined' ? focoAtualX : 0;
     var focoRelevoZ = typeof focoAtualZ !== 'undefined' ? focoAtualZ : 0;
     objetosRelevo.forEach(function (entrada) {
@@ -934,33 +943,33 @@
     textura.anisotropy = celularLeve ? 1 : 8;
     return textura;
   }
-  var texturaAsfalto = texturaProcedural('asfalto');
+  var texturaAsfalto = celularLeve ? null : texturaProcedural('asfalto');
   var matRua = celularLeve
-    ? new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaAsfalto,
+    ? new THREE.MeshLambertMaterial({ color: 0x36393d,
         side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
     : new THREE.MeshPhongMaterial({ color: 0xffffff, map: texturaAsfalto,
         bumpMap: texturaAsfalto, bumpScale: 0.018, shininess: 5, specular: 0x1c1f22,
         side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  var matCalcada = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('calcada'),
+  var matCalcada = new THREE.MeshLambertMaterial({ color: 0xffffff, map: celularLeve ? null : texturaProcedural('calcada'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMeioFio = new THREE.MeshLambertMaterial({ color: 0xd6d3cb, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
-  var matGrama = new THREE.MeshLambertMaterial({ color: 0xd7e6c8, map: texturaProcedural('grama'),
+  var matGrama = new THREE.MeshLambertMaterial({ color: 0xd7e6c8, map: celularLeve ? null : texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0xb9d3a4, map: texturaProcedural('grama'),
+  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0xb9d3a4, map: celularLeve ? null : texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matMata = new THREE.MeshLambertMaterial({ color: 0x9fc493, map: texturaProcedural('mata'),
+  var matMata = new THREE.MeshLambertMaterial({ color: 0x9fc493, map: celularLeve ? null : texturaProcedural('mata'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matAgua = celularLeve
     ? new THREE.MeshLambertMaterial({ color: 0x1f7fc1, transparent:true, opacity:0.94,
         side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
     : new THREE.MeshPhongMaterial({ color: 0x1f7fc1, specular:0xbfe6ff, shininess:95, transparent:true, opacity:0.94,
         side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x8fb573, map: texturaProcedural('grama'),
+  var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x8fb573, map: celularLeve ? null : texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matCanteiro = new THREE.MeshLambertMaterial({ color: 0xa9c78f, map: texturaProcedural('grama'),
+  var matCanteiro = new THREE.MeshLambertMaterial({ color: 0xa9c78f, map: celularLeve ? null : texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
-  var matGaragem = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('garagem'),
+  var matGaragem = new THREE.MeshLambertMaterial({ color: 0xffffff, map: celularLeve ? null : texturaProcedural('garagem'),
     side: THREE.DoubleSide });
   var matPortaCasa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   var matPoste = new THREE.MeshLambertMaterial({ color: 0x8a8f94 }); // poste de concreto
@@ -972,9 +981,9 @@
   var matTronco = new THREE.MeshLambertMaterial({ color: 0x5d4630 });
   var matCopa = new THREE.MeshLambertMaterial({ color: 0x2b5238, flatShading: true });
   var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x3a6b45, flatShading: true });
-  matAreaVerde.map.repeat.set(0.14,0.14); matMata.map.repeat.set(0.14,0.14);
-  chao.material.map = texturaProcedural('grama');
-  chao.material.map.repeat.set(150,150);
+  if (!celularLeve) { matAreaVerde.map.repeat.set(0.14,0.14); matMata.map.repeat.set(0.14,0.14); }
+  if (!celularLeve) { chao.material.map = texturaProcedural('grama');
+  chao.material.map.repeat.set(150,150); } else chao.material.color.setHex(0x9db38a);
   chao.material.needsUpdate = true;
   var totalPostes = 0, totalAreasVerdes = 0, totalTrechosCalcada = 0, totalCasasDetalhe = 0;
   var postesPos = [], postesRelevo = [], areasVerdesChaves = {}, casasDetalhePos = [];
@@ -1174,7 +1183,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v edificações leves</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v essencial estável</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -1212,9 +1221,9 @@
   // teto de edificações: longe sai da cena (geometria liberada) p/ o mapa
   // não acumular milhares de volumes e travar o carregamento ao dirigir
   function podarEdificacoesLonge() {
-    var teto = celularLeve ? 620 : 2400;
+    var teto = celularLeve ? 360 : 2400;
     if (prediosNaCena.length <= teto) return;
-    var longeMin = celularLeve ? 700 : 1400;
+    var longeMin = celularLeve ? 480 : 1400;
     var ordenados = prediosNaCena.map(function (item, idx) {
       return { item: item, idx: idx,
         dist: Math.hypot(item.centro.x - focoAtualX, item.centro.z - focoAtualZ) };
@@ -1417,6 +1426,7 @@
     return texFachada;
   }
   function materialFachada(cor, variante) {
+    if (celularLeve) return materialCor(cor); // fachada lisa, sem textura
     var chaveFachada = cor + '/' + (Math.abs(variante || 0) % 3);
     if (!matsFachada[chaveFachada]) matsFachada[chaveFachada] = new THREE.MeshLambertMaterial({ color: cor, map: texturaFachada(variante) });
     return matsFachada[chaveFachada];
@@ -1562,6 +1572,7 @@
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
   function fachadaComercio(planta, centro, tags) {
+    if (celularLeve) return;
     if (letreirosPos.length >= (celularLeve ? 130 : 900)) return;
     var melhor = null;
     for (var i = 0; i < planta.length; i++) {
@@ -1630,6 +1641,7 @@
   // casa real do OSM ganha porta, garagem e varanda simples na frente que
   // olha para a rua; nada é criado onde o mapa não entregou o corpo da casa
   function detalheCasa(planta, centro, colecoes) {
+    if (celularLeve) return;
     if (casasDetalhePos.length >= (celularLeve ? 70 : 430)) return;
     var melhor=null;
     for (var i=0;i<planta.length;i++) {
@@ -1867,6 +1879,7 @@
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
+    if (celularLeve) return; // sem nomes no asfalto
     if (nomesRuaPos.length >= (celularLeve?110:1600)) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
@@ -2093,6 +2106,7 @@
   }
   // placa de velocidade só onde a via tem maxspeed cadastrado
   function placaVelocidade(tags, x1, z1, x2, z2, metade) {
+    if (celularLeve) return;
     var valor = parseInt(tags.maxspeed, 10);
     if (!valor || valor < 10 || valor > 120) return;
     if (placasVelocidadePos.length >= (celularLeve?22:190)) return;
@@ -2164,6 +2178,7 @@
   }
   var placasSinalPos = [];
   function placaSinal(tipo, cx, cz, ux, uz, metade) {
+    if (celularLeve) return;
     if (placasSinalPos.length >= (celularLeve ? 65 : 260)) return;
     var rx = -uz, rz = ux;
     var px = cx + rx * (metade + 1.55), pz = cz + rz * (metade + 1.55);
@@ -2434,6 +2449,7 @@
     return true;
   }
   function enfileirarPoi(x, z, tags, categoria, poligono, placaX, placaZ) {
+    if (celularLeve) return; // sem identificação extra no celular
     if (!categoria || !tags.name) return;
     var chave = categoria + '|' + String(tags.name).toLowerCase() + '|' +
       Math.round(x/18) + ',' + Math.round(z/18);
@@ -2452,6 +2468,7 @@
     window.BHVivoIdentificacao.pendentes = poisPendentes.length;
   }
   function tentarLigarPoisPendentes(forcarPlaca) {
+    if (celularLeve) return;
     if (!poisPendentes.length) return;
     var restantes = [];
     poisPendentes.forEach(function (poi) {
@@ -2932,7 +2949,7 @@
       var tagsNo = {};
       var tags = no.querySelectorAll('tag');
       for (var t = 0; t < tags.length; t++) tagsNo[tags[t].getAttribute('k')] = tags[t].getAttribute('v');
-      if (tagsNo.natural === 'tree' && !arvoresDesenhadas[id]) {
+      if (!celularLeve && tagsNo.natural === 'tree' && !arvoresDesenhadas[id]) {
         arvoresDesenhadas[id] = true;
         posicoesArvores.push(paraXZ(pontos[id].lat, pontos[id].lon));
       }
@@ -2943,12 +2960,12 @@
         sinalizacaoFeita[id] = true;
         nosSinalizacao.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
-      if (!sinalizacaoFeita['poi' + id] && tagsNo.name &&
+      if (!celularLeve && !sinalizacaoFeita['poi' + id] && tagsNo.name &&
           (tagsNo.shop || tagsNo.amenity || tagsNo.tourism || tagsNo.office)) {
         sinalizacaoFeita['poi' + id] = true;
         nosComercio.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
-      if (!sinalizacaoFeita['poste' + id] &&
+      if (!celularLeve && !sinalizacaoFeita['poste' + id] &&
           (tagsNo.power === 'pole' || tagsNo.power === 'tower' ||
            tagsNo.highway === 'street_lamp' || tagsNo.man_made === 'street_lamp')) {
         sinalizacaoFeita['poste' + id] = true;
@@ -2960,7 +2977,7 @@
         sinalizacaoFeita['ponto' + id] = true;
         nosPontoOnibus.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
-      if (!sinalizacaoFeita['ref' + id] && categoriaReferencia(tagsNo)) {
+      if (!celularLeve && !sinalizacaoFeita['ref' + id] && categoriaReferencia(tagsNo)) {
         sinalizacaoFeita['ref' + id] = true;
         nosReferencia.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
@@ -2996,7 +3013,7 @@
         if ((tagsVia.bridge && tagsVia.bridge !== 'no') ||
             (tagsVia.tunnel && tagsVia.tunnel !== 'no')) {
           if (!estruturasFeitas[viaId]) { estruturasFeitas[viaId]=true;
-            desenharEstruturaVia(coords, tagsVia); }
+            if (!celularLeve) desenharEstruturaVia(coords, tagsVia); }
         }
         var metade = larguraDaRua(tagsVia.highway, tagsVia) / 2;
         for (var i = 0; i < coords.length - 1; i++) {
@@ -3014,7 +3031,7 @@
           var ex1 = x1 - uxRua * extensao, ez1 = z1 - uzRua * extensao;
           var ex2 = x2 + uxRua * extensao, ez2 = z2 + uzRua * extensao;
           var edx = ex2 - ex1, edz = ez2 - ez1;
-          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / 16));
+          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / (celularLeve ? 48 : 16)));
           for (var pc = 0; pc < pedacos; pc++) {
             var ta = pc / pedacos, tb = (pc + 1) / pedacos;
             var ax = ex1 + edx * ta, az = ez1 + edz * ta;
@@ -3040,7 +3057,7 @@
             placaVelocidade(tagsVia, x1, z1, x2, z2, metade);
           }
           if (!ehViaPedestre(tagsVia.highway)) {
-            trechosCalcada.push({ x1:x1,z1:z1,x2:x2,z2:z2,comp:comp,
+            if (!celularLeve) trechosCalcada.push({ x1:x1,z1:z1,x2:x2,z2:z2,comp:comp,
                                   metade:metade,tipo:tagsVia.highway,tags:tagsVia,nome:tagsVia.name || '' });
             // registra a pista inteira (até trecho curto) p/ nada invadir a rua
             registrarPista({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, metade:metade, nome:tagsVia.name || '' });
@@ -3064,15 +3081,15 @@
 
       if (!tagsVia.highway && ((tagsVia.bridge && tagsVia.bridge !== 'no') ||
           (tagsVia.tunnel && tagsVia.tunnel !== 'no')) && !estruturasFeitas[viaId]) {
-        estruturasFeitas[viaId]=true; desenharEstruturaVia(coords, tagsVia);
+        estruturasFeitas[viaId]=true; if (!celularLeve) desenharEstruturaVia(coords, tagsVia);
       }
-      if (categoriaReferencia(tagsVia) && coords.length >= 3) {
+      if (!celularLeve && categoriaReferencia(tagsVia) && coords.length >= 3) {
         referenciasCandidatas.push({ coords: coords, tags: tagsVia });
       }
-      if (ehAreaVerde(tagsVia) && coords.length >= 3) {
+      if (!celularLeve && ehAreaVerde(tagsVia) && coords.length >= 3) {
         areasVerdesCandidatas.push({ coords: coords, tags: tagsVia });
       }
-      if (ehAgua(tagsVia) && coords.length >= 3) {
+      if (!celularLeve && ehAgua(tagsVia) && coords.length >= 3) {
         aguasCandidatas.push({ coords: coords, tags: tagsVia });
       }
       if (ehUsoSolo(tagsVia) && coords.length >= 3) {
@@ -3201,7 +3218,7 @@
                      ',' + Math.round(cand._centro.area);
       return !prediosChaves[chaveDup];
     }).sort(function (a, b) { return a._nota - b._nota; })
-      .slice(0, celularLeve ? 170 : 650);
+      .slice(0, celularLeve ? 110 : 650);
     for (var candIdx = 0; candIdx < prediosCandidatos.length; candIdx++) {
       if ((candIdx & 7) === 7) await respirarSePreciso();
       var cand = prediosCandidatos[candIdx];
@@ -3299,15 +3316,15 @@
       }
     }
 
-    usosSoloCandidatos.forEach(function(cand){ desenharUsoSolo(cand.coords,cand.tags); });
-    areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
-    aguasCandidatas.forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
-    cursosAgua.forEach(function(cand){ desenharCursoAgua(cand.coords,cand.tags,colecoesRealismo); });
-    barreiras.forEach(function(cand){ desenharBarreira(cand.coords,cand.tags,colecoesRealismo); });
+    if (!celularLeve) usosSoloCandidatos.forEach(function(cand){ desenharUsoSolo(cand.coords,cand.tags); });
+    if (!celularLeve) areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
+    if (!celularLeve) aguasCandidatas.forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
+    if (!celularLeve) cursosAgua.forEach(function(cand){ desenharCursoAgua(cand.coords,cand.tags,colecoesRealismo); });
+    if (!celularLeve) barreiras.forEach(function(cand){ desenharBarreira(cand.coords,cand.tags,colecoesRealismo); });
     gerarCanteiros(trechosCalcada,colecoesRealismo);
     // rodovia MG/avenida rápida: defensa lateral e faixa de grama onde não
     // há construção encostada; centro/bairro continuam com calçada e loja
-    trechosCalcada.forEach(function(trecho){
+    if (!celularLeve) trechosCalcada.forEach(function(trecho){
       if (['motorway','trunk'].indexOf(trecho.tipo)<0 || trecho.comp<34) return;
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
@@ -3329,22 +3346,22 @@
         }
       });
     });
-    gerarTaludes(trechosCalcada,prediosLocais,colecoesRealismo.talude);
-    gerarCalcadasEGrama(trechosCalcada,prediosLocais,colecoesRealismo);
+    if (!celularLeve) gerarTaludes(trechosCalcada,prediosLocais,colecoesRealismo.talude);
+    if (!celularLeve) gerarCalcadasEGrama(trechosCalcada,prediosLocais,colecoesRealismo);
     // caminho da porta entra na mesma malha da calçada (um desenho só)
     colecoesRealismo.calcada.pos = colecoesRealismo.calcada.pos.concat(colecoesRealismo.caminhos.pos);
     colecoesRealismo.calcada.uv = colecoesRealismo.calcada.uv.concat(colecoesRealismo.caminhos.uv);
-    criarMalhaColecao(colecoesRealismo.margem,matMargemAgua,0);
-    criarMalhaColecao(colecoesRealismo.agua,matAgua,1);
-    criarMalhaColecao(colecoesRealismo.canteiro,matCanteiro,1);
-    criarMalhaColecao(colecoesRealismo.defensa,matPortaCasa,3);
-    criarMalhaColecao(colecoesRealismo.grama,matGrama,1);
-    criarMalhaTalude(colecoesRealismo.talude);
-    criarMalhaColecao(colecoesRealismo.calcada,matCalcada,2);
-    criarMalhaColecao(colecoesRealismo.meioFio,matMeioFio,3);
-    criarMalhaColecao(colecoesRealismo.portas,matPortaCasa,3);
-    criarMalhaColecao(colecoesRealismo.garagens,matGaragem,3);
-    criarMalhaColecao(colecoesRealismo.varandas,new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}),3);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.margem,matMargemAgua,0);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.agua,matAgua,1);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.canteiro,matCanteiro,1);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.defensa,matPortaCasa,3);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.grama,matGrama,1);
+    if (!celularLeve) criarMalhaTalude(colecoesRealismo.talude);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.calcada,matCalcada,2);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.meioFio,matMeioFio,3);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.portas,matPortaCasa,3);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.garagens,matGaragem,3);
+    if (!celularLeve) criarMalhaColecao(colecoesRealismo.varandas,new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}),3);
     var listaPostes=[];
     nosPostes.forEach(function(item){
       if (totalPostes+listaPostes.length>=(celularLeve?150:360)) return;
@@ -3371,13 +3388,13 @@
       var posteItem={x:x,z:z,ux:ux,uz:uz};
       listaPostes.push(posteItem); postesPos.push(posteItem);
     });
-    gerarPostesViarios(trechosCalcada,prediosLocais,listaPostes);
-    criarPostesInstanciados(listaPostes);
-    criarFiosPostes(listaPostes);
+    if (!celularLeve) gerarPostesViarios(trechosCalcada,prediosLocais,listaPostes);
+    if (!celularLeve) criarPostesInstanciados(listaPostes);
+    if (!celularLeve) criarFiosPostes(listaPostes);
 
     // árvores: as do OSM + ritmo na calçada, fora da pista ou empurradas
-    gerarArvoresRitmo(trechosCalcada, prediosLocais, posicoesArvores);
-    gerarArvoresAreaVerde(areasVerdesCandidatas, prediosLocais, posicoesArvores);
+    if (!celularLeve) gerarArvoresRitmo(trechosCalcada, prediosLocais, posicoesArvores);
+    if (!celularLeve) gerarArvoresAreaVerde(areasVerdesCandidatas, prediosLocais, posicoesArvores);
     posicoesArvores = posicoesArvores.map(ajustarArvore).filter(function (pos) { return !!pos; });
     totalArvores += posicoesArvores.length;
 
@@ -3543,7 +3560,7 @@
     // pontos de ônibus reais do OSM: abrigo, placa, banco e passageiros
     // na calçada do lado certo; sem cadastro no mapa, não inventa ponto
     nosPontoOnibus.forEach(function (item) {
-      if (pontosOnibusReais.length >= (celularLeve ? 65 : 260)) return;
+      if (pontosOnibusReais.length >= (celularLeve ? 24 : 260)) return;
       var info = pistaMaisPerto(item.pos[0], item.pos[1]);
       if (!info || !info.seg || info.folga > 34) return;
       var seg = info.seg;
@@ -3576,7 +3593,7 @@
       fundoVidro.position.set(0,1.45,0.82); grupoPonto.add(fundoVidro);
       var bancoP = new THREE.Mesh(new THREE.BoxGeometry(3.7,0.16,0.58), materialCor(0x8d6e63));
       bancoP.position.set(0,0.68,0.48); grupoPonto.add(bancoP);
-      if (item.tags.name) {
+      if (!celularLeve && item.tags.name) {
         var infoNome = texturaLetreiro(item.tags.name);
         var altNome = Math.min(0.72, 4.1/infoNome.aspecto);
         var nomePonto = new THREE.Mesh(new THREE.PlaneGeometry(altNome*infoNome.aspecto,altNome),
@@ -3587,7 +3604,7 @@
       grupoPonto.position.set(px,0,pz);
       grupoPonto.rotation.y = Math.atan2(-uz,ux);
       cena.add(registrarObjetoRelevo(grupoPonto));
-      var qtdPass = celularLeve ? 1 : 2 + Math.floor(hashPosicao(px,pz)*3);
+      var qtdPass = celularLeve ? 0 : 2 + Math.floor(hashPosicao(px,pz)*3);
       for (var pp=0; pp<qtdPass; pp++) {
         var pessoaPonto = criarPessoa(coresRoupa[(pp+totalPontosReais)%coresRoupa.length]);
         var aoLongo = -1.35 + pp*0.85;
@@ -3599,8 +3616,8 @@
       pontosOnibusReais.push({x:px,z:pz});
       totalPontosReais++;
     });
-    nosReferencia.forEach(referenciaNo);
-    referenciasCandidatas.forEach(function (cand) {
+    if (!celularLeve) nosReferencia.forEach(referenciaNo);
+    if (!celularLeve) referenciasCandidatas.forEach(function (cand) {
       referenciaPoligono(cand.coords, cand.tags);
     });
     tentarLigarPoisPendentes(false);
@@ -3619,7 +3636,7 @@
   // Agora: quadrados menores (~0,58 km), região atual primeiro, vizinhos
   // depois em segundo plano, no máximo 2 pedidos e cache do navegador.
   var filaRegioes = [], regioesNaFila = {}, carregamentosAtivos = 0;
-  var PASSO_REGIAO = celularLeve ? 0.0027 : 0.004, MEIA_CAIXA_REGIAO = celularLeve ? 0.0016 : 0.0026; // celular: caixa menor
+  var PASSO_REGIAO = celularLeve ? 0.0022 : 0.004, MEIA_CAIXA_REGIAO = celularLeve ? 0.0013 : 0.0026; // celular: caixa menor
 
   function atualizarEstadoCarga() {
     var pendentes = filaRegioes.length + carregamentosAtivos;
@@ -3757,7 +3774,7 @@
         var b = paraXZ(coords[i][1], coords[i][0]);
         acumulado += Math.hypot(b[0]-a[0], b[1]-a[1]);
       }
-      if (acumulado > (celularLeve ? 1450 : 6200)) break;
+      if (acumulado > (celularLeve ? 1000 : 6200)) break;
       if (acumulado >= proximoOsm) {
         var prioridade = acumulado < 1300 ? 3 : acumulado < 3800 ? 2 : 1;
         carregarRegiao(coords[i][1], coords[i][0], prioridade, acumulado < 500, true);
@@ -3770,7 +3787,7 @@
       if (acumulado >= proximoOverture) {
         (function(lat, lon, atraso, seq){
           setTimeout(function(){
-            if (seq === sequenciaCorredor && typeof garantirOverture === 'function') {
+            if (!celularLeve && seq === sequenciaCorredor && typeof garantirOverture === 'function') {
               garantirOverture(lat, lon);
               if (!celularLeve && typeof garantirPlaces === 'function') garantirPlaces(lat, lon); // celular: fonte pesada pausada
             }
@@ -3861,6 +3878,7 @@
     processarFilaSatelite();
   }
   function garantirSateliteAoRedor(lat, lon, raioTiles) {
+    if (celularLeve) return; // sem satélite no celular
     if (!sateliteLigado) return; // desligado não baixa tile nem pesa a memória
     var centroTile = sateliteTileXY(lat, lon), r = raioTiles || 2;
     for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
@@ -3886,6 +3904,7 @@
     }).length;
   }
   function atualizarVarreduraRota() {
+    if (celularLeve) return;
     var el = document.getElementById('varreduraRota');
     if (!el) return;
     var sat = Object.keys(sateliteTiles).filter(function (k) {
@@ -4247,6 +4266,7 @@
     return false;
   }
   function overtureDesenharLote() {
+    if (celularLeve) return; // sem Overture no celular
     if (overtureDesenhando || totalOverture >= OVERTURE_MAX) return;
     var perto = overtureCandidatos.filter(function (cand) {
       return !cand.desenhado && !cand.rejeitado &&
@@ -4346,6 +4366,7 @@
     }
   }
   function garantirOverture(lat, lon) {
+    if (celularLeve) return;
     var tile = overtureTileXY(lat, lon);
     var chave = tile.z + '/' + tile.x + '/' + tile.y;
     if (overtureTiles[chave]) { overtureDesenharLote(); return; }
@@ -4485,6 +4506,7 @@
     return candidatos.slice(0, celularLeve ? 160 : 2600);
   }
   function placesProcessarPerto() {
+    if (celularLeve) return;
     if (!placesCandidatos.length) return;
     var perto = placesCandidatos.filter(function (cand) {
       if (cand.feito) return false;
@@ -4527,6 +4549,7 @@
     if (novos && typeof atualizarVarreduraRota === 'function') atualizarVarreduraRota();
   }
   function placesProcessarFila() {
+    if (celularLeve) return;
     if (placesBaixando || !placesFila.length) return;
     var item = placesFila.shift(), tile = item.tile, chave = item.chave;
     placesBaixando = true;
@@ -4569,6 +4592,7 @@
     });
   }
   function garantirPlaces(lat, lon) {
+    if (celularLeve) return; // sem Places no celular
     var tile = overtureTileXY(lat, lon);
     var chave = tile.z + '/' + tile.x + '/' + tile.y;
     if (placesTiles[chave]) { placesProcessarPerto(); return; }
@@ -4578,6 +4602,7 @@
   }
   var turnoCenarioLeve = 0;
   setInterval(function () {
+    if (celularLeve) return; // essencial: sem ciclo de fontes pesadas
     if (celularLeve && typeof velocidade !== 'undefined' && Math.abs(velocidade) > 0.03) return; // andando: fontes pesadas esperam
     // um trabalho pesado por vez: cenário progressivo sem congelar a tela
     var ll = paraLatLon(focoAtualX, focoAtualZ);
@@ -5084,9 +5109,9 @@
 
   // trânsito mais cheio: carros, ônibus, caminhões e carretas
   var frota = [];
-  for (var fc = 0; fc < (celularLeve?4:24); fc++) frota.push('carro');
-  for (var fm = 0; fm < (celularLeve?1:6); fm++) frota.push('moto');
-  for (var fo = 0; fo < (celularLeve?1:6); fo++) frota.push('onibus');
+  for (var fc = 0; fc < (celularLeve?0:24); fc++) frota.push('carro');
+  for (var fm = 0; fm < (celularLeve?0:6); fm++) frota.push('moto');
+  for (var fo = 0; fo < (celularLeve?0:6); fo++) frota.push('onibus');
   for (var fk = 0; fk < (celularLeve?0:3); fk++) frota.push('caminhao');
   for (var fr = 0; fr < (celularLeve?0:3); fr++) frota.push('carreta');
   frota.forEach(function (tipoV, vi) {
@@ -5104,7 +5129,7 @@
     });
     veiculos[vi].grupo.visible = false;
   });
-  for (var mi = 0; mi < (celularLeve?6:38); mi++) {
+  for (var mi = 0; mi < (celularLeve?0:38); mi++) {
     moradores.push({
       grupo: criarPessoa(coresRoupa[mi % coresRoupa.length]),
       seg:null, dir:1, t:0, lado:6.4, fx:0, fz:-1,
@@ -5120,7 +5145,7 @@
   // de circulação, com colisão (ônibus não passa por cima nem através)
   var carrosEstacionados = [];
   var coresEstacionado = [0xe63946,0xf8f9fa,0x4361ee,0xffd60a,0x2a9d8f,0xf4a261,0x6c757d,0x22223b,0x9d4edd,0x90caf9];
-  for (var ce = 0; ce < (celularLeve?4:42); ce++) {
+  for (var ce = 0; ce < (celularLeve?0:42); ce++) {
     var modeloE = modelosCarro[ce % modelosCarro.length];
     var grupoE = criarVeiculo('carro', coresEstacionado[ce % coresEstacionado.length], modeloE);
     grupoE.visible = false;
@@ -5131,7 +5156,7 @@
   // com pisca-alerta e triângulo, sem bloquear a faixa de circulação
   var piscaQuebradoMats = [];
   var carroQuebrado = null, proximoQuebrado = 0;
-  (function criarQuebrado(){
+  (function criarQuebrado(){ if (celularLeve) return;
     var modeloQ = modelosCarro[1];
     var grupoQ = criarVeiculo('carro', 0xb8c4ce, modeloQ);
     [-0.72,0.72].forEach(function(xq){
@@ -5312,6 +5337,7 @@
   }
 
   function ligarSom(ligar) {
+    if (celularLeve) { somLigado=false; statusEl.textContent='🔇 Som desligado no modo essencial.'; return; }
     var botao = document.getElementById('botaoSom');
     if (!ligar) {
       somLigado = false;
@@ -5367,6 +5393,7 @@
   }
 
   function atualizarSom(tempo) {
+    if (celularLeve) return;
     if (!somLigado || !audioCtx || tempo - ultimoSom < 120) return;
     ultimoSom = tempo;
     var t = audioCtx.currentTime;
@@ -5554,9 +5581,10 @@
   // trânsito denso. Bairro: casas e ritmo calmo. Vale p/ toda linha
   // intermunicipal (Ibirité/Sarzedo/BH) e p/ o modo livre, conforme a
   // rua real e a densidade de construções/comércios ao redor do ônibus.
-  var contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?5:30, alvoMoradores:celularLeve?4:24 };
+  var contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?0:30, alvoMoradores:celularLeve?0:24 };
   var ultimoContexto = 0;
   function atualizarContextoCenario(tempo) {
+    if (celularLeve) return;
     if (tempo - ultimoContexto < (celularLeve ? 8000 : 3500)) return;
     ultimoContexto = tempo;
     var seg = typeof segmentoPerto === 'function'
@@ -5580,9 +5608,9 @@
     var centro = !rodovia && (altosPerto >= 5 || comerciosPerto >= 9 ||
       prediosPerto >= 85 ||
       ((tipoVia==='primary'||tipoVia==='secondary') && prediosPerto >= 42));
-    if (rodovia) contextoCenario = { tipo:'rodovia', alvoVeiculos:celularLeve?6:26, alvoMoradores:celularLeve?1:4 };
-    else if (centro) contextoCenario = { tipo:'centro', alvoVeiculos:celularLeve?6:42, alvoMoradores:celularLeve?6:38 };
-    else contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?5:31, alvoMoradores:celularLeve?4:24 };
+    if (rodovia) contextoCenario = { tipo:'rodovia', alvoVeiculos:celularLeve?0:26, alvoMoradores:celularLeve?0:4 };
+    else if (centro) contextoCenario = { tipo:'centro', alvoVeiculos:celularLeve?0:42, alvoMoradores:celularLeve?0:38 };
+    else contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?0:31, alvoMoradores:celularLeve?0:24 };
     window.BHVivoContexto = contextoCenario;
   }
   var ultimoNascimento = 0;
@@ -6896,6 +6924,7 @@
     trocarCamera();
   });
   function alternarChuva() {
+    if (celularLeve) { chuvaLigada=false; chuva.visible=false; statusEl.textContent='☀️ Chuva desligada no modo essencial.'; return; }
     chuvaLigada = !chuvaLigada;
     chuva.visible = chuvaLigada;
     // asfalto molhado: escurece, ganha reflexo do céu e poças leem melhor
@@ -7349,7 +7378,7 @@
   addEventListener('resize', function () {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    render.setPixelRatio(celularLeve ? 0.72 : Math.min(devicePixelRatio || 1, 1.5));
+    render.setPixelRatio(celularLeve ? 0.60 : Math.min(devicePixelRatio || 1, 1.5));
     render.setSize(innerWidth, innerHeight);
   });
 </script>
