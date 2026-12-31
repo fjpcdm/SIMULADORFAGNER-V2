@@ -347,11 +347,12 @@
 <div id="hudRua">📍 Belo Horizonte</div>
 <div id="marcoRegiao"></div>
 <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
-<button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🚌 Linhas / GPS</button>
+<button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 Modo Livre / GPS</button>
 <button id="botaoPartida" type="button" aria-label="Dar partida ou desligar o ônibus">🔑 L • Dar partida</button>
 
 <div id="gps">
   <h3>🧭 GPS — onde você vai?</h3>
+  <div id="blocoLinhasPausado" style="display:none" aria-hidden="true"><!-- modo Linha pausado por enquanto; dados preservados -->
   <label for="seletorLinha">🚌 Modo Linha — escolha a linha</label>
   <select id="seletorLinha">
     <option value="33">33 - Estação Barreiro x Centro x Hospitais • só trajeto</option>
@@ -366,10 +367,13 @@
     <option value="UNIDA_CONS_LAFAIETE_RIO_ESPERA">Unida - Conselheiro Lafaiete x Rio Espera • só trajeto</option>
   </select>
   <button id="dirigirLinha" type="button">🚌 Dirigir esta linha</button>
-  <label>🧭 Modo Livre — GPS + construções automáticas</label>
+  </div>
+  <label>🧭 Modo Livre — origem, paradas e destino</label> — GPS + construções automáticas</label>
   <label for="saida">De onde vou sair?</label>
   <input id="saida" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
   <div class="opcoes" id="opcoesSaida"></div>
+  <div id="paradasLivres"></div>
+  <button id="adicionarParada" type="button">➕ Adicionar parada intermediária</button>
   <label for="chegada">Onde vou chegar?</label>
   <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
   <div class="opcoes" id="opcoesChegada"></div>
@@ -1175,7 +1179,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v rota livre construções</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v locais identificados</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -1517,10 +1521,10 @@
     // sem paredão gigante inventado
     var estimada;
     if (tipo === 'casa') estimada = area < 130 ? 4.4 : 6.4;
-    else if (tipo === 'comercio') estimada = area > 900 ? 7.5 : 4.8;
+    else if (tipo === 'comercio') estimada = area > 2800 ? 9.5 : area > 900 ? 7.5 : 4.8;
     else if (tipo === 'galpao') estimada = 7.5;
-    else if (tipo === 'igreja') estimada = 11;
-    else if (tipo === 'escola' || tipo === 'saude' || tipo === 'civico') estimada = area > 1200 ? 10.5 : 7.5;
+    else if (tipo === 'igreja') estimada = area > 900 ? 14 : 11;
+    else if (tipo === 'escola' || tipo === 'saude' || tipo === 'civico') estimada = area > 2800 ? 12.5 : area > 1200 ? 10.5 : 7.5;
     else if (tipo === 'estacao') estimada = area > 2500 ? 9.5 : 6.5;
     else if (tipo === 'apartamento') estimada = area < 420 ? 12.5 : area < 1100 ? 15.5 : 12.5;
     else if (tipo === 'escritorio' || tipo === 'hotel') estimada = area < 600 ? 12.5 : 18.5;
@@ -1563,21 +1567,34 @@
   }
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
-  function fachadaComercio(planta, centro, tags) {
-    if (letreirosPos.length >= (celularLeve ? 36 : 900)) return;
+
+  function frentePredio(planta, centro) {
     var melhor = null;
     for (var i = 0; i < planta.length; i++) {
       var a = planta[i], b = planta[(i + 1) % planta.length];
-      var comp = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      if (comp < 4) continue;
-      var mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+      var comp = Math.hypot(b[0]-a[0], b[1]-a[1]);
+      if (comp < 3.5) continue;
+      var mx = (a[0]+b[0])/2, mz = (a[1]+b[1])/2;
       var info = pistaMaisPerto(mx, mz);
       var folga = info ? info.folga : 99;
-      if (!melhor || folga < melhor.folga) {
-        melhor = { a:a, b:b, comp:comp, mx:mx, mz:mz, folga:folga };
+      if (folga < 1.9 || folga > 36) continue;
+      var dx = (b[0]-a[0])/comp, dz = (b[1]-a[1])/comp;
+      var paralelo = 0;
+      if (info && info.seg && info.seg.comp > 0) {
+        var ux = (info.seg.x2-info.seg.x1)/info.seg.comp;
+        var uz = (info.seg.z2-info.seg.z1)/info.seg.comp;
+        paralelo = Math.abs(dx*ux + dz*uz);
       }
+      var nota = Math.abs(folga - 5.5) * 1.35 - Math.min(comp, 30) * 0.55 -
+                 paralelo * 9 + (folga > 18 ? (folga-18)*0.8 : 0);
+      if (!melhor || nota < melhor.nota) melhor = {a:a,b:b,comp:comp,mx:mx,mz:mz,folga:folga,nota:nota};
     }
-    if (!melhor || melhor.folga > 26 || melhor.folga < 2.25) return; // fachada nunca avança p/ a pista
+    return melhor;
+  }
+  function fachadaComercio(planta, centro, tags) {
+    if (letreirosPos.length >= (celularLeve ? 36 : 900)) return;
+    var melhor = frentePredio(planta, centro);
+    if (!melhor || melhor.folga > 26 || melhor.folga < 2.05) return;
     for (var j = 0; j < letreirosPos.length; j++) {
       if (Math.hypot(letreirosPos[j].x - melhor.mx, letreirosPos[j].z - melhor.mz) < 7) return;
     }
@@ -2349,41 +2366,41 @@
     return melhor;
   }
   function predioRealParaPoi(poi) {
-    var melhor = null, melhorNota = 1e9;
-    for (var i = 0; i < prediosNaCena.length; i++) {
-      var cand = prediosNaCena[i];
+    var tiposCat = {'Saúde':['saude'],'Escola':['escola'],'Igreja':['igreja'],
+      'Prefeitura':['civico'],'Prédio público':['civico'],'Polícia':['civico'],
+      'Bombeiros':['civico'],'Biblioteca':['civico'],
+      'Terminal':['estacao','galpao'],'Comércio':['comercio','predio','galpao']};
+    function norm(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+    var nomePoi = norm(poi.tags && poi.tags.name);
+    var melhor=null, melhorNota=1e9, melhorDBorda=1e9, melhorTerreno=false;
+    for (var i=0;i<prediosNaCena.length;i++) {
+      var cand=prediosNaCena[i];
       if (!cand.planta || !cand.centro) continue;
-      var dCentro = Math.hypot(cand.centro.x - poi.x, cand.centro.z - poi.z);
-      if (dCentro > (celularLeve ? 150 : 240)) continue;
-      var dBorda = distanciaPontoPoligono(poi.x, poi.z, cand.planta);
-      var dentroTerreno = poi.poligono &&
-        pontoNoPoligono(cand.centro.x, cand.centro.z, poi.poligono);
-      var dentroPredio = dBorda === 0;
-      // dentro da pegada manda; depois dentro do terreno da instituição;
-      // depois borda mais perto (hospital/escola grande: centro longe)
-      var nota = dentroPredio ? dCentro - 2000 :
-                 dentroTerreno ? dBorda - 1000 : dBorda + dCentro * 0.08;
-      if (nota < melhorNota) { melhorNota = nota; melhor = cand; }
+      var dCentro=Math.hypot(cand.centro.x-poi.x,cand.centro.z-poi.z);
+      if (dCentro>(celularLeve?170:260)) continue;
+      var dBorda=distanciaPontoPoligono(poi.x,poi.z,cand.planta);
+      var dentroTerreno=!!(poi.poligono && pontoNoPoligono(cand.centro.x,cand.centro.z,poi.poligono));
+      var compativel=tiposCat[poi.categoria] && tiposCat[poi.categoria].indexOf(cand.tipo)>=0;
+      var nomeCand=norm(cand.nome || (cand.tags && cand.tags.name));
+      var mesmoNome=nomePoi && nomeCand && (nomeCand.indexOf(nomePoi)>=0 || nomePoi.indexOf(nomeCand)>=0);
+      var area=cand.centro.area||0, areaNota=0;
+      if (poi.categoria==='Comércio' && area>6000) areaNota=55;
+      if (['Saúde','Escola','Terminal','Prefeitura'].indexOf(poi.categoria)>=0 && area<45) areaNota=70;
+      var conflito=cand.categoria && cand.categoria!==poi.categoria && cand.nome && poi.tags && cand.nome!==poi.tags.name;
+      var nota=dBorda===0 ? dCentro-2200 : dentroTerreno ? dBorda-1200 : dBorda*2.2+dCentro*0.12;
+      nota += compativel?-260:150; nota += mesmoNome?-700:0; nota += areaNota+(conflito?900:0);
+      if (nota<melhorNota){melhorNota=nota;melhor=cand;melhorDBorda=dBorda;melhorTerreno=dentroTerreno;}
     }
     if (!melhor) return null;
-    var dFinal = distanciaPontoPoligono(poi.x, poi.z, melhor.planta);
-    var noTerreno = poi.poligono &&
-      pontoNoPoligono(melhor.centro.x, melhor.centro.z, poi.poligono);
-    return (dFinal <= 42 || noTerreno) ? melhor : null;
+    var limite=poi.categoria==='Comércio'?20:poi.categoria==='Terminal'?58:44;
+    return (melhorDBorda<=limite || melhorTerreno)?melhor:null;
   }
   function fachadaIdentificada(predio, tags, categoria) {
     var planta = predio.planta, centro = predio.centro;
     if (categoria === 'Comércio') { fachadaComercio(planta, centro, tags); return; }
     // frente para a rua: entrada de vidro, marquise na cor da categoria e
     // letreiro com categoria + nome real do mapa, sem avançar p/ a pista
-    var melhor = null;
-    for (var i = 0; i < planta.length; i++) {
-      var a = planta[i], b = planta[(i + 1) % planta.length];
-      var comp = Math.hypot(b[0]-a[0], b[1]-a[1]); if (comp < 4) continue;
-      var mx = (a[0]+b[0])/2, mz = (a[1]+b[1])/2;
-      var info = pistaMaisPerto(mx, mz), folga = info ? info.folga : 99;
-      if (!melhor || folga < melhor.folga) melhor = {a:a,b:b,comp:comp,mx:mx,mz:mz,folga:folga};
-    }
+    var melhor = frentePredio(planta, centro);
     if (!melhor || melhor.folga < 2.05 || melhor.folga > 34) return;
     var dx = (melhor.b[0]-melhor.a[0])/melhor.comp, dz = (melhor.b[1]-melhor.a[1])/melhor.comp;
     var nx = -dz, nz = dx;
@@ -2409,7 +2426,7 @@
       var altL = Math.min(1.3, largura / infoT.aspecto);
       var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(altL*infoT.aspecto, altL),
         new THREE.MeshBasicMaterial({map:infoT.textura, side:THREE.DoubleSide}));
-      letreiro.position.set(melhor.mx+nx*0.14,4.25,melhor.mz+nz*0.14);
+      letreiro.position.set(melhor.mx+nx*0.14,Math.min(5.4,Math.max(4.15,(predio.altura||7)-0.75)),melhor.mz+nz*0.14);
       letreiro.rotation.y = Math.atan2(nx,nz);
       cena.add(registrarObjetoRelevo(letreiro));
       letreirosPos.push({x:melhor.mx,z:melhor.mz});
@@ -2425,6 +2442,8 @@
     var chave = categoria + '|' + String(tags.name || '') + '|' +
       Math.round(predio.centro.x/3) + ',' + Math.round(predio.centro.z/3);
     predio.identificacoes = predio.identificacoes || {};
+    if (predio.categoria && predio.categoria !== categoria && predio.nome &&
+        tags.name && predio.nome !== tags.name) return false;
     if (predio.identificacoes[chave]) return true;
     predio.identificacoes[chave] = true;
     predio.categoria = categoria; predio.nome = tags.name || predio.nome || '';
@@ -3049,7 +3068,7 @@
         sinalizacaoFeita['ponto' + id] = true;
         nosPontoOnibus.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
-      if (!celularLeve && !sinalizacaoFeita['ref' + id] && categoriaReferencia(tagsNo)) {
+      if (!sinalizacaoFeita['ref' + id] && categoriaReferencia(tagsNo)) {
         sinalizacaoFeita['ref' + id] = true;
         nosReferencia.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
@@ -3159,13 +3178,13 @@
           !ferroviasFeitas[viaId]) {
         ferroviasFeitas[viaId]=true; desenharFerrovia(coords, tagsVia);
       }
-      if (!celularLeve && categoriaReferencia(tagsVia) && coords.length >= 3) {
+      if (categoriaReferencia(tagsVia) && coords.length >= 3) {
         referenciasCandidatas.push({ coords: coords, tags: tagsVia });
       }
-      if (!celularLeve && ehAreaVerde(tagsVia) && coords.length >= 3) {
+      if (ehAreaVerde(tagsVia) && coords.length >= 3) {
         areasVerdesCandidatas.push({ coords: coords, tags: tagsVia });
       }
-      if (!celularLeve && ehAgua(tagsVia) && coords.length >= 3) {
+      if (ehAgua(tagsVia) && coords.length >= 3) {
         aguasCandidatas.push({ coords: coords, tags: tagsVia });
       }
       if (ehUsoSolo(tagsVia) && coords.length >= 3) {
@@ -3283,9 +3302,19 @@
     prediosCandidatos.forEach(function (cand) {
       cand._centro = centroidePoligono(cand.coords);
       var t = cand.tags || {};
-      cand._nota = Math.hypot(cand._centro.x - focoAtualX, cand._centro.z - focoAtualZ)
-        - (t.name ? 260 : 0)
-        - ((t.shop || t.amenity || t.office || t.tourism || t.healthcare) ? 180 : 0)
+      var dFocoCand = Math.hypot(cand._centro.x - focoAtualX, cand._centro.z - focoAtualZ);
+      var dRotaCand = 1e9;
+      if (typeof rotaPontos !== 'undefined' && rotaPontos.length && dFocoCand < 900) {
+        for (var rpCand=0; rpCand<rotaPontos.length; rpCand+=10) {
+          var ddCand = Math.hypot(cand._centro.x-rotaPontos[rpCand].x, cand._centro.z-rotaPontos[rpCand].z);
+          if (ddCand < dRotaCand) dRotaCand = ddCand;
+          if (dRotaCand < 45) break;
+        }
+      }
+      cand._nota = Math.min(dFocoCand, dRotaCand + 110)
+        - (t.name ? 300 : 0)
+        - ((t.shop || t.amenity || t.office || t.tourism || t.healthcare) ? 220 : 0)
+        - (categoriaReferencia(t, false) ? 180 : 0)
         - Math.min(90, cand._centro.area / 25);
     });
     prediosCandidatos = prediosCandidatos.filter(function (cand) {
@@ -3392,9 +3421,9 @@
       }
     }
 
-    if (!celularLeve) usosSoloCandidatos.forEach(function(cand){ desenharUsoSolo(cand.coords,cand.tags); });
-    if (!celularLeve) areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
-    if (!celularLeve) aguasCandidatas.forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
+    usosSoloCandidatos.slice(0, celularLeve ? 24 : 999).forEach(function(cand){ desenharUsoSolo(cand.coords,cand.tags); });
+    areasVerdesCandidatas.slice(0, celularLeve ? 20 : 999).forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
+    aguasCandidatas.slice(0, celularLeve ? 14 : 999).forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
     if (!celularLeve) cursosAgua.forEach(function(cand){ desenharCursoAgua(cand.coords,cand.tags,colecoesRealismo); });
     if (!celularLeve) barreiras.forEach(function(cand){ desenharBarreira(cand.coords,cand.tags,colecoesRealismo); });
     gerarCanteiros(trechosCalcada,colecoesRealismo);
@@ -3692,8 +3721,11 @@
       pontosOnibusReais.push({x:px,z:pz});
       totalPontosReais++;
     });
-    if (!celularLeve) nosReferencia.forEach(referenciaNo);
-    if (!celularLeve) referenciasCandidatas.forEach(function (cand) {
+    nosReferencia.sort(function(a,b){
+      return Math.hypot(a.pos[0]-focoAtualX,a.pos[1]-focoAtualZ) -
+             Math.hypot(b.pos[0]-focoAtualX,b.pos[1]-focoAtualZ);
+    }).slice(0, celularLeve ? 42 : 999).forEach(referenciaNo);
+    referenciasCandidatas.slice(0, celularLeve ? 42 : 999).forEach(function (cand) {
       referenciaPoligono(cand.coords, cand.tags);
     });
     tentarLigarPoisPendentes(false);
@@ -4311,6 +4343,9 @@
           props[chaves[tags[t]]] = valores[tags[t + 1]];
         }
         if (props.is_underground) return;
+        if (!props.name && props.names) {
+          try { props.name = String(JSON.parse(props.names).primary || '').trim(); } catch (e) {}
+        }
         var aneis = mvtGeometria(geometria, tile);
         if (!aneis.length) return;
         // anel externo = maior área; buracos internos viram furo da forma
@@ -4445,9 +4480,13 @@
         tags: props, tipo: tipoOv, fonte: 'overture', candOverture: cand };
       prediosNaCena.push(itemOverture);
       var classeOv = String(props.class || props.subtype || props.type || '').toLowerCase();
-      var categoriaOv = /hospital|health|clinic/.test(classeOv) ? 'Saúde' :
+      var categoriaOv = /prefeitura/.test(String(props.name||'').toLowerCase()) ? 'Prefeitura' :
+        /hospital|health|clinic/.test(classeOv) ? 'Saúde' :
         /education|school|university|college/.test(classeOv) ? 'Escola' :
         /religion|church|worship/.test(classeOv) ? 'Igreja' :
+        /police/.test(classeOv) ? 'Polícia' :
+        /fire/.test(classeOv) ? 'Bombeiros' :
+        /library/.test(classeOv) ? 'Biblioteca' :
         /government|civic|public/.test(classeOv) ? 'Prédio público' :
         /transport|station|terminal/.test(classeOv) ? 'Terminal' :
         /commercial|retail|shop|store|restaurant|food/.test(classeOv) ? 'Comércio' : null;
@@ -6063,6 +6102,7 @@
   var rotaMinimapa = [];
   var manobrasRota = []; // rota GPS em XZ, p/ desenhar inteira no minimapa
   var destinoRota = null; // {lat,lon,nome} p/ recalcular se sair da rota
+  var paradasRotaLivre = [], marcadoresParadasLivres = null, proximaParadaLivre = 0;
   var recalculandoRota = false, ultimoRecalculo = 0, sequenciaRota = 0;
   var modoLinhaAtual = null, paradasLinha = [], indiceParadaLinha = 0, marcadoresLinha = null;
   var ultimoIndiceRota = 1;
@@ -6198,10 +6238,8 @@
                 e.preventDefault();
                 var escolhido = registrarEscolha(chave, item);
                 caixaOpcoes.innerHTML = '';
-                statusEl.textContent = escolhidos.saida && escolhidos.chegada
-                  ? 'Saída e chegada escolhidas. Aperte “Traçar rota e dirigir”.'
-                  : 'Escolhido: ' + escolhido.nome + '. Agora escolha ' +
-                    (chave === 'saida' ? 'a chegada.' : 'a saída.');
+                statusEl.textContent = 'Escolhido: ' + escolhido.nome +
+                  '. Confira origem, paradas e destino e aperte “Traçar rota e dirigir”.';
               });
               caixaOpcoes.appendChild(div);
             });
@@ -6236,7 +6274,9 @@
         throw new Error('Não encontrei ' + rotulo + ' “' + texto + '”. Confira o nome ou escolha uma opção da lista.');
       }
       var escolhido = registrarEscolha(chave, lista[0]);
-      document.getElementById(chave === 'saida' ? 'opcoesSaida' : 'opcoesChegada').innerHTML = '';
+      var idOp = chave === 'saida' ? 'opcoesSaida' : chave === 'chegada' ? 'opcoesChegada' :
+        'opcoes' + chave.charAt(0).toUpperCase() + chave.slice(1);
+      var caixaOp = document.getElementById(idOp); if (caixaOp) caixaOp.innerHTML = '';
       return escolhido;
     }, function () {
       throw new Error('A busca de endereço falhou. Confira a internet e tente traçar de novo.');
@@ -6245,6 +6285,48 @@
 
   ligarBusca('saida', 'opcoesSaida', 'saida');
   ligarBusca('chegada', 'opcoesChegada', 'chegada');
+  var totalParadasLivres = 0;
+  function adicionarParadaLivre() {
+    if (totalParadasLivres >= 5) {
+      statusEl.textContent = 'Máximo de 5 paradas intermediárias.';
+      return;
+    }
+    totalParadasLivres++;
+    var n = totalParadasLivres, chave = 'parada' + n;
+    var caixa = document.getElementById('paradasLivres');
+    var rotulo = document.createElement('label');
+    rotulo.setAttribute('for', chave);
+    rotulo.textContent = '📍 Parada ' + n + ' (opcional)';
+    var campo = document.createElement('input');
+    campo.id = chave; campo.placeholder = 'Ex.: Hospital, escola, praça…';
+    campo.setAttribute('autocomplete', 'off');
+    var opcoes = document.createElement('div');
+    opcoes.className = 'opcoes'; opcoes.id = 'opcoesParada' + n;
+    var remover = document.createElement('button');
+    remover.type = 'button'; remover.textContent = '✕ Remover parada ' + n;
+    remover.onclick = function () {
+      campo.value = ''; escolhidos[chave] = null;
+      rotulo.style.display = campo.style.display = opcoes.style.display = remover.style.display = 'none';
+      statusEl.textContent = 'Parada ' + n + ' removida da rota.';
+    };
+    caixa.appendChild(rotulo); caixa.appendChild(campo);
+    caixa.appendChild(opcoes); caixa.appendChild(remover);
+    ligarBusca(chave, 'opcoesParada' + n, chave);
+    campo.focus();
+  }
+  document.getElementById('adicionarParada').onclick = adicionarParadaLivre;
+  function resolverParadasLivres() {
+    var promessas = [];
+    for (var n = 1; n <= totalParadasLivres; n++) {
+      (function (chave, numero) {
+        var campo = document.getElementById(chave);
+        if (campo && campo.style.display !== 'none' && campo.value.trim().length >= 3) {
+          promessas.push(resolverEndereco(chave, 'a parada ' + numero));
+        }
+      })('parada' + n, n);
+    }
+    return Promise.all(promessas);
+  }
 
   // setas de indicação no asfalto ao longo da rota (sem linha amarela,
   // p/ não esconder o nome da rua): aparecem adiante, somem ao aproximar
@@ -6362,7 +6444,9 @@
         fmtDistGuia(ateCurva) + ' • destino ' + fmtDistGuia(restante);
     } else {
       setaEl.textContent = '⬆'; textoEl.textContent = 'Siga em frente';
-      distEl.textContent = 'destino em ' + fmtDistGuia(restante);
+      distEl.textContent = (proximaParadaLivre < paradasRotaLivre.length
+        ? 'próxima parada: ' + paradasRotaLivre[proximaParadaLivre].nome + ' • ' : '') +
+        'destino em ' + fmtDistGuia(restante);
     }
   }
   function recalcularRotaAgora() {
@@ -6374,8 +6458,10 @@
     var minhaSequencia = ++sequenciaRota;
     var aqui = paraLatLon(onibus.position.x, onibus.position.z);
     statusEl.textContent = '🧭 Você saiu da rota: recalculando o caminho mais rápido…';
+    var restantes = paradasRotaLivre.slice(proximaParadaLivre);
+    var pontosRecalculo = [{lon:aqui.lon,lat:aqui.lat}].concat(restantes).concat([destinoRota]);
     var url = 'https://router.project-osrm.org/route/v1/driving/' +
-      aqui.lon + ',' + aqui.lat + ';' + destinoRota.lon + ',' + destinoRota.lat +
+      pontosRecalculo.map(function(pt){return pt.lon+','+pt.lat;}).join(';') +
       '?overview=full&geometries=geojson';
     fetchComTimeout(url, {}, 12000)
       .then(function (r) { if (!r.ok) throw new Error('OSRM'); return r.json(); })
@@ -6392,7 +6478,7 @@
         recalculandoRota = false;
         ultimoSetas = 0;
         atualizarSetasRota(0);
-        statusEl.textContent = '✅ Nova rota traçada: siga as setas amarelas. Faltam ' +
+        statusEl.textContent = '✅ Nova rota traçada passando pelas paradas restantes. Faltam ' +
           fmtDistGuia(dados.routes[0].distance) + ' para ' + destinoRota.nome + '.';
       })
       .catch(function () {
@@ -6437,6 +6523,13 @@
       }
     }
     ultimoIndiceRota = melhorIndice;
+    while (proximaParadaLivre < paradasRotaLivre.length) {
+      var paradaAtual = paradasRotaLivre[proximaParadaLivre];
+      var paradaXZ = paraXZ(paradaAtual.lat, paradaAtual.lon);
+      if (Math.hypot(paradaXZ[0]-onibus.position.x, paradaXZ[1]-onibus.position.z) > 48) break;
+      statusEl.textContent = '📍 Parada alcançada: ' + paradaAtual.nome + '. Seguindo a rota.';
+      proximaParadaLivre++;
+    }
     // saiu da rota (mais de 26 m do caminho): recalcula imediatamente,
     // sem teleportar o ônibus nem desligar o motor
     if (melhorDist > 26 && destinoRota && !recalculandoRota && !modoLinhaAtual) recalcularRotaAgora();
@@ -6460,15 +6553,20 @@
 
     resolverEndereco('saida', 'a saída')
       .then(function (a) {
-        return resolverEndereco('chegada', 'a chegada').then(function (b) {
-          return { a: a, b: b };
+        return resolverParadasLivres().then(function (paradas) {
+          return resolverEndereco('chegada', 'a chegada').then(function (b) {
+            return { a: a, b: b, paradas: paradas };
+          });
         });
       })
       .then(function (pontos) {
-        var a = pontos.a, b = pontos.b;
-        statusEl.textContent = 'Traçando rota de ' + a.nome + ' para ' + b.nome + '…';
+        var a = pontos.a, b = pontos.b, paradas = pontos.paradas || [];
+        statusEl.textContent = 'Traçando rota de ' + a.nome +
+          (paradas.length ? ' passando por ' + paradas.map(function(pt){return pt.nome;}).join(' → ') : '') +
+          ' para ' + b.nome + '…';
+        var todosPontos = [a].concat(paradas).concat([b]);
         var url = 'https://router.project-osrm.org/route/v1/driving/' +
-          a.lon + ',' + a.lat + ';' + b.lon + ',' + b.lat +
+          todosPontos.map(function(pt){return pt.lon+','+pt.lat;}).join(';') +
           '?overview=full&geometries=geojson';
         return fetchComTimeout(url, {}, 15000)
           .then(function (r) {
@@ -6481,19 +6579,31 @@
                 dados.routes[0].geometry.coordinates.length < 2) {
               throw new Error('sem rota');
             }
-            return { a: a, b: b, rota: dados.routes[0] };
+            return { a: a, b: b, paradas: paradas, rota: dados.routes[0] };
           }, function (erro) {
             if (erro && erro.message === 'sem rota') throw erro;
             throw new Error('rede OSRM');
           });
       })
       .then(function (resultado) {
-        var a = resultado.a, b = resultado.b, rota = resultado.rota;
+        var a = resultado.a, b = resultado.b, rota = resultado.rota, paradas = resultado.paradas || [];
         var coords = rota.geometry.coordinates;
 
         sequenciaRota++; recalculandoRota = false; modoLinhaAtual = null; paradasLinha = []; resetarAutoLinha();
         if (marcadoresLinha) { cena.remove(marcadoresLinha); marcadoresLinha = null; }
         destinoRota = { lat: b.lat, lon: b.lon, nome: b.nome };
+        paradasRotaLivre = paradas.slice(); proximaParadaLivre = 0;
+        if (marcadoresParadasLivres) cena.remove(marcadoresParadasLivres);
+        marcadoresParadasLivres = new THREE.Group();
+        paradasRotaLivre.forEach(function (parada, idxParada) {
+          var pxz = paraXZ(parada.lat, parada.lon);
+          var cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 5.5, 14),
+            new THREE.MeshLambertMaterial({ color: 0x2a9d8f }));
+          cone.rotation.x = Math.PI;
+          cone.position.set(pxz[0], 4.8 + alturaTerreno(pxz[0], pxz[1]), pxz[1]);
+          marcadoresParadasLivres.add(cone);
+        });
+        cena.add(marcadoresParadasLivres);
         if (setasRota) cena.remove(setasRota);
         setasRota = criarSetasRota(coords);
         cena.add(setasRota);
@@ -6531,8 +6641,9 @@
 
         var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
         atualizarDestinoCabine(b.nome || document.getElementById('chegada').value);
-        statusEl.textContent = '✅ Rota pronta: ' + km + ' km de ' + a.nome + ' para ' + b.nome +
-          '. Construções reais carregando ao longo da rota. Ônibus na saída: aperte L ou Dar partida, automático a 60 km/h, siga as setas amarelas.';
+        statusEl.textContent = '✅ Rota pronta: ' + km + ' km de ' + a.nome +
+          (paradas.length ? ' → ' + paradas.map(function(pt){return pt.nome;}).join(' → ') : '') +
+          ' → ' + b.nome + '. Construções reais carregando ao longo da rota. Aperte L ou Dar partida e siga as setas amarelas.';
       })
       .catch(function (erro) {
         var mensagem = erro && erro.message ? erro.message : '';
