@@ -2,6 +2,8 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
+<link rel="preconnect" href="https://overpass-api.de">
+<link rel="preconnect" href="https://router.project-osrm.org">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>BH Vivo do Fagner</title>
@@ -1170,7 +1172,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v direção leve design letreiros</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa rapidinho</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -3951,7 +3953,7 @@
     if (el) el.style.display = 'none';
     if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
   }
-  var PASSO_REGIAO = aparelhoLeve ? 0.0036 : 0.004, MEIA_CAIXA_REGIAO = aparelhoLeve ? 0.00215 : 0.0026;
+  var PASSO_REGIAO = aparelhoLeve ? 0.0036 : 0.004, MEIA_CAIXA_REGIAO = aparelhoLeve ? 0.00195 : 0.00215; // caixa enxuta: cobre a celula com margem, sem baixar o vizinho de novo
 
   var saidaPronta = false;
   function atualizarEstadoCarga() {
@@ -3984,7 +3986,7 @@
     q += 'node[power~"pole|tower"]' + bb + ';';
     q += 'node[man_made=street_lamp]' + bb + ';';
     vias.forEach(function (k) { q += 'way["' + k + '"]' + bb + ';'; });
-    rels.forEach(function (k) { q += 'relation[' + k + ']' + bb + ';'; });
+    rels.forEach(function (k) { q += 'relation["' + k + '"]' + bb + ';'; }); // aspas: building:part sem aspas = HTTP 400 e a consulta leve nunca respondia
     q += ');(._;>;);out body qt;';
     return q;
   }
@@ -3994,6 +3996,7 @@
       var limite = controle ? setTimeout(function () { controle.abort(); }, 14000) : null;
       var init = {};
       if (controle) init.signal = controle.signal;
+      try { init.priority = 'high'; } catch (e) {}
       if (opcoes && opcoes.corpo) {
         init.method = 'POST';
         init.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
@@ -4037,16 +4040,20 @@
       if (!texto || texto.indexOf('<way') < 0) throw new Error('osm-vazio');
       return texto;
     });
-    // se a fonte leve demorar, a caixa oficial entra em paralelo e vence
-    // quem responder primeiro: trecho de rua nao fica 20 s esperando timeout
+    // reserva oficial entra ja se a leve falhar, ou em paralelo se demorar:
+    // trecho de rua nao fica esperando timer nem timeout para aparecer
     var reserva = new Promise(function (resolve, reject) {
-      setTimeout(function () {
+      var disparou = false;
+      var disparar = function () {
+        if (disparou) return; disparou = true;
         var caixa = oeste + ',' + sul + ',' + leste + ',' + norte;
         buscarTextoComCache(
           'https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa,
           { chaveCache: 'https://bh-vivo.local/osm-caixa/' + item.chave })
           .then(resolve, reject);
-      }, aparelhoLeve ? 3500 : 4500);
+      };
+      leve.catch(disparar);
+      setTimeout(disparar, aparelhoLeve ? 2800 : 3500);
     });
     return Promise.race([leve, reserva]).then(function (texto) {
       cacheTextoRegioes[item.chave] = texto;
@@ -4274,8 +4281,8 @@
     viagemLiberada = false;
     velocidade = 0;
     if (typeof desligarMotor === 'function') desligarMotor();
-    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 5200 : 6200);
-    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 3000 : 3800);
+    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 3600 : 4200); // 144 s a 90 km/h prontos; resto entra adiante dirigindo
+    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 2400 : 3000);
     preCargaRota = {
       id: minhaSequencia, coletando: true, pronta: false, cancelada: false,
       inicio: Date.now(), resumo: resumo, totalRota: totalRota || 0,
@@ -4293,7 +4300,7 @@
     // não a rota inteira de uma vez. A 90 km/h são ~96 s de mapa já pronto
     // no celular; o restante continua entrando com folga durante a viagem.
     var amostras = [];
-    for (var d = 0; d <= alvoMetros; d += 150) amostras.push(d);
+    for (var d = 0; d <= alvoMetros; d += 300) amostras.push(d);
     if (!amostras.length || amostras[amostras.length - 1] < alvoMetros) amostras.push(alvoMetros);
     amostras.forEach(function (distAmostra, indiceAmostra) {
       var pt = pontoNaRota(distAmostra);
@@ -4301,7 +4308,7 @@
       var ll = paraLatLon(pt.x, pt.z);
       var prioCentro = distAmostra < 800 ? 4 : distAmostra < 1700 ? 3 : 2;
       carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra);
-      if (indiceAmostra % 2 === 0) {
+      if (true) {
         var ladoX = -pt.uz, ladoZ = pt.ux;
         [-420, 420].forEach(function (deslocLado) {
           var llLado = paraLatLon(pt.x + ladoX * deslocLado,
@@ -4672,7 +4679,7 @@
     // sao milhares de pegadas; selecionar so os melhores da rota mantem
     // as edificacoes voltando sem travar a direcao
     var preCarregandoOv = preCargaAtiva();
-    var tamanhoLoteOv = preCarregandoOv ? (aparelhoLeve ? 36 : 64)
+    var tamanhoLoteOv = preCarregandoOv ? (aparelhoLeve ? 72 : 96)
       : (aparelhoLeve ? 22 : 44);
     reciclarOvertureLonge(tamanhoLoteOv);
     if (totalOverture >= OVERTURE_MAX) { atualizarEdificacoesPreCarga(0, 0); return; }
@@ -4813,7 +4820,7 @@
     atualizarEdificacoesPreCarga(Math.max(0, totalPertoOv - feitos), feitos);
     if (totalPertoOv > lote.length || feitos > 0) {
       setTimeout(overtureDesenharLote,
-        preCargaAtiva() ? 45 : (aparelhoLeve ? 110 : 70));
+        preCargaAtiva() ? 25 : (aparelhoLeve ? 110 : 70));
     } else if (perto.length) {
       setTimeout(overtureDesenharLote, preCargaAtiva() ? 350 : 700);
     }
