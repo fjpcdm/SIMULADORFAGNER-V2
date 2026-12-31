@@ -27,19 +27,19 @@
     box-shadow:0 6px 18px rgba(0,0,0,.25); backdrop-filter:blur(6px);
   }
   #guiaGps {
-    position:fixed; top:58px; left:50%; transform:translateX(-50%); z-index:12;
+    position:fixed; top:12px; left:50%; transform:translateX(-50%); z-index:12;
     display:none; align-items:center; gap:12px; max-width:min(520px,92vw);
     padding:9px 18px 9px 12px; border-radius:18px; pointer-events:none;
     background:rgba(11,30,58,.92); color:#fff; box-shadow:0 10px 28px rgba(0,0,0,.38);
     border:2px solid #ffd60a; backdrop-filter:blur(6px);
   }
-  #guiaGps .setaGuia { font-size:34px; line-height:.9; color:#ffd60a; font-weight:bold; text-shadow:0 3px 0 #0b1e3a; }
-  #guiaGps .textoGuia { font-size:16px; font-weight:bold; line-height:1.15; white-space:nowrap; }
-  #guiaGps .distGuia { font-size:15px; color:#ffe89a; font-weight:bold; margin-top:2px; }
+  #guiaGps .setaGuia { font-size:24px; line-height:.9; color:#ffd60a; font-weight:bold; text-shadow:0 3px 0 #0b1e3a; }
+  #guiaGps .textoGuia { font-size:13.5px; font-weight:bold; line-height:1.15; white-space:nowrap; }
+  #guiaGps .distGuia { font-size:12.5px; color:#ffe89a; font-weight:bold; margin-top:2px; }
   @media (max-width:820px) {
-    #guiaGps { top:52px; padding:7px 13px 7px 9px; gap:8px; }
+    #guiaGps { top:10px; padding:7px 13px 7px 9px; gap:8px; }
     #guiaGps .setaGuia { font-size:30px; }
-    #guiaGps .textoGuia { font-size:16px; }
+    #guiaGps .textoGuia { font-size:13.5px; }
     #guiaGps .distGuia { font-size:13px; }
   }
   #botaoGps {
@@ -332,7 +332,7 @@
   @media (orientation:portrait) and (max-width:820px) {
     #placa { max-width:29vw; font-size:10.5px; padding:6px 8px; }
     #hudRua { top:10px; max-width:42vw; font-size:14px; }
-    #guiaGps { top:48px; max-width:94vw; }
+    #guiaGps { top:10px; max-width:94vw; }
     #marcoRegiao { display:none !important; }
     #minimapa { width:82px; height:82px; bottom:158px; }
     #limiteVelocidade { bottom:252px; }
@@ -353,8 +353,8 @@
   }
   #menuDesign {
     position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
-    bottom:calc(224px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
-    z-index:14; display:none; flex-direction:column; gap:8px; padding:10px;
+    bottom:calc(228px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:16; display:none; flex-direction:column; gap:8px; padding:10px;
     border-radius:16px; background:rgba(8,20,38,.94); color:#fff;
     box-shadow:0 10px 28px rgba(0,0,0,.42); font-family:Arial, Helvetica, sans-serif;
   }
@@ -385,14 +385,14 @@
     background:rgba(11,30,58,.68); color:#fff; font-size:12px; font-weight:bold;
     padding:4px 11px; border-radius:999px; pointer-events:none; white-space:nowrap; }
   body.design360 #setasConversao, body.design360 #contadorDistancia,
-  body.design360 #botaoDesign, body.design360 #menuDesign,
+  body.design360 #menuDesign,
   body.design360 #botaoPainelOnibus, body.design360 #painelOnibus,
   body.design360 #guiaGps { display:none !important; }
   /* painel de símbolos do ônibus (estilo Proton Bus): oculto, abre e
      fecha só quando o motorista aperta o botão */
   #botaoPainelOnibus {
     position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
-    bottom:calc(228px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    bottom:calc(168px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     z-index:13; width:52px; height:52px; border:0; border-radius:50%; cursor:pointer;
     background:rgba(11,30,58,.9); color:#fff; font-size:25px;
     box-shadow:0 6px 16px rgba(0,0,0,.32); touch-action:manipulation;
@@ -400,7 +400,7 @@
   }
   #painelOnibus {
     position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
-    bottom:calc(288px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    bottom:calc(228px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     z-index:15; display:none; grid-template-columns:repeat(4,54px); gap:9px;
     padding:12px; border-radius:18px; background:rgba(8,20,38,.95);
     border:2px solid rgba(255,183,3,.75); box-shadow:0 12px 30px rgba(0,0,0,.45);
@@ -420,8 +420,8 @@
     border-radius:50%; background:rgba(255,255,255,.14);
   }
   @media (pointer:fine) {
-    #botaoPainelOnibus { bottom:138px; }
-    #painelOnibus { bottom:198px; }
+    #botaoPainelOnibus { bottom:86px; }
+    #painelOnibus { bottom:146px; }
   }
   /* luzinhas de aviso na cabine do motorista */
   #luzesCabine {
@@ -431,7 +431,7 @@
   #luzesCabine span.acesa { opacity:1; filter:none; text-shadow:0 0 12px #ffb703; }
   @media (pointer:fine) {
     #botaoDesign { bottom:86px; }
-    #menuDesign { bottom:134px; }
+    #menuDesign { bottom:146px; }
   }
   @media (max-width:640px) {
     #cabine .coluna { width:18px; bottom:16vh; }
@@ -461,12 +461,8 @@
 </head>
 <body>
 
-<div id="placa">🚌 BH Vivo do Fagner<br>Carregando cidade real…</div>
-<div id="hudRua">📍 Belo Horizonte</div>
-<div id="marcoRegiao"></div>
 <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
 <button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 Modo Livre / GPS</button>
-<button id="botaoPartida" type="button" aria-label="Dar partida ou desligar o ônibus">🔑 L • Dar partida</button>
 <div id="preCarga" role="status" aria-live="polite">
   <div id="preCargaTitulo">🗺️ Carregando o mapa da rota…</div>
   <div id="preCargaTexto">Processando os endereços e preparando ruas e edificações adiante. O ônibus fica desligado até terminar.</div>
@@ -476,7 +472,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 Modo Livre — onde você vai?</h3>
+  <h3>🧭 Modo Livre — onde você vai? <small style="color:#b77900">v tela limpa chave portas rodas</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -496,16 +492,11 @@
   <select id="seletorLinha" style="display:none"></select>
   <button id="dirigirLinha" type="button" style="display:none">Dirigir esta linha</button>
   <div id="status">Digite e escolha nas opções que aparecerem.</div>
-  <button id="botaoNoite" type="button">🌙 Noite (tecla N)</button>
-  <button id="botaoSom" type="button">🔇 Som: desligado</button>
-  <button id="botaoChuva" type="button">🌧️ Chuva: desligada (tecla R)</button>
-  <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
   <button id="sairJogo" type="button">🚪 Sair do jogo</button>
 </div>
 
 <div id="velocimetro">0 km/h</div>
 <div id="contadorDistancia">📏 0 m percorridos</div>
-<div id="limiteVelocidade" title="Limite da via">50</div>
 
 <div id="cabine" aria-hidden="true">
   <div class="teto"></div>
@@ -544,7 +535,6 @@
   </div>
 </div>
 
-<canvas id="minimapa" width="300" height="300" aria-label="Minimapa"></canvas>
 <button id="botaoPainelOnibus" type="button" aria-label="Abrir painel de funções do ônibus" aria-expanded="false">🎛️</button>
 <div id="painelOnibus" role="menu" aria-label="Painel de funções do ônibus">
   <button type="button" id="painelFarol" aria-label="Faróis" title="Faróis">💡</button>
@@ -559,9 +549,10 @@
   <button type="button" id="painelPartida" aria-label="Partida" title="Partida">🔑</button>
   <button type="button" id="painelCamera" aria-label="Câmera" title="Câmera">📷</button>
   <button type="button" id="painelNoite" aria-label="Dia e noite" title="Dia/noite">🌙</button>
+  <button type="button" id="painelSom" aria-label="Som" title="Som">🔊</button>
+  <button type="button" id="painelDesign" aria-label="Design do ônibus" title="Design">🚌</button>
   <button type="button" id="painelMaleiro" aria-label="Maleiro" title="Maleiro" style="display:none">🧳</button>
 </div>
-<button id="botaoDesign" type="button" aria-label="Abrir câmeras de design do ônibus" aria-expanded="false">📷 Design</button>
 <button id="fecharDesignDiscreto" type="button" aria-label="Fechar câmera Design 360">✖</button>
 <div id="menuDesign" role="menu" aria-label="Câmeras de design do ônibus">
   <strong>📷 Design do ônibus</strong>
@@ -582,18 +573,12 @@
 </div>
 <div class="toque" id="toquePedal">
   <div class="linhaPedais">
-    <button type="button" class="botaoAcao" id="botaoCamera" aria-label="Trocar câmera">C</button>
-    <button type="button" class="botaoAcao" id="botaoEmbarcar" aria-label="Embarcar passageiros">E</button>
-    <button type="button" class="botaoAcao" id="botaoBuzina" aria-label="Buzinar">B</button>
-  </div>
-  <div class="linhaPedais">
     <button type="button" class="pedal" data-tecla="s" aria-label="Frear e ré"><small>▼</small>Freio/Ré</button>
     <button type="button" class="pedal" data-tecla="w" aria-label="Acelerar"><small>▲</small>Acelerar</button>
   </div>
 </div>
 
 <script>
-  var placa = document.getElementById('placa');
   var statusEl = document.getElementById('status');
   var velocimetro = document.getElementById('velocimetro');
 
@@ -1312,13 +1297,8 @@
   var focoAtualX = 0, focoAtualZ = 0;
 
   function atualizarPlaca() {
-    var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
-    placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v porta única frente colisão</span><br>' +
-      estadoCargaCidade + '<br>' +
-      (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
-        'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
-      '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Rota OSRM • Relevo SRTM</span>';
+    // tela limpa: sem placa fixa; o estado do mapa fica no status do GPS
+    if (statusEl && estadoCargaCidade) statusEl.textContent = estadoCargaCidade;
   }
 
   function larguraDaRua(tipo, tags) {
@@ -4633,7 +4613,7 @@
               concluirItemPreCarga('regioes', item.chave, false);
             }
             if (!totalRuas) {
-              placa.innerHTML = '🚌 BH Vivo do Fagner<br>A cidade real não respondeu agora.<br>Recarrega a página e tenta de novo.';
+              statusEl.textContent = 'A cidade real não respondeu agora. Recarrega a página e tenta de novo.';
             }
           })
           .then(function () {
@@ -5555,7 +5535,7 @@
     }
     function arcoRoda(p) {
       ctx.fillStyle = '#11161c'; ctx.beginPath();
-      ctx.arc(X(p), 0.96 * H, 0.075 * W, Math.PI, 0); ctx.fill();
+      ctx.arc(X(p), 0.96 * H, 0.052 * W, Math.PI, 0); ctx.fill();
     }
     function acessibilidade(p, y) {
       ret(p - 0.018, p + 0.018, y - 0.055, y + 0.055, '#1266c5');
@@ -5690,7 +5670,8 @@
       }
       textoCanvas(ctx, 'G7', X(0.885), 0.60 * H, 'italic bold 26px Arial', '#69737a');
     }
-    arcoRoda(0.82); arcoRoda(0.18);
+    if (modelo === 'rodoviario') { arcoRoda(0.82); arcoRoda(0.18); }
+    else { arcoRoda(0.77); arcoRoda(0.21); } // rodas livres das portas
   }
   function desenharFrenteModelo(ctx, W, H, modelo) {
     ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H);
@@ -6360,7 +6341,7 @@
         });
       }
       // caixas de roda internas, como no salão real
-      [-0.32,0.32].forEach(function(fzRoda){
+      (rodoviario?[-0.32,0.32]:[-0.27,0.29]).forEach(function(fzRoda){
         [-1,1].forEach(function(ladoRoda){
           caixaInt(0.52,0.48,1.45,matCinzaEscuro,ladoRoda*(largOnibus/2-0.43),
             piso+0.36,fzRoda*compOnibus);
@@ -6538,11 +6519,13 @@
       portasInt.forEach(function(pPortaInt,idxPortaInt){
         var zPortaInt=meioC-pPortaInt*compOnibus;
         var largPortaInt=rodoviario?0.92:1.08;
-        // só moldura nas bordas: nada sólido atrás do vidro da porta
-        caixaInt(0.055,0.10,largPortaInt+0.10,matPretoInt,
+        // só moldura nas bordas: nada sólido atrás do vidro da porta;
+        // rodoviário sem barra preta: moldura clara igual à folha branca
+        var matMolduraPortaInt=rodoviario?matCinzaClaro:matPretoInt;
+        caixaInt(0.055,0.10,largPortaInt+0.10,matMolduraPortaInt,
           largOnibus/2-0.16,alturaOnibus-0.30,zPortaInt);
         [-0.52,0.52].forEach(function(dzMoldInt){
-          caixaInt(0.055,alturaOnibus-piso-0.48,0.08,matPretoInt,
+          caixaInt(0.055,alturaOnibus-piso-0.48,0.08,matMolduraPortaInt,
             largOnibus/2-0.16,(alturaOnibus+piso)/2-0.08,zPortaInt+dzMoldInt*largPortaInt);
         });
         (rodoviario ? [] : [-0.25,0.25]).forEach(function(deslInt){
@@ -6646,7 +6629,7 @@
       if (rodoviario) {
         // porta externa do Viaggio: folha única pantográfica, vidro alto,
         // borracha preta, painel inferior branco, maçaneta e degrau
-        var matBorrachaPorta=new THREE.MeshLambertMaterial({color:0x11161d});
+        var matBorrachaPorta=new THREE.MeshLambertMaterial({color:0xe8ecee}); // sem barra preta: vedação clara
         var matBrancoPorta=new THREE.MeshLambertMaterial({color:0xf7f8f8});
         var pecasPortaRod = [];
         // sem painel sólido atrás do vidro: só batente superior e laterais
@@ -6654,12 +6637,10 @@
           matBorrachaPorta, largOnibus/2+0.025,alturaOnibus-0.28,zPorta));
         pecasPortaRod.push(peca(new THREE.BoxGeometry(0.065,1.58,largPorta-0.10),matPortaVidro,
           largOnibus/2+0.065,piso+1.98,zPorta)); // vidro alto transparente
-        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.07,0.10,largPorta-0.04),matBorrachaPorta,
-          largOnibus/2+0.07,piso+1.16,zPorta));
         pecasPortaRod.push(peca(new THREE.BoxGeometry(0.07,1.02,largPorta-0.08),matBrancoPorta,
           largOnibus/2+0.065,piso+0.62,zPorta));
         [-0.46,0.46].forEach(function(dzBatente){
-          pecasPortaRod.push(peca(new THREE.BoxGeometry(0.075,alturaOnibus-piso-0.46,0.07),
+          pecasPortaRod.push(peca(new THREE.BoxGeometry(0.075,alturaOnibus-piso-0.46,0.035),
             matBorrachaPorta,largOnibus/2+0.07,(alturaOnibus+piso)/2-0.08,
             zPorta+dzBatente*largPorta));
         });
@@ -6670,12 +6651,12 @@
         // braços pantográficos e maçaneta externa
         [-0.28,0.28].forEach(function(dzBraco){
           var bracoPorta=peca(new THREE.BoxGeometry(0.045,0.07,0.42),
-            matBorrachaPorta,largOnibus/2+0.10,alturaOnibus-0.48,zPorta+dzBraco);
+            new THREE.MeshLambertMaterial({color:0x8b949c}),largOnibus/2+0.10,alturaOnibus-0.48,zPorta+dzBraco);
           bracoPorta.rotation.x=dzBraco>0?0.5:-0.5;
         });
-        peca(new THREE.BoxGeometry(0.055,0.07,0.34),matBorrachaPorta,
+        peca(new THREE.BoxGeometry(0.055,0.07,0.34),new THREE.MeshLambertMaterial({color:0x8b949c}),
           largOnibus/2+0.115,piso+1.28,zPorta+0.24);
-        peca(new THREE.BoxGeometry(0.16,0.09,largPorta-0.05),matBorrachaPorta,
+        peca(new THREE.BoxGeometry(0.16,0.09,largPorta-0.05),new THREE.MeshLambertMaterial({color:0x9aa4aa}),
           largOnibus/2+0.08,piso+0.08,zPorta);
         peca(new THREE.BoxGeometry(0.035,0.035,largPorta-0.08),
           new THREE.MeshLambertMaterial({color:0xffd60a}),
@@ -6794,13 +6775,13 @@
     peca(new THREE.BoxGeometry(0.56, 0.17, 0.04),
       new THREE.MeshBasicMaterial({ color:0xf4f6f8 }), 0, piso + 0.34, meioC + 0.20);
     // arcos das rodas e para-barros
-    [-0.32, 0.32].forEach(function(fzArco) {
+    (rodoviario ? [-0.32, 0.32] : [-0.27, 0.29]).forEach(function(fzArco) {
       [-1, 1].forEach(function(ladoArco) {
         var arco = peca(new THREE.TorusGeometry(0.62, 0.055, 8, 20, Math.PI),
           matPreto, ladoArco * (largOnibus / 2 + 0.02), 0.52, fzArco * compOnibus);
         arco.rotation.y = Math.PI / 2;
         peca(new THREE.BoxGeometry(0.05, 0.42, 0.34), matPreto,
-          ladoArco * (largOnibus / 2 - 0.05), 0.30, fzArco * compOnibus + 0.72);
+          ladoArco * (largOnibus / 2 - 0.05), 0.30, fzArco * compOnibus + (rodoviario ? 0.72 : 0.62));
       });
     });
     // espelhos: rodoviário com braços longos curvos, urbanos compactos
@@ -6821,7 +6802,8 @@
     var geoCalota = new THREE.CylinderGeometry(0.27, 0.27, 0.45, 18);
     var geoCubo = new THREE.CylinderGeometry(0.10, 0.10, 0.48, 12);
     var matCalota = new THREE.MeshLambertMaterial({ color:0xc7ced4 });
-    [[-1,-0.32],[1,-0.32],[-1,0.32],[1,0.32]].forEach(function(pos) {
+    (rodoviario ? [[-1,-0.32],[1,-0.32],[-1,0.32],[1,0.32]]
+                : [[-1,-0.27],[1,-0.27],[-1,0.29],[1,0.29]]).forEach(function(pos) { // rodas sem pegar nas portas
       var x = pos[0] * (largOnibus / 2 - 0.10), z = pos[1] * compOnibus;
       var roda = peca(geoRoda, matPreto, x, raioRoda, z); roda.rotation.z = Math.PI / 2;
       var calota = peca(geoCalota, matCalota, x, raioRoda, z); calota.rotation.z = Math.PI / 2;
@@ -7503,7 +7485,7 @@
   }
 
   function ligarSom(ligar) {
-    var botao = document.getElementById('botaoSom');
+    var botao = document.getElementById('painelSom');
     if (!ligar) {
       somLigado = false;
       if (somMaster) somMaster.gain.setTargetAtTime(0, audioCtx.currentTime, 0.05);
@@ -9148,45 +9130,6 @@
     });
   })();
 
-  // baixar este mesmo arquivo completo, para colar no StackBlitz
-  document.getElementById('baixar').onclick = function () {
-    var copia = document.documentElement.cloneNode(true);
-    var canvases = copia.querySelectorAll('canvas');
-    for (var i = 0; i < canvases.length; i++) {
-      if (canvases[i].id !== 'minimapa') canvases[i].remove();
-    }
-    copia.querySelector('#placa').innerHTML = '🚌 BH Vivo do Fagner<br>Carregando cidade real…';
-    copia.querySelector('#opcoesSaida').innerHTML = '';
-    copia.querySelector('#opcoesChegada').innerHTML = '';
-    copia.querySelector('#status').textContent = 'Digite e escolha nas opções que aparecerem.';
-    copia.querySelector('#velocimetro').textContent = '0 km/h';
-    var guiaCopia = copia.querySelector('#guiaGps'); if (guiaCopia) guiaCopia.style.display = 'none';
-    var botaoPartidaCopia = copia.querySelector('#botaoPartida');
-    if (botaoPartidaCopia) {
-      botaoPartidaCopia.textContent = '🔑 L • Dar partida';
-      botaoPartidaCopia.classList.remove('ligado');
-      botaoPartidaCopia.classList.remove('carregandoMapa');
-    }
-    var preCargaCopia = copia.querySelector('#preCarga');
-    if (preCargaCopia) preCargaCopia.style.display = 'none';
-    copia.querySelector('#botaoSom').textContent = '🔇 Som: desligado';
-    copia.querySelector('#cabine').style.display = 'none';
-    copia.querySelector('#cabineDestino').textContent = 'Escolha o destino no GPS';
-    copia.querySelector('#velocidadeCabine').textContent = '0';
-    copia.querySelector('#agulhaVelocimetro').style.transform = 'translateX(-50%) rotate(-120deg)';
-    copia.querySelector('#volanteCabine').style.transform = 'rotate(0deg)';
-    var campos = copia.querySelectorAll('input');
-    for (var c = 0; c < campos.length; c++) campos[c].removeAttribute('value');
-    var arquivo = new Blob(['<!DOCTYPE html>\n' + copia.outerHTML], { type: 'text/html' });
-    var link = document.createElement('a');
-    link.href = URL.createObjectURL(arquivo);
-    link.download = 'bh-vivo-fagner-completo.html';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    setTimeout(function () { URL.revokeObjectURL(link.href); }, 2000);
-  };
-
   // ===== dia, fim de tarde e noite (tecla N) =====
   var noite = false, periodoDia = 1; // abre no fim de tarde da referência; N alterna noite/dia/tarde
   function alternarNoite() {
@@ -9225,137 +9168,11 @@
       matLampadaPoste.color.setHex(0x9aa3a8); matFarolVeiculo.color.setHex(0xdfe8ec);
       estrelas.visible = false;
     }
-    document.getElementById('botaoNoite').textContent =
-      periodoDia === 0 ? '🌇 Fim de tarde (tecla N)' :
-      periodoDia === 1 ? '🌙 Noite (tecla N)' : '☀️ Dia (tecla N)';
     statusEl.textContent =
       periodoDia === 1 ? '🌇 Fim de tarde em BH: luz quente, neblina suave e postes acesos. Aperte N para a noite.' :
       noite ? '🌙 Noite em BH: farol aceso e estrelas no céu. Aperte N para voltar ao dia.' :
       '☀️ Dia em BH. Aperte N para o fim de tarde.';
   }
-  document.getElementById('botaoNoite').addEventListener('click', function () {
-    alternarNoite();
-    this.blur();
-  });
-
-  // ===== minimapa simples: ônibus no centro, ponto amarelo, destino vermelho =====
-  var minimapa = document.getElementById('minimapa');
-  var miniCtx = minimapa.getContext('2d');
-  var ultimoMinimapa = 0;
-  function desenharMinimapa(tempo) {
-    if (tempo - ultimoMinimapa < (aparelhoLeve ? 950 : 650)) return;
-    ultimoMinimapa = tempo;
-    var W = minimapa.width, H = minimapa.height, cx = W / 2, cy = H / 2;
-    var fx = cameraModo === 2 ? pessoa.x : onibus.position.x;
-    var fz = cameraModo === 2 ? pessoa.z : onibus.position.z;
-    // com rota traçada, o minimapa abre o zoom p/ mostrar a rota inteira
-    var alcance = 650; // metros do centro até a borda
-    if (rotaMinimapa.length > 1) {
-      var maisLonge = 0;
-      for (var rp = 0; rp < rotaMinimapa.length; rp++) {
-        maisLonge = Math.max(maisLonge,
-          Math.hypot(rotaMinimapa[rp][0] - fx, rotaMinimapa[rp][1] - fz));
-      }
-      alcance = Math.max(650, Math.min(12000, maisLonge * 1.08));
-    }
-    var esc = cx / alcance;
-    miniCtx.save(); miniCtx.beginPath(); miniCtx.arc(cx, cy, cx - 3, 0, Math.PI * 2); miniCtx.clip();
-    miniCtx.fillStyle = noite ? '#16213d' : '#dce8d5';
-    miniCtx.fillRect(0, 0, W, H);
-    // ruas reais próximas
-    miniCtx.strokeStyle = noite ? '#5b6b8c' : '#ffffff';
-    miniCtx.lineWidth = Math.max(1.5, 5 * 650 / alcance);
-    miniCtx.beginPath();
-    var alcanceRuas = Math.min(alcance, 900);
-    var celMini = Math.ceil(alcanceRuas / celulaPista);
-    var ccxMini = Math.floor(fx / celulaPista), cczMini = Math.floor(fz / celulaPista);
-    consultaPista++;
-    for (var gxMini = ccxMini - celMini; gxMini <= ccxMini + celMini; gxMini++) {
-      for (var gzMini = cczMini - celMini; gzMini <= cczMini + celMini; gzMini++) {
-        var listaMini = gradePista[gxMini + ',' + gzMini];
-        if (!listaMini) continue;
-        for (var im = 0; im < listaMini.length; im++) {
-          var seg = listaMini[im];
-          if (seg._consulta === consultaPista) continue;
-          seg._consulta = consultaPista;
-          var mx = (seg.x1 + seg.x2) / 2 - fx, mz = (seg.z1 + seg.z2) / 2 - fz;
-          if (Math.abs(mx) > alcanceRuas || Math.abs(mz) > alcanceRuas) continue;
-          miniCtx.moveTo(cx + (seg.x1 - fx) * esc, cy + (seg.z1 - fz) * esc);
-          miniCtx.lineTo(cx + (seg.x2 - fx) * esc, cy + (seg.z2 - fz) * esc);
-        }
-      }
-    }
-    miniCtx.stroke();
-    // rota GPS amarela inteira, por cima das ruas
-    if (rotaMinimapa.length > 1) {
-      miniCtx.lineJoin = 'round';
-      miniCtx.lineCap = 'round';
-      for (var camada = 0; camada < 2; camada++) {
-        miniCtx.strokeStyle = camada === 0 ? '#8a6d00' : '#ffd60a';
-        miniCtx.lineWidth = camada === 0 ? 11 : 7;
-        miniCtx.beginPath();
-        for (var rc = 0; rc < rotaMinimapa.length; rc++) {
-          var rxm = cx + (rotaMinimapa[rc][0] - fx) * esc;
-          var rzm = cy + (rotaMinimapa[rc][1] - fz) * esc;
-          if (rc === 0) miniCtx.moveTo(rxm, rzm);
-          else miniCtx.lineTo(rxm, rzm);
-        }
-        miniCtx.stroke();
-      }
-    }
-    function pontoNoMapa(x, z, cor, raio) {
-      var dx = (x - fx) * esc, dz = (z - fz) * esc;
-      var dist = Math.hypot(dx, dz), maxDist = cx - 16;
-      if (dist > maxDist) { dx = dx / dist * maxDist; dz = dz / dist * maxDist; }
-      miniCtx.fillStyle = cor;
-      miniCtx.beginPath();
-      miniCtx.arc(cx + dx, cy + dz, raio, 0, Math.PI * 2);
-      miniCtx.fill();
-      miniCtx.strokeStyle = '#0b1e3a'; miniCtx.lineWidth = 3; miniCtx.stroke();
-    }
-    // ícones 🚌 dos pontos reais próximos, sem poluir o minimapa
-    miniCtx.font = 'bold 24px Arial'; miniCtx.textAlign = 'center';
-    var iconesPonto = 0;
-    for (var ip = 0; ip < pontosOnibusReais.length && iconesPonto < 28; ip++) {
-      var ptoMini = pontosOnibusReais[ip];
-      var dxPto = (ptoMini.x - fx) * esc, dzPto = (ptoMini.z - fz) * esc;
-      if (Math.hypot(dxPto, dzPto) > cx - 24) continue;
-      miniCtx.fillStyle = '#ff8c1a';
-      miniCtx.beginPath(); miniCtx.arc(cx + dxPto, cy + dzPto, 15, 0, Math.PI * 2); miniCtx.fill();
-      miniCtx.fillText('🚌', cx + dxPto, cy + dzPto + 8);
-      iconesPonto++;
-    }
-    // ponto com passageiros (amarelo) e destino do GPS (vermelho)
-    if (passageiros.some(function (p) { return !p.embarcou; })) {
-      pontoNoMapa(ponto.position.x, ponto.position.z, '#ffb703', 11);
-    }
-    if (rotaMinimapa.length > 1) {
-      pontoNoMapa(rotaMinimapa[0][0], rotaMinimapa[0][1], '#2a9d8f', 10); // origem
-    }
-    if (marcadorChegada) {
-      pontoNoMapa(marcadorChegada.position.x, marcadorChegada.position.z, '#e63946', 11);
-    }
-    // ônibus (ou você a pé) no centro, seta na direção que olha
-    var angulo = cameraModo === 2 ? pessoa.angulo : onibus.rotation.y;
-    var dirX = -Math.sin(angulo), dirZ = -Math.cos(angulo);
-    miniCtx.fillStyle = '#1e6fd9';
-    miniCtx.beginPath();
-    miniCtx.moveTo(cx + dirX * 20, cy + dirZ * 20);
-    miniCtx.lineTo(cx - dirZ * 12 - dirX * 10, cy + dirX * 12 - dirZ * 10);
-    miniCtx.lineTo(cx + dirZ * 12 - dirX * 10, cy - dirX * 12 - dirZ * 10);
-    miniCtx.closePath(); miniCtx.fill();
-    miniCtx.strokeStyle = '#ffffff'; miniCtx.lineWidth = 3; miniCtx.stroke();
-    // norte
-    miniCtx.fillStyle = noite ? '#ffffff' : '#0b1e3a';
-    miniCtx.font = 'bold 26px Arial';
-    miniCtx.textAlign = 'center';
-    miniCtx.fillText('N', cx, 32);
-    miniCtx.restore();
-    miniCtx.strokeStyle = 'rgba(11,30,58,.9)'; miniCtx.lineWidth = 7;
-    miniCtx.beginPath(); miniCtx.arc(cx, cy, cx - 4, 0, Math.PI * 2); miniCtx.stroke();
-  }
-
-
   // ===== cabine do motorista (painel, volante, espelhos e letreiro) =====
   var cabineEl = document.getElementById('cabine');
   var volanteCabineEl = document.getElementById('volanteCabine');
@@ -9439,15 +9256,10 @@
       : 'Seta desligada: voltando à velocidade padrão.';
   }
   function atualizarBotaoPartida() {
-    var botaoP = document.getElementById('botaoPartida');
-    if (!botaoP) return;
-    var carregandoMapa = false; // L sempre disponível no fluxo direto
-    botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 90 km/h'
-      : carregandoMapa ? '⏳ Carregando mapa… ' + percentualPreCarga() + '%'
-      : '🔑 L • Dar partida';
-    botaoP.classList.toggle('ligado', motorLigado);
-    botaoP.classList.toggle('carregandoMapa', carregandoMapa);
-    botaoP.setAttribute('aria-disabled', carregandoMapa ? 'true' : 'false');
+    // partida só pela chave 🔑 dentro do menu de ferramentas (ou tecla L)
+    var chave = document.getElementById('painelPartida');
+    if (chave) { chave.classList.toggle('ativo', motorLigado);
+      chave.setAttribute('aria-pressed', motorLigado ? 'true' : 'false'); }
   }
   function desligarMotor() {
     motorLigado = false;
@@ -9498,6 +9310,7 @@
     document.getElementById('painelChuva').classList.toggle('ativo',
       typeof chuvaLigada !== 'undefined' && chuvaLigada);
     document.getElementById('painelPartida').classList.toggle('ativo', motorLigado);
+    document.getElementById('painelSom').classList.toggle('ativo', typeof somLigado !== 'undefined' && somLigado);
     document.getElementById('painelPortas').classList.toggle('ativo', painelOnibus.portas);
     var botaoMaleiro = document.getElementById('painelMaleiro');
     botaoMaleiro.style.display = modeloOnibusAtual === 'rodoviario' ? '' : 'none';
@@ -9626,6 +9439,7 @@
       if (typeof trocarCamera === 'function') trocarCamera();
     });
     ligar('painelNoite', function(){ alternarNoite(); });
+    ligar('painelSom', function(){ ligarSom(!somLigado); });
   })();
 
   // ===== dirigir: WASD ou setas (e botões de toque no celular) =====
@@ -9723,7 +9537,7 @@
     cameraModo = modoDesign;
     // ao visualizar o Design 360 o menu sai; fica só o ✖ discreto
     document.getElementById('menuDesign').classList.remove('aberto');
-    document.getElementById('botaoDesign').setAttribute('aria-expanded', 'false');
+    document.getElementById('painelDesign').setAttribute('aria-expanded', 'false');
     aplicarVisibilidadeDesign();
     statusEl.textContent = modoDesign === 4
       ? '📷 Design 360° por fora: arraste na tela para girar em volta do ônibus e ver frente, lados, traseira e teto. Pinça ou roda aproxima.'
@@ -9733,7 +9547,7 @@
     cameraDesignAtiva = false;
     cameraModo = cameraAntesDesign;
     document.getElementById('menuDesign').classList.remove('aberto');
-    document.getElementById('botaoDesign').setAttribute('aria-expanded', 'false');
+    document.getElementById('painelDesign').setAttribute('aria-expanded', 'false');
     aplicarVisibilidadeDesign();
     statusEl.textContent = 'Câmera: ' + nomesCamera[cameraModo] + '.';
   }
@@ -9780,29 +9594,15 @@
   });
   addEventListener('keyup', function (e) { teclas[e.key.toLowerCase()] = false; });
 
-  var ultimoToquePartida = 0;
-  function apertarPartida(e) {
-    var agora = Date.now();
-    if (agora - ultimoToquePartida < 450) return; // pointerdown + click do mesmo toque
-    ultimoToquePartida = agora;
-    if (e && e.preventDefault) e.preventDefault();
-    alternarPartida();
-    document.getElementById('botaoPartida').blur();
-  }
-  document.getElementById('botaoPartida').addEventListener('pointerdown', apertarPartida);
-  document.getElementById('botaoPartida').addEventListener('click', apertarPartida);
-  document.getElementById('botaoCamera').addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    trocarCamera();
-  });
   function alternarMenuDesign() {
     var menuDesignEl = document.getElementById('menuDesign');
     var abrir = !menuDesignEl.classList.contains('aberto');
     menuDesignEl.classList.toggle('aberto', abrir);
-    document.getElementById('botaoDesign').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    document.getElementById('painelDesign').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    if (abrir) document.getElementById('painelOnibus').classList.remove('aberto');
     if (abrir) statusEl.textContent = '📷 Design do ônibus: escolha ver por fora ou por dentro.';
   }
-  document.getElementById('botaoDesign').addEventListener('pointerdown', function (e) {
+  document.getElementById('painelDesign').addEventListener('pointerdown', function (e) {
     e.preventDefault(); alternarMenuDesign();
   });
   document.getElementById('designFora').addEventListener('pointerdown', function (e) {
@@ -9843,30 +9643,13 @@
       cena.fog.near = 260; cena.fog.far = 900; luz.intensity *= 0.72; }
     else if (typeof periodoDia !== 'undefined') { var pAtual = periodoDia;
       periodoDia = (pAtual + 2) % 3; alternarNoite(); }
-    document.getElementById('botaoChuva').textContent =
-      chuvaLigada ? '🌧️ Chuva: ligada (tecla R)' : '🌧️ Chuva: desligada (tecla R)';
     statusEl.textContent = chuvaLigada ? '🌧️ Chuva ligada. Farol aceso, dirija com cuidado.' : '☀️ Chuva desligada.';
   }
-  document.getElementById('botaoChuva').addEventListener('click', function () {
-    alternarChuva(); this.blur();
-  });
-  document.getElementById('botaoSom').addEventListener('click', function () {
-    ligarSom(!somLigado);
-    this.blur();
-  });
   document.getElementById('setaEsquerda').addEventListener('pointerdown', function (e) {
     e.preventDefault(); alternarSetaConversao(-1); this.blur();
   });
   document.getElementById('setaDireita').addEventListener('pointerdown', function (e) {
     e.preventDefault(); alternarSetaConversao(1); this.blur();
-  });
-  document.getElementById('botaoBuzina').addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    buzinar();
-  });
-  document.getElementById('botaoEmbarcar').addEventListener('pointerdown', function (e) {
-    e.preventDefault();
-    embarcarPassageiros();
   });
   // tela limpa: GPS recolhido no celular, aberto no computador; botão alterna
   var gpsEl = document.getElementById('gps');
@@ -10400,60 +10183,10 @@
       coneFarol.rotation.y = onibus.rotation.y;
       coneFarol.rotation.x = -Math.PI / 2 + 0.045;
     }
-    desenharMinimapa(tempo);
     var altAqui = altitudeReal(focoX, focoZ);
     var textoAltitude = altAqui === null ? '' :
       ' • alt ' + Math.round(altAqui) + ' m';
     atualizarCabine(passo, altAqui, tempo);
-    if (!animar.ultimoHudRua || tempo - animar.ultimoHudRua > (aparelhoLeve ? 750 : 450)) {
-      animar.ultimoHudRua = tempo;
-      var infoRua = pistaMaisPerto(focoX, focoZ);
-      // nome da via em que ele está dirigindo: segmento alinhado ao rumo,
-      // não a rua cruzada do cruzamento (trecho confuso)
-      var nomeRuaHud = '';
-      var fxHud = -Math.sin(onibus.rotation.y), fzHud = -Math.cos(onibus.rotation.y);
-      var ccxHud = Math.floor(focoX / celulaPista), cczHud = Math.floor(focoZ / celulaPista);
-      var melhorHud = null;
-      consultaPista++;
-      for (var gxH = ccxHud - 1; gxH <= ccxHud + 1; gxH++) {
-        for (var gzH = cczHud - 1; gzH <= cczHud + 1; gzH++) {
-          var listaH = gradePista[gxH + ',' + gzH];
-          if (!listaH) continue;
-          for (var lh = 0; lh < listaH.length; lh++) {
-            var segH = listaH[lh];
-            if (segH._consulta === consultaPista || !segH.nome) continue;
-            segH._consulta = consultaPista;
-            var dH = distanciaAoTrecho(focoX, focoZ, segH);
-            if (dH.dist > (segH.metade || 4) + 4) continue;
-            var uxH = (segH.x2-segH.x1)/segH.comp, uzH = (segH.z2-segH.z1)/segH.comp;
-            var alinhadoH = Math.abs(uxH*fxHud + uzH*fzHud);
-            if (alinhadoH < 0.55) continue;
-            var notaH = dH.dist - alinhadoH * 6;
-            if (!melhorHud || notaH < melhorHud.nota) {
-              melhorHud = { nota: notaH, nome: segH.nome, seg: segH };
-            }
-          }
-        }
-      }
-      if (melhorHud) { nomeRuaHud = melhorHud.nome; infoRua = { seg: melhorHud.seg }; }
-      var hudRuaEl = document.getElementById('hudRua');
-      var textoHudRua = nomeRuaHud ? '📍 ' + nomeRuaHud : '📍 Belo Horizonte';
-      if (hudRuaEl.textContent !== textoHudRua) hudRuaEl.textContent = textoHudRua;
-      var limiteEl = document.getElementById('limiteVelocidade');
-      var limiteVia = infoRua && infoRua.seg && infoRua.seg.maxspeed ? infoRua.seg.maxspeed : 50;
-      if (limiteEl.textContent !== String(limiteVia)) limiteEl.textContent = limiteVia;
-      var marcoEl = document.getElementById('marcoRegiao');
-      var marcoPerto = null, marcoDist = 420;
-      for (var mr = 0; mr < referenciasPos.length; mr++) {
-        var dMarco = Math.hypot(referenciasPos[mr].x - focoX, referenciasPos[mr].z - focoZ);
-        if (dMarco < marcoDist) { marcoDist = dMarco; marcoPerto = referenciasPos[mr]; }
-      }
-      if (marcoPerto) {
-        marcoEl.style.display = 'block';
-        var textoMarco = '🏛 ' + marcoPerto.nome + ' • ' + Math.round(marcoDist) + ' m';
-        if (marcoEl.textContent !== textoMarco) marcoEl.textContent = textoMarco;
-      } else marcoEl.style.display = 'none';
-    }
     if (!animar.ultimoVelocimetro || tempo - animar.ultimoVelocimetro > (aparelhoLeve ? 180 : 110)) {
       animar.ultimoVelocimetro = tempo;
       var textoVelocimetro = cameraModo === 2
