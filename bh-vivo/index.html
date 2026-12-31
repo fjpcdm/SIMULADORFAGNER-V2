@@ -489,6 +489,83 @@
   // ===== cena 3D (Three.js) =====
   var celularLeve = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820;
   var essencialCelular = celularLeve; // celular leve: ruas + edificações reais OSM/Overture progressivas + linhas
+  // Cobertura de edificações adaptativa: começa ampla no corredor da rota
+  // (Rodoviária BH -> Expominas/Av. Amazonas tinha buracos) e recua sozinha
+  // se o quadro do celular cair, sem voltar ao teto baixo que esvaziava a rua.
+  var coberturaEdificacoes = { nivel: celularLeve ? 1 : 2, emaMs: 33,
+    amostras: 0, ultimoAjuste: 0, ultimoQuadro: 0 };
+  var progressoRotaAtual = 0;
+  function limiteCobertura(chave) {
+    if (!celularLeve) return { osmRegiao:650, cena:2400, overture:2800,
+      candidatos:6000, lote:55, raio:780, janela:9000, poda:1400 }[chave];
+    var perfis = [
+      { osmRegiao:135, cena:440, overture:320, candidatos:750, lote:5,
+        raio:580, janela:3800, poda:440 },
+      { osmRegiao:195, cena:670, overture:540, candidatos:1300, lote:8,
+        raio:690, janela:5400, poda:540 },
+      { osmRegiao:265, cena:880, overture:740, candidatos:1800, lote:12,
+        raio:780, janela:7000, poda:640 }
+    ];
+    return perfis[Math.max(0, Math.min(2, coberturaEdificacoes.nivel))][chave];
+  }
+  function registrarQuadroCobertura(tempo) {
+    if (!celularLeve || !tempo) return;
+    if (coberturaEdificacoes.ultimoQuadro) {
+      var dt = tempo - coberturaEdificacoes.ultimoQuadro;
+      if (dt >= 8 && dt <= 250) {
+        coberturaEdificacoes.emaMs = coberturaEdificacoes.emaMs * 0.92 + dt * 0.08;
+        coberturaEdificacoes.amostras++;
+      }
+    }
+    coberturaEdificacoes.ultimoQuadro = tempo;
+    if (coberturaEdificacoes.amostras >= 90 &&
+        tempo - coberturaEdificacoes.ultimoAjuste > 4000) {
+      coberturaEdificacoes.ultimoAjuste = tempo;
+      coberturaEdificacoes.amostras = 0;
+      if (coberturaEdificacoes.emaMs > 54 && coberturaEdificacoes.nivel > 0) {
+        coberturaEdificacoes.nivel--;
+      } else if (coberturaEdificacoes.emaMs < 37 && coberturaEdificacoes.nivel < 2) {
+        coberturaEdificacoes.nivel++;
+      }
+      window.BHVivoCobertura = { nivel: coberturaEdificacoes.nivel,
+        quadroMs: Math.round(coberturaEdificacoes.emaMs),
+        cena: limiteCobertura('cena'), overture: limiteCobertura('overture'),
+        janela: limiteCobertura('janela') };
+    }
+  }
+  window.BHVivoCobertura = { nivel: coberturaEdificacoes.nivel, quadroMs: 33,
+    cena: limiteCobertura('cena'), overture: limiteCobertura('overture'),
+    janela: limiteCobertura('janela') };
+  // Grade da rota p/ saber rápido se a pegada está na frente da rua e
+  // adiante do ônibus, sem varrer a rota inteira para cada construção.
+  var gradeRotaEdificacoes = {}, CELULA_ROTA_EDIFICACOES = 180;
+  function distanciaRotaEdificacao(x, z) {
+    var cx = Math.floor(x / CELULA_ROTA_EDIFICACOES);
+    var cz = Math.floor(z / CELULA_ROTA_EDIFICACOES);
+    var melhor = 1e9, aoLongo = null;
+    for (var gx = cx - 2; gx <= cx + 2; gx++) {
+      for (var gz = cz - 2; gz <= cz + 2; gz++) {
+        var lista = gradeRotaEdificacoes[gx + ',' + gz];
+        if (!lista) continue;
+        for (var i = 0; i < lista.length; i++) {
+          var d = Math.hypot(x - lista[i].x, z - lista[i].z);
+          if (d < melhor) { melhor = d; aoLongo = lista[i].dist; }
+        }
+      }
+    }
+    return { d: melhor, aoLongo: aoLongo };
+  }
+  function notaEdificacaoCorredor(x, z, dFoco) {
+    var info = distanciaRotaEdificacao(x, z);
+    var nota = info.d < 1e8
+      ? info.d * 1.35 + Math.max(0, dFoco - 720) * 0.22 : dFoco;
+    if (info.aoLongo != null) {
+      if (info.aoLongo < progressoRotaAtual - 90) nota += 420;
+      else if (info.aoLongo <= progressoRotaAtual + 1900) nota -= 130;
+    }
+    nota -= info.d <= 95 ? 280 : info.d <= 175 ? 150 : 0;
+    return { nota: nota, dRota: info.d, aoLongo: info.aoLongo };
+  }
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
   cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 150 : 340, celularLeve ? 430 : 1050); // modo leve: distância curta e estável // fim de tarde com neblina suave, como a referência
@@ -1179,7 +1256,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v locais identificados</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v edificações corredor</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -1217,12 +1294,17 @@
   // teto de edificações: longe sai da cena (geometria liberada) p/ o mapa
   // não acumular milhares de volumes e travar o carregamento ao dirigir
   function podarEdificacoesLonge() {
-    var teto = celularLeve ? 360 : 2400;
+    var teto = limiteCobertura('cena');
     if (prediosNaCena.length <= teto) return;
-    var longeMin = celularLeve ? 480 : 1400;
+    var longeMin = limiteCobertura('poda');
     var ordenados = prediosNaCena.map(function (item, idx) {
+      var distFocoPoda = Math.hypot(item.centro.x - focoAtualX, item.centro.z - focoAtualZ);
+      var distRotaPoda = item.distRotaEdificacao != null ? item.distRotaEdificacao : 9999;
+      var atrasPoda = item.distAoLongoRota != null &&
+        item.distAoLongoRota < progressoRotaAtual - 90;
       return { item: item, idx: idx,
-        dist: Math.hypot(item.centro.x - focoAtualX, item.centro.z - focoAtualZ) };
+        dist: distFocoPoda + Math.max(0, distRotaPoda - 110) * 0.55 +
+          (atrasPoda ? 420 : 0) };
     }).sort(function (a, b) { return b.dist - a.dist; });
     var remover = {};
     for (var i = 0; i < ordenados.length && prediosNaCena.length - Object.keys(remover).length > teto; i++) {
@@ -3303,15 +3385,11 @@
       cand._centro = centroidePoligono(cand.coords);
       var t = cand.tags || {};
       var dFocoCand = Math.hypot(cand._centro.x - focoAtualX, cand._centro.z - focoAtualZ);
-      var dRotaCand = 1e9;
-      if (typeof rotaPontos !== 'undefined' && rotaPontos.length && dFocoCand < 900) {
-        for (var rpCand=0; rpCand<rotaPontos.length; rpCand+=10) {
-          var ddCand = Math.hypot(cand._centro.x-rotaPontos[rpCand].x, cand._centro.z-rotaPontos[rpCand].z);
-          if (ddCand < dRotaCand) dRotaCand = ddCand;
-          if (dRotaCand < 45) break;
-        }
-      }
-      cand._nota = Math.min(dFocoCand, dRotaCand + 110)
+      var notaInfoCand = notaEdificacaoCorredor(cand._centro.x, cand._centro.z, dFocoCand);
+      var dRotaCand = notaInfoCand.dRota, distAoLongoCand = notaInfoCand.aoLongo;
+      cand._dRota = dRotaCand; cand._distAoLongo = distAoLongoCand;
+      var notaBaseCand = notaInfoCand.nota;
+      cand._nota = notaBaseCand
         - (t.name ? 300 : 0)
         - ((t.shop || t.amenity || t.office || t.tourism || t.healthcare) ? 220 : 0)
         - (categoriaReferencia(t, false) ? 180 : 0)
@@ -3323,7 +3401,7 @@
                      ',' + Math.round(cand._centro.area);
       return !prediosChaves[chaveDup];
     }).sort(function (a, b) { return a._nota - b._nota; })
-      .slice(0, celularLeve ? 110 : 650);
+      .slice(0, limiteCobertura('osmRegiao'));
     for (var candIdx = 0; candIdx < prediosCandidatos.length; candIdx++) {
       if ((candIdx & 7) === 7) await respirarSePreciso();
       var cand = prediosCandidatos[candIdx];
@@ -3396,6 +3474,7 @@
                          altura: altura, andares: dadosAltura.andares,
                          fonteAltura: dadosAltura.fonte };
       itemPredio.tags = tags; itemPredio.tipo = tipo; itemPredio.fonte = 'osm'; itemPredio.chavePredio = chavePredio;
+      itemPredio.distRotaEdificacao = cand._dRota; itemPredio.distAoLongoRota = cand._distAoLongo;
       prediosNaCena.push(itemPredio);
       prediosLocais.push(itemPredio);
       var categoriaPredio = categoriaReferencia(tags, false);
@@ -3784,13 +3863,17 @@
       var posFila = paraXZ(itemFila.lat, itemFila.lon);
       var distFila = Math.hypot(posFila[0] - focoAtualX, posFila[1] - focoAtualZ);
       if ((itemFila.prioridade < 2 && !itemFila.corredor && distFila > (celularLeve ? 850 : 1300)) ||
-          (itemFila.corredor && distFila > (celularLeve ? 2600 : 9800))) {
+          (itemFila.corredor && distFila > (celularLeve ? 7800 : 9800))) {
         delete regioesNaFila[itemFila.chave];
         filaRegioes.splice(i, 1);
       }
     }
     filaRegioes.sort(function (a, b) {
       if (b.prioridade !== a.prioridade) return b.prioridade - a.prioridade;
+      if (a.corredor && b.corredor && a.distCorredor != null && b.distCorredor != null) {
+        return Math.abs(a.distCorredor - progressoRotaAtual) -
+               Math.abs(b.distCorredor - progressoRotaAtual);
+      }
       var pa = paraXZ(a.lat, a.lon), pb = paraXZ(b.lat, b.lon);
       return Math.hypot(pa[0]-focoAtualX,pa[1]-focoAtualZ) -
              Math.hypot(pb[0]-focoAtualX,pb[1]-focoAtualZ);
@@ -3843,7 +3926,7 @@
     }
     atualizarEstadoCarga();
   }
-  function carregarRegiao(lat, lon, prioridade, expandir, corredor) {
+  function carregarRegiao(lat, lon, prioridade, expandir, corredor, distCorredor) {
     if (prioridade === undefined) prioridade = 2;
     if (expandir === undefined) expandir = prioridade >= 2;
     var latRegiao = Math.round(lat / PASSO_REGIAO) * PASSO_REGIAO;
@@ -3855,11 +3938,14 @@
       existente.prioridade = Math.max(existente.prioridade, prioridade);
       existente.expandir = existente.expandir || expandir;
       existente.corredor = existente.corredor || !!corredor;
+      if (distCorredor != null && (existente.distCorredor == null ||
+          distCorredor < existente.distCorredor)) existente.distCorredor = distCorredor;
       processarFilaRegioes();
       return;
     }
     var item = { lat: latRegiao, lon: lonRegiao, chave: chave,
-                 prioridade: prioridade, expandir: expandir, corredor: !!corredor };
+                 prioridade: prioridade, expandir: expandir, corredor: !!corredor,
+                 distCorredor: distCorredor != null ? distCorredor : null };
     regioesNaFila[chave] = item;
     filaRegioes.push(item);
     processarFilaRegioes();
@@ -3870,43 +3956,92 @@
   // rota livre: OSM a cada ~380 m até 9 km e Overture espaçado, em
   // segundo plano, sem travar a saída nem baixar a linha inteira de uma vez.
   var sequenciaCorredor = 0;
+  var amostrasCorredor = [], totalCorredor = 0;
+  var janelaCorredorAte = -1, ultimoProgressoCorredor = 0;
+  var proximoOsmCorredor = 0, proximoOvertureCorredor = 0;
+  function amostraCorredorEm(distAlvo) {
+    if (!amostrasCorredor.length) return null;
+    var lo = 0, hi = amostrasCorredor.length - 1;
+    while (lo < hi) {
+      var meio = Math.floor((lo + hi) / 2);
+      if (amostrasCorredor[meio].dist < distAlvo) lo = meio + 1; else hi = meio;
+    }
+    return amostrasCorredor[lo];
+  }
+  function precarregarJanelaCorredor(progresso, forcar) {
+    if (!amostrasCorredor.length) return;
+    progresso = Math.max(0, Math.min(totalCorredor, progresso || 0));
+    var alvo = Math.min(totalCorredor, progresso + limiteCobertura('janela'));
+    if (!forcar && alvo <= janelaCorredorAte + 300) return;
+    var minhaSequencia = sequenciaCorredor;
+    // OSM a cada 260 m: a caixa de ~288 m encosta na seguinte, sem o buraco
+    // de 520 m que deixava trechos da Av. Amazonas sem edificações.
+    while (proximoOsmCorredor <= alvo) {
+      var amostra = amostraCorredorEm(proximoOsmCorredor);
+      if (!amostra) break;
+      var adiante = amostra.dist - progresso;
+      var prioridade = adiante < 1500 ? 3 : adiante < 3600 ? 2 : 1;
+      carregarRegiao(amostra.lat, amostra.lon, prioridade,
+                     adiante < 600, true, amostra.dist);
+      garantirRelevoLatLon(amostra.lat, amostra.lon);
+      proximoOsmCorredor += celularLeve ? 260 : 520;
+    }
+    while (proximoOvertureCorredor <= alvo) {
+      var amostraOv = amostraCorredorEm(proximoOvertureCorredor);
+      if (!amostraOv) break;
+      (function (lat, lon, atraso, seq) {
+        setTimeout(function () {
+          if (seq === sequenciaCorredor && typeof garantirOverture === 'function') {
+            garantirOverture(lat, lon); // fila de 1 tile por vez, com cache
+            if (!celularLeve && typeof garantirPlaces === 'function') garantirPlaces(lat, lon);
+          }
+        }, atraso);
+      })(amostraOv.lat, amostraOv.lon,
+         Math.min(2600, 250 + Math.max(0, amostraOv.dist - progresso) / 3),
+         minhaSequencia);
+      proximoOvertureCorredor += celularLeve ? 650 : 1300;
+    }
+    janelaCorredorAte = alvo;
+    ultimoProgressoCorredor = progresso;
+  }
   function precarregarCorredor(coords) {
     if (!coords || coords.length < 2) return;
-    var minhaSequencia = ++sequenciaCorredor;
-    var focoCorredor = paraXZ(coords[0][1], coords[0][0]);
-    focoAtualX = focoCorredor[0]; focoAtualZ = focoCorredor[1];
-    var acumulado = 0, proximoOsm = 0, proximoOverture = 0, indiceOverture = 0;
+    sequenciaCorredor++;
+    amostrasCorredor = [];
+    var acumulado = 0;
     for (var i = 0; i < coords.length; i++) {
       if (i > 0) {
         var a = paraXZ(coords[i-1][1], coords[i-1][0]);
         var b = paraXZ(coords[i][1], coords[i][0]);
         acumulado += Math.hypot(b[0]-a[0], b[1]-a[1]);
       }
-      if (acumulado > (celularLeve ? 2600 : 6200)) break;
-      if (acumulado >= proximoOsm) {
-        var prioridade = acumulado < 1300 ? 3 : acumulado < 3800 ? 2 : 1;
-        carregarRegiao(coords[i][1], coords[i][0], prioridade, acumulado < 500, true);
-        garantirRelevoLatLon(coords[i][1], coords[i][0]);
-        proximoOsm = acumulado + (celularLeve ? 520 : 520);
-      }
-      if (acumulado % 700 < 60 && typeof garantirSateliteAoRedor === 'function') {
-        garantirSateliteAoRedor(coords[i][1], coords[i][0], 1);
-      }
-      if (acumulado >= proximoOverture) {
-        (function(lat, lon, atraso, seq){
-          setTimeout(function(){
-            if (seq === sequenciaCorredor && typeof garantirOverture === 'function') {
-              garantirOverture(lat, lon); // celular: fila de 1 tile por vez
-              if (!celularLeve && typeof garantirPlaces === 'function') garantirPlaces(lat, lon);
-            }
-          }, atraso);
-        })(coords[i][1], coords[i][0], 900 + indiceOverture * (celularLeve ? 6500 : 1700), minhaSequencia);
-        indiceOverture++;
-        proximoOverture = acumulado + (celularLeve ? 1300 : 1900);
+      amostrasCorredor.push({ lat: coords[i][1], lon: coords[i][0], dist: acumulado });
+    }
+    totalCorredor = acumulado;
+    gradeRotaEdificacoes = {};
+    var proximaGrade = 0;
+    for (var gi = 1; gi < amostrasCorredor.length; gi++) {
+      var ga = amostrasCorredor[gi - 1], gb = amostrasCorredor[gi];
+      var gaxz = paraXZ(ga.lat, ga.lon), gbxz = paraXZ(gb.lat, gb.lon);
+      while (proximaGrade <= gb.dist) {
+        var gt = gb.dist > ga.dist ? (proximaGrade - ga.dist) / (gb.dist - ga.dist) : 0;
+        var gx2 = gaxz[0] + (gbxz[0] - gaxz[0]) * gt;
+        var gz2 = gaxz[1] + (gbxz[1] - gaxz[1]) * gt;
+        var chaveGrade = Math.floor(gx2 / CELULA_ROTA_EDIFICACOES) + ',' +
+                         Math.floor(gz2 / CELULA_ROTA_EDIFICACOES);
+        if (!gradeRotaEdificacoes[chaveGrade]) gradeRotaEdificacoes[chaveGrade] = [];
+        gradeRotaEdificacoes[chaveGrade].push({ x: gx2, z: gz2, dist: proximaGrade });
+        proximaGrade += 30;
       }
     }
+    janelaCorredorAte = -1;
+    proximoOsmCorredor = 0;
+    proximoOvertureCorredor = 0;
+    progressoRotaAtual = 0;
+    var focoCorredor = paraXZ(coords[0][1], coords[0][0]);
+    focoAtualX = focoCorredor[0]; focoAtualZ = focoCorredor[1];
+    precarregarJanelaCorredor(0, true);
   }
-
 
   // ===== melhor ferramenta gratuita do cenário: satélite Esri no chão =====
   // Imagem real sob ruas/prédios 3D, alinhada pela mesma projeção e pelo
@@ -4130,7 +4265,7 @@
   // em cache, desenha em lotes perto do jogador e deduplica contra o OSM.
   var overtureTiles = {}, overtureCandidatos = [], overtureDesenhando = false;
   var overtureRelease = null, overtureCabecalho = null, overtureCabecalhos = {}, totalOverture = 0;
-  var OVERTURE_ZOOM = 14, OVERTURE_MAX = celularLeve ? 220 : 2800;
+  var OVERTURE_ZOOM = 14; // teto desenhado vem de limiteCobertura('overture')
   var overtureFila = [], overtureBaixando = false;
   window.BHVivoOverture = { total: 0, candidatos: 0, release: null };
   function overtureTileXY(lat, lon) {
@@ -4356,19 +4491,15 @@
         if (externo.centro.area < 12) return;
         if (celularLeve) {
           var dFocoOv = Math.hypot(externo.centro.x-focoAtualX, externo.centro.z-focoAtualZ);
-          var dRotaOv = 1e9;
-          if (typeof rotaPontos !== 'undefined' && rotaPontos.length) {
-            for (var rp=0; rp<rotaPontos.length; rp+=8) {
-              var ddOv = Math.hypot(externo.centro.x-rotaPontos[rp].x, externo.centro.z-rotaPontos[rp].z);
-              if (ddOv < dRotaOv) dRotaOv = ddOv;
-              if (dRotaOv < 55) break;
-            }
-          }
-          if (dFocoOv > 950 && dRotaOv > 180) return; // só corredor da rota/foco
-          externo.centro._notaOv = Math.min(dFocoOv, dRotaOv + 120) -
+          var notaInfoOv = notaEdificacaoCorredor(externo.centro.x, externo.centro.z, dFocoOv);
+          if (dFocoOv > 1150 && notaInfoOv.dRota > 190) return; // só corredor da rota/foco
+          externo.centro._notaOv = notaInfoOv.nota -
             ((props.name || props.class || props.subtype) ? 160 : 0);
+          externo.centro._dRotaOv = notaInfoOv.dRota;
+          externo.centro._aoLongoOv = notaInfoOv.aoLongo;
         }
         candidatos.push({
+          _dRota: externo.centro._dRotaOv, _distAoLongo: externo.centro._aoLongoOv,
           planta: externo.anel, centro: externo.centro,
           furos: comArea.slice(1).map(function (item) { return item.anel; }),
           props: props, desenhado: false, rejeitado: false
@@ -4392,31 +4523,25 @@
     return false;
   }
   function overtureDesenharLote() {
-    if (overtureDesenhando || totalOverture >= OVERTURE_MAX) return;
+    if (overtureDesenhando || totalOverture >= limiteCobertura('overture')) return;
     var perto = overtureCandidatos.filter(function (cand) {
       return !cand.desenhado && !cand.rejeitado &&
-        Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= (celularLeve ? 540 : 780);
-    }).sort(function (a, b) {
-      function notaCorredor(cand) {
-        var dFoco = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
-        if (typeof rotaPontos === 'undefined' || !rotaPontos.length) return dFoco;
-        var dRota = 1e9;
-        if (dFoco > 700) return dFoco;
-        for (var ri=0; ri<rotaPontos.length; ri+=12) {
-          var d = Math.hypot(cand.centro.x-rotaPontos[ri].x, cand.centro.z-rotaPontos[ri].z);
-          if (d < dRota) dRota = d;
-          if (dRota < 45) break;
-        }
-        return dFoco + Math.max(0, dRota - 90) * 1.6;
-      }
-      return notaCorredor(a) - notaCorredor(b);
+        Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= limiteCobertura('raio');
     });
+    perto.forEach(function (cand) {
+      var dFoco = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
+      var infoNota = notaEdificacaoCorredor(cand.centro.x, cand.centro.z, dFoco);
+      cand._dRota = infoNota.dRota; cand._distAoLongo = infoNota.aoLongo;
+      cand._notaCorredor = infoNota.nota -
+        ((cand.props && (cand.props.name || cand.props.class || cand.props.subtype)) ? 160 : 0);
+    });
+    perto.sort(function (a, b) { return a._notaCorredor - b._notaCorredor; });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, celularLeve ? 4 : 55), feitos = 0;
+    var lote = perto.slice(0, limiteCobertura('lote')), feitos = 0;
     podarEdificacoesLonge();
     lote.forEach(function (cand) {
-      if (totalOverture >= OVERTURE_MAX) return;
+      if (totalOverture >= limiteCobertura('overture')) return;
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
       if (!info) return; // rua ainda não carregou: tenta no próximo lote
       if (overtureDuplicado(cand)) { cand.rejeitado = true; return; }
@@ -4477,7 +4602,8 @@
       }
       var itemOverture = { malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
-        tags: props, tipo: tipoOv, fonte: 'overture', candOverture: cand };
+        tags: props, tipo: tipoOv, fonte: 'overture', candOverture: cand,
+        distRotaEdificacao: cand._dRota, distAoLongoRota: cand._distAoLongo };
       prediosNaCena.push(itemOverture);
       var classeOv = String(props.class || props.subtype || props.type || '').toLowerCase();
       var categoriaOv = /prefeitura/.test(String(props.name||'').toLowerCase()) ? 'Prefeitura' :
@@ -4501,8 +4627,8 @@
     });
     overtureDesenhando = false;
     if (feitos > 0) tentarLigarPoisPendentes(false);
-    if (feitos > 0) {
-      setTimeout(overtureDesenharLote, celularLeve ? 750 : 520);
+    if (perto.length > feitos) {
+      setTimeout(overtureDesenharLote, celularLeve ? 280 : 520);
     }
   }
   function garantirOverture(lat, lon) {
@@ -4542,15 +4668,18 @@
     }).then(overtureDescomprimir).then(function (buffer) {
       var novos = overtureDecodificarTile(buffer, tile);
       overtureCandidatos = overtureCandidatos.concat(novos);
-      var tetoCand = celularLeve ? 520 : 6000;
+      var tetoCand = limiteCobertura('candidatos');
       if (overtureCandidatos.length > tetoCand) {
         overtureCandidatos = overtureCandidatos.filter(function (c) { return !c.desenhado && !c.rejeitado; })
           .sort(function (a, b) {
-            var na = a.centro._notaOv != null ? a.centro._notaOv :
-              Math.hypot(a.centro.x-focoAtualX,a.centro.z-focoAtualZ);
-            var nb = b.centro._notaOv != null ? b.centro._notaOv :
-              Math.hypot(b.centro.x-focoAtualX,b.centro.z-focoAtualZ);
-            return na - nb;
+            function notaTrim(c) {
+              var dFocoTrim = Math.hypot(c.centro.x-focoAtualX,c.centro.z-focoAtualZ);
+              if (c._dRota == null) return dFocoTrim;
+              var notaTrimV = c._dRota * 1.35 + Math.max(0, dFocoTrim - 720) * 0.22;
+              if (c._distAoLongo != null && c._distAoLongo < progressoRotaAtual - 90) notaTrimV += 420;
+              return notaTrimV - (c._dRota <= 95 ? 280 : c._dRota <= 175 ? 150 : 0);
+            }
+            return notaTrim(a) - notaTrim(b);
           }).slice(0, tetoCand);
       }
       window.BHVivoOverture.candidatos = overtureCandidatos.length;
@@ -4560,7 +4689,7 @@
       overtureTiles[chave] = 'falhou'; // OSM continua; tenta outro tile depois
     }).then(function () {
       overtureBaixando = false;
-      setTimeout(overtureProcessarFila, celularLeve ? 1200 : 250);
+      setTimeout(overtureProcessarFila, celularLeve ? 350 : 250);
     });
   }
 
@@ -4767,7 +4896,7 @@
     if (turnoCenarioLeve === 0) garantirOverture(ll.lat, ll.lon);
     else if (turnoCenarioLeve === 1) { garantirPlaces(ll.lat, ll.lon); placesProcessarPerto(); }
     else overtureDesenharLote();
-  }, celularLeve ? 7000 : 2600);
+  }, celularLeve ? 2600 : 2600);
 
   carregarRegiao(centro.lat, centro.lon);
   setTimeout(function(){ garantirOverture(centro.lat, centro.lon); }, celularLeve ? 2500 : 0);
@@ -6523,6 +6652,12 @@
       }
     }
     ultimoIndiceRota = melhorIndice;
+    progressoRotaAtual = progresso;
+    if (typeof precarregarJanelaCorredor === 'function' &&
+        (progresso - ultimoProgressoCorredor > 320 ||
+         janelaCorredorAte - progresso < 1900)) {
+      precarregarJanelaCorredor(progresso, false);
+    }
     while (proximaParadaLivre < paradasRotaLivre.length) {
       var paradaAtual = paradasRotaLivre[proximaParadaLivre];
       var paradaXZ = paraXZ(paradaAtual.lat, paradaAtual.lon);
@@ -7288,6 +7423,7 @@
   }
   function animar(tempo) {
     requestAnimationFrame(animar);
+    registrarQuadroCobertura(tempo);
     if (celularLeve && tempoAnterior && tempo - tempoAnterior < 31) return; // modo leve: ~30 quadros/s estáveis
     var passo = tempoAnterior ? Math.min((tempo - tempoAnterior) / 16.7, 12) : 1; // tempo real: 60 km/h mesmo se o quadro cair
     tempoAnterior = tempo;
