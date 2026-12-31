@@ -49,7 +49,8 @@
   }
   #gps.fechado { display:none; }
   #botaoPartida {
-    position:fixed; left:50%; transform:translateX(-50%); z-index:13; border:0; cursor:pointer;
+    position:fixed; left:50%; transform:translateX(-50%); z-index:16; border:0; cursor:pointer;
+    touch-action:manipulation; -webkit-user-select:none; user-select:none;
     bottom:calc(58px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     padding:11px 20px; border-radius:999px; background:#e63946; color:#fff;
     font-weight:bold; font-size:16px; box-shadow:0 8px 22px rgba(0,0,0,.35);
@@ -511,21 +512,21 @@
     Math.min(innerWidth, innerHeight) < 700;
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 380 : 520,
-    aparelhoLeve ? 1120 : 1400); // fim de tarde com neblina suave, como a referência
+  cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 470 : 560,
+    aparelhoLeve ? 1260 : 1500); // neblina mais longe: mapa legível sem pesar // fim de tarde com neblina suave, como a referência
 
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, aparelhoLeve ? 1450 : 2200);
   var render = new THREE.WebGLRenderer({ antialias: true, alpha: false,
     stencil: false, powerPreference: aparelhoLeve ? 'default' : 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1.18 : 1.5); // gráfico um pouco mais leve, sem cair abaixo da tela
+  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1.35 : 1.6); // nítido desde a abertura; adaptativo só alivia sob carga
   render.setPixelRatio(qualidadePixel);
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12; }
   document.body.appendChild(render.domElement);
   // nitidez das texturas no asfalto/fachadas sem custo de geometria:
   // filtro anisotrópico alto (limitado pelo aparelho) + cor sRGB
-  var anisotropiaMax = Math.min(aparelhoLeve ? 3 : 8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
+  var anisotropiaMax = Math.min(aparelhoLeve ? 4 : 8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
   function nitidezTextura(textura) {
     textura.anisotropy = anisotropiaMax;
     if (THREE.sRGBEncoding) textura.encoding = THREE.sRGBEncoding;
@@ -1172,7 +1173,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v abre direto mapa fundo</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v partida nítida construções</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -1391,8 +1392,8 @@
   var texturaFachadaCache = null, matsFachada = {};
   function texturaFachada() {
     if (texturaFachadaCache) return texturaFachadaCache;
-    var tela = document.createElement('canvas'); tela.width = 256; tela.height = 256;
-    var ctx = tela.getContext('2d');
+    var tela = document.createElement('canvas'); tela.width = 512; tela.height = 512;
+    var ctx = tela.getContext('2d'); ctx.scale(2, 2); // mesma fachada, o dobro de nitidez
     ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0,0,256,256);
     ctx.fillStyle = 'rgba(90,70,50,0.16)'; ctx.fillRect(0,244,256,12);
     // um andar por repetição: janela proporcional ao pé-direito real
@@ -2493,8 +2494,8 @@
       if (predio.nome && !mesmoNome && distBorda > 0) continue;
       if (!mesmoNome && !compativel && distBorda > 0) continue;
       var limite = dentroTerreno ? 1e9 : mesmoNome ? 45 :
-        (compativel && predio.tipo === esperado ? 14 :
-         ['Comércio','Posto de gasolina','Supermercado','Mercado'].indexOf(lugar.categoria) >= 0 ? 12 : 6);
+        (compativel && predio.tipo === esperado ? 18 :
+         ['Comércio','Posto de gasolina','Supermercado','Mercado'].indexOf(lugar.categoria) >= 0 ? 16 : 9);
       if (distBorda > limite) continue;
       // vista de cima manda: dentro da pegada > dentro do terreno >
       // mesmo nome > categoria compatível > borda mais perto. Área da
@@ -2543,7 +2544,7 @@
       delete lugaresNomeadosChaves[lugar.chave];
       return true;
     }
-    if (forcarFallback || Date.now() - lugar.criadoEm > 9000) {
+    if (forcarFallback || Date.now() - lugar.criadoEm > 14000) { // espera a pegada real OSM/Overture antes da placa discreta
       desenharIdentificacaoDiscreta(lugar);
     }
     return false;
@@ -2551,8 +2552,8 @@
   function resolverLugaresPendentes() {
     for (var i = lugaresNomeadosPendentes.length - 1; i >= 0; i--) {
       var lugar = lugaresNomeadosPendentes[i];
-      var longe = Math.hypot(lugar.x - focoAtualX, lugar.z - focoAtualZ) > 1900;
-      if (longe && Date.now() - lugar.criadoEm > 25000 && !lugar.identificacao) {
+      var longe = Math.hypot(lugar.x - focoAtualX, lugar.z - focoAtualZ) > 3200;
+      if (longe && Date.now() - lugar.criadoEm > 90000 && !lugar.identificacao) { // pendente vive ate a pegada real chegar
         delete lugaresNomeadosChaves[lugar.chave];
         lugaresNomeadosPendentes.splice(i, 1);
         continue;
@@ -4486,7 +4487,11 @@
     var minhaSequencia = ++sequenciaPreCarga;
     viagemLiberada = true; // abre direto: L disponível já, mapa entra no fundo
     velocidade = 0;
-    if (typeof desligarMotor === 'function') desligarMotor();
+    if (partidaPendente || (typeof motorLigado !== 'undefined' && motorLigado)) {
+      motorLigado = true; // L apertado durante o processamento nao se perde
+      if (typeof liberarSaidaPartida === 'function') liberarSaidaPartida();
+      if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
+    } else if (typeof desligarMotor === 'function') desligarMotor();
     var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 4500 : 5200); // 180 s a 90 km/h prontos; resto entra adiante dirigindo
     var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 3000 : 3600);
     preCargaRota = {
@@ -7032,6 +7037,12 @@
           return item && isFinite(parseFloat(item.lat)) && isFinite(parseFloat(item.lon));
         });
         return conhecido ? [conhecido].concat(filtrada) : filtrada;
+      })
+      .catch(function (erro) {
+        // lugar conhecido nao depende da busca online: coordenada certa
+        // ja esta no jogo; rede da busca falhando nao trava a partida
+        if (conhecido) return [conhecido];
+        throw erro;
       });
   }
 
@@ -7666,6 +7677,7 @@
         var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
         atualizarDestinoCabine(b.nome || document.getElementById('chegada').value);
         document.getElementById('gps').classList.add('fechado');
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // foco sai do endereço: L vira partida
         // fluxo direto pedido: endereços processados -> abre na hora com o
         // ônibus na saída e L liberado; mapa do corredor carrega no fundo,
         // ruas primeiro. Inicia antes da guia p/ rastrear os pedidos.
@@ -8076,7 +8088,7 @@
   }
 
   // ===== partida e automático: viagem só começa depois da partida =====
-  var motorLigado = false;
+  var motorLigado = false, partidaPendente = false; // L apertado processando endereços vale ao abrir direto
   var VELOCIDADE_AUTOMATICA = 90 / 216; // 90 km/h padrão na unidade do jogo
   var VELOCIDADE_MAXIMA = 0.62;         // ~134 km/h acelerando manual
   function atualizarBotaoPartida() {
@@ -8095,12 +8107,22 @@
     velocidade = 0;
     atualizarBotaoPartida();
   }
+  function liberarSaidaPartida() {
+    // partida limpa a trava do freio parado: sem isso o automático
+    // ficava em 0 mesmo com o motor ligado (ônibus não dava partida)
+    paradoPorFreio = false;
+    freioParadoDesde = 0;
+    if (velocidade < 0) velocidade = 0;
+  }
   function alternarPartida() {
-    if (cameraModo === 2) {
-      statusEl.textContent = '🚌 Volte ao ônibus com C para dar a partida.';
-      return;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (cameraModo === 2) { // a pé: volta ao ônibus e dá a partida na hora
+      cameraModo = 0;
+      aplicarVisibilidadeDesign();
     }
     motorLigado = !motorLigado;
+    partidaPendente = motorLigado;
+    if (motorLigado) liberarSaidaPartida();
     if (!motorLigado) velocidade = 0;
     atualizarBotaoPartida();
     statusEl.textContent = motorLigado
@@ -8159,8 +8181,12 @@
       cameraModo === 1 ? '. Cabine: volante gira com A/D e B buzina. Aperte C para trocar.' : '. Aperte C para trocar.');
   }
   addEventListener('keydown', function (e) {
-    if (document.activeElement && ['INPUT','SELECT','TEXTAREA'].indexOf(document.activeElement.tagName) >= 0) return;
     var tecla = e.key.toLowerCase();
+    if (document.activeElement && ['INPUT','SELECT','TEXTAREA'].indexOf(document.activeElement.tagName) >= 0) {
+      var painelAberto = !document.getElementById('gps').classList.contains('fechado');
+      if (painelAberto || tecla !== 'l') return; // digitando endereco, L e letra; painel fechado, L e partida
+      document.activeElement.blur();
+    }
     teclas[tecla] = true;
     if (tecla === 'c' && !e.repeat) trocarCamera();
     if (tecla === 'v' && !e.repeat) alternarMenuDesign();
@@ -8172,10 +8198,17 @@
   });
   addEventListener('keyup', function (e) { teclas[e.key.toLowerCase()] = false; });
 
-  document.getElementById('botaoPartida').addEventListener('click', function () {
+  var ultimoToquePartida = 0;
+  function apertarPartida(e) {
+    var agora = Date.now();
+    if (agora - ultimoToquePartida < 450) return; // pointerdown + click do mesmo toque
+    ultimoToquePartida = agora;
+    if (e && e.preventDefault) e.preventDefault();
     alternarPartida();
-    this.blur();
-  });
+    document.getElementById('botaoPartida').blur();
+  }
+  document.getElementById('botaoPartida').addEventListener('pointerdown', apertarPartida);
+  document.getElementById('botaoPartida').addEventListener('click', apertarPartida);
   document.getElementById('botaoCamera').addEventListener('pointerdown', function (e) {
     e.preventDefault();
     trocarCamera();
@@ -8368,10 +8401,10 @@
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 30 ? 1 : mediaQuadro > 24 ? 1.12 :
-           mediaQuadro > 19 ? 1.18 : Math.min(devicePixelRatio || 1, 1.28))
-        : (mediaQuadro > 34 ? 1 : mediaQuadro > 25 ? 1.25 :
-           Math.min(devicePixelRatio || 1, 1.6));
+        ? (mediaQuadro > 32 ? 1.12 : mediaQuadro > 25 ? 1.25 :
+           mediaQuadro > 20 ? 1.35 : Math.min(devicePixelRatio || 1, 1.45))
+        : (mediaQuadro > 34 ? 1.15 : mediaQuadro > 25 ? 1.35 :
+           Math.min(devicePixelRatio || 1, 1.6)); // piso nítido: nunca borra a 1,0
       var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
       if (Math.abs(passoPixel) > 0.04) {
         qualidadePixel += passoPixel;
