@@ -425,7 +425,7 @@
   <label for="chegada">Onde vou chegar?</label>
   <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
   <div class="opcoes" id="opcoesChegada"></div>
-  <button id="tracar" type="button">Processar endereços e carregar mapa</button>
+  <button id="tracar" type="button">Traçar rota e abrir direto</button>
   <label for="seletorLinha" style="display:none">🚌 Modo Linha — linhas cadastradas</label>
   <select id="seletorLinha" style="display:none"></select>
   <button id="dirigirLinha" type="button" style="display:none">Dirigir esta linha</button>
@@ -1172,7 +1172,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v corredor sempre pronto</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v abre direto mapa fundo</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -3983,8 +3983,10 @@
   function atualizarPreCargaUI() {
     var el = document.getElementById('preCarga');
     if (!el) return;
-    if (!preCargaRota || preCargaRota.cancelada) { el.style.display = 'none'; return; }
-    el.style.display = 'block';
+    // fluxo direto (pedido do Fagner): sem cartão de espera na tela.
+    // O mapa carrega em segundo plano, ruas primeiro, e o L já está livre.
+    el.style.display = 'none';
+    if (!preCargaRota || preCargaRota.cancelada) return;
     el.classList.toggle('pronto', !!preCargaRota.pronta);
     var pct = percentualPreCarga();
     document.getElementById('preCargaBarra').style.width = pct + '%';
@@ -4101,10 +4103,12 @@
     viagemLiberada = true;
     estadoCargaCidade = tempoEsgotado
       ? '⚠️ Mapa principal pronto; trechos restantes seguem em segundo plano'
-      : '✅ Mapa da rota carregado • pode dar partida';
-    statusEl.textContent = tempoEsgotado
-      ? '⚠️ A rede demorou em parte do mapa. Liberei a partida para não travar a viagem; o restante continua carregando em segundo plano. Aperte L para começar.'
-      : '✅ Mapa carregado. Agora sim: aperte L ou Dar partida para começar a viagem a 90 km/h, seguindo a seta.';
+      : '✅ Mapa do corredor carregado em segundo plano';
+    if (!(typeof motorLigado !== 'undefined' && motorLigado)) {
+      statusEl.textContent = tempoEsgotado
+        ? '⚠️ Parte do mapa segue em segundo plano. Aperte L para começar a viagem.'
+        : '✅ Mapa do corredor carregado. Aperte L ou Dar partida para começar a 90 km/h, seguindo a seta.';
+    }
     atualizarPlaca();
     atualizarPreCargaUI();
     // continua o corredor além do alvo já com a viagem liberada, sem competir
@@ -4125,7 +4129,7 @@
     sequenciaPreCarga++;
     if (preCargaRota) preCargaRota.cancelada = true;
     preCargaRota = null;
-    viagemLiberada = !manterBloqueio;
+    viagemLiberada = true; // fluxo direto nunca bloqueia a partida
     var el = document.getElementById('preCarga');
     if (el) el.style.display = 'none';
     if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
@@ -4136,7 +4140,7 @@
   function atualizarEstadoCarga() {
     var pendentes = filaRegioes.length + carregamentosAtivos;
     estadoCargaCidade = preCargaAtiva()
-      ? '⏳ Pré-carregando mapa da rota: ' + percentualPreCarga() + '% • ônibus desligado'
+      ? '🗺️ Mapa carregando em segundo plano: ' + percentualPreCarga() + '% • L liberado'
       : pendentes
       ? (saidaPronta
         ? '✅ Mapa adiante carregando em segundo plano (' + pendentes + ')'
@@ -4480,7 +4484,7 @@
   function iniciarPreCargaRota(resumo, totalRota, snapSaida) {
     if (preCargaRota && preCargaRota.timer) clearTimeout(preCargaRota.timer);
     var minhaSequencia = ++sequenciaPreCarga;
-    viagemLiberada = false;
+    viagemLiberada = true; // abre direto: L disponível já, mapa entra no fundo
     velocidade = 0;
     if (typeof desligarMotor === 'function') desligarMotor();
     var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 4500 : 5200); // 180 s a 90 km/h prontos; resto entra adiante dirigindo
@@ -4538,15 +4542,16 @@
     });
     preCargaRota.coletando = false;
     ultimoCorredorRota = 0; // não duplicar pedidos enquanto pré-carrega parado
-    estadoCargaCidade = '⏳ Pré-carregando mapa da rota: ' + percentualPreCarga() + '% • ônibus desligado';
+    estadoCargaCidade = '🗺️ Rota aberta • mapa carregando em segundo plano (ruas primeiro)';
     atualizarPlaca();
     atualizarPreCargaUI();
-    statusEl.textContent = '🗺️ Endereços processados. Carregando ruas, edificações e relevo adiante antes da viagem…';
+    if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
+    statusEl.textContent = '🚌 Rota aberta direto! Aperte L para dar partida; ruas e edificações seguem carregando em segundo plano.';
     preCargaRota.timer = setTimeout(function () {
       if (preCargaRota && preCargaRota.id === minhaSequencia && preCargaAtiva()) {
         // critico: nao libera viagem com mapa so em trecho. Continua
         // carregando o corredor continuo; ele pode trocar os enderecos.
-        statusEl.textContent = '⏳ A rede esta lenta, mas nao vou liberar com o mapa pela metade. Continuo carregando o corredor inteiro adiante…';
+        statusEl.textContent = '🗺️ Rede lenta no mapa de fundo; a viagem segue liberada e o corredor continua carregando adiante…';
         preCargaRota.timer = setTimeout(function () {
           if (preCargaRota && preCargaRota.id === minhaSequencia && preCargaAtiva()) {
             finalizarPreCarga(true);
@@ -7125,7 +7130,7 @@
           }
           garantirRelevoLatLon(ll.lat, ll.lon);
         }
-        statusEl.textContent = '🗺️ Saída e chegada escolhidas. Mapa do começo da rota já pré-carregando em segundo plano; aperte “Processar endereços e carregar mapa”.';
+        statusEl.textContent = '🗺️ Saída e chegada escolhidas. Mapa do começo da rota já pré-carregando em segundo plano; aperte “Traçar rota e abrir direto”.';
       }).catch(function () { /* botão Processar tenta de novo, sem travar a escolha */ });
     }, 700);
   }
@@ -7661,9 +7666,9 @@
         var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
         atualizarDestinoCabine(b.nome || document.getElementById('chegada').value);
         document.getElementById('gps').classList.add('fechado');
-        // fluxo pedido: endereços processados -> mapa do corredor carrega
-        // com progresso -> só depois ele liga o ônibus e a viagem começa.
-        // Inicia antes da guia p/ nenhum pedido do corredor ficar sem rastreio.
+        // fluxo direto pedido: endereços processados -> abre na hora com o
+        // ônibus na saída e L liberado; mapa do corredor carrega no fundo,
+        // ruas primeiro. Inicia antes da guia p/ rastrear os pedidos.
         iniciarPreCargaRota(
           km + ' km de ' + a.nome + ' para ' + b.nome +
           (paradas.length ? ', com ' + paradas.length + ' parada(s)' : '') + '.',
@@ -7676,14 +7681,14 @@
           (snapSaida.dist > 3
             ? ', a ' + Math.round(snapSaida.dist) + ' m do ponto pesquisado (cone azul)'
             : ', no ponto pesquisado') +
-          '. Aguarde o mapa carregar; depois aperte L.';
+          '. Já pode apertar L: o mapa carrega em segundo plano, ruas primeiro.';
       })
       .catch(function (erro) {
         var mensagem = erro && erro.message ? erro.message : '';
         if (mensagem === 'sem rota') {
           statusEl.textContent = 'Não achei caminho de carro entre esses endereços. Confira saída e chegada e tente de novo.';
         } else if (mensagem === 'rede OSRM') {
-          statusEl.textContent = 'O serviço de rotas não respondeu. Confira a internet e aperte “Processar endereços e carregar mapa” de novo.';
+          statusEl.textContent = 'O serviço de rotas não respondeu. Confira a internet e aperte “Traçar rota e abrir direto” de novo.';
         } else {
           statusEl.textContent = mensagem || 'Não consegui traçar essa rota agora. Confira os endereços e tente de novo.';
         }
@@ -8077,7 +8082,7 @@
   function atualizarBotaoPartida() {
     var botaoP = document.getElementById('botaoPartida');
     if (!botaoP) return;
-    var carregandoMapa = preCargaAtiva() && !viagemLiberada;
+    var carregandoMapa = false; // L sempre disponível no fluxo direto
     botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 90 km/h'
       : carregandoMapa ? '⏳ Carregando mapa… ' + percentualPreCarga() + '%'
       : '🔑 L • Dar partida';
@@ -8093,15 +8098,6 @@
   function alternarPartida() {
     if (cameraModo === 2) {
       statusEl.textContent = '🚌 Volte ao ônibus com C para dar a partida.';
-      return;
-    }
-    if (!motorLigado && !viagemLiberada) {
-      velocidade = 0;
-      statusEl.textContent = preCargaAtiva()
-        ? '⏳ Aguarde o mapa terminar de carregar (' + percentualPreCarga() +
-          '%). Quando aparecer “Mapa carregado”, aperte L.'
-        : '🧭 Processe os endereços e aguarde o mapa carregar para dar partida.';
-      atualizarPreCargaUI();
       return;
     }
     motorLigado = !motorLigado;
@@ -8247,7 +8243,7 @@
     velocidade = 0;
     desligarMotor();
     gpsEl.classList.remove('fechado');
-    statusEl.textContent = 'Pré-carga cancelada. Troque os endereços e processe de novo para carregar o mapa.';
+    statusEl.textContent = 'Troque os endereços e trace de novo: abre direto, mapa no fundo.';
     this.blur();
   });
   // volante touch no lugar das setas: lado esquerdo/direito viram, centro,
@@ -8395,16 +8391,12 @@
       pessoa.x -= Math.sin(pessoa.angulo) * andarPessoa;
       pessoa.z -= Math.cos(pessoa.angulo) * andarPessoa;
     } else {
-      if (!viagemLiberada || !motorLigado) {
-        // pré-carga/sem partida não anda: parado e desligado no local
+      if (!motorLigado) {
+        // sem partida não anda; mapa de fundo nunca segura a viagem
         velocidade = 0;
         if ((teclas['w'] || teclas['arrowup']) && !animar.avisouPartida) {
           animar.avisouPartida = true;
-          statusEl.textContent = !viagemLiberada
-            ? (preCargaAtiva()
-              ? '⏳ Aguarde o mapa carregar (' + percentualPreCarga() + '%); depois aperte L.'
-              : '🧭 Processe os endereços e aguarde o mapa carregar para dar partida.')
-            : '🔑 Dê a partida primeiro: tecla L ou botão Dar partida.';
+          statusEl.textContent = '🔑 Dê a partida primeiro: tecla L ou botão Dar partida.';
           setTimeout(function () { animar.avisouPartida = false; }, 2500);
         }
       } else if (embarcando) {
