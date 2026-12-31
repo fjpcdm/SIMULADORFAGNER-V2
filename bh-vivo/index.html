@@ -386,7 +386,49 @@
     padding:4px 11px; border-radius:999px; pointer-events:none; white-space:nowrap; }
   body.design360 #setasConversao, body.design360 #contadorDistancia,
   body.design360 #botaoDesign, body.design360 #menuDesign,
+  body.design360 #botaoPainelOnibus, body.design360 #painelOnibus,
   body.design360 #guiaGps { display:none !important; }
+  /* painel de símbolos do ônibus (estilo Proton Bus): oculto, abre e
+     fecha só quando o motorista aperta o botão */
+  #botaoPainelOnibus {
+    position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
+    bottom:calc(228px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:13; width:52px; height:52px; border:0; border-radius:50%; cursor:pointer;
+    background:rgba(11,30,58,.9); color:#fff; font-size:25px;
+    box-shadow:0 6px 16px rgba(0,0,0,.32); touch-action:manipulation;
+    -webkit-user-select:none; user-select:none;
+  }
+  #painelOnibus {
+    position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
+    bottom:calc(288px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:15; display:none; grid-template-columns:repeat(4,54px); gap:9px;
+    padding:12px; border-radius:18px; background:rgba(8,20,38,.95);
+    border:2px solid rgba(255,183,3,.75); box-shadow:0 12px 30px rgba(0,0,0,.45);
+  }
+  #painelOnibus.aberto { display:grid; }
+  #painelOnibus button {
+    width:54px; height:54px; border:2px solid rgba(255,255,255,.28); border-radius:14px;
+    background:#17365f; color:#fff; font-size:27px; cursor:pointer;
+    touch-action:manipulation; -webkit-user-select:none; user-select:none;
+  }
+  #painelOnibus button.ativo {
+    background:#ffb703; border-color:#fff3c4;
+    box-shadow:0 0 16px rgba(255,183,3,.9);
+  }
+  #painelOnibus #fecharPainelOnibus {
+    grid-column:4; width:38px; height:38px; justify-self:end; font-size:17px;
+    border-radius:50%; background:rgba(255,255,255,.14);
+  }
+  @media (pointer:fine) {
+    #botaoPainelOnibus { bottom:138px; }
+    #painelOnibus { bottom:198px; }
+  }
+  /* luzinhas de aviso na cabine do motorista */
+  #luzesCabine {
+    position:absolute; left:50%; bottom:calc(18vh - 6px); transform:translateX(-50%);
+    display:flex; gap:14px; font-size:19px; opacity:.28; filter:grayscale(1);
+  }
+  #luzesCabine span.acesa { opacity:1; filter:none; text-shadow:0 0 12px #ffb703; }
   @media (pointer:fine) {
     #botaoDesign { bottom:86px; }
     #menuDesign { bottom:134px; }
@@ -475,6 +517,7 @@
   <div class="espelho dir"><div class="vidroEspelho"></div></div>
   <div id="painelCabine">
     <span class="luzPainel esq"></span><span class="luzPainel dir"></span>
+    <div id="luzesCabine" aria-hidden="true"><span id="luzFarolCabine">💡</span><span id="luzArCabine">❄️</span><span id="luzAlertaCabine">⚠️</span><span id="luzInternaCabine">🔆</span><span id="luzFreioMaoCabine">🅿️</span></div>
     <div id="quadroCabine">
       <div class="mostrador" aria-label="Velocímetro da cabine">
         <span class="rotulo">km/h</span>
@@ -502,6 +545,22 @@
 </div>
 
 <canvas id="minimapa" width="300" height="300" aria-label="Minimapa"></canvas>
+<button id="botaoPainelOnibus" type="button" aria-label="Abrir painel de funções do ônibus" aria-expanded="false">🎛️</button>
+<div id="painelOnibus" role="menu" aria-label="Painel de funções do ônibus">
+  <button type="button" id="painelFarol" aria-label="Faróis" title="Faróis">💡</button>
+  <button type="button" id="painelAr" aria-label="Ar-condicionado" title="Ar-condicionado">❄️</button>
+  <button type="button" id="painelAlerta" aria-label="Pisca-alerta" title="Pisca-alerta">⚠️</button>
+  <button type="button" id="fecharPainelOnibus" aria-label="Fechar painel" title="Fechar">✖</button>
+  <button type="button" id="painelPortas" aria-label="Portas e embarque" title="Portas">🚪</button>
+  <button type="button" id="painelBuzina" aria-label="Buzina" title="Buzina">📯</button>
+  <button type="button" id="painelLuzInterna" aria-label="Luz interna" title="Luz interna">🔆</button>
+  <button type="button" id="painelChuva" aria-label="Chuva e limpador" title="Chuva">🌧️</button>
+  <button type="button" id="painelFreioMao" aria-label="Freio de estacionamento" title="Freio de mão">🅿️</button>
+  <button type="button" id="painelPartida" aria-label="Partida" title="Partida">🔑</button>
+  <button type="button" id="painelCamera" aria-label="Câmera" title="Câmera">📷</button>
+  <button type="button" id="painelNoite" aria-label="Dia e noite" title="Dia/noite">🌙</button>
+  <button type="button" id="painelMaleiro" aria-label="Maleiro" title="Maleiro" style="display:none">🧳</button>
+</div>
 <button id="botaoDesign" type="button" aria-label="Abrir câmeras de design do ônibus" aria-expanded="false">📷 Design</button>
 <button id="fecharDesignDiscreto" type="button" aria-label="Fechar câmera Design 360">✖</button>
 <div id="menuDesign" role="menu" aria-label="Câmeras de design do ônibus">
@@ -1255,7 +1314,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v interior realista portas</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v painel cabine roleta elevador</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -5502,9 +5561,9 @@
         porta(0.875, 'Entrada'); porta(0.535, 'Saída'); porta(0.205, 'Saída');
         textoCanvas(ctx, 'PREFEITURA', X(0.365), 0.66 * H, 'bold 31px Arial', '#12351f');
         textoCanvas(ctx, 'BELO HORIZONTE', X(0.365), 0.735 * H, 'bold 22px Arial', '#12351f');
-        textoCanvas(ctx, 'Elevador', X(0.70), 0.82 * H, 'bold 28px Arial', '#111820');
+        textoCanvas(ctx, 'Elevador', X(0.665), 0.82 * H, 'bold 28px Arial', '#111820');
         textoCanvas(ctx, 'AR-CONDICIONADO', X(0.70), 0.65 * H, 'bold 18px Arial', '#ffffff');
-        acessibilidade(0.625, 0.82);
+        acessibilidade(0.60, 0.82); // elevador na porta do meio
         // X amarelo na porta de entrada, brasao e selo BHTRANS da foto
         ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 9;
         ctx.beginPath();
@@ -5555,7 +5614,7 @@
       if (ladoDireito) {
         porta(0.875, 'ENTRADA'); porta(0.535, 'SAÍDA'); porta(0.205, 'SAÍDA'); // mesmo Caio do BHTrans
         textoCanvas(ctx, '30697', X(0.075), 0.68 * H, 'bold 30px Arial', '#111820');
-        textoCanvas(ctx, 'ELEVADOR', X(0.705), 0.80 * H, 'bold 27px Arial', '#ffffff');
+        textoCanvas(ctx, 'ELEVADOR', X(0.64), 0.80 * H, 'bold 27px Arial', '#ffffff'); // porta do meio
         acessibilidade(0.635, 0.65);
         textoCanvas(ctx, 'Caio Apache VIP', X(0.795), 0.66 * H, 'italic bold 24px Arial', '#ffffff');
         textoCanvas(ctx, 'Marcopolo', X(0.075), 0.88 * H, 'italic bold 20px Arial', '#333c42');
@@ -6032,11 +6091,11 @@
     letreiroInt.rotation.y = Math.PI;
     // bancos 2+2 com corredor; rodoviário mais espaçado e com apoio de cabeça
     var passoBanco = rodoviario ? 0.98 : 0.82;
-    var geoAssento = new THREE.BoxGeometry(0.46, 0.13, 0.46);
-    var geoEncosto = new THREE.BoxGeometry(0.46, rodoviario ? 0.78 : 0.62, 0.13);
+    var geoAssento = new THREE.BoxGeometry(0.42, 0.13, 0.44); // um pouquinho menor: corredor livre
+    var geoEncosto = new THREE.BoxGeometry(0.42, rodoviario ? 0.72 : 0.58, 0.13);
     var geoApoio = new THREE.BoxGeometry(0.30, 0.20, 0.11);
     for (var zb = -meioC + (rodoviario ? 2.15 : 2.45); zb < meioC - 0.75; zb += passoBanco) {
-      [-0.82, -0.34, 0.34, 0.82].forEach(function(xb) {
+      [-0.86, -0.38, 0.38, 0.86].forEach(function(xb) {
         pecaInt(geoAssento, matBanco, xb, piso + 0.58, zb);
         var enc = pecaInt(geoEncosto, matEncosto, xb, piso + 0.98, zb + 0.27);
         enc.rotation.x = rodoviario ? 0.16 : 0.07;
@@ -6070,7 +6129,7 @@
       -largOnibus * 0.28, piso + 1.02, -meioC + 1.72);
     encMotorista.rotation.x = 0.10;
     // corredor com faixa central e degraus das portas à direita
-    pecaInt(new THREE.BoxGeometry(0.52, 0.025, compOnibus - 1.5),
+    pecaInt(new THREE.BoxGeometry(0.62, 0.025, compOnibus - 1.5),
       new THREE.MeshLambertMaterial({ color:rodoviario ? 0x4a3f3a : 0x252c33 }), 0, piso + 0.155, 0.15);
     if (!rodoviario) {
       // catraca perto da porta de entrada + corrimão do teto
@@ -6085,7 +6144,7 @@
         corrimao.rotation.x = Math.PI / 2;
       });
       // bancos prioritários azuis na frente + espaço cadeirante sinalizado
-      [-0.82, -0.34].forEach(function (xbPri) {
+      [-0.86, -0.38].forEach(function (xbPri) {
         pecaInt(geoAssento, new THREE.MeshLambertMaterial({ color:0x1266c5 }),
           xbPri, piso + 0.60, -meioC + 2.45);
       });
@@ -6121,15 +6180,15 @@
         matMetalInt, largOnibus * 0.28, piso + 0.62, -meioC + 2.35);
     }
     // banco traseiro inteiriço
-    pecaInt(new THREE.BoxGeometry(largOnibus - 0.55, 0.16, 0.52),
+    pecaInt(new THREE.BoxGeometry(largOnibus - 0.70, 0.16, 0.50),
       matBanco, 0, piso + 0.58, meioC - 0.95);
-    pecaInt(new THREE.BoxGeometry(largOnibus - 0.55, 0.72, 0.14),
+    pecaInt(new THREE.BoxGeometry(largOnibus - 0.70, 0.66, 0.14),
       matBanco, 0, piso + 1.0, meioC - 0.68);
     // balaústres amarelos dos urbanos
     if (!rodoviario) {
       var matBalaustre = new THREE.MeshLambertMaterial({ color:0xffd60a });
       for (var zp = -meioC + 2.2; zp < meioC - 0.8; zp += 1.64) {
-        [-0.16, 0.16].forEach(function(xp) {
+        [-0.15, 0.15].forEach(function(xp) {
           pecaInt(new THREE.CylinderGeometry(0.025, 0.025, alturaOnibus - piso - 0.35, 8),
             matBalaustre, xp, (alturaOnibus + piso) / 2, zp);
         });
@@ -6213,7 +6272,7 @@
       var matAmareloInt=new THREE.MeshLambertMaterial({color:0xffd60a});
       var matAzulInt=new THREE.MeshLambertMaterial({color:0x1d4f9c});
       var matVermelhoInt=new THREE.MeshLambertMaterial({color:0xc8102e});
-      var matVidroInt=new THREE.MeshLambertMaterial({color:0xbfe3f2,transparent:true,opacity:0.20,depthWrite:false,side:THREE.DoubleSide});
+      var matVidroInt=new THREE.MeshLambertMaterial({color:0xbfe3f2,transparent:true,opacity:0.14,depthWrite:false,side:THREE.DoubleSide});
       function caixaInt(w,h,d,mat,x,y,z,rx,ry,rz){
         var m=pecaInt(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
         if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry; if(rz)m.rotation.z=rz; return m;
@@ -6234,10 +6293,20 @@
       var pisoTex=pecaInt(new THREE.PlaneGeometry(largOnibus-0.28,compOnibus-0.85),
         new THREE.MeshLambertMaterial({map:texPiso}),0,piso+0.165,0);
       pisoTex.rotation.x=-Math.PI/2;
-      [-0.31,0.31].forEach(function(xFriso){
+      [-0.20,0.20].forEach(function(xFriso){
         caixaInt(0.035,0.018,compOnibus-1.5,rodoviario?matCinzaMedio:matAmareloInt,
           xFriso,piso+0.18,0.1);
       });
+      // corredor livre e legível: faixas antiderrapantes e luzinhas de piso
+      [-0.09,0.09].forEach(function(xAnti){
+        caixaInt(0.05,0.012,compOnibus-1.7,matCinzaEscuro,xAnti,piso+0.185,0.1);
+      });
+      for(var zLuzPiso=-meioC+2.4;zLuzPiso<meioC-1.0;zLuzPiso+=1.35){
+        [-0.20,0.20].forEach(function(xLuzPiso){
+          caixaInt(0.045,0.02,0.16,new THREE.MeshBasicMaterial({color:0xfff3c4}),
+            xLuzPiso,piso+0.19,zLuzPiso);
+        });
+      }
       // caixas de roda internas, como no salão real
       [-0.32,0.32].forEach(function(fzRoda){
         [-1,1].forEach(function(ladoRoda){
@@ -6297,17 +6366,17 @@
       // bancos moldados: abas laterais, costura central, apoio e bolso traseiro
       var passoDet=rodoviario?0.98:0.82;
       for(var zb2=-meioC+(rodoviario?2.15:2.45);zb2<meioC-0.75;zb2+=passoDet){
-        [-0.82,-0.34,0.34,0.82].forEach(function(xb2){
+        [-0.86,-0.38,0.38,0.86].forEach(function(xb2){
           [-1,1].forEach(function(ladoBanco){
-            caixaInt(0.09,0.16,0.46,matBanco,xb2+ladoBanco*0.225,piso+0.66,zb2);
-            caixaInt(0.08,0.58,0.10,rodoviario?matBanco:matEncosto,
-              xb2+ladoBanco*0.225,piso+0.98,zb2+0.24,rodoviario?0.16:0.07);
+            caixaInt(0.08,0.16,0.44,matBanco,xb2+ladoBanco*0.205,piso+0.66,zb2);
+            caixaInt(0.08,0.54,0.10,rodoviario?matBanco:matEncosto,
+              xb2+ladoBanco*0.205,piso+0.96,zb2+0.24,rodoviario?0.16:0.07);
           });
           caixaInt(0.035,0.025,0.42,matCinzaEscuro,xb2,piso+0.665,zb2);
           // bolso/revista atrás do encosto e alça superior
-          caixaInt(0.34,0.30,0.035,rodoviario?matCinzaEscuro:matBanco,
+          caixaInt(0.30,0.28,0.035,rodoviario?matCinzaEscuro:matBanco,
             xb2,piso+0.92,zb2+0.355,rodoviario?0.16:0.07);
-          tuboInt(0.018,0.34,matCinzaMedio,xb2,piso+(rodoviario?1.43:1.36),zb2+0.39,'x');
+          tuboInt(0.018,0.30,matCinzaMedio,xb2,piso+(rodoviario?1.38:1.32),zb2+0.39,'x');
           if(rodoviario){
             // apoio de pés e apoio de braço central dobrável
             caixaInt(0.36,0.045,0.22,matCinzaEscuro,xb2,piso+0.28,zb2-0.34,-0.35);
@@ -6323,7 +6392,7 @@
       if(!rodoviario){
         // balaústres amarelos com junções pretas e botões de parada
         for(var zp2=-meioC+2.2;zp2<meioC-0.8;zp2+=1.64){
-          [-0.16,0.16].forEach(function(xp2){
+          [-0.15,0.15].forEach(function(xp2){
             [piso+0.55,alturaOnibus-0.55].forEach(function(yJuncao){
               var juncao=pecaInt(new THREE.CylinderGeometry(0.045,0.045,0.13,10),
                 matPretoInt,xp2,yJuncao,zp2);
@@ -6332,7 +6401,20 @@
               piso+1.18,zp2);
           });
         }
-        // divisória de vidro atrás do motorista e corrimãos curvos da entrada
+        // roleta igual à do ônibus real: gabinete, coluna, braços,
+      // validador com tela, cofre e trilho lateral
+      caixaInt(0.52,0.92,0.42,matCinzaMedio,largOnibus*0.24,piso+0.60,-meioC+2.05);
+      caixaInt(0.58,0.07,0.48,matCinzaEscuro,largOnibus*0.24,piso+1.09,-meioC+2.05);
+      tuboInt(0.055,0.52,matCinzaMedio,largOnibus*0.24,piso+1.32,-meioC+2.05,'y');
+      var anelRoleta=pecaInt(new THREE.TorusGeometry(0.30,0.028,8,24),matCinzaMedio,
+        largOnibus*0.24,piso+1.18,-meioC+2.05);
+      anelRoleta.rotation.x=Math.PI/2;
+      caixaInt(0.30,0.10,0.20,matPretoInt,largOnibus*0.34,piso+1.42,-meioC+1.72);
+      caixaInt(0.24,0.035,0.14,new THREE.MeshBasicMaterial({color:0x37ff9a}),
+        largOnibus*0.34,piso+1.48,-meioC+1.72);
+      caixaInt(0.34,0.52,0.30,matCinzaEscuro,largOnibus*0.36,piso+0.42,-meioC+2.48);
+      tuboInt(0.026,1.05,matAmareloInt,largOnibus*0.05,piso+0.95,-meioC+2.05,'z');
+      // divisória de vidro atrás do motorista e corrimãos curvos da entrada
         caixaInt(1.05,1.55,0.035,matVidroInt,-largOnibus*0.27,piso+1.18,-meioC+2.02);
         caixaInt(1.10,0.07,0.06,matAmareloInt,-largOnibus*0.27,piso+1.98,-meioC+2.02);
         [-0.15,0.55].forEach(function(xCorr){
@@ -6383,22 +6465,68 @@
         caixaInt(0.62,0.86,0.16,new THREE.MeshLambertMaterial({color:0x6b7280}),
           -largOnibus*0.28,piso+1.14,-meioC+1.78,0.12);
       }
+      // cabine do motorista dentro do ônibus (estilo Proton Bus):
+      // console lateral, coluna de direção, pedais, câmbio e freio de mão
+      caixaInt(0.42,0.55,1.15,matCinzaEscuro,-largOnibus*0.42,piso+0.48,-meioC+1.30);
+      caixaInt(0.36,0.06,0.30,matPretoInt,-largOnibus*0.42,piso+0.79,-meioC+0.95);
+      var colunaDir=tuboInt(0.035,0.55,matCinzaEscuro,-largOnibus*0.28,piso+0.98,-meioC+0.82,'z');
+      colunaDir.rotation.x=Math.PI/2-0.35;
+      [-0.10,0.02,0.14].forEach(function(dxPedal){
+        caixaInt(0.11,0.20,0.05,matPretoInt,-largOnibus*0.28+dxPedal,piso+0.28,-meioC+0.72,0.5);
+      });
+      tuboInt(0.022,0.42,matCinzaMedio,-largOnibus*0.08,piso+0.72,-meioC+1.28,'y');
+      var manopla=pecaInt(new THREE.SphereGeometry(0.055,12,10),matPretoInt,
+        -largOnibus*0.08,piso+0.95,-meioC+1.28);
+      var freioMaoInt=caixaInt(0.06,0.08,0.42,matPretoInt,-largOnibus*0.40,piso+0.86,-meioC+1.62,-0.35);
+      caixaInt(0.30,0.34,0.06,new THREE.MeshBasicMaterial({color:0x12351f}),
+        -largOnibus*0.13,piso+1.06,-meioC+0.80);
       // portas por dentro: folhas, borrachas, vidros, corrimãos e degraus
       var portasInt=rodoviario?[0.90]:[0.875,0.535,0.205];
-      portasInt.forEach(function(pPortaInt){
+      portasInt.forEach(function(pPortaInt,idxPortaInt){
         var zPortaInt=meioC-pPortaInt*compOnibus;
         var largPortaInt=rodoviario?0.92:1.08;
         caixaInt(0.055,alturaOnibus-piso-0.48,largPortaInt+0.10,matPretoInt,
           largOnibus/2-0.16,(alturaOnibus+piso)/2-0.08,zPortaInt);
         [-0.25,0.25].forEach(function(deslInt){
-          caixaInt(0.045,alturaOnibus-piso-0.62,largPortaInt/2-0.055,
+          // rodoviário: folha só embaixo, vidro alto transparente livre
+          var folhaInt=caixaInt(0.045,rodoviario?0.95:alturaOnibus-piso-0.62,largPortaInt/2-0.055,
             rodoviario?matCinzaClaro:matCinzaMedio,largOnibus/2-0.20,
-            (alturaOnibus+piso)/2-0.12,zPortaInt+deslInt*largPortaInt);
-          caixaInt(0.03,1.02,largPortaInt/2-0.14,matVidroInt,largOnibus/2-0.235,
-            piso+1.55,zPortaInt+deslInt*largPortaInt);
-          tuboInt(0.022,1.18,rodoviario?matCinzaMedio:matAmareloInt,
+            rodoviario?piso+0.68:(alturaOnibus+piso)/2-0.12,zPortaInt+deslInt*largPortaInt);
+          var vidroFolhaInt=caixaInt(0.03,rodoviario?1.55:1.02,largPortaInt/2-0.14,matVidroInt,largOnibus/2-0.235,
+            rodoviario?piso+1.98:piso+1.55,zPortaInt+deslInt*largPortaInt);
+          var tuboFolhaInt=tuboInt(0.022,1.18,rodoviario?matCinzaMedio:matAmareloInt,
             largOnibus/2-0.31,piso+1.02,zPortaInt+deslInt*largPortaInt*0.72,'y');
+          [folhaInt,vidroFolhaInt,tuboFolhaInt].forEach(function(pecaFolha){
+            pecaFolha.name='porta-int-folha';
+            pecaFolha.userData={x0:pecaFolha.position.x,z0:pecaFolha.position.z,
+                                desl:deslInt,rod:rodoviario};
+          });
         });
+        if(!rodoviario && idxPortaInt===1){
+          // elevador da porta do meio: plataforma, braços e placa ♿
+          caixaInt(0.85,0.07,largPortaInt-0.10,matCinzaMedio,
+            largOnibus/2-0.62,piso+0.24,zPortaInt);
+          caixaInt(0.85,0.035,0.07,matAmareloInt,
+            largOnibus/2-0.62,piso+0.29,zPortaInt-(largPortaInt/2-0.08));
+          caixaInt(0.85,0.035,0.07,matAmareloInt,
+            largOnibus/2-0.62,piso+0.29,zPortaInt+(largPortaInt/2-0.08));
+          [-0.42,0.42].forEach(function(dzBracoElev){
+            tuboInt(0.03,0.95,matCinzaEscuro,largOnibus/2-0.30,piso+0.72,
+              zPortaInt+dzBracoElev,'y');
+            caixaInt(0.55,0.06,0.06,matCinzaEscuro,largOnibus/2-0.52,piso+1.12,
+              zPortaInt+dzBracoElev);
+          });
+          var texElev=texturaModeloOnibus(256,256,function(ctx,W,H){
+            ctx.fillStyle='#1266c5';ctx.fillRect(0,0,W,H);
+            ctx.fillStyle='#ffffff';ctx.font='bold 120px Arial';ctx.textAlign='center';
+            ctx.fillText('♿',W/2,H*0.55);
+            ctx.font='bold 34px Arial';ctx.fillText('ELEVADOR',W/2,H*0.85);
+          });
+          var placaElev=pecaInt(new THREE.PlaneGeometry(0.52,0.52),
+            new THREE.MeshBasicMaterial({map:texElev}),
+            largOnibus/2-0.30,piso+2.05,zPortaInt);
+          placaElev.rotation.y=-Math.PI/2;
+        }
         // caixa de degraus recuada com bordas amarelas
         [0,1,2].forEach(function(degrau){
           caixaInt(0.42-degrau*0.07,0.07,largPortaInt-0.08,matCinzaEscuro,
@@ -6413,7 +6541,7 @@
     (function mesclarInterior() {
       var porMaterial = new Map();
       interior.children.slice().forEach(function(m) {
-        if (!m.isMesh || m.material === materialLetreiroOnibus) return;
+        if (!m.isMesh || m.material === materialLetreiroOnibus || m.name === 'porta-int-folha') return;
         m.updateMatrix();
         var g = m.geometry.clone(); g.applyMatrix4(m.matrix);
         if (!porMaterial.has(m.material)) porMaterial.set(m.material, []);
@@ -6445,11 +6573,11 @@
     // portas conforme o modelo, em relevo no lado direito:
     // urbano/metropolitano Caio 3 portas; rodoviário 1 porta dianteira
     var matPortaVidro = new THREE.MeshLambertMaterial({ color:0x9fd4e8,
-      transparent:true, opacity:0.22, depthWrite:false, side:THREE.DoubleSide });
+      transparent:true, opacity:rodoviario ? 0.12 : 0.20, depthWrite:false, side:THREE.DoubleSide });
     var matPortaMoldura = new THREE.MeshLambertMaterial({
       color: modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
              modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xf7f8f8 });
-    (rodoviario ? [0.90] : [0.875, 0.535, 0.205]).forEach(function(pPorta){
+    (rodoviario ? [0.90] : [0.875, 0.535, 0.205]).forEach(function(pPorta, idxPorta){
       var zPorta = meioC - pPorta * compOnibus;
       var largPorta = rodoviario ? 0.92 : 1.08;
       if (rodoviario) {
@@ -6457,18 +6585,23 @@
         // borracha preta, painel inferior branco, maçaneta e degrau
         var matBorrachaPorta=new THREE.MeshLambertMaterial({color:0x11161d});
         var matBrancoPorta=new THREE.MeshLambertMaterial({color:0xf7f8f8});
-        peca(new THREE.BoxGeometry(0.055, alturaOnibus-piso-0.42, largPorta+0.10),
-          matBorrachaPorta, largOnibus/2+0.025,(alturaOnibus+piso)/2-0.08,zPorta);
-        peca(new THREE.BoxGeometry(0.065,1.42,largPorta-0.10),matPortaVidro,
-          largOnibus/2+0.065,piso+1.92,zPorta);
-        peca(new THREE.BoxGeometry(0.07,0.10,largPorta-0.04),matBorrachaPorta,
-          largOnibus/2+0.07,piso+1.16,zPorta);
-        peca(new THREE.BoxGeometry(0.07,1.02,largPorta-0.08),matBrancoPorta,
-          largOnibus/2+0.065,piso+0.62,zPorta);
+        var pecasPortaRod = [];
+        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.055, alturaOnibus-piso-0.42, largPorta+0.10),
+          matBorrachaPorta, largOnibus/2+0.025,(alturaOnibus+piso)/2-0.08,zPorta));
+        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.065,1.58,largPorta-0.10),matPortaVidro,
+          largOnibus/2+0.065,piso+1.98,zPorta)); // vidro alto transparente
+        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.07,0.10,largPorta-0.04),matBorrachaPorta,
+          largOnibus/2+0.07,piso+1.16,zPorta));
+        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.07,1.02,largPorta-0.08),matBrancoPorta,
+          largOnibus/2+0.065,piso+0.62,zPorta));
         [-0.46,0.46].forEach(function(dzBatente){
-          peca(new THREE.BoxGeometry(0.075,alturaOnibus-piso-0.46,0.07),
+          pecasPortaRod.push(peca(new THREE.BoxGeometry(0.075,alturaOnibus-piso-0.46,0.07),
             matBorrachaPorta,largOnibus/2+0.07,(alturaOnibus+piso)/2-0.08,
-            zPorta+dzBatente*largPorta);
+            zPorta+dzBatente*largPorta));
+        });
+        pecasPortaRod.forEach(function(pecaRod){
+          pecaRod.name = 'porta-ext-rod';
+          pecaRod.userData = { x0:pecaRod.position.x, z0:pecaRod.position.z };
         });
         // braços pantográficos e maçaneta externa
         [-0.28,0.28].forEach(function(dzBraco){
@@ -6485,30 +6618,103 @@
           largOnibus/2+0.16,piso+0.14,zPorta);
         return;
       }
-      peca(new THREE.BoxGeometry(0.07, alturaOnibus - piso - 0.55, largPorta),
-        matPortaMoldura, largOnibus/2 + 0.035, (alturaOnibus+piso)/2 - 0.12, zPorta);
+      // batentes da porta (fixos); as folhas deslizam ao abrir
+      peca(new THREE.BoxGeometry(0.07, 0.20, largPorta + 0.08),
+        matPortaMoldura, largOnibus/2 + 0.035, alturaOnibus - 0.42, zPorta);
+      [-0.52, 0.52].forEach(function(dzBat){
+        peca(new THREE.BoxGeometry(0.07, alturaOnibus - piso - 0.55, 0.09),
+          matPortaMoldura, largOnibus/2 + 0.035, (alturaOnibus+piso)/2 - 0.12,
+          zPorta + dzBat * largPorta);
+      });
       [-0.25, 0.25].forEach(function(desl){
-        peca(new THREE.BoxGeometry(0.045, alturaOnibus - piso - 1.05, largPorta/2 - 0.08),
+        var folhaExt = peca(new THREE.BoxGeometry(0.055, alturaOnibus - piso - 0.62, largPorta/2 - 0.06),
+          matPortaMoldura, largOnibus/2 + 0.04, (alturaOnibus+piso)/2 - 0.12,
+          zPorta + desl * largPorta);
+        var vidroExt = peca(new THREE.BoxGeometry(0.045, alturaOnibus - piso - 1.05, largPorta/2 - 0.08),
           matPortaVidro, largOnibus/2 + 0.075, (alturaOnibus+piso)/2 + 0.05,
           zPorta + desl * largPorta);
+        [folhaExt, vidroExt].forEach(function(pecaFolhaExt){
+          pecaFolhaExt.name = 'porta-ext-folha';
+          pecaFolhaExt.userData = { x0:pecaFolhaExt.position.x,
+            z0:pecaFolhaExt.position.z, desl:desl };
+        });
       });
       peca(new THREE.BoxGeometry(0.05, 0.10, largPorta),
         new THREE.MeshLambertMaterial({ color:0xffd60a }),
         largOnibus/2 + 0.07, piso + 0.18, zPorta);
+      if (idxPorta === 1) {
+        // elevador na porta do meio, visto por fora: placa ♿ e plataforma
+        var texElevExt = texturaModeloOnibus(256, 256, function(ctx,W,H){
+          ctx.fillStyle = '#1266c5'; ctx.fillRect(0,0,W,H);
+          ctx.fillStyle = '#ffffff'; ctx.font = 'bold 120px Arial'; ctx.textAlign = 'center';
+          ctx.fillText('♿', W/2, H*0.55);
+          ctx.font = 'bold 34px Arial'; ctx.fillText('ELEVADOR', W/2, H*0.85);
+        });
+        var placaElevExt = peca(new THREE.PlaneGeometry(0.46, 0.46),
+          new THREE.MeshBasicMaterial({ map:texElevExt }),
+          largOnibus/2 + 0.10, piso + 1.02, zPorta + largPorta/2 + 0.30);
+        placaElevExt.rotation.y = Math.PI/2;
+        peca(new THREE.BoxGeometry(0.30, 0.07, largPorta - 0.12),
+          new THREE.MeshLambertMaterial({ color:0x8b949c }),
+          largOnibus/2 + 0.16, piso + 0.10, zPorta);
+        peca(new THREE.BoxGeometry(0.04, 0.04, largPorta - 0.12),
+          new THREE.MeshLambertMaterial({ color:0xffd60a }),
+          largOnibus/2 + 0.30, piso + 0.15, zPorta);
+      }
     });
+    if (rodoviario) {
+      // maleiro do rodoviário (só nele): tampas laterais que levantam,
+      // vão escuro e malas dentro, dos dois lados
+      var matMaleiro = new THREE.MeshLambertMaterial({ color:0xf2f4f5 });
+      var matVaoMaleiro = new THREE.MeshLambertMaterial({ color:0x1a2129 });
+      var coresMala = [0xc8102e, 0x1d4f9c, 0xffb703, 0x2e7d4f, 0x6b4a8c, 0x333c42];
+      [-1, 1].forEach(function(ladoMal){
+        [-2.6, -0.7, 1.2].forEach(function(zMal, idxMal){
+          peca(new THREE.BoxGeometry(0.08, 0.74, 1.62), matVaoMaleiro,
+            ladoMal * (largOnibus/2 - 0.56), piso + 0.48, zMal); // fundo do vão, malas à frente
+          for (var mala = 0; mala < 3; mala++) {
+            peca(new THREE.BoxGeometry(0.42, 0.52 - mala * 0.07, 0.42),
+              new THREE.MeshLambertMaterial({
+                color:coresMala[(idxMal * 3 + mala + (ladoMal > 0 ? 0 : 3)) % coresMala.length] }),
+              ladoMal * (largOnibus/2 - 0.34), piso + 0.40, zMal - 0.48 + mala * 0.48);
+          }
+          var tampa = new THREE.Group();
+          tampa.position.set(ladoMal * (largOnibus/2 + 0.03), piso + 0.88, zMal);
+          tampa.name = 'maleiro-porta';
+          tampa.userData = { lado:ladoMal };
+          var folhaMal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.76, 1.66), matMaleiro);
+          folhaMal.position.y = -0.38; tampa.add(folhaMal);
+          var borrachaMal = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 1.66),
+            new THREE.MeshLambertMaterial({ color:0x11161d }));
+          borrachaMal.position.y = -0.74; tampa.add(borrachaMal);
+          var puxadorMal = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.34),
+            new THREE.MeshLambertMaterial({ color:0x39434c }));
+          puxadorMal.position.set(ladoMal * 0.04, -0.62, 0); tampa.add(puxadorMal);
+          [-0.62, 0.62].forEach(function(dzDob){
+            var dobradica = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.16),
+              new THREE.MeshLambertMaterial({ color:0x39434c }));
+            dobradica.position.set(0, -0.03, dzDob); tampa.add(dobradica);
+          });
+          onibus.add(tampa);
+        });
+      });
+    }
     // faróis, lanternas, piscas e placas em relevo (frente e traseira)
     var matFarolOnibus = new THREE.MeshBasicMaterial({ color:0xeaf6ff });
     var matPiscaOnibus = new THREE.MeshBasicMaterial({ color:0xff9f1c });
     var matLanternaOnibus = new THREE.MeshBasicMaterial({ color:0xd90429 });
     [-1, 1].forEach(function(ladoLuz) {
-      peca(new THREE.BoxGeometry(0.52, 0.20, 0.07), matFarolOnibus,
+      var farolPeca = peca(new THREE.BoxGeometry(0.52, 0.20, 0.07), matFarolOnibus,
         ladoLuz * largOnibus * 0.34, piso + 0.62, -meioC - 0.16);
-      peca(new THREE.BoxGeometry(0.20, 0.13, 0.07), matPiscaOnibus,
+      farolPeca.name = 'farol-onibus';
+      var piscaPeca = peca(new THREE.BoxGeometry(0.20, 0.13, 0.07), matPiscaOnibus,
         ladoLuz * largOnibus * 0.455, piso + 0.62, -meioC - 0.16);
+      piscaPeca.name = 'pisca-onibus';
       peca(new THREE.BoxGeometry(0.17, 0.72, 0.07), matLanternaOnibus,
         ladoLuz * largOnibus * 0.44, piso + 0.95, meioC + 0.16);
-      peca(new THREE.BoxGeometry(0.17, 0.18, 0.075), matPiscaOnibus,
+      var piscaTras = peca(new THREE.BoxGeometry(0.17, 0.18, 0.075), matPiscaOnibus,
         ladoLuz * largOnibus * 0.44, piso + 1.38, meioC + 0.16);
+      piscaTras.name = 'pisca-onibus';
     });
     peca(new THREE.BoxGeometry(0.56, 0.17, 0.04),
       new THREE.MeshBasicMaterial({ color:0xf4f6f8 }), 0, piso + 0.34, -meioC - 0.20);
@@ -9098,8 +9304,9 @@
     var dir = document.getElementById('setaDireita');
     if (!esq || !dir) return;
     var piscando = Math.floor((tempo || Date.now()) / 420) % 2 === 0;
-    esq.classList.toggle('ativa', setaConversao < 0 && piscando);
-    dir.classList.toggle('ativa', setaConversao > 0 && piscando);
+    var alerta = typeof painelOnibus !== 'undefined' && painelOnibus.alerta;
+    esq.classList.toggle('ativa', (setaConversao < 0 || alerta) && piscando);
+    dir.classList.toggle('ativa', (setaConversao > 0 || alerta) && piscando);
     esq.setAttribute('aria-pressed', setaConversao < 0 ? 'true' : 'false');
     dir.setAttribute('aria-pressed', setaConversao > 0 ? 'true' : 'false');
   }
@@ -9150,6 +9357,157 @@
       ? '🔑 Partida dada! Ônibus automático a 90 km/h. Acelere para aumentar, S para frear.'
       : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
   }
+
+  // ===== painel de símbolos do ônibus (oculto, estilo Proton Bus) =====
+  var painelOnibus = { farois:false, ar:false, alerta:false,
+                       luzInterna:false, freioMao:false,
+                       portas:false, maleiro:false };
+  var aberturaPortas = 0, aberturaMaleiro = 0;
+  function refletirPainelOnibus() {
+    var mapa = [['painelFarol','farois','luzFarolCabine'],
+                ['painelAr','ar','luzArCabine'],
+                ['painelAlerta','alerta','luzAlertaCabine'],
+                ['painelLuzInterna','luzInterna','luzInternaCabine'],
+                ['painelFreioMao','freioMao','luzFreioMaoCabine']];
+    mapa.forEach(function(item){
+      var b = document.getElementById(item[0]);
+      if (b) { b.classList.toggle('ativo', !!painelOnibus[item[1]]);
+               b.setAttribute('aria-pressed', painelOnibus[item[1]] ? 'true' : 'false'); }
+      var l = document.getElementById(item[2]);
+      if (l) l.classList.toggle('acesa', !!painelOnibus[item[1]]);
+    });
+    document.getElementById('painelChuva').classList.toggle('ativo',
+      typeof chuvaLigada !== 'undefined' && chuvaLigada);
+    document.getElementById('painelPartida').classList.toggle('ativo', motorLigado);
+    document.getElementById('painelPortas').classList.toggle('ativo', painelOnibus.portas);
+    var botaoMaleiro = document.getElementById('painelMaleiro');
+    botaoMaleiro.style.display = modeloOnibusAtual === 'rodoviario' ? '' : 'none';
+    botaoMaleiro.classList.toggle('ativo', painelOnibus.maleiro);
+  }
+  function aplicarFaroisPainel() {
+    if (painelOnibus.farois) { farol.intensity = Math.max(farol.intensity, 1.1); farol.visible = true; }
+    else if (periodoDia === 0 && !chuvaLigada) { farol.intensity = 0; farol.visible = false; }
+    onibus.children.forEach(function(m){
+      if (m.name === 'farol-onibus')
+        m.material.color.setHex(painelOnibus.farois ? 0xfff6c8 : 0xeaf6ff);
+    });
+  }
+  function atualizarPainelOnibus(tempo) {
+    // pisca-alerta: os quatro piscas do ônibus piscam juntos
+    var fase = Math.floor((tempo || Date.now()) / 420) % 2 === 0;
+    if (atualizarPainelOnibus.fase === fase && !painelOnibus.alerta) return;
+    atualizarPainelOnibus.fase = fase;
+    onibus.children.forEach(function(m){
+      if (m.name === 'pisca-onibus')
+        m.material.color.setHex(painelOnibus.alerta && fase ? 0xffd60a : 0xff9f1c);
+    });
+    var luzAlerta = document.getElementById('luzAlertaCabine');
+    if (luzAlerta) luzAlerta.classList.toggle('acesa', painelOnibus.alerta && fase);
+  }
+  function atualizarPortasMaleiro(passo) {
+    var alvoP = painelOnibus.portas ? 1 : 0;
+    var alvoM = painelOnibus.maleiro && modeloOnibusAtual === 'rodoviario' ? 1 : 0;
+    aberturaPortas += Math.max(-0.045 * passo,
+      Math.min(0.045 * passo, alvoP - aberturaPortas));
+    aberturaMaleiro += Math.max(-0.035 * passo,
+      Math.min(0.035 * passo, alvoM - aberturaMaleiro));
+    if (aberturaPortas < 0.001 && alvoP === 0) aberturaPortas = 0;
+    if (aberturaMaleiro < 0.001 && alvoM === 0) aberturaMaleiro = 0;
+    onibus.children.forEach(function(m){
+      if (m.name === 'porta-ext-folha') {
+        m.position.z = m.userData.z0 + m.userData.desl * 2.0 * aberturaPortas;
+        m.position.x = m.userData.x0 + 0.06 * aberturaPortas;
+      } else if (m.name === 'porta-ext-rod') {
+        m.position.x = m.userData.x0 + 0.55 * aberturaPortas;
+        m.position.z = m.userData.z0 + 0.38 * aberturaPortas;
+      } else if (m.name === 'maleiro-porta') {
+        m.rotation.z = m.userData.lado * 1.85 * aberturaMaleiro;
+      }
+    });
+    var interiorAtual = onibus.getObjectByName('interiorDesign');
+    if (interiorAtual) interiorAtual.children.forEach(function(m){
+      if (m.name !== 'porta-int-folha') return;
+      if (m.userData.rod) {
+        m.position.x = m.userData.x0 + 0.45 * aberturaPortas;
+        m.position.z = m.userData.z0 + 0.30 * aberturaPortas;
+      } else {
+        m.position.z = m.userData.z0 + m.userData.desl * 2.0 * aberturaPortas;
+        m.position.x = m.userData.x0 + 0.05 * aberturaPortas;
+      }
+    });
+  }
+  (function ligarPainelOnibus(){
+    var painel = document.getElementById('painelOnibus');
+    var botao = document.getElementById('botaoPainelOnibus');
+    function abrirFechar(abrir) {
+      painel.classList.toggle('aberto', abrir);
+      botao.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      if (abrir) refletirPainelOnibus();
+    }
+    botao.addEventListener('pointerdown', function(e){
+      e.preventDefault();
+      abrirFechar(!painel.classList.contains('aberto'));
+      this.blur();
+    });
+    document.getElementById('fecharPainelOnibus').addEventListener('pointerdown', function(e){
+      e.preventDefault(); abrirFechar(false); this.blur();
+    });
+    function ligar(id, fn) {
+      document.getElementById(id).addEventListener('pointerdown', function(e){
+        e.preventDefault(); fn(); refletirPainelOnibus(); this.blur();
+      });
+    }
+    ligar('painelFarol', function(){
+      painelOnibus.farois = !painelOnibus.farois; aplicarFaroisPainel();
+      statusEl.textContent = painelOnibus.farois ? '💡 Faróis acesos.' : '💡 Faróis apagados.';
+    });
+    ligar('painelAr', function(){
+      painelOnibus.ar = !painelOnibus.ar;
+      statusEl.textContent = painelOnibus.ar
+        ? '❄️ Ar-condicionado ligado: salão fresquinho.' : '❄️ Ar-condicionado desligado.';
+    });
+    ligar('painelAlerta', function(){
+      painelOnibus.alerta = !painelOnibus.alerta;
+      atualizarPainelOnibus.fase = null; atualizarPainelOnibus(Date.now());
+      statusEl.textContent = painelOnibus.alerta ? '⚠️ Pisca-alerta ligado.' : '⚠️ Pisca-alerta desligado.';
+    });
+    ligar('painelPortas', function(){
+      if (!painelOnibus.portas && Math.abs(velocidade) > 0.02) {
+        statusEl.textContent = '🚪 Pare o ônibus para abrir as portas.';
+        return;
+      }
+      painelOnibus.portas = !painelOnibus.portas;
+      statusEl.textContent = painelOnibus.portas
+        ? '🚪 Portas abrindo… ônibus segurado com a porta aberta.'
+        : '🚪 Portas fechando… pode andar.';
+      if (painelOnibus.portas) embarcarPassageiros();
+    });
+    ligar('painelMaleiro', function(){
+      if (modeloOnibusAtual !== 'rodoviario') return;
+      painelOnibus.maleiro = !painelOnibus.maleiro;
+      statusEl.textContent = painelOnibus.maleiro
+        ? '🧳 Maleiro aberto: tampas levantadas e malas à vista.'
+        : '🧳 Maleiro fechado.';
+    });
+    ligar('painelBuzina', function(){ buzinar(); });
+    ligar('painelLuzInterna', function(){
+      painelOnibus.luzInterna = !painelOnibus.luzInterna;
+      luzAmbiente.intensity += painelOnibus.luzInterna ? 0.10 : -0.10;
+      statusEl.textContent = painelOnibus.luzInterna ? '🔆 Luz interna acesa.' : '🔆 Luz interna apagada.';
+    });
+    ligar('painelChuva', function(){ alternarChuva(); });
+    ligar('painelFreioMao', function(){
+      painelOnibus.freioMao = !painelOnibus.freioMao;
+      statusEl.textContent = painelOnibus.freioMao
+        ? '🅿️ Freio de estacionamento acionado: ônibus parado.'
+        : '🅿️ Freio de estacionamento solto: pode andar.';
+    });
+    ligar('painelPartida', function(){ alternarPartida(); });
+    ligar('painelCamera', function(){
+      if (typeof trocarCamera === 'function') trocarCamera();
+    });
+    ligar('painelNoite', function(){ alternarNoite(); });
+  })();
 
   // ===== dirigir: WASD ou setas (e botões de toque no celular) =====
   var velocidade = 0;
@@ -9560,6 +9918,12 @@
           statusEl.textContent = '🔑 Dê a partida primeiro: tecla L ou botão Dar partida.';
           setTimeout(function () { animar.avisouPartida = false; }, 2500);
         }
+      } else if (painelOnibus.portas) {
+        velocidade = Math.max(0, velocidade - 0.05 * passo); // porta aberta segura
+        if (velocidade <= 0.001) velocidade = 0;
+      } else if (painelOnibus.freioMao) {
+        velocidade = Math.max(0, velocidade - 0.05 * passo); // freio de mão segura
+        if (velocidade <= 0.001) velocidade = 0;
       } else if (embarcando) {
         velocidade = 0; // embarque segura o ônibus no ponto
       } else if (teclas['s'] || teclas['arrowdown']) {
@@ -9899,7 +10263,10 @@
       geoChuva.attributes.position.needsUpdate = true;
       farol.intensity = Math.max(farol.intensity, 0.9); farol.visible = true;
     }
-    coneFarol.visible = periodoDia !== 0 || chuvaLigada;
+    coneFarol.visible = periodoDia !== 0 || chuvaLigada || painelOnibus.farois;
+    if (painelOnibus.farois) { farol.intensity = Math.max(farol.intensity, 1.1); farol.visible = true; }
+    atualizarPainelOnibus(tempo);
+    atualizarPortasMaleiro(passo);
     if (coneFarol.visible) {
       coneFarol.position.set(onibus.position.x + fxFarol * 33, onibus.position.y + 1.5,
         onibus.position.z + fzFarol * 33);
