@@ -492,19 +492,19 @@
   // Cobertura de edificações adaptativa: começa ampla no corredor da rota
   // (Rodoviária BH -> Expominas/Av. Amazonas tinha buracos) e recua sozinha
   // se o quadro do celular cair, sem voltar ao teto baixo que esvaziava a rua.
-  var coberturaEdificacoes = { nivel: celularLeve ? 1 : 2, emaMs: 33,
+  var coberturaEdificacoes = { nivel: celularLeve ? 0 : 2, emaMs: 33,
     amostras: 0, ultimoAjuste: 0, ultimoQuadro: 0 };
   var progressoRotaAtual = 0;
   function limiteCobertura(chave) {
     if (!celularLeve) return { osmRegiao:650, cena:2400, overture:2800,
       candidatos:6000, lote:55, raio:780, janela:9000, poda:1400 }[chave];
     var perfis = [
-      { osmRegiao:135, cena:440, overture:320, candidatos:750, lote:5,
-        raio:580, janela:3800, poda:440 },
-      { osmRegiao:195, cena:670, overture:540, candidatos:1300, lote:8,
-        raio:690, janela:5400, poda:540 },
-      { osmRegiao:265, cena:880, overture:740, candidatos:1800, lote:12,
-        raio:780, janela:7000, poda:640 }
+      { osmRegiao:110, cena:360, overture:240, candidatos:600, lote:4,
+        raio:520, janela:3200, poda:420 },
+      { osmRegiao:150, cena:500, overture:380, candidatos:900, lote:6,
+        raio:620, janela:4400, poda:500 },
+      { osmRegiao:210, cena:680, overture:560, candidatos:1300, lote:9,
+        raio:700, janela:5800, poda:580 }
     ];
     return perfis[Math.max(0, Math.min(2, coberturaEdificacoes.nivel))][chave];
   }
@@ -568,7 +568,7 @@
   }
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 150 : 340, celularLeve ? 430 : 1050); // modo leve: distância curta e estável // fim de tarde com neblina suave, como a referência
+  cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 150 : 340, celularLeve ? 380 : 1050); // modo leve: distância curta e estável // fim de tarde com neblina suave, como a referência
 
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, celularLeve ? 650 : 6000);
   var render = new THREE.WebGLRenderer({ antialias: !celularLeve, powerPreference: 'high-performance' });
@@ -1257,10 +1257,10 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa claro viadutos</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v Rodoviária BH foto</span><br>' +
       estadoCargaCidade + '<br>' +
-      (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
-        'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
+      (toqueTela ? '🔑 partida • automático 40 km/h • volante p/ virar' :
+        'L partida • automático 40 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
   }
 
   function larguraDaRua(tipo, tags) {
@@ -1648,6 +1648,116 @@
     texturasLetreiro[texto] = { textura: textura, aspecto: tela.width / tela.height };
     return texturasLetreiro[texto];
   }
+
+  // ===== Rodoviária de BH (TERGIP), marco próprio a partir da foto do Fagner =====
+  // Sem copiar a imagem: cobertura serrilhada de concreto, vegetação pendente,
+  // grade branca, plataformas e pilares modelados em geometria leve sobre a
+  // pegada real OSM do terminal, de frente para a Av. do Contorno.
+  var rodoviariaBH = null;
+  function texturaVegetacaoPendente() {
+    var tela = document.createElement('canvas'); tela.width = 256; tela.height = 128;
+    var ctx = tela.getContext('2d');
+    ctx.fillStyle = '#315c2e'; ctx.fillRect(0, 0, 256, 128);
+    var tons = ['#477a38', '#5d8f43', '#2b4f2a', '#6fa04f', '#3d6b34'];
+    for (var i = 0; i < 520; i++) {
+      var x = (i * 37) % 256, comp = 34 + ((i * 53) % 88);
+      ctx.strokeStyle = tons[i % tons.length]; ctx.lineWidth = 2 + (i % 3);
+      ctx.beginPath(); ctx.moveTo(x, 0);
+      ctx.quadraticCurveTo(x + ((i % 9) - 4), comp * 0.55, x + ((i % 13) - 6), comp); ctx.stroke();
+      ctx.fillStyle = tons[(i + 2) % tons.length];
+      ctx.beginPath(); ctx.arc(x, 8 + (i % 28), 4 + (i % 5), 0, 6.29); ctx.fill();
+    }
+    var tex = new THREE.CanvasTexture(tela);
+    tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(10, 1); tex.anisotropy = 1;
+    return tex;
+  }
+  function texturaGradeBranca() {
+    var tela = document.createElement('canvas'); tela.width = 256; tela.height = 64;
+    var ctx = tela.getContext('2d');
+    ctx.fillStyle = '#e9edf0'; ctx.fillRect(0, 0, 256, 64);
+    ctx.fillStyle = '#f8fafb';
+    for (var x = 2; x < 256; x += 10) ctx.fillRect(x, 5, 5, 54);
+    ctx.fillStyle = '#c7ced4'; ctx.fillRect(0, 3, 256, 4); ctx.fillRect(0, 57, 256, 4);
+    for (var d = 0; d < 256; d += 16) { ctx.beginPath(); ctx.moveTo(d, 3); ctx.lineTo(d + 8, -5); ctx.lineTo(d + 16, 3); ctx.fill(); }
+    var tex = new THREE.CanvasTexture(tela);
+    tex.wrapS = THREE.RepeatWrapping; tex.repeat.set(16, 1); tex.anisotropy = 1;
+    return tex;
+  }
+  function criarRodoviariaBH() {
+    if (rodoviariaBH) return rodoviariaBH;
+    var grupo = new THREE.Group();
+    var concreto = new THREE.MeshLambertMaterial({ color: 0xb9b3a4 });
+    var concretoEscuro = new THREE.MeshLambertMaterial({ color: 0x8f8a7d });
+    var interior = new THREE.MeshLambertMaterial({ color: 0x20262b });
+    var piso = new THREE.MeshLambertMaterial({ color: 0x777d82 });
+    function caixa(larg, alt, prof, x, y, z, mat) {
+      var m = new THREE.Mesh(new THREE.BoxGeometry(larg, alt, prof), mat);
+      m.position.set(x, y, z); grupo.add(m); return m;
+    }
+    // laje/plataformas e salão sombreado recuado atrás da fachada verde
+    caixa(238, 0.7, 112, 0, 0.35, 0, piso);
+    caixa(226, 9.5, 82, 0, 5.1, -8, interior);
+    for (var px = -104; px <= 104; px += 16) {
+      caixa(1.15, 9.2, 1.15, px, 4.9, 35, concretoEscuro);
+      caixa(1.15, 9.2, 1.15, px, 4.9, 8, concretoEscuro);
+      caixa(1.15, 9.2, 1.15, px, 4.9, -24, concretoEscuro);
+    }
+    [-28, -4, 20].forEach(function (z) { caixa(218, 0.55, 7, 0, 0.95, z, concreto); });
+    // cobertura serrilhada: um perfil de dentes extrudado, leve e reconhecível
+    var forma = new THREE.Shape();
+    forma.moveTo(-122, 0); forma.lineTo(122, 0); forma.lineTo(122, 2.2);
+    for (var tx = 122; tx > -122; tx -= 15.25) {
+      forma.lineTo(tx - 3.8, 8.6); forma.lineTo(tx - 11.4, 8.6); forma.lineTo(tx - 15.25, 2.2);
+    }
+    forma.lineTo(-122, 0);
+    var geoCobertura = new THREE.ExtrudeGeometry(forma, { depth: 104, bevelEnabled: false });
+    var cobertura = new THREE.Mesh(geoCobertura, concreto);
+    cobertura.position.set(0, 10.2, -52); grupo.add(cobertura);
+    caixa(248, 1.15, 108, 0, 10.05, 0, concretoEscuro);
+    // vegetação pendente da foto, em faixa contínua na fachada da Contorno
+    var verde = new THREE.Mesh(new THREE.BoxGeometry(232, 6.8, 1.2),
+      new THREE.MeshLambertMaterial({ map: texturaVegetacaoPendente() }));
+    verde.position.set(0, 7.4, 43.2); grupo.add(verde);
+    var copaMat = new THREE.MeshLambertMaterial({ color: 0x4d7d3a });
+    var copaGeo = new THREE.IcosahedronGeometry(2.4, 0);
+    for (var cx = -108; cx <= 108; cx += 12) {
+      var copa = new THREE.Mesh(copaGeo, copaMat);
+      copa.scale.set(1.7, 0.55, 0.8); copa.position.set(cx, 11.15, 42.5); grupo.add(copa);
+    }
+    // grade branca perimetral da foto, sem fechar a pista
+    var grade = new THREE.Mesh(new THREE.BoxGeometry(240, 2.35, 0.35),
+      new THREE.MeshLambertMaterial({ map: texturaGradeBranca() }));
+    grade.position.set(0, 1.35, 55.5); grupo.add(grade);
+    for (var gx = -116; gx <= 116; gx += 29) caixa(0.45, 2.7, 0.45, gx, 1.35, 55.5, concreto);
+    // letreiro principal e placas de plataforma C/D/E vistas na foto
+    var let = texturaLetreiro('RODOVIÁRIA DE BH');
+    var placa = new THREE.Mesh(new THREE.PlaneGeometry(42, 42 / let.aspecto),
+      new THREE.MeshBasicMaterial({ map: let.textura }));
+    placa.position.set(0, 13.7, 53.4); grupo.add(placa);
+    ['C', 'D', 'E'].forEach(function (letra, i) {
+      var t = texturaLetreiro(letra);
+      var p = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6 / t.aspecto),
+        new THREE.MeshBasicMaterial({ map: t.textura }));
+      p.position.set(-56 + i * 56, 5.6, 36.2); grupo.add(p);
+    });
+    // palmeiras/árvores atrás da cobertura, poucos objetos
+    var troncoMat = new THREE.MeshLambertMaterial({ color: 0x6b5138 });
+    for (var ax = -96; ax <= 96; ax += 24) {
+      var tronco = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 7, 5), troncoMat);
+      tronco.position.set(ax, 13.5, 34); grupo.add(tronco);
+      var copa2 = new THREE.Mesh(copaGeo, copaMat);
+      copa2.scale.set(1.25, 0.75, 1.25); copa2.position.set(ax, 17.4, 34); grupo.add(copa2);
+    }
+    // centro/orientação da pegada real OSM do TERGIP (Av. do Contorno)
+    var pos = paraXZ(-19.91395, -43.94205);
+    grupo.position.set(pos[0], alturaTerreno(pos[0], pos[1]) + 0.15, pos[1]);
+    grupo.rotation.y = 0.74;
+    grupo.visible = false;
+    cena.add(grupo);
+    rodoviariaBH = { grupo: grupo, x: pos[0], z: pos[1] };
+    return rodoviariaBH;
+  }
+  criarRodoviariaBH();
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
 
@@ -2408,6 +2518,52 @@
     m.position.set(x, y, z); if (rotY) m.rotation.y = rotY;
     cena.add(registrarObjetoRelevo(m)); return m;
   }
+  function caixaEstruturaInclinada(larg, alt, prof, cor, x, y, z, rotY, pitch) {
+    var m = new THREE.Mesh(new THREE.BoxGeometry(larg, alt, prof), materialCor(cor));
+    m.position.set(x, y, z); m.rotation.order = 'YXZ';
+    m.rotation.y = rotY || 0; m.rotation.x = pitch || 0;
+    cena.add(registrarObjetoRelevo(m)); return m;
+  }
+  // Viaduto de verdade é estrutura suspensa: tabuleiro elevado, vigas,
+  // pilares/fundações fora da pista de baixo, rampas de acesso e vão livre.
+  // O perfil é o mesmo p/ pista, ônibus e trânsito alinhados à estrutura;
+  // quem cruza por baixo (perpendicular) não sobe.
+  var trechosElevados = [], gradeElevados = {}, consultaElevado = 0;
+  function registrarTrechoElevado(x1,z1,x2,z2,metade,y1,y2) {
+    var comp = Math.hypot(x2-x1,z2-z1); if (comp < 2) return;
+    var trecho = {x1:x1,z1:z1,x2:x2,z2:z2,comp:comp,metade:metade,
+      y1:y1,y2:y2,ux:(x2-x1)/comp,uz:(z2-z1)/comp};
+    trechosElevados.push(trecho);
+    var celula = 80, margem = metade + 4;
+    var gx0=Math.floor((Math.min(x1,x2)-margem)/celula), gx1=Math.floor((Math.max(x1,x2)+margem)/celula);
+    var gz0=Math.floor((Math.min(z1,z2)-margem)/celula), gz1=Math.floor((Math.max(z1,z2)+margem)/celula);
+    for (var gx=gx0;gx<=gx1;gx++) for (var gz=gz0;gz<=gz1;gz++) {
+      var chave=gx+','+gz;
+      if (!gradeElevados[chave]) gradeElevados[chave]=[];
+      gradeElevados[chave].push(trecho);
+    }
+  }
+  function alturaEstruturaEm(x,z,fx,fz) {
+    var melhor = 0;
+    var lista = gradeElevados[Math.floor(x/80)+','+Math.floor(z/80)] || [];
+    consultaElevado++;
+    for (var i=0;i<lista.length;i++) {
+      var t = lista[i];
+      if (t._consulta === consultaElevado) continue;
+      t._consulta = consultaElevado;
+      if (fx != null && Math.abs(fx*t.ux + fz*t.uz) < 0.68) continue;
+      var dx=x-t.x1, dz=z-t.z1;
+      var along = dx*t.ux + dz*t.uz;
+      if (along < -2 || along > t.comp+2) continue;
+      var lateral = Math.abs(-dz*t.ux + dx*t.uz);
+      if (lateral > t.metade + 0.9) continue;
+      var f = Math.max(0,Math.min(1,along/t.comp));
+      var y = t.y1 + (t.y2-t.y1)*f;
+      if (y > melhor) melhor = y;
+    }
+    return melhor;
+  }
+  function suavizar01(v) { v=Math.max(0,Math.min(1,v)); return v*v*(3-2*v); }
   var marcadoresReferenciaFeitos = {};
   function marcadorReferencia(x, z, categoria, alturaBase) {
     var chave = categoria+'|'+Math.round(x/10)+','+Math.round(z/10);
@@ -2640,6 +2796,7 @@
     if (!viaEstrutura) return;
     if (tunel && tags.tunnel === 'culvert') return;
     if (ponte && !tags.highway && !tags.railway) return;
+    if (tags.railway && !tags.highway) return; // ferrovia tem desenho próprio elevado
     var compTotalEstrutura = 0;
     for (var ce=0;ce<coords.length-1;ce++) compTotalEstrutura += Math.hypot(coords[ce+1][0]-coords[ce][0], coords[ce+1][1]-coords[ce][1]);
     if (compTotalEstrutura < 9) return; // trecho miúdo: sem estrutura gigante
@@ -2701,27 +2858,117 @@
           }
         }
       } else {
-        // ponte/viaduto: tabuleiro no nível da pista (ônibus roda sobre ele),
-        // parapeitos dos dois lados e pilares descendo nas laterais
-        // tabuleiro + vigas laterais escuras: lê como viaduto elevado,
-        // sem paredão embaixo e sem parapeito alto escondendo a rua
-        caixaEstrutura((metade+0.9)*2,0.7,comp,0xb9bfc6,mx,-0.38,mz,rotY);
+        // Ponte/viaduto suspenso, como na construção real:
+        // acesso em rampa -> encontro/apoio -> tabuleiro sobre vigas ->
+        // pilares com fundação fora da pista de baixo -> vão livre.
+        // Gabarito livre de ~5,2-5,8 m no vão principal.
+        var camadaEstrutura = parseInt(tags.layer,10) || 0;
+        var alturaMaxima = camadaEstrutura > 0 ? 5.8 : 5.2;
+        var alturaEncontro = alturaMaxima * 0.82;
+        function perfilNaDistancia(dist) {
+          var f = compTotalEstrutura > 0 ? dist / compTotalEstrutura : 0.5;
+          var subida = suavizar01(Math.min(f,1-f) / 0.42);
+          return alturaEncontro + (alturaMaxima-alturaEncontro)*subida;
+        }
+        // distância acumulada até este subtrecho
+        var distInicio = 0;
+        for (var da=0; da<i; da++) distInicio += Math.hypot(coords[da+1][0]-coords[da][0], coords[da+1][1]-coords[da][1]);
+        var y1Deck = perfilNaDistancia(distInicio);
+        var y2Deck = perfilNaDistancia(distInicio+comp);
+        var yDeck = (y1Deck+y2Deck)/2;
+        var pitchDeck = -Math.atan2(y2Deck-y1Deck, comp);
+        registrarTrechoElevado(x1,z1,x2,z2,metade,y1Deck,y2Deck);
+        // tabuleiro (pista elevada) + vigas longitudinais sob as bordas
+        caixaEstruturaInclinada((metade+0.9)*2,0.62,comp+0.25,0x3d434a,mx,yDeck-0.31,mz,rotY,pitchDeck);
         [-1,1].forEach(function(lado){
-          caixaEstrutura(0.5,1.15,comp,0x6f777f,mx+nx*(metade+0.72)*lado,-0.28,mz+nz*(metade+0.72)*lado,rotY);
-          caixaEstrutura(0.32,0.82,comp,0xd7dce1,mx+nx*(metade+0.48)*lado,0.52,mz+nz*(metade+0.48)*lado,rotY);
+          caixaEstruturaInclinada(0.62,1.18,comp+0.2,0x7d858d,
+            mx+nx*(metade+0.35)*lado,yDeck-0.92,mz+nz*(metade+0.35)*lado,rotY,pitchDeck);
+          // defensa/parapeito baixo nas bordas do tabuleiro
+          caixaEstruturaInclinada(0.34,0.82,comp+0.2,0xd7dce1,
+            mx+nx*(metade+0.55)*lado,yDeck+0.41,mz+nz*(metade+0.55)*lado,rotY,pitchDeck);
         });
-        // pilastra só em ponte/viaduto longo de verdade, espaçada
-        var nPilar = compTotalEstrutura > 58 ? Math.max(1, Math.floor(comp/58)) : 0;
-        for (var pi=0; pi<nPilar; pi++) {
-          var fp=(pi+0.5)/nPilar, cx=x1+dx*fp, cz=z1+dz*fp;
+        // travessa sob o tabuleiro só onde o gabarito já é alto: nunca
+        // vira obstáculo para quem passa embaixo
+        if (yDeck > 4.7 && (Math.floor(distInicio/24) !== Math.floor((distInicio+comp)/24) || comp > 22)) {
+          caixaEstrutura((metade+0.7)*2,0.68,0.62,0x8a929b,mx,yDeck-1.28,mz,rotY);
+        }
+        // pilares espaçados, sob as vigas; se cair numa pista de baixo,
+        // desloca para fora do tabuleiro ou omite aquele lado
+        var espacamentoPilar = celularLeve ? 34 : 28;
+        var primeiroPilar = Math.ceil((distInicio+10)/espacamentoPilar)*espacamentoPilar;
+        for (var distPilar=primeiroPilar; distPilar<distInicio+comp-6; distPilar+=espacamentoPilar) {
+          var fp=(distPilar-distInicio)/comp, cx=x1+dx*fp, cz=z1+dz*fp;
+          var yPilarDeck = perfilNaDistancia(distPilar);
+          if (yPilarDeck < 2.4) continue;
+          var ladosPilar = [];
           [-1,1].forEach(function(lado){
-            // pilar fora do tabuleiro e sem viga atravessada: quem passa
-            // embaixo do viaduto não encontra obstáculo
-            var pxp=cx+nx*(metade+1.6)*lado, pzp=cz+nz*(metade+1.6)*lado;
+            var pxp=cx+nx*Math.max(1.2,metade-0.45)*lado;
+            var pzp=cz+nz*Math.max(1.2,metade-0.45)*lado;
             var infoP=pistaMaisPerto(pxp,pzp);
-            if (infoP && infoP.folga < 2.4) return;
-            caixaEstrutura(0.95,6.5,0.95,0x9aa1a8,pxp,-3.45,pzp,rotY);
+            if (infoP && infoP.folga < 1.15) {
+              pxp=cx+nx*(metade+1.9)*lado; pzp=cz+nz*(metade+1.9)*lado;
+              infoP=pistaMaisPerto(pxp,pzp);
+              if (infoP && infoP.folga < 1.15) return;
+            }
+            var alturaPilar = Math.max(1.2,
+              yPilarDeck-1.05+alturaTerreno(cx,cz)-alturaTerreno(pxp,pzp));
+            // fundação/sapata + fuste do pilar até a viga
+            caixaEstrutura(2.25,0.42,2.25,0x8a8f96,pxp,0.16,pzp,rotY);
+            caixaEstrutura(1.05,alturaPilar,1.05,0xa7adb5,pxp,alturaPilar/2-0.12,pzp,rotY);
+            ladosPilar.push(lado);
           });
+          // viga de apoio ligando o par, alta o bastante p/ vão livre
+          if (ladosPilar.length===2 && yPilarDeck>4.7) {
+            caixaEstrutura((metade+0.7)*2,0.72,0.9,0x969ea7,cx,yPilarDeck-1.22,cz,rotY);
+          }
+        }
+        // encontros e rampas de acesso nas duas pontas, uma vez por estrutura
+        if (i===0 || i===coords.length-2) {
+          var noInicio = i===0;
+          var ex=noInicio?x1:x2, ez=noInicio?z1:z2;
+          var dirFora=noInicio?-1:1;
+          var yEncontro = noInicio?y1Deck:y2Deck;
+          // muro de encontro sob a ponta do tabuleiro, fora do vão principal;
+          // se houver pista bem ali, só blocos laterais
+          var infoEncontro=pistaMaisPerto(ex,ez);
+          if (!infoEncontro || infoEncontro.folga > metade*0.55) {
+            caixaEstrutura((metade+0.8)*2,Math.max(1,yEncontro-0.55),1.25,
+              0x9aa0a8,ex,(yEncontro-0.55)/2,ez,rotY);
+          } else {
+            [-1,1].forEach(function(lado){
+              caixaEstrutura(1.5,Math.max(1,yEncontro-0.55),1.25,0x9aa0a8,
+                ex+nx*(metade+0.7)*lado,(yEncontro-0.55)/2,
+                ez+nz*(metade+0.7)*lado,rotY);
+            });
+          }
+          // rampa: 6 lajes inclinadas descendo do encontro até a rua,
+          // com aterro gramado quando não invade outra pista
+          var compRampa=62, partesRampa=6;
+          for (var rp=0; rp<partesRampa; rp++) {
+            var fa=rp/partesRampa, fb=(rp+1)/partesRampa;
+            var yaR=yEncontro*(1-suavizar01(fa));
+            var ybR=yEncontro*(1-suavizar01(fb));
+            var axR=ex+ux*dirFora*compRampa*fa, azR=ez+uz*dirFora*compRampa*fa;
+            var bxR=ex+ux*dirFora*compRampa*fb, bzR=ez+uz*dirFora*compRampa*fb;
+            var mxR=(axR+bxR)/2, mzR=(azR+bzR)/2;
+            var compSegR=Math.hypot(bxR-axR,bzR-azR);
+            var yMedR=(yaR+ybR)/2;
+            var pitchR=-Math.atan2((ybR-yaR)*dirFora,compSegR);
+            registrarTrechoElevado(axR,azR,bxR,bzR,metade,yaR,ybR);
+            caixaEstruturaInclinada((metade+0.9)*2,0.58,compSegR+0.3,0x3d434a,
+              mxR,yMedR-0.29,mzR,rotY,pitchR);
+            [-1,1].forEach(function(lado){
+              caixaEstruturaInclinada(0.34,0.78,compSegR+0.25,0xd7dce1,
+                mxR+nx*(metade+0.55)*lado,yMedR+0.39,
+                mzR+nz*(metade+0.55)*lado,rotY,pitchR);
+            });
+            var infoRampa=pistaMaisPerto(mxR,mzR);
+            if (yMedR>0.75 && (!infoRampa || infoRampa.folga>metade+2.2)) {
+              // aterro/barranco gramado sob a rampa, sem paredão
+              caixaEstruturaInclinada((metade+2.6)*2,Math.max(0.5,yMedR-0.45),
+                compSegR+0.2,0x5d7d45,mxR,(yMedR-0.45)/2,mzR,rotY,pitchR*0.55);
+            }
+          }
         }
       }
     }
@@ -3221,11 +3468,13 @@
             var ax = ex1 + edx * ta, az = ez1 + edz * ta;
             var bx = ex1 + edx * tb, bz = ez1 + edz * tb;
             var base = vertices.length / 3;
+            var yRuaA = 0.03 + alturaEstruturaEm(ax, az, uxRua, uzRua);
+            var yRuaB = 0.03 + alturaEstruturaEm(bx, bz, uxRua, uzRua);
             vertices.push(
-              ax + px, 0.03, az + pz,
-              ax - px, 0.03, az - pz,
-              bx + px, 0.03, bz + pz,
-              bx - px, 0.03, bz - pz
+              ax + px, yRuaA, az + pz,
+              ax - px, yRuaA, az - pz,
+              bx + px, yRuaB, bz + pz,
+              bx - px, yRuaB, bz - pz
             );
             indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
             uvsRua.push((ax + px) / 11, (az + pz) / 11,
@@ -3236,7 +3485,7 @@
           if (tagsVia.name && tiposComNome.indexOf(tagsVia.highway) >= 0) {
             colocarNomeRua(tagsVia.name, x1, z1, x2, z2, tagsVia.highway);
           }
-          if (!ehViaPedestre(tagsVia.highway)) {
+          if (!ehViaPedestre(tagsVia.highway) && !(tagsVia.bridge && tagsVia.bridge !== 'no')) {
             sinalizarTrecho(vBranco, vAmarelo, vOnibus, x1, z1, x2, z2, metade, tagsVia);
             placaVelocidade(tagsVia, x1, z1, x2, z2, metade);
           }
@@ -5249,7 +5498,7 @@
     // mão direita: desloca para a direita do sentido de marcha (nunca contramão)
     var rx = -fz, rz = fx;
     var pxr = x + rx*deslocamentoLateral, pzr = z + rz*deslocamentoLateral;
-    obj.grupo.position.set(pxr, alturaTerreno(pxr, pzr) + 0.06, pzr);
+    obj.grupo.position.set(pxr, alturaTerreno(pxr, pzr) + alturaEstruturaEm(pxr,pzr,fx,fz) + 0.06, pzr);
     obj.grupo.rotation.order = 'YXZ';
     obj.grupo.rotation.y = Math.atan2(-fx, -fz);
     obj.grupo.rotation.x = inclinacaoTerreno(pxr, pzr, fx, fz, obj.comp || 6);
@@ -6035,7 +6284,7 @@
         // reaproveitado quando já estiver longe ou atrás da vista
         v.grupo.position.x += v.fx * v.velAtual * passo;
         v.grupo.position.z += v.fz * v.velAtual * passo;
-        v.grupo.position.y = alturaTerreno(v.grupo.position.x,v.grupo.position.z) + 0.06;
+        v.grupo.position.y = alturaTerreno(v.grupo.position.x,v.grupo.position.z) + alturaEstruturaEm(v.grupo.position.x,v.grupo.position.z,v.fx,v.fz) + 0.06;
         v.foraRota += v.velAtual * passo;
         var distFora = Math.hypot(v.grupo.position.x-focoAtualX,
                                   v.grupo.position.z-focoAtualZ);
@@ -6283,14 +6532,14 @@
     return progresso;
   }
   function velocidadeAlvoAutoLinha() {
-    var alvo = VELOCIDADE_AUTOMATICA; // 60 km/h
+    var alvo = VELOCIDADE_AUTOMATICA; // padrão 40 km/h
     var aqui = pontoRotaEmDistancia(autoLinha.progresso + 8);
     var adiante = pontoRotaEmDistancia(autoLinha.progresso + 48);
     if (aqui && adiante) {
       var cruz = aqui.fx*adiante.fz - aqui.fz*adiante.fx;
       var ponto = aqui.fx*adiante.fx + aqui.fz*adiante.fz;
       var ang = Math.abs(Math.atan2(cruz, ponto));
-      var tetoCurva = ang > 1.0 ? 16 : ang > 0.65 ? 24 : ang > 0.4 ? 34 : ang > 0.22 ? 45 : 60;
+      var tetoCurva = ang > 1.0 ? 16 : ang > 0.65 ? 22 : ang > 0.4 ? 30 : ang > 0.22 ? 36 : 40;
       alvo = Math.min(alvo, tetoCurva / 216);
     }
     // parada cadastrada adiante: aproxima devagar e para no ponto
@@ -7224,12 +7473,12 @@
 
   // ===== partida e automático: viagem só começa depois da partida =====
   var motorLigado = false;
-  var VELOCIDADE_AUTOMATICA = 60 / 216; // 60 km/h na unidade do jogo
-  var VELOCIDADE_MAXIMA = 0.55;         // ~119 km/h acelerando manual
+  var VELOCIDADE_AUTOMATICA = 40 / 216; // padrão 40 km/h na unidade do jogo
+  var VELOCIDADE_MAXIMA = 70 / 216;     // acelerando manual passa do padrão, até 70 km/h
   function atualizarBotaoPartida() {
     var botaoP = document.getElementById('botaoPartida');
     if (!botaoP) return;
-    botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 60 km/h' : '🔑 L • Dar partida';
+    botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 40 km/h' : '🔑 L • Dar partida';
     botaoP.classList.toggle('ligado', motorLigado);
   }
   function desligarMotor() {
@@ -7249,7 +7498,7 @@
     statusEl.textContent = motorLigado
       ? (modoLinhaAtual
           ? '🔑 Partida dada! Acelere uma vez: o ônibus dirige automático pela linha. Freio desliga o automático.'
-          : '🔑 Partida dada! Ônibus automático a 60 km/h. Acelere para aumentar, S para frear.')
+          : '🔑 Partida dada! Ônibus automático a 40 km/h. Acelere para aumentar, S para frear.')
       : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
   }
 
@@ -7384,7 +7633,7 @@
     for (var li = inicioLOD; li < fimLOD; li++) {
       var entrada = objetosRelevo[li];
       if (!entrada.obj.parent) continue;
-      var limite = Math.min(entrada.obj.userData.distanciaVisivel || 720, celularLeve?360:9999);
+      var limite = Math.min(entrada.obj.userData.distanciaVisivel || 720, celularLeve?300:9999);
       entrada.obj.visible = Math.hypot(entrada.obj.position.x - focoX,
                                        entrada.obj.position.z - focoZ) <= limite;
     }
@@ -7393,7 +7642,7 @@
     var fimPredio = Math.min(prediosNaCena.length, iniPredio + (celularLeve ? 420 : 100000));
     for (var pi2 = iniPredio; pi2 < fimPredio; pi2++) {
       var item = prediosNaCena[pi2];
-      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= (celularLeve?460:1150);
+      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= (celularLeve?400:1150);
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
     }
@@ -7415,7 +7664,7 @@
         }
       }
       entM.mesh.visible = Math.hypot(entM.centro.x - focoX, entM.centro.z - focoZ) <=
-        (celularLeve ? 560 : 1500) + entM.centro.raio;
+        (celularLeve ? 480 : 1500) + entM.centro.raio;
     }
     atualizarLOD.cursorMalha = fimMalha >= malhasRelevo.length ? 0 : fimMalha;
     postesRelevo.forEach(function (entrada) {
@@ -7437,7 +7686,8 @@
     requestAnimationFrame(animar);
     registrarQuadroCobertura(tempo);
     if (celularLeve && tempoAnterior && tempo - tempoAnterior < 31) return; // modo leve: ~30 quadros/s estáveis
-    var passo = tempoAnterior ? Math.min((tempo - tempoAnterior) / 16.7, 12) : 1; // tempo real: 60 km/h mesmo se o quadro cair
+    if (rodoviariaBH) rodoviariaBH.grupo.visible = Math.hypot(focoAtualX - rodoviariaBH.x, focoAtualZ - rodoviariaBH.z) < (celularLeve ? 950 : 1800);
+    var passo = tempoAnterior ? Math.min((tempo - tempoAnterior) / 16.7, 12) : 1; // tempo real: 40 km/h mesmo se o quadro cair
     tempoAnterior = tempo;
 
     var andarPessoa = 0;
@@ -7493,14 +7743,14 @@
         // freio firme; segurando já parado, entra a ré devagar
         velocidade = Math.max(velocidade - 0.035 * passo, -0.15);
       } else if (teclas['w'] || teclas['arrowup']) {
-        // acelerar manual aumenta além dos 60 km/h automáticos
+        // acelerar manual aumenta além dos 40 km/h automáticos
         velocidade = Math.min(velocidade + 0.016 * passo, VELOCIDADE_MAXIMA);
       } else if (velocidade < VELOCIDADE_AUTOMATICA) {
-        // automático: sobe suave até 60 km/h e mantém
+        // automático: sobe suave até 40 km/h e mantém
         velocidade = Math.min(VELOCIDADE_AUTOMATICA,
           velocidade + 0.006 * passo);
       } else {
-        // soltou o acelerador: volta suave para os 60 km/h
+        // soltou o acelerador: volta suave para os 40 km/h
         velocidade = Math.max(VELOCIDADE_AUTOMATICA,
           velocidade - 0.008 * passo);
       }
@@ -7609,7 +7859,8 @@
     var fxOnibus = -Math.sin(onibus.rotation.y), fzOnibus = -Math.cos(onibus.rotation.y);
     // suspensão: altura e inclinação filtradas, sem pulo no asfalto;
     // teleporte de rota continua instantâneo (diferença grande)
-    var alturaAlvo = alturaTerreno(onibus.position.x, onibus.position.z) + 0.06;
+    var alturaAlvo = alturaTerreno(onibus.position.x, onibus.position.z) +
+      alturaEstruturaEm(onibus.position.x,onibus.position.z,fxOnibus,fzOnibus) + 0.06;
     if (alturaOnibusSuave === null || Math.abs(alturaAlvo - alturaOnibusSuave) > 4) {
       alturaOnibusSuave = alturaAlvo;
     } else {
@@ -7619,7 +7870,9 @@
     onibus.position.y = alturaOnibusSuave;
     onibus.rotation.order = 'YXZ';
     var pitchAlvo = inclinacaoTerreno(onibus.position.x, onibus.position.z,
-                                      fxOnibus, fzOnibus, 11);
+                                      fxOnibus, fzOnibus, 11) +
+      Math.atan2(alturaEstruturaEm(onibus.position.x+fxOnibus*6,onibus.position.z+fzOnibus*6,fxOnibus,fzOnibus) -
+                 alturaEstruturaEm(onibus.position.x-fxOnibus*6,onibus.position.z-fzOnibus*6,fxOnibus,fzOnibus),12);
     pitchOnibusSuave += (pitchAlvo - pitchOnibusSuave) * Math.min(1, 0.10 * passo);
     onibus.rotation.x = pitchOnibusSuave;
     var rollAlvo = -inclinacaoTerreno(onibus.position.x, onibus.position.z,
