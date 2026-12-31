@@ -1137,7 +1137,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v modelos direção trânsito</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v ônibus fotos direção</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -4925,7 +4925,7 @@
       poligono([[0,0.78],[0.16,0.58],[0.25,0.58],[0.13,0.96],[0,0.96]], '#071d4d');
       poligono([[0.70,0.58],[0.84,0.58],[0.94,0.96],[0.80,0.96]], '#071d4d');
       ret(0, 1, 0.94, 1, '#1b2430');
-      for (var j = 0; j < 6; j++) janela(0.055 + j * 0.145, 0.175 + j * 0.145, 0.16, 0.50);
+      [[0.035,0.145],[0.255,0.405],[0.425,0.475],[0.595,0.735],[0.745,0.815]].forEach(function(w){ janela(w[0],w[1],0.17,0.50); });
       janela(0.925, 0.985, 0.18, 0.52); // janela do motorista/cobrador
       if (ladoDireito) {
         porta(0.875, 'Entrada'); porta(0.535, 'Saída'); porta(0.205, 'Saída');
@@ -4949,7 +4949,7 @@
       poligono([[0,0.62],[0.28,0.62],[0.38,0.96],[0,0.96]], '#f7f8f8');
       poligono([[0.78,0.62],[1,0.62],[1,0.96],[0.66,0.96]], '#f7f8f8');
       ret(0, 1, 0.94, 1, '#20262c');
-      for (var jm = 0; jm < 6; jm++) janela(0.055 + jm * 0.145, 0.175 + jm * 0.145, 0.17, 0.51);
+      [[0.035,0.115],[0.245,0.395],[0.415,0.475],[0.595,0.745],[0.755,0.815]].forEach(function(w){ janela(w[0],w[1],0.18,0.51); });
       janela(0.925, 0.985, 0.19, 0.53);
       // painel publicitário abstrato da lateral, sem copiar a arte da foto
       var grad = ctx.createLinearGradient(X(0.30), 0, X(0.68), 0);
@@ -5090,66 +5090,130 @@
     var centroY = piso + altCorpo / 2;
     var corBase = modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
                   modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xffffff;
-    peca(new THREE.BoxGeometry(largOnibus, altCorpo, compOnibus),
-         new THREE.MeshLambertMaterial({ color:0xf7f8f8 }), 0, centroY, 0);
-    peca(new THREE.BoxGeometry(largOnibus - 0.18, 0.16, compOnibus - 0.35),
+    // Carroceria com perfil longitudinal das fotos (frente -z, traseira +z):
+    // urbano quadrado com para-brisa inclinado; rodoviário com teto curvo,
+    // frente arredondada e traseira inclinada. Extrudada na largura, com
+    // chanfro nas bordas — não é mais uma caixa reta.
+    var perfil = new THREE.Shape();
+    var meioC = compOnibus / 2;
+    if (rodoviario) {
+      perfil.moveTo(-meioC + 0.55, piso);
+      perfil.lineTo(meioC - 0.28, piso);
+      perfil.quadraticCurveTo(meioC + 0.02, piso + 0.55, meioC - 0.06, alturaOnibus - 0.85);
+      perfil.quadraticCurveTo(meioC - 0.10, alturaOnibus - 0.18, meioC - 0.85, alturaOnibus - 0.02);
+      perfil.lineTo(-meioC + 1.55, alturaOnibus - 0.02);
+      perfil.quadraticCurveTo(-meioC + 0.55, alturaOnibus - 0.10, -meioC + 0.18, alturaOnibus - 0.78);
+      perfil.quadraticCurveTo(-meioC - 0.02, alturaOnibus - 1.55, -meioC + 0.10, piso + 0.85);
+      perfil.quadraticCurveTo(-meioC + 0.16, piso + 0.30, -meioC + 0.55, piso);
+    } else {
+      perfil.moveTo(-meioC + 0.30, piso);
+      perfil.lineTo(meioC - 0.18, piso);
+      perfil.quadraticCurveTo(meioC + 0.02, piso + 0.45, meioC, alturaOnibus - 0.42);
+      perfil.quadraticCurveTo(meioC, alturaOnibus - 0.06, meioC - 0.42, alturaOnibus - 0.02);
+      perfil.lineTo(-meioC + 0.78, alturaOnibus - 0.02);
+      perfil.quadraticCurveTo(-meioC + 0.30, alturaOnibus - 0.06, -meioC + 0.10, alturaOnibus - 0.62);
+      perfil.lineTo(-meioC + 0.02, piso + 0.80);
+      perfil.quadraticCurveTo(-meioC + 0.02, piso + 0.28, -meioC + 0.30, piso);
+    }
+    var geoCorpo = new THREE.ExtrudeGeometry(perfil, {
+      depth: largOnibus - 0.16, bevelEnabled: true, bevelThickness: 0.08,
+      bevelSize: 0.08, bevelSegments: 2, curveSegments: 10, steps: 1 });
+    // forma está em (z,y); extrusão sai em +z da forma -> gira p/ largura x
+    geoCorpo.rotateY(-Math.PI / 2);
+    geoCorpo.translate((largOnibus - 0.16) / 2, 0, 0);
+    peca(geoCorpo, new THREE.MeshLambertMaterial({ color:0xf7f8f8 }), 0, 0, 0);
+    // teto na cor da plotagem + ar-condicionado dos urbanos
+    peca(new THREE.BoxGeometry(largOnibus - 0.34, 0.13, compOnibus - (rodoviario ? 1.7 : 1.1)),
          new THREE.MeshLambertMaterial({ color:rodoviario ? 0xffffff : corBase }),
-         0, alturaOnibus + 0.03, 0);
+         0, alturaOnibus + 0.015, rodoviario ? 0.35 : 0.15);
     if (!rodoviario) {
       peca(new THREE.BoxGeometry(1.55, 0.18, 4.6),
            new THREE.MeshLambertMaterial({ color:0xd8dee3 }), 0, alturaOnibus + 0.16, 0.4);
     }
-    var texDireita = texturaModeloOnibus(1400, 360, function(ctx, W, H) {
+    var texDireita = texturaModeloOnibus(2048, 512, function(ctx, W, H) {
       desenharLateralModelo(ctx, W, H, modeloOnibusAtual, true);
     });
-    var texEsquerda = texturaModeloOnibus(1400, 360, function(ctx, W, H) {
+    var texEsquerda = texturaModeloOnibus(2048, 512, function(ctx, W, H) {
       desenharLateralModelo(ctx, W, H, modeloOnibusAtual, false);
     });
-    var texFrente = texturaModeloOnibus(640, 720, function(ctx, W, H) {
+    var texFrente = texturaModeloOnibus(768, 864, function(ctx, W, H) {
       desenharFrenteModelo(ctx, W, H, modeloOnibusAtual);
     });
-    var texTraseira = texturaModeloOnibus(640, 720, function(ctx, W, H) {
+    var texTraseira = texturaModeloOnibus(768, 864, function(ctx, W, H) {
       desenharTraseiraModelo(ctx, W, H, modeloOnibusAtual);
     });
-    var lateralDir = peca(new THREE.PlaneGeometry(compOnibus - 0.06, altCorpo - 0.03),
-      new THREE.MeshLambertMaterial({ map:texDireita }), largOnibus / 2 + 0.014, centroY, 0);
+    // laterais recortadas no mesmo perfil da carroceria (UV pelo retângulo)
+    function geometriaLateral() {
+      var geo = new THREE.ShapeGeometry(perfil, 10);
+      var pos = geo.getAttribute('position'), uv = geo.getAttribute('uv');
+      for (var i = 0; i < pos.count; i++) {
+        uv.setXY(i, (pos.getX(i) + meioC) / compOnibus,
+                    (pos.getY(i) - piso) / altCorpo);
+      }
+      return geo;
+    }
+    var lateralDir = peca(geometriaLateral(),
+      new THREE.MeshLambertMaterial({ map:texDireita }), largOnibus / 2 + 0.012, 0, 0);
     lateralDir.rotation.y = Math.PI / 2;
-    var lateralEsq = peca(new THREE.PlaneGeometry(compOnibus - 0.06, altCorpo - 0.03),
-      new THREE.MeshLambertMaterial({ map:texEsquerda }), -largOnibus / 2 - 0.014, centroY, 0);
+    var lateralEsq = peca(geometriaLateral(),
+      new THREE.MeshLambertMaterial({ map:texEsquerda }), -largOnibus / 2 - 0.012, 0, 0);
     lateralEsq.rotation.y = -Math.PI / 2;
-    var frente = peca(new THREE.PlaneGeometry(largOnibus - 0.04, altCorpo - 0.03),
-      new THREE.MeshLambertMaterial({ map:texFrente }), 0, centroY, -compOnibus / 2 - 0.014);
+    // frente/traseira com cantos arredondados como nas fotos
+    function geometriaFace() {
+      var w = largOnibus / 2 - 0.03, h = altCorpo / 2 - 0.02, r = rodoviario ? 0.34 : 0.20;
+      var f = new THREE.Shape();
+      f.moveTo(-w + r, -h); f.lineTo(w - r, -h);
+      f.quadraticCurveTo(w, -h, w, -h + r); f.lineTo(w, h - r);
+      f.quadraticCurveTo(w, h, w - r, h); f.lineTo(-w + r, h);
+      f.quadraticCurveTo(-w, h, -w, h - r); f.lineTo(-w, -h + r);
+      f.quadraticCurveTo(-w, -h, -w + r, -h);
+      var geo = new THREE.ShapeGeometry(f, 8);
+      var pos = geo.getAttribute('position'), uv = geo.getAttribute('uv');
+      for (var i = 0; i < pos.count; i++) {
+        uv.setXY(i, (pos.getX(i) + w) / (2 * w), (pos.getY(i) + h) / (2 * h));
+      }
+      return geo;
+    }
+    var frente = peca(geometriaFace(),
+      new THREE.MeshLambertMaterial({ map:texFrente }), 0, centroY, -meioC - 0.012);
     frente.rotation.y = Math.PI;
-    peca(new THREE.PlaneGeometry(largOnibus - 0.04, altCorpo - 0.03),
-      new THREE.MeshLambertMaterial({ map:texTraseira }), 0, centroY, compOnibus / 2 + 0.014);
+    peca(geometriaFace(),
+      new THREE.MeshLambertMaterial({ map:texTraseira }), 0, centroY, meioC + 0.012);
+    // para-choques na cor da plotagem
+    var matPreto = new THREE.MeshLambertMaterial({ color:0x151a20 });
+    peca(new THREE.BoxGeometry(largOnibus - 0.10, 0.34, 0.16),
+         new THREE.MeshLambertMaterial({ color:corBase }), 0, piso + 0.22, -meioC - 0.05);
+    peca(new THREE.BoxGeometry(largOnibus - 0.10, 0.34, 0.16),
+         new THREE.MeshLambertMaterial({ color:corBase }), 0, piso + 0.22, meioC + 0.05);
     // letreiro frontal e lateral sempre com o destino/itinerário atual
     var letreiro = peca(new THREE.PlaneGeometry(rodoviario ? 1.65 : 1.92, 0.34),
       materialLetreiroOnibus, 0, alturaOnibus - (rodoviario ? 0.34 : 0.30),
-      -compOnibus / 2 - 0.035);
+      -meioC - 0.035);
     letreiro.rotation.y = Math.PI;
     var letreiroLateral = peca(new THREE.PlaneGeometry(1.28, 0.24),
       materialLetreiroOnibus, largOnibus / 2 + 0.035,
       alturaOnibus - 0.58, -compOnibus * 0.385);
     letreiroLateral.rotation.y = Math.PI / 2;
-    // espelhos: rodoviário com braços longos, urbanos compactos
-    var matPreto = new THREE.MeshLambertMaterial({ color:0x151a20 });
+    // espelhos: rodoviário com braços longos curvos, urbanos compactos
     [-1,1].forEach(function(lado) {
       var alcance = rodoviario ? 0.62 : 0.30;
       var braco = peca(new THREE.BoxGeometry(alcance, 0.07, 0.07), matPreto,
-        lado * (largOnibus / 2 + alcance / 2), alturaOnibus - 0.42, -compOnibus / 2 + 0.18);
+        lado * (largOnibus / 2 + alcance / 2), alturaOnibus - 0.42, -meioC + 0.18);
       braco.rotation.y = lado * (rodoviario ? 0.22 : 0.08);
       peca(new THREE.BoxGeometry(0.13, rodoviario ? 0.78 : 0.58, 0.34), matPreto,
-        lado * (largOnibus / 2 + alcance), alturaOnibus - 0.82, -compOnibus / 2 - 0.02);
+        lado * (largOnibus / 2 + alcance), alturaOnibus - 0.82, -meioC - 0.02);
     });
-    // rodas nos eixos das fotos, com calotas
+    // rodas nos eixos das fotos, com calotas e cubo
     var raioRoda = rodoviario ? 0.54 : 0.52;
-    var geoRoda = new THREE.CylinderGeometry(raioRoda, raioRoda, 0.42, 22);
+    var geoRoda = new THREE.CylinderGeometry(raioRoda, raioRoda, 0.42, 24);
     var geoCalota = new THREE.CylinderGeometry(0.27, 0.27, 0.45, 18);
+    var geoCubo = new THREE.CylinderGeometry(0.10, 0.10, 0.48, 12);
     var matCalota = new THREE.MeshLambertMaterial({ color:0xc7ced4 });
     [[-1,-0.32],[1,-0.32],[-1,0.32],[1,0.32]].forEach(function(pos) {
       var x = pos[0] * (largOnibus / 2 - 0.10), z = pos[1] * compOnibus;
       var roda = peca(geoRoda, matPreto, x, raioRoda, z); roda.rotation.z = Math.PI / 2;
       var calota = peca(geoCalota, matCalota, x, raioRoda, z); calota.rotation.z = Math.PI / 2;
+      var cubo = peca(geoCubo, matPreto, x, raioRoda, z); cubo.rotation.z = Math.PI / 2;
     });
     var sombra = peca(new THREE.PlaneGeometry(largOnibus + 0.65, compOnibus + 0.55),
       new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.30, depthWrite:false }),
@@ -7715,10 +7779,11 @@
     var r = volanteToqueEl.getBoundingClientRect();
     var dx = (e.clientX - (r.left + r.width/2)) / (r.width/2);
     var dy = (e.clientY - (r.top + r.height/2)) / (r.height/2);
-    // só laterais comandam; zona morta larga filtra o toque leve natural
-    // que fazia o ônibus ziguezaguear ao segurar o volante
-    var lado = Math.abs(dx) > 0.38 && Math.abs(dy) < 0.78;
-    var intensidade = lado ? Math.min(1, (Math.abs(dx) - 0.38) / 0.52) : 0;
+    // só laterais comandam, mas com zona morta estreita: toque claro no
+    // lado vira na hora (a zona larga anterior impedia virar). O filtro
+    // contra zigue-zague fica no ângulo suave, não em bloquear o toque.
+    var lado = Math.abs(dx) > 0.16 && Math.abs(dy) < 0.92;
+    var intensidade = lado ? Math.min(1, 0.38 + (Math.abs(dx) - 0.16) / 0.62) : 0;
     entradaVolanteToque = (dx < 0 ? -1 : 1) * intensidade;
     teclas['a'] = entradaVolanteToque < -0.04;
     teclas['d'] = entradaVolanteToque > 0.04;
@@ -7918,29 +7983,29 @@
       if (Math.abs(entradaDirecao) < 0.10) entradaDirecao = 0;
       var sinalEntrada = entradaDirecao > 0 ? 1 : entradaDirecao < 0 ? -1 : 0;
       if (sinalEntrada && ultimoSinalDirecao && sinalEntrada !== ultimoSinalDirecao &&
-          tempo - ultimaInversaoDirecao < 220 && Math.abs(entradaDirecao) < 0.55) {
+          tempo - ultimaInversaoDirecao < 140 && Math.abs(entradaDirecao) < 0.30) {
         entradaDirecao = 0; // alternância rápida e leve = tremida da mão
       } else if (sinalEntrada && sinalEntrada !== ultimoSinalDirecao) {
         ultimaInversaoDirecao = tempo;
       }
       if (sinalEntrada) ultimoSinalDirecao = sinalEntrada;
       var dtSeg = Math.max(0.004, Math.min(0.05, passo / 60));
-      var tauDirecao = entradaDirecao === 0 ? 0.16 : 0.30;
+      var tauDirecao = entradaDirecao === 0 ? 0.18 : 0.12;
       anguloDirecaoSuave += (entradaDirecao - anguloDirecaoSuave) *
         (1 - Math.exp(-dtSeg / tauDirecao));
       if (Math.abs(anguloDirecaoSuave) < 0.004 && entradaDirecao === 0) {
         anguloDirecaoSuave = 0;
       }
       var velMs = Math.abs(velocidade) * 60;
-      var giroMaximo = velMs < 3 ? 0.62 : velMs < 12 ? 0.48 :
-                       velMs < 20 ? 0.38 : 0.30; // rad/s, firme a 90 km/h
+      var giroMaximo = velMs < 3 ? 0.85 : velMs < 12 ? 0.68 :
+                       velMs < 20 ? 0.54 : 0.44; // rad/s: vira de verdade, firme a 90
       var entradaCurva = Math.sign(anguloDirecaoSuave) *
-        Math.pow(Math.abs(anguloDirecaoSuave), 1.35);
+        Math.pow(Math.abs(anguloDirecaoSuave), 1.12);
       var giro = -entradaCurva * giroMaximo * dtSeg *
         (velocidade < 0 ? -1 : 1);
       // assistência de faixa: com toque leve/sem toque, alinha de leve ao
       // rumo da rota adiante; nunca briga com virada firme nem recalcula
-      if (Math.abs(entradaDirecao) < 0.35 && velMs > 2 &&
+      if (entradaDirecao === 0 && velMs > 2 &&
           typeof pontoNaRota === 'function' && rotaPontos.length > 1 &&
           !recalculandoRota) {
         var alvoRota = pontoNaRota(rotaProgressoAtual +
@@ -7954,9 +8019,9 @@
             ? distanciaRotaXZ(onibus.position.x, onibus.position.z) : null;
           if (Math.abs(diferencaRumo) < 0.38 &&
               (!distRotaAssist || distRotaAssist.dist < 18)) {
-            var correcao = Math.max(-0.055, Math.min(0.055,
-              diferencaRumo * 0.55)) * dtSeg;
-            giro += correcao * (1 - Math.abs(entradaDirecao) / 0.35);
+            var correcao = Math.max(-0.035, Math.min(0.035,
+              diferencaRumo * 0.45)) * dtSeg;
+            giro += correcao;
           }
         }
       }
