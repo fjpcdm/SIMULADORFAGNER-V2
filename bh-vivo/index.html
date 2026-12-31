@@ -374,6 +374,17 @@
     box-shadow:0 4px 14px rgba(0,0,0,.28); touch-action:manipulation;
   }
   #fecharDesignDiscreto.visivel { display:block; }
+  #setasConversao { position:fixed; left:calc(18px + env(safe-area-inset-left,0px));
+    bottom:calc(164px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:13; display:flex; gap:10px; }
+  #setasConversao button { width:58px; height:48px; border-radius:14px; border:2px solid rgba(255,255,255,.65);
+    background:rgba(11,30,58,.88); color:#fff; font-size:30px; font-weight:bold; touch-action:none; }
+  #setasConversao button.ativa { background:#ffb703; color:#111820; box-shadow:0 0 18px rgba(255,183,3,.9); }
+  #contadorDistancia { position:fixed; left:50%; transform:translateX(-50%); z-index:10;
+    bottom:calc(56px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:rgba(11,30,58,.68); color:#fff; font-size:12px; font-weight:bold;
+    padding:4px 11px; border-radius:999px; pointer-events:none; white-space:nowrap; }
+  body.design360 #setasConversao, body.design360 #contadorDistancia,
   body.design360 #botaoDesign, body.design360 #menuDesign,
   body.design360 #guiaGps { display:none !important; }
   @media (pointer:fine) {
@@ -427,7 +438,7 @@
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
-    <option value="metropolitano">Metropolitano — Marcopolo Torino • Mercedes-Benz OF-1721 BT6</option>
+    <option value="metropolitano">Metropolitano — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
     <option value="rodoviario">Rodoviário — Marcopolo Viaggio G7 1050</option>
   </select>
   <label for="saida">De onde vou sair?</label>
@@ -451,6 +462,7 @@
 </div>
 
 <div id="velocimetro">0 km/h</div>
+<div id="contadorDistancia">📏 0 m percorridos</div>
 <div id="limiteVelocidade" title="Limite da via">50</div>
 
 <div id="cabine" aria-hidden="true">
@@ -504,6 +516,10 @@
   <div id="volanteToque" role="button" aria-label="Volante: toque no lado esquerdo ou direito para virar">
     <div id="centroVolanteToque">B</div>
   </div>
+</div>
+<div id="setasConversao" aria-label="Setas de conversão acima do volante">
+  <button type="button" id="setaEsquerda" aria-label="Seta esquerda: sinalizar conversão e reduzir para a curva">⬅</button>
+  <button type="button" id="setaDireita" aria-label="Seta direita: sinalizar conversão e reduzir para a curva">➡</button>
 </div>
 <div class="toque" id="toquePedal">
   <div class="linhaPedais">
@@ -1239,7 +1255,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v ajustes direção letreiro trânsito cores</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v setas interior distância</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -2012,27 +2028,27 @@
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
-    if (nomesRuaPos.length >= (aparelhoLeve ? 1100 : 2800)) return;
+    if (nomesRuaPos.length >= (aparelhoLeve ? 1800 : 3600)) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
-    if (comp < 12) return;
+    if (comp < 8) return;
     var ox = dx / comp, oz = dz / comp;
     if (ox < 0) { ox = -ox; oz = -oz; }
     // nome a todo momento: repete ao longo do trecho a cada ~62 m
     var posicoes = [];
     if (comp <= 85) posicoes.push(0.5);
-    else for (var dNome = 26; dNome < comp - 10; dNome += 48) posicoes.push(dNome / comp);
+    else for (var dNome = 18; dNome < comp - 8; dNome += 34) posicoes.push(dNome / comp);
     posicoes.forEach(function (fracao) {
-      if (nomesRuaPos.length >= (aparelhoLeve ? 1100 : 2800)) return;
+      if (nomesRuaPos.length >= (aparelhoLeve ? 1800 : 3600)) return;
       var mx = x1 + dx * fracao, mz = z1 + dz * fracao;
       for (var i = 0; i < nomesRuaPos.length; i++) {
         var outro = nomesRuaPos[i];
         var dist = Math.hypot(outro.x - mx, outro.z - mz);
-        if (outro.nome === nome && dist < 42) return;
-        if (dist < 15) return;
+        if (outro.nome === nome && dist < 28) return;
+        if (dist < 11) return;
       }
       var info = texturaNomeRua(nome);
-      var altura = (tipo === 'residential' || tipo === 'living_street') ? 3.4 : 4.3;
+      var altura = (tipo === 'residential' || tipo === 'living_street') ? 3.9 : 4.9;
       var largura = altura * info.aspecto;
       var maxLargura = Math.min(comp * 0.92, 38);
       if (largura > maxLargura) {
@@ -2052,7 +2068,7 @@
       rotulo.rotation.y = Math.atan2(-oz, ox);
       rotulo.position.set(mx, 0.26, mz);
       rotulo.renderOrder = 6;
-      rotulo.userData.distanciaVisivel = aparelhoLeve ? 560 : 950;
+      rotulo.userData.distanciaVisivel = aparelhoLeve ? 760 : 1200;
       var itemNome = { mesh: rotulo, mx: mx, mz: mz, ox: ox, oz: oz };
       nomesRelevo.push(itemNome); aplicarNomeRelevo(itemNome);
       cena.add(registrarObjetoRelevo(rotulo));
@@ -4703,6 +4719,7 @@
     var minhaSequencia = ++sequenciaPreCarga;
     viagemLiberada = true; // abre direto: L disponível já, mapa entra no fundo
     velocidade = 0;
+    distanciaViagemMetros = 0; setaConversao = 0;
     if (partidaPendente || (typeof motorLigado !== 'undefined' && motorLigado)) {
       motorLigado = true; // L apertado durante o processamento nao se perde
       if (typeof liberarSaidaPartida === 'function') liberarSaidaPartida();
@@ -5499,7 +5516,7 @@
       textoCanvas(ctx, 'Consórcio', X(0.055), 0.72 * H, 'italic bold 22px Arial',
                   ladoDireito ? '#ffffff' : '#111820');
     } else if (modelo === 'metropolitano') {
-      // vermelho com varredura branca do Marcopolo Torino metropolitano
+      // vermelho com varredura branca do Caio Apache VIP metropolitano (mesmo modelo do BHTrans)
       if (ladoDireito) {
         poligono([[0,0.02],[1,0.02],[1,0.62],[0.78,0.62],[0.66,0.96],
                   [0.38,0.96],[0.28,0.62],[0,0.62]], '#e30613');
@@ -5524,17 +5541,17 @@
       ctx.fillStyle = grad;
       ctx.fillRect(Math.min(X(0.30), X(0.68)), 0.60 * H, Math.abs(X(0.68) - X(0.30)), 0.27 * H);
       if (ladoDireito) {
-        porta(0.875, 'ENTRADA'); porta(0.535, 'SAÍDA'); porta(0.175, 'SAÍDA');
+        porta(0.875, 'ENTRADA'); porta(0.535, 'SAÍDA'); porta(0.205, 'SAÍDA'); // mesmo Caio do BHTrans
         textoCanvas(ctx, '30697', X(0.075), 0.68 * H, 'bold 30px Arial', '#111820');
         textoCanvas(ctx, 'ELEVADOR', X(0.705), 0.80 * H, 'bold 27px Arial', '#ffffff');
         acessibilidade(0.635, 0.65);
-        textoCanvas(ctx, 'Torino', X(0.795), 0.66 * H, 'italic bold 24px Arial', '#ffffff');
+        textoCanvas(ctx, 'Caio Apache VIP', X(0.795), 0.66 * H, 'italic bold 24px Arial', '#ffffff');
         textoCanvas(ctx, 'Marcopolo', X(0.075), 0.88 * H, 'italic bold 20px Arial', '#333c42');
       } else {
         textoCanvas(ctx, 'ELEVADOR', X(0.22), 0.82 * H, 'bold 27px Arial', '#ffffff');
         textoCanvas(ctx, '30697', X(0.86), 0.70 * H, 'bold 30px Arial', '#111820');
         acessibilidade(0.78, 0.82);
-        textoCanvas(ctx, 'Torino', X(0.93), 0.16 * H, 'italic bold 22px Arial', '#ffffff');
+        textoCanvas(ctx, 'Caio Apache VIP', X(0.93), 0.16 * H, 'italic bold 22px Arial', '#ffffff');
       }
     } else {
       // rodoviário branco, faixa panorâmica preta e bagageiros
@@ -5835,10 +5852,20 @@
       var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
       interior.add(m); return m;
     }
-    var corBanco = rodoviario ? 0x274b73 :
-      (modeloOnibusAtual === 'bhtrans' ? 0x123a6d : 0x8f1020);
-    var matBanco = new THREE.MeshLambertMaterial({ color:corBanco });
-    var matBancoClaro = new THREE.MeshLambertMaterial({ color:0xd7dee6 });
+    // tecido azul estampado das fotos (urbano e rodoviário), desenho próprio
+    var texBanco = texturaModeloOnibus(256, 256, function(ctx,W,H){
+      ctx.fillStyle = '#1d3f6e'; ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle = 'rgba(120,180,230,.75)'; ctx.lineWidth = 5;
+      for (var i=0;i<7;i++){ ctx.beginPath();
+        ctx.arc((i*53)%W,(i*83)%H,26+(i%3)*12,0,Math.PI*1.5); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(255,214,10,.8)';
+      for (var j=0;j<10;j++){ ctx.beginPath();
+        ctx.arc((j*71+30)%W,(j*47+20)%H,5,0,Math.PI*2); ctx.fill(); }
+    });
+    var matBanco = new THREE.MeshLambertMaterial({ map:texBanco });
+    var matEncosto = new THREE.MeshLambertMaterial({
+      color: rodoviario ? 0x274b73 : 0xffd60a }); // encosto amarelo urbano
+    var matBancoClaro = new THREE.MeshLambertMaterial({ color:0x2f5da8 });
     var matInterior = new THREE.MeshLambertMaterial({ color:0xe8ecee });
     var matPisoInt = new THREE.MeshLambertMaterial({ color:0x2b333b });
     pecaInt(new THREE.BoxGeometry(largOnibus - 0.24, 0.08, compOnibus - 0.7),
@@ -5889,16 +5916,24 @@
     for (var zb = -meioC + (rodoviario ? 2.15 : 2.45); zb < meioC - 0.75; zb += passoBanco) {
       [-0.82, -0.34, 0.34, 0.82].forEach(function(xb) {
         pecaInt(geoAssento, matBanco, xb, piso + 0.58, zb);
-        var enc = pecaInt(geoEncosto, matBanco, xb, piso + 0.98, zb + 0.27);
+        var enc = pecaInt(geoEncosto, matEncosto, xb, piso + 0.98, zb + 0.27);
         enc.rotation.x = rodoviario ? 0.16 : 0.07;
-        if (rodoviario) pecaInt(geoApoio, matBancoClaro, xb, piso + 1.48, zb + 0.34);
+        if (rodoviario) {
+          // apoio de cabeça azul, com capas amarelas nas primeiras fileiras
+          var capaAmarela = zb < -meioC + 4.2 && xb > 0;
+          pecaInt(geoApoio, capaAmarela
+            ? new THREE.MeshLambertMaterial({ color:0xffd60a }) : matBancoClaro,
+            xb, piso + 1.48, zb + 0.34);
+        }
       });
     }
     // layout de ônibus de verdade: banco do motorista, catraca e área
     // prioritária nos urbanos; bagageiro superior e cortinas no rodoviário
     var matMetalInt = new THREE.MeshLambertMaterial({ color:0x9aa4aa });
-    pecaInt(geoAssento, matBanco, -largOnibus * 0.28, piso + 0.62, -meioC + 1.45);
-    var encMotorista = pecaInt(geoEncosto, matBanco,
+    var matBancoMotorista = new THREE.MeshLambertMaterial({
+      color: rodoviario ? 0x6b7280 : 0x1d6fd1 });
+    pecaInt(geoAssento, matBancoMotorista, -largOnibus * 0.28, piso + 0.62, -meioC + 1.45);
+    var encMotorista = pecaInt(geoEncosto, matBancoMotorista,
       -largOnibus * 0.28, piso + 1.02, -meioC + 1.72);
     encMotorista.rotation.x = 0.10;
     // corredor com faixa central e degraus das portas à direita
@@ -5937,7 +5972,7 @@
           matInterior, ladoBag * (largOnibus / 2 - 0.48),
           alturaOnibus - 0.62, 0.35);
         pecaInt(new THREE.BoxGeometry(0.05, 0.85, compOnibus - 2.9),
-          new THREE.MeshLambertMaterial({ color:0x7a2e35 }),
+          new THREE.MeshLambertMaterial({ color:0x1d4f9c }),
           ladoBag * (largOnibus / 2 - 0.28), alturaOnibus - 1.18, 0.35);
       });
       // divisória atrás do motorista e frigobar/caixa de serviço
@@ -5961,6 +5996,61 @@
         });
       }
     }
+    if (!rodoviario) {
+      // foto Caio: caixa do motor cinza ao lado do motorista, alavanca,
+      // corrimãos amarelos curvos e alças penduradas no teto
+      pecaInt(new THREE.BoxGeometry(1.05, 0.62, 1.55),
+        new THREE.MeshLambertMaterial({ color:0x8b949c }),
+        largOnibus * 0.10, piso + 0.42, -meioC + 1.55);
+      var alavanca = pecaInt(new THREE.CylinderGeometry(0.025,0.035,0.42,8),
+        matMetalInt, -largOnibus * 0.05, piso + 0.82, -meioC + 1.25);
+      alavanca.rotation.x = 0.25;
+      [-0.62, 0.62].forEach(function(xAlca){
+        var trilho = pecaInt(new THREE.CylinderGeometry(0.03,0.03,compOnibus-2.4,8),
+          new THREE.MeshLambertMaterial({ color:0xffd60a }),
+          xAlca, alturaOnibus - 0.34, 0.3);
+        trilho.rotation.x = Math.PI/2;
+        for (var za=-meioC+2.6; za<meioC-1.0; za+=1.15) {
+          var alca = pecaInt(new THREE.TorusGeometry(0.085,0.018,6,14),
+            new THREE.MeshLambertMaterial({ color:0x22282e }),
+            xAlca, alturaOnibus - 0.52, za);
+          alca.rotation.y = Math.PI/2;
+        }
+      });
+      // painel superior Caio sobre o para-brisa
+      pecaInt(new THREE.BoxGeometry(largOnibus-0.5,0.42,0.18),
+        new THREE.MeshLambertMaterial({ color:0x3a424a }),
+        0, alturaOnibus - 0.42, -meioC + 0.55);
+    } else {
+      // foto rodoviário: tapete vermelho da entrada/corredor dianteiro,
+      // cortinas azuis e painel curvo do motorista
+      pecaInt(new THREE.BoxGeometry(0.85,0.03,2.3),
+        new THREE.MeshLambertMaterial({ color:0xc8102e }),
+        largOnibus*0.18, piso + 0.17, -meioC + 1.55);
+      pecaInt(new THREE.BoxGeometry(1.25,0.55,0.5),
+        new THREE.MeshLambertMaterial({ color:0x2b333b }),
+        -largOnibus*0.24, piso + 0.95, -meioC + 0.85);
+    }
+    // portas conforme o modelo, em relevo no lado direito:
+    // urbano/metropolitano Caio 3 portas; rodoviário 1 porta dianteira
+    var matPortaVidro = new THREE.MeshLambertMaterial({ color:0x33475a });
+    var matPortaMoldura = new THREE.MeshLambertMaterial({
+      color: modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
+             modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xf7f8f8 });
+    (rodoviario ? [0.90] : [0.875, 0.535, 0.205]).forEach(function(pPorta){
+      var zPorta = meioC - pPorta * compOnibus;
+      var largPorta = rodoviario ? 0.92 : 1.08;
+      peca(new THREE.BoxGeometry(0.07, alturaOnibus - piso - 0.55, largPorta),
+        matPortaMoldura, largOnibus/2 + 0.035, (alturaOnibus+piso)/2 - 0.12, zPorta);
+      [-0.25, 0.25].forEach(function(desl){
+        peca(new THREE.BoxGeometry(0.045, alturaOnibus - piso - 1.05, largPorta/2 - 0.08),
+          matPortaVidro, largOnibus/2 + 0.075, (alturaOnibus+piso)/2 + 0.05,
+          zPorta + desl * largPorta);
+      });
+      peca(new THREE.BoxGeometry(0.05, 0.10, largPorta),
+        new THREE.MeshLambertMaterial({ color:0xffd60a }),
+        largOnibus/2 + 0.07, piso + 0.18, zPorta);
+    });
     // espelhos: rodoviário com braços longos curvos, urbanos compactos
     [-1,1].forEach(function(lado) {
       var alcance = rodoviario ? 0.62 : 0.30;
@@ -5990,7 +6080,7 @@
   }
   var nomesModeloOnibus = {
     bhtrans: 'BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L',
-    metropolitano: 'Metropolitano — Marcopolo Torino • Mercedes-Benz OF-1721 BT6',
+    metropolitano: 'Metropolitano — Caio Apache VIP • Mercedes-Benz OF-1721/L',
     rodoviario: 'Rodoviário — Marcopolo Viaggio G7 1050'
   };
   var seletorModeloOnibus = document.getElementById('modeloOnibus');
@@ -8517,6 +8607,35 @@
   var motorLigado = false, partidaPendente = false; // L apertado processando endereços vale ao abrir direto
   var VELOCIDADE_AUTOMATICA = 90 / 216; // 90 km/h padrão na unidade do jogo
   var VELOCIDADE_MAXIMA = 0.62;         // ~134 km/h acelerando manual
+  var setaConversao = 0; // -1 esquerda, +1 direita
+  var setaInicioTempo = 0, setaInicioRumo = 0;
+  var distanciaViagemMetros = 0;
+  function velocidadePadraoAtual() {
+    // início baixo: 30 km/h nos primeiros 250 m, sobe até 90 aos 650 m
+    var d = distanciaViagemMetros;
+    if (d < 250) return 30 / 216;
+    if (d >= 650) return VELOCIDADE_AUTOMATICA;
+    return (30 + (d - 250) / 400 * 60) / 216;
+  }
+  function atualizarSetasConversao(tempo) {
+    var esq = document.getElementById('setaEsquerda');
+    var dir = document.getElementById('setaDireita');
+    if (!esq || !dir) return;
+    var piscando = Math.floor((tempo || Date.now()) / 420) % 2 === 0;
+    esq.classList.toggle('ativa', setaConversao < 0 && piscando);
+    dir.classList.toggle('ativa', setaConversao > 0 && piscando);
+    esq.setAttribute('aria-pressed', setaConversao < 0 ? 'true' : 'false');
+    dir.setAttribute('aria-pressed', setaConversao > 0 ? 'true' : 'false');
+  }
+  function alternarSetaConversao(lado) {
+    setaConversao = setaConversao === lado ? 0 : lado;
+    setaInicioTempo = Date.now();
+    setaInicioRumo = onibus.rotation.y;
+    atualizarSetasConversao(setaInicioTempo);
+    statusEl.textContent = setaConversao
+      ? (lado < 0 ? '⬅ Seta esquerda ligada: reduzindo para a curva.' : '➡ Seta direita ligada: reduzindo para a curva.')
+      : 'Seta desligada: voltando à velocidade padrão.';
+  }
   function atualizarBotaoPartida() {
     var botaoP = document.getElementById('botaoPartida');
     if (!botaoP) return;
@@ -8703,6 +8822,8 @@
     if (tecla === 'b' && !e.repeat) buzinar();
     if (tecla === 'l' && !e.repeat) alternarPartida();
     if (tecla === 'r' && !e.repeat) alternarChuva();
+    if (tecla === 'z' && !e.repeat) alternarSetaConversao(-1);
+    if (tecla === 'x' && !e.repeat) alternarSetaConversao(1);
   });
   addEventListener('keyup', function (e) { teclas[e.key.toLowerCase()] = false; });
 
@@ -8750,7 +8871,7 @@
     }
     if (cameraDesignAtiva) fecharDesign();
     cameraModo = 0;
-    velocidade = 0;
+    velocidade = 0; distanciaViagemMetros = 0; setaConversao = 0;
     desligarMotor();
     aplicarVisibilidadeDesign();
     document.getElementById('gps').classList.remove('fechado');
@@ -8779,6 +8900,12 @@
   document.getElementById('botaoSom').addEventListener('click', function () {
     ligarSom(!somLigado);
     this.blur();
+  });
+  document.getElementById('setaEsquerda').addEventListener('pointerdown', function (e) {
+    e.preventDefault(); alternarSetaConversao(-1); this.blur();
+  });
+  document.getElementById('setaDireita').addEventListener('pointerdown', function (e) {
+    e.preventDefault(); alternarSetaConversao(1); this.blur();
   });
   document.getElementById('botaoBuzina').addEventListener('pointerdown', function (e) {
     e.preventDefault();
@@ -8991,14 +9118,33 @@
         velocidade = 0;
         paradoPorFreio = true;
         freioParadoDesde = 0;
-      } else if (velocidade < VELOCIDADE_AUTOMATICA) {
-        // automático: sobe suave até 90 km/h e mantém
-        velocidade = Math.min(VELOCIDADE_AUTOMATICA,
+      } else if (velocidade < velocidadePadraoAtual()) {
+        // automático: início baixo, depois sobe suave até 90 km/h e mantém
+        velocidade = Math.min(velocidadePadraoAtual(),
           velocidade + 0.009 * passo);
       } else {
-        // soltou o acelerador: volta suave para os 90 km/h
-        velocidade = Math.max(VELOCIDADE_AUTOMATICA,
+        // soltou o acelerador: volta suave para a velocidade padrão atual
+        velocidade = Math.max(velocidadePadraoAtual(),
           velocidade - 0.008 * passo);
+      }
+      // seta de conversão: reduz o bastante para a curva (32 km/h);
+      // desliga ao concluir a virada ou após 14 s, e o padrão volta
+      if (setaConversao) {
+        var difRumoSeta = Math.abs(onibus.rotation.y - setaInicioRumo);
+        while (difRumoSeta > Math.PI) difRumoSeta = Math.abs(difRumoSeta - Math.PI * 2);
+        if ((difRumoSeta > 0.96 && tempo - setaInicioTempo > 1200) ||
+            tempo - setaInicioTempo > 14000) {
+          setaConversao = 0;
+          statusEl.textContent = 'Conversão concluída: voltando à velocidade padrão.';
+        } else if (velocidade > 32 / 216) {
+          velocidade = Math.max(32 / 216, velocidade - 0.020 * passo);
+        }
+      }
+      atualizarSetasConversao(tempo);
+      // teto do início baixo também vale acelerando manual
+      if (velocidade > velocidadePadraoAtual() && distanciaViagemMetros < 650 &&
+          !(teclas['w'] || teclas['arrowup'])) {
+        velocidade = Math.max(velocidadePadraoAtual(), velocidade - 0.012 * passo);
       }
 
       // Direção perfeita, sem zigue-zague: entrada proporcional com zona
@@ -9123,6 +9269,8 @@
         velocidade = 0;
         if (statusEl.textContent !== '🚌 Veículo à frente: pare e espere abrir espaço.') statusEl.textContent = '🚌 Veículo à frente: pare e espere abrir espaço.';
       } else {
+        distanciaViagemMetros += Math.hypot(novoX - onibus.position.x,
+                                            novoZ - onibus.position.z);
         onibus.position.x = novoX;
         onibus.position.z = novoZ;
       }
@@ -9345,6 +9493,14 @@
           nomesCamera[cameraModo] + textoAltitude;
       if (velocimetro.textContent !== textoVelocimetro) {
         velocimetro.textContent = textoVelocimetro;
+      }
+      var contadorEl = document.getElementById('contadorDistancia');
+      if (contadorEl) {
+        var textoContador = '📏 ' + (distanciaViagemMetros < 1000
+          ? Math.round(distanciaViagemMetros) + ' m'
+          : (distanciaViagemMetros / 1000).toFixed(2).replace('.', ',') + ' km') +
+          ' percorridos';
+        if (contadorEl.textContent !== textoContador) contadorEl.textContent = textoContador;
       }
     }
     render.render(cena, camera);
