@@ -164,7 +164,7 @@
     }
     #toquePedal {
       right:calc(10px + env(safe-area-inset-right,0px));
-      top:calc(190px + env(safe-area-inset-top,0px)); bottom:auto;
+      top:auto; bottom:calc(12px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
       flex-direction:column; gap:8px; align-items:flex-end;
     }
     .linhaPedais { display:flex; gap:8px; }
@@ -427,8 +427,8 @@
     box-shadow:0 4px 14px rgba(0,0,0,.28); touch-action:manipulation;
   }
   #fecharDesignDiscreto.visivel { display:block; }
-  #setasConversao { position:fixed; left:calc(12px + env(safe-area-inset-left,0px));
-    top:calc(190px + env(safe-area-inset-top,0px)); bottom:auto;
+  #setasConversao { position:fixed; left:calc(18px + env(safe-area-inset-left,0px));
+    top:auto; bottom:calc(158px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     z-index:13; display:flex; gap:10px; }
   #setasConversao button { width:58px; height:48px; border-radius:14px; border:2px solid rgba(255,255,255,.65);
     background:rgba(11,30,58,.88); color:#fff; font-size:30px; font-weight:bold; touch-action:none;
@@ -506,11 +506,11 @@
     #menuDesign { bottom:146px; }
   }
   @media (max-width:820px) {
-    #setasConversao { top:calc(132px + env(safe-area-inset-top,0px)); left:8px; }
+    #setasConversao { left:calc(14px + env(safe-area-inset-left,0px)); }
     #setasConversao button { width:52px; height:44px; font-size:27px; }
   }
-  @media (pointer:coarse) and (max-width:820px) {
-    #toquePedal { top:calc(132px + env(safe-area-inset-top,0px)); }
+  @media (pointer:coarse) and (orientation:landscape) {
+    #setasConversao { bottom:calc(132px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
   }
   @media (max-width:640px) {
     #cabine .coluna { width:18px; bottom:16vh; }
@@ -558,7 +558,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v empresas plotagens pesquisadas</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v plotagens verdadeiras pedais baixo</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -5731,22 +5731,28 @@
   // Empresas rodoviárias: redesenho próprio das cores/faixas conhecidas,
   // sem copiar logo nem foto de nenhuma empresa.
   var EMPRESAS_RODOVIARIAS = {
-    cometa:{nome:'Viação Cometa',base:'#0a2a5e',c1:'#071d4d',c2:'#d4a017',c3:'#7ec8e3',nomeCor:'#ffffff'},
-    guanabara:{nome:'Guanabara',base:'#0091da',c1:'#0077c8',c2:'#e30613',c3:'#ffffff',nomeCor:'#ffffff'},
-    passaro:{nome:'Pássaro Verde',base:'#073d24',c1:'#0b6e2f',c2:'#a6ce39',c3:'#6a2a91',nomeCor:'#ffffff'},
-    gontijo:{nome:'Gontijo',base:'#f7f8f8',c1:'#0b6e2f',c2:'#ffd60a',c3:'#37b24d',nomeCor:'#0b6e2f'},
-    saritur:{nome:'Saritur',base:'#f26a1b',c1:'#f26a1b',c2:'#ffd60a',c3:'#6b3a1f',nomeCor:'#ffffff'},
-    unida:{nome:'Unida',base:'#f7e8a0',c1:'#0b6e2f',c2:'#37b24d',c3:'#ffd60a',nomeCor:'#0b6e2f'},
-    saoluiz:{nome:'Viação São Luiz',base:'#f7f8f8',c1:'#0b6e2f',c2:'#ffd60a',c3:'#0a4d8c',nomeCor:'#0b6e2f'},
-    aguabranca:{nome:'Água Branca',base:'#00a9ce',c1:'#0077c8',c2:'#37c8d9',c3:'#ffffff',nomeCor:'#ffffff'},
-    itapemirim:{nome:'Itapemirim',base:'#ffd60a',c1:'#ffd60a',c2:'#6b3a1f',c3:'#e30613',nomeCor:'#3a2a12'},
-    teixeira:{nome:'Teixeira',base:'#c8102e',c1:'#c8102e',c2:'#111820',c3:'#c7ced4',nomeCor:'#ffffff'},
-    itauna:{nome:'Itaúna',base:'#0a4d8c',c1:'#0a4d8c',c2:'#39b5e8',c3:'#ffffff',nomeCor:'#ffffff'}
+    cometa:{nome:'Viação Cometa',curto:'Cometa',base:'#061a3d',c1:'#0a2a5e',c2:'#f2b705',c3:'#8fd0ee',nomeCor:'#ffffff'},
+    guanabara:{nome:'Guanabara',curto:'guanabara',base:'#0094d9',c1:'#0077c8',c2:'#e30613',c3:'#101820',nomeCor:'#ffffff'},
+    passaro:{nome:'Pássaro Verde',curto:'pássaro verde',base:'#063f35',c1:'#07594a',c2:'#b7d929',c3:'#f2c230',nomeCor:'#ffffff'},
+    gontijo:{nome:'Gontijo',curto:'GONTIJO',base:'#ffffff',c1:'#ffcf00',c2:'#009444',c3:'#8dc63f',nomeCor:'#111820'},
+    saritur:{nome:'Saritur',curto:'SARITUR',base:'#f26a1b',c1:'#f26a1b',c2:'#ffd60a',c3:'#5b3418',nomeCor:'#ffffff'},
+    unida:{nome:'Unida',curto:'UNIDA',base:'#f6d365',c1:'#006b3f',c2:'#0a8a4b',c3:'#fff3c4',nomeCor:'#102018'},
+    saoluiz:{nome:'Viação São Luiz',curto:'São Luiz',base:'#1479bd',c1:'#0b4f8a',c2:'#8fd0ee',c3:'#ffffff',nomeCor:'#ffffff'},
+    aguabranca:{nome:'Água Branca',curto:'Água Branca',base:'#ffffff',c1:'#00a9ce',c2:'#e30613',c3:'#0077c8',nomeCor:'#d90429'},
+    itapemirim:{nome:'Itapemirim',curto:'ITAPEMIRIM',base:'#ffd60a',c1:'#ffd60a',c2:'#ffffff',c3:'#8a5a12',nomeCor:'#4a2c0a'},
+    teixeira:{nome:'Teixeira',curto:'TEIXEIRA',base:'#d9dee2',c1:'#c8102e',c2:'#111820',c3:'#c99700',nomeCor:'#ffffff'},
+    itauna:{nome:'Itaúna',curto:'Itaúna',base:'#073b7a',c1:'#0a4d8c',c2:'#39b5e8',c3:'#f26a1b',nomeCor:'#ffffff'}
   };
   var empresaRodoviariaAtual = 'gontijo';
   try { var empSalva = localStorage.getItem('bh-vivo-empresa-rodoviaria');
     if (EMPRESAS_RODOVIARIAS[empSalva]) empresaRodoviariaAtual = empSalva; } catch(e) {}
   function empresaAtual() { return EMPRESAS_RODOVIARIAS[empresaRodoviariaAtual]; }
+  function corMaleiroEmpresa() {
+    return { cometa:'#0a2a5e', guanabara:'#0077c8', passaro:'#07594a',
+      gontijo:'#ffcf00', saritur:'#f26a1b', unida:'#f6d365', saoluiz:'#0b4f8a',
+      aguabranca:'#00a9ce', itapemirim:'#ffd60a', teixeira:'#c8102e',
+      itauna:'#0a4d8c' }[empresaRodoviariaAtual] || empresaAtual().base;
+  }
   var grupoPassageirosInternos = null;
   var itinerarioLetreiro = { de: '', para: '' };
   var telaLetreiroOnibus = document.createElement('canvas');
@@ -5963,7 +5969,7 @@
       }
     } else {
       // rodoviário branco, faixa panorâmica preta e bagageiros
-      ret(0, 1, 0.02, 0.10, '#ffffff');
+      ret(0, 1, 0.02, 0.10, empresaAtual().base);
       ctx.save(); ctx.beginPath();
       [[0.035,0.20],[0.86,0.16],[0.94,0.30],[0.94,0.50],
        [0.06,0.50],[0.025,0.34]].forEach(function(pt,i){
@@ -5986,20 +5992,109 @@
                        Math.abs(X(p + 0.15) - X(p)), 0.30 * H);
       });
       var emp = empresaAtual();
-      // faixa varrida da empresa sobre o branco, redesenho próprio
-      poligono([[0.02,0.96],[0.30,0.58],[0.72,0.58],[0.98,0.78],[0.98,0.96]], emp.c1);
-      poligono([[0.02,0.96],[0.30,0.66],[0.72,0.66],[0.98,0.84],[0.98,0.96]], emp.c2);
-      poligono([[0.02,0.96],[0.30,0.76],[0.72,0.76],[0.98,0.90],[0.98,0.96]], emp.c3);
-      textoCanvas(ctx, emp.nome.toUpperCase(), X(0.47), 0.545 * H,
-                  'italic bold 44px Arial', emp.nomeCor, 'center', W * 0.52);
-      textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial', '#333c42');
+      // Plotagem verdadeira de cada empresa, redesenhada das fotos atuais:
+      // cor predominante, desenho das faixas e nome na posição da lateral.
+      function faixaCurva(y0,y1,cor,altura) {
+        ctx.fillStyle=cor; ctx.beginPath();
+        ctx.moveTo(X(0.01),y0*H);
+        ctx.bezierCurveTo(X(0.30),(y0-0.10)*H,X(0.62),(y1+0.08)*H,X(0.99),y1*H);
+        ctx.lineTo(X(0.99),(y1+altura)*H);
+        ctx.bezierCurveTo(X(0.62),(y1+altura+0.08)*H,X(0.30),(y0+altura-0.10)*H,X(0.01),(y0+altura)*H);
+        ctx.closePath(); ctx.fill();
+      }
+      function nomeLateral(texto,x,y,fonte,cor,largura) {
+        textoCanvas(ctx,texto,X(x),y*H,fonte,cor,'center',W*(largura||0.52));
+      }
+      if (empresaRodoviariaAtual === 'cometa') {
+        ret(0,1,0.50,0.96,'#061a3d');
+        poligono([[0.01,0.96],[0.28,0.62],[0.55,0.72],[0.82,0.58],[0.99,0.68],[0.99,0.96]],'#0a2a5e');
+        faixaCurva(0.70,0.62,'#8fd0ee',0.035);
+        faixaCurva(0.76,0.68,'#f2b705',0.025);
+        ctx.fillStyle='#dff4ff';
+        [[0.10,0.58],[0.18,0.66],[0.30,0.56],[0.72,0.56],[0.84,0.64]].forEach(function(e){
+          ctx.beginPath(); ctx.arc(X(e[0]),e[1]*H,4,0,Math.PI*2); ctx.fill(); });
+        ctx.strokeStyle='#ffffff'; ctx.lineWidth=7; ctx.beginPath();
+        ctx.moveTo(X(0.08),0.60*H); ctx.quadraticCurveTo(X(0.20),0.52*H,X(0.34),0.58*H); ctx.stroke();
+        nomeLateral('Cometa',0.52,0.64,'italic bold 88px Georgia','#ffffff',0.46);
+      } else if (empresaRodoviariaAtual === 'guanabara') {
+        ret(0,1,0.50,0.96,'#0094d9');
+        poligono([[0.01,0.96],[0.01,0.58],[0.42,0.52],[0.78,0.66],[0.99,0.58],[0.99,0.96]],'#0077c8');
+        faixaCurva(0.82,0.74,'#ffffff',0.045);
+        faixaCurva(0.88,0.80,'#e30613',0.025);
+        textoCanvas(ctx,'G',X(0.20),0.72*H,'italic bold 150px Arial','rgba(255,255,255,.28)');
+        nomeLateral('guanabara',0.56,0.66,'italic bold 80px Arial','#ffffff',0.58);
+      } else if (empresaRodoviariaAtual === 'passaro') {
+        ret(0,1,0.50,0.96,'#063f35');
+        poligono([[0.01,0.96],[0.01,0.66],[0.34,0.56],[0.72,0.68],[0.99,0.60],[0.99,0.96]],'#07594a');
+        ctx.strokeStyle='#b7d929'; ctx.lineWidth=16; ctx.lineCap='round'; ctx.beginPath();
+        ctx.moveTo(X(0.12),0.78*H); ctx.bezierCurveTo(X(0.28),0.60*H,X(0.42),0.82*H,X(0.62),0.66*H); ctx.stroke();
+        ctx.fillStyle='#b7d929'; ctx.beginPath();
+        ctx.ellipse(X(0.66),0.64*H,34,15,ladoDireito?-0.5:0.5,0,Math.PI*2); ctx.fill();
+        nomeLateral('pássaro verde',0.50,0.63,'bold 76px Arial','#ffffff',0.62);
+      } else if (empresaRodoviariaAtual === 'gontijo') {
+        poligono([[0.01,0.02],[0.58,0.02],[0.42,0.96],[0.01,0.96]],'#ffcf00');
+        poligono([[0.58,0.02],[0.99,0.02],[0.99,0.96],[0.42,0.96]],'#ffffff');
+        faixaCurva(0.84,0.62,'#009444',0.10);
+        faixaCurva(0.76,0.55,'#8dc63f',0.055);
+        nomeLateral('GONTIJO',0.50,0.65,'bold 86px Arial','#111820',0.58);
+        nomeLateral('Premium',0.82,0.72,'italic bold 28px Arial','#111820',0.20);
+      } else if (empresaRodoviariaAtual === 'saritur') {
+        ret(0,1,0.50,0.96,'#f26a1b');
+        poligono([[0.01,0.96],[0.01,0.72],[0.38,0.58],[0.78,0.74],[0.99,0.66],[0.99,0.96]],'#e85d0c');
+        faixaCurva(0.88,0.82,'#5b3418',0.045);
+        textoCanvas(ctx,'S',X(0.17),0.71*H,'italic bold 118px Arial','#ffd60a');
+        nomeLateral('SARITUR',0.55,0.66,'italic bold 86px Arial','#ffffff',0.56);
+      } else if (empresaRodoviariaAtual === 'unida') {
+        ret(0,1,0.50,0.96,'#f6d365');
+        poligono([[0.01,0.96],[0.34,0.54],[0.48,0.54],[0.22,0.96]],'#006b3f');
+        poligono([[0.30,0.96],[0.62,0.54],[0.72,0.54],[0.46,0.96]],'#0a8a4b');
+        ret(0,1,0.90,0.96,'#006b3f');
+        nomeLateral('UNIDA',0.58,0.66,'bold 90px Arial','#102018',0.48);
+      } else if (empresaRodoviariaAtual === 'saoluiz') {
+        ret(0,1,0.50,0.96,'#1479bd');
+        poligono([[0.01,0.96],[0.01,0.64],[0.36,0.54],[0.76,0.72],[0.99,0.62],[0.99,0.96]],'#0b4f8a');
+        faixaCurva(0.84,0.72,'#8fd0ee',0.07);
+        faixaCurva(0.91,0.80,'#ffffff',0.035);
+        textoCanvas(ctx,'SL',X(0.20),0.72*H,'italic bold 92px Arial','rgba(255,255,255,.34)');
+        nomeLateral('São Luiz',0.55,0.65,'italic bold 84px Arial','#ffffff',0.54);
+      } else if (empresaRodoviariaAtual === 'aguabranca') {
+        ret(0,1,0.50,0.96,'#ffffff');
+        faixaCurva(0.78,0.68,'#00a9ce',0.12);
+        faixaCurva(0.86,0.78,'#0077c8',0.07);
+        nomeLateral('Água Branca',0.50,0.64,'italic bold 80px Arial','#d90429',0.60);
+      } else if (empresaRodoviariaAtual === 'itapemirim') {
+        ret(0,1,0.50,0.96,'#ffd60a');
+        ret(0,1,0.86,0.96,'#ffffff');
+        ret(0,1,0.835,0.86,'#d90429');
+        nomeLateral('ITAPEMIRIM',0.48,0.66,'bold 80px Arial','#4a2c0a',0.62);
+      } else if (empresaRodoviariaAtual === 'teixeira') {
+        ret(0,1,0.50,0.96,'#d9dee2');
+        poligono([[0.01,0.96],[0.01,0.54],[0.38,0.50],[0.78,0.62],[0.99,0.56],[0.99,0.96]],'#c8102e');
+        poligono([[0.01,0.96],[0.01,0.82],[0.42,0.70],[0.99,0.84],[0.99,0.96]],'#111820');
+        faixaCurva(0.78,0.68,'#c99700',0.028);
+        nomeLateral('TEIXEIRA',0.50,0.65,'italic bold 86px Arial','#ffffff',0.58);
+        nomeLateral('Executivo Plus',0.72,0.72,'italic bold 27px Arial','#ffffff',0.30);
+      } else {
+        ret(0,1,0.50,0.96,'#073b7a');
+        poligono([[0.01,0.96],[0.01,0.66],[0.40,0.54],[0.80,0.72],[0.99,0.62],[0.99,0.96]],'#0a4d8c');
+        faixaCurva(0.86,0.78,'#39b5e8',0.055);
+        faixaCurva(0.92,0.86,'#f26a1b',0.025);
+        nomeLateral('Itaúna',0.50,0.65,'italic bold 90px Arial','#ffffff',0.52);
+      }
+      textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial',
+                  empresaRodoviariaAtual==='gontijo'||empresaRodoviariaAtual==='aguabranca' ? '#333c42' : '#ffffff');
       textoCanvas(ctx, 'Viaggio 1050', X(0.94), 0.24 * H, 'bold 19px Arial', '#ffffff');
+      ctx.strokeStyle = 'rgba(20,28,36,.55)'; ctx.lineWidth = 3;
+      [0.16,0.34,0.52,0.70].forEach(function(p) {
+        ctx.strokeRect(Math.min(X(p), X(p + 0.15)), 0.68 * H,
+                       Math.abs(X(p + 0.15) - X(p)), 0.22 * H);
+      });
       if (ladoDireito) {
         // UMA porta rodoviária: a lateral só recorta o vão do vidro
         // transparente e pinta a parte de baixo; a folha 3D é a única porta
         ctx.clearRect(Math.min(X(0.888), X(0.952)), 0.22 * H,
                       Math.abs(X(0.952) - X(0.888)), 0.36 * H);
-        ret(0.888, 0.952, 0.58, 0.94, '#eef1f2');
+        ret(0.888, 0.952, 0.58, 0.94, emp.base);
       }
       [0.28,0.48,0.68].forEach(function(p) { ret(p, p + 0.018, 0.72, 0.76, '#ff9f1c'); });
       // respiros verticais traseiros do Viaggio, como na foto
@@ -6042,8 +6137,8 @@
       var empF = empresaAtual();
       ctx.fillStyle = empF.c1; ctx.fillRect(0, 0, W, H * 0.055);
       ctx.fillStyle = empF.c2; ctx.fillRect(0, H * 0.055, W, H * 0.02);
-      textoCanvas(ctx, empF.nome.toUpperCase(), W * 0.50, H * 0.028,
-                  'italic bold 26px Arial', '#ffffff', 'center', W * 0.8);
+      textoCanvas(ctx, empF.curto, W * 0.50, H * 0.028,
+                  'italic bold 34px Arial', empF.nomeCor, 'center', W * 0.8);
       ctx.fillStyle = '#111820'; ctx.fillRect(W * 0.035, H * 0.075, W * 0.93, H * 0.03);
       ctx.strokeStyle = '#c7ced4'; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.moveTo(W * 0.08, H * 0.50);
@@ -6086,21 +6181,45 @@
     ctx.fillRect(0, 0, W, H);
     var cor = modelo === 'bhtrans' ? '#071d4d' : modelo === 'metropolitano' ? '#e30613' : '#ffffff';
     ctx.fillStyle = cor; ctx.fillRect(0, 0, W, modelo === 'rodoviario' ? H * 0.08 : H * 0.30);
-    // vidro traseiro NÃO transparente: propaganda do Governo de Minas
-    // Gerais sobre a plotagem, como nos ônibus reais
+    // vidro traseiro NÃO transparente. No rodoviário vai o nome/logo
+    // redesenhado da empresa escolhida, sem propaganda.
     var yAd = H * 0.13, hAd = H * (modelo === 'rodoviario' ? 0.34 : 0.30);
-    // vidro traseiro fumê opaco; anúncio pequeno e discreto no centro
     ctx.fillStyle = '#18222c'; ctx.fillRect(W * 0.10, yAd, W * 0.80, hAd);
-    var xAd = W * 0.30, wAd = W * 0.40, yAd2 = yAd + hAd * 0.30, hAd2 = hAd * 0.40;
-    ctx.fillStyle = 'rgba(247,248,248,.92)'; ctx.fillRect(xAd, yAd2, wAd, hAd2);
-    ctx.fillStyle = '#b23a48'; // triângulo de Minas, discreto
-    ctx.beginPath(); ctx.moveTo(xAd + wAd * 0.08, yAd2 + hAd2 * 0.78);
-    ctx.lineTo(xAd + wAd * 0.17, yAd2 + hAd2 * 0.22); ctx.lineTo(xAd + wAd * 0.26, yAd2 + hAd2 * 0.78);
-    ctx.closePath(); ctx.fill();
-    textoCanvas(ctx, 'GOVERNO DE', xAd + wAd * 0.62, yAd2 + hAd2 * 0.38,
-                'bold 24px Arial', '#3a4550', 'center', wAd * 0.62);
-    textoCanvas(ctx, 'MINAS GERAIS', xAd + wAd * 0.62, yAd2 + hAd2 * 0.70,
-                'bold 24px Arial', '#8c4a52', 'center', wAd * 0.62);
+    if (modelo === 'rodoviario') {
+      var empLogo = empresaAtual();
+      var corLogo = empresaRodoviariaAtual === 'gontijo' ? '#ffcf00' :
+                    empresaRodoviariaAtual === 'unida' ? '#ffd60a' :
+                    empresaRodoviariaAtual === 'itapemirim' ? '#ffd60a' :
+                    empresaRodoviariaAtual === 'aguabranca' ? '#ff3355' : '#ffffff';
+      var corSimbolo = empresaRodoviariaAtual === 'passaro' ? '#b7d929' :
+                       empresaRodoviariaAtual === 'saritur' ? '#ffd60a' :
+                       empresaRodoviariaAtual === 'teixeira' ? '#c99700' : empLogo.c2;
+      ctx.strokeStyle = corSimbolo; ctx.lineWidth = 10; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(W * 0.20, yAd + hAd * 0.72);
+      ctx.bezierCurveTo(W * 0.38, yAd + hAd * 0.30, W * 0.62, yAd + hAd * 0.86,
+                        W * 0.80, yAd + hAd * 0.42);
+      ctx.stroke();
+      if (empresaRodoviariaAtual === 'guanabara' || empresaRodoviariaAtual === 'gontijo')
+        textoCanvas(ctx, 'G', W * 0.20, yAd + hAd * 0.48, 'italic bold 92px Arial', corSimbolo);
+      if (empresaRodoviariaAtual === 'saritur')
+        textoCanvas(ctx, 'S', W * 0.20, yAd + hAd * 0.48, 'italic bold 92px Arial', corSimbolo);
+      if (empresaRodoviariaAtual === 'saoluiz')
+        textoCanvas(ctx, 'SL', W * 0.20, yAd + hAd * 0.48, 'italic bold 64px Arial', corSimbolo);
+      textoCanvas(ctx, empLogo.curto, W * 0.54, yAd + hAd * 0.52,
+                  'italic bold 96px Arial', corLogo, 'center', W * 0.72);
+    } else {
+      var xAd = W * 0.30, wAd = W * 0.40, yAd2 = yAd + hAd * 0.30, hAd2 = hAd * 0.40;
+      ctx.fillStyle = 'rgba(247,248,248,.92)'; ctx.fillRect(xAd, yAd2, wAd, hAd2);
+      ctx.fillStyle = '#b23a48';
+      ctx.beginPath(); ctx.moveTo(xAd + wAd * 0.08, yAd2 + hAd2 * 0.78);
+      ctx.lineTo(xAd + wAd * 0.17, yAd2 + hAd2 * 0.22); ctx.lineTo(xAd + wAd * 0.26, yAd2 + hAd2 * 0.78);
+      ctx.closePath(); ctx.fill();
+      textoCanvas(ctx, 'GOVERNO DE', xAd + wAd * 0.62, yAd2 + hAd2 * 0.38,
+                  'bold 24px Arial', '#3a4550', 'center', wAd * 0.62);
+      textoCanvas(ctx, 'MINAS GERAIS', xAd + wAd * 0.62, yAd2 + hAd2 * 0.70,
+                  'bold 24px Arial', '#8c4a52', 'center', wAd * 0.62);
+    }
     ctx.strokeStyle = '#101820'; ctx.lineWidth = 8;
     ctx.strokeRect(W * 0.10, yAd, W * 0.80, hAd);
     if (modelo === 'metropolitano') {
@@ -6122,8 +6241,8 @@
       var empT = empresaAtual();
       ctx.fillStyle = empT.c1; ctx.fillRect(0, 0, W, H * 0.06);
       ctx.fillStyle = empT.c2; ctx.fillRect(0, H * 0.06, W, H * 0.025);
-      textoCanvas(ctx, empT.nome.toUpperCase(), W * 0.50, H * 0.03,
-                  'italic bold 26px Arial', '#ffffff', 'center', W * 0.8);
+      textoCanvas(ctx, empT.curto, W * 0.50, H * 0.03,
+                  'italic bold 34px Arial', empT.nomeCor, 'center', W * 0.8);
       ctx.fillStyle = empT.c3; ctx.fillRect(W * 0.10, H * 0.105, W * 0.80, H * 0.022);
       ctx.fillStyle = '#20262c';
       for (var i = 0; i < 4; i++) ctx.fillRect(W * 0.28, H * (0.58 + i * 0.055), W * 0.44, H * 0.025);
@@ -6201,8 +6320,8 @@
     // transparente mostrar o interior e, de dentro, a rua.
     var peitoril = piso + (rodoviario ? 1.52 : 1.34);
     var topoJanela = alturaOnibus - (rodoviario ? 0.52 : 0.46);
-    var matCasca = new THREE.MeshLambertMaterial({ color:0xf7f8f8 });
-    var matPilar = new THREE.MeshLambertMaterial({ color: rodoviario ? 0xf7f8f8 : 0x141c26 });
+    var matCasca = new THREE.MeshLambertMaterial({ color:rodoviario ? corBase : 0xf7f8f8 });
+    var matPilar = new THREE.MeshLambertMaterial({ color: rodoviario ? corBase : 0x141c26 });
     // saia oca: só laterais e extremidades; o salão/corredor ficam livres
     // (caixa sólida até o peitoril enterrava bancos e piso no Design dentro)
     [-1,1].forEach(function(ladoSaia){
@@ -6216,7 +6335,7 @@
     // faixa acima das janelas e trilhos do peitoril nos dois lados
     [-1, 1].forEach(function(ladoCasca) {
       peca(new THREE.BoxGeometry(0.10, alturaOnibus - topoJanela + 0.10, compOnibus - 0.55),
-        rodoviario ? matCasca : new THREE.MeshLambertMaterial({ color:corBase }),
+        new THREE.MeshLambertMaterial({ color:corBase }),
         ladoCasca * (largOnibus / 2 - 0.07), (topoJanela + alturaOnibus) / 2 + 0.02, 0.05);
       peca(new THREE.BoxGeometry(0.09, 0.09, compOnibus - 0.45), matPilar,
         ladoCasca * (largOnibus / 2 - 0.055), peitoril + 0.015, 0);
@@ -6236,16 +6355,16 @@
     });
     // frente/traseira: testeira acima do vidro e painel abaixo dele
     peca(new THREE.BoxGeometry(largOnibus - 0.16, alturaOnibus - topoJanela + 0.12, 0.12),
-      rodoviario ? matCasca : new THREE.MeshLambertMaterial({ color:corBase }),
+      new THREE.MeshLambertMaterial({ color:corBase }),
       0, (topoJanela + alturaOnibus) / 2 + 0.02, -meioC + 0.10);
     peca(new THREE.BoxGeometry(largOnibus - 0.16, alturaOnibus - topoJanela + 0.12, 0.12),
-      rodoviario ? matCasca : new THREE.MeshLambertMaterial({ color:corBase }),
+      new THREE.MeshLambertMaterial({ color:corBase }),
       0, (topoJanela + alturaOnibus) / 2 + 0.02, meioC - 0.10);
     peca(new THREE.BoxGeometry(0.11, topoJanela - peitoril + 0.25, 0.11), matPilar,
       0, (peitoril + topoJanela) / 2, -meioC + 0.10); // coluna central do para-brisa
     // teto na cor da plotagem + ar-condicionado dos urbanos
     peca(new THREE.BoxGeometry(largOnibus - 0.34, 0.13, compOnibus - (rodoviario ? 1.7 : 1.1)),
-         new THREE.MeshLambertMaterial({ color:rodoviario ? 0xffffff : corBase }),
+         new THREE.MeshLambertMaterial({ color:corBase }),
          0, alturaOnibus + 0.015, rodoviario ? 0.35 : 0.15);
     if (!rodoviario) {
       peca(new THREE.BoxGeometry(1.55, 0.18, 4.6),
@@ -6327,10 +6446,10 @@
       vidro(new THREE.PlaneGeometry(largOnibus * 0.40, altVidro + 0.34),
         fx * largOnibus, yVidroLateral + 0.10, -meioC + 0.06, Math.PI);
     });
-    // sem vidro traseiro transparente: a propaganda fecha o vão
+    // sem vidro traseiro transparente: painel opaco com logo da empresa
     peca(new THREE.BoxGeometry(largOnibus * 0.80, altVidro + 0.20, 0.05),
       new THREE.MeshLambertMaterial({ color:0x18222c }),
-      0, yVidroLateral + 0.05, meioC - 0.08).name = 'propaganda-traseira-governo-mg';
+      0, yVidroLateral + 0.05, meioC - 0.08).name = 'vidro-traseiro-opaco-logo-empresa';
     // brilho diagonal discreto no vidro (reflexo, sem tapar a vista)
     var matReflexo = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true,
       opacity:0.10, depthWrite:false, side:THREE.DoubleSide });
@@ -6986,7 +7105,7 @@
         // porta externa do Viaggio: folha única pantográfica, vidro alto,
         // borracha preta, painel inferior branco, maçaneta e degrau
         var matBorrachaPorta=new THREE.MeshLambertMaterial({color:0xe8ecee}); // sem barra preta: vedação clara
-        var matBrancoPorta=new THREE.MeshLambertMaterial({color:0xf7f8f8});
+        var matBrancoPorta=new THREE.MeshLambertMaterial({color:parseInt(empresaAtual().base.slice(1),16)});
         var pecasPortaRod = [];
         // sem painel sólido atrás do vidro: só batente superior e laterais
         pecasPortaRod.push(peca(new THREE.BoxGeometry(0.055, 0.10, largPorta+0.10),
@@ -7075,7 +7194,7 @@
     if (rodoviario) {
       // maleiro do rodoviário (só nele): tampas laterais que levantam,
       // vão escuro e malas dentro, dos dois lados
-      var matMaleiro = new THREE.MeshLambertMaterial({ color:0xf2f4f5 });
+      var matMaleiro = new THREE.MeshLambertMaterial({ color:parseInt(corMaleiroEmpresa().slice(1),16) });
       var matVaoMaleiro = new THREE.MeshLambertMaterial({ color:0x1a2129 });
       var coresMala = [0xc8102e, 0x1d4f9c, 0xffb703, 0x2e7d4f, 0x6b4a8c, 0x333c42];
       [-1, 1].forEach(function(ladoMal){
@@ -7218,7 +7337,7 @@
       if (typeof atualizarPassageirosInternos === 'function') atualizarPassageirosInternos(true);
       atualizarLetreiroItinerario();
       statusEl.textContent = '🏢 Empresa escolhida: ' + empresaAtual().nome +
-        ' — plotagem redesenhada nas cores dela. Coloque a rota e abra direto.';
+        ' — plotagem verdadeira redesenhada. Coloque a rota e abra direto.';
       this.blur();
     });
   })();
