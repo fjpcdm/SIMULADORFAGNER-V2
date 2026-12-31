@@ -473,18 +473,18 @@
   cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 520 : 520,
     aparelhoLeve ? 1260 : 1400); // fim de tarde com neblina suave, como a referência
 
-  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, 2200);
+  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, aparelhoLeve ? 1800 : 2200);
   var render = new THREE.WebGLRenderer({ antialias: true, alpha: false,
-    stencil: false, powerPreference: 'high-performance' });
+    stencil: false, powerPreference: aparelhoLeve ? 'default' : 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1.4 : 1.5);
+  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1.25 : 1.5); // gráfico um pouco mais leve, sem cair abaixo da tela
   render.setPixelRatio(qualidadePixel);
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12; }
   document.body.appendChild(render.domElement);
   // nitidez das texturas no asfalto/fachadas sem custo de geometria:
   // filtro anisotrópico alto (limitado pelo aparelho) + cor sRGB
-  var anisotropiaMax = Math.min(8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
+  var anisotropiaMax = Math.min(aparelhoLeve ? 4 : 8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
   function nitidezTextura(textura) {
     textura.anisotropy = anisotropiaMax;
     if (THREE.sRGBEncoding) textura.encoding = THREE.sRGBEncoding;
@@ -507,7 +507,7 @@
   cena.add(farol.target);
   var geoEstrelas = new THREE.BufferGeometry();
   var posEstrelas = [];
-  for (var ei = 0; ei < 350; ei++) {
+  for (var ei = 0; ei < (aparelhoLeve ? 220 : 350); ei++) {
     var angE = Math.random() * Math.PI * 2, raioE = 500 + Math.random() * 750;
     posEstrelas.push(Math.cos(angE) * raioE, 260 + Math.random() * 500, Math.sin(angE) * raioE);
   }
@@ -716,7 +716,7 @@
   }
   // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
   function registrarObjetoRelevo(obj) {
-    if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = aparelhoLeve ? 700 : 820;
+    if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = aparelhoLeve ? 620 : 820;
     var entrada = { obj: obj, baseY: obj.position.y };
     objetosRelevo.push(entrada);
     obj.position.y = entrada.baseY + alturaTerreno(obj.position.x, obj.position.z);
@@ -1131,7 +1131,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v plano leve trânsito placas</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v gráfico leve pontos cidade</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1423,10 +1423,13 @@
         tags.amenity === 'community_centre' || tags.amenity === 'bus_station') return 'publico';
     if (tags.office) return 'escritorio';
     if (tags.tourism === 'hotel' || tags.tourism === 'hostel') return 'hotel';
+    if (tags.amenity === 'fuel') return 'posto';
+    if (tags.shop === 'supermarket' || tags.shop === 'department_store' ||
+        tags.shop === 'mall' || tags.shop === 'wholesale') return 'supermercado';
     if (tags.shop || tags.amenity === 'marketplace' ||
         tags.amenity === 'restaurant' || tags.amenity === 'cafe' ||
         tags.amenity === 'fast_food' || tags.amenity === 'bank' ||
-        tags.amenity === 'pharmacy' || tags.amenity === 'fuel' ||
+        tags.amenity === 'pharmacy' ||
         tags.amenity === 'bar' || tags.amenity === 'bakery') return 'comercio';
     if (tags.landuse === 'industrial') return 'galpao';
     return 'predio';
@@ -1470,6 +1473,8 @@
     // sem paredão gigante inventado
     var estimada;
     if (tipo === 'casa') estimada = area < 130 ? 4.4 : 6.4;
+    else if (tipo === 'posto') estimada = 5.2;
+    else if (tipo === 'supermercado') estimada = area > 900 ? 8 : 6;
     else if (tipo === 'comercio') estimada = area > 900 ? 7.5 : 4.8;
     else if (tipo === 'galpao') estimada = 7.5;
     else if (tipo === 'igreja') estimada = 11;
@@ -1486,6 +1491,7 @@
     var paletas = {
       casa: [0xf2e2b6,0xe8b4b8,0xf6c6a5,0xf5f0e1,0xd9a37e,0xf4a261,0xe76f51,0xfff3b0,0xe9c46a,0xf1fa8c],
       comercio: [0xf7d154,0xf4a261,0xe76f51,0x90caf9,0xf5f0e1],
+      posto: [0xf5f0e1,0xd9e6f2,0xf2c14e], supermercado: [0xf5f0e1,0xbfe3dd,0xf7d154],
       apartamento: [0xd9c7a7,0xb8c4ce,0xe8dcc8,0xcbb7d9],
       galpao: [0xb0b7bd,0x9fb4c7,0xc9c2b4],
       igreja: [0xf5f0e1,0xe8dcc8], escola: [0xf2c14e,0xa7c7e7],
@@ -1499,10 +1505,10 @@
     if (texturasLetreiro[texto]) return texturasLetreiro[texto];
     var tela = document.createElement('canvas');
     var ctx = tela.getContext('2d');
-    ctx.font = 'bold 108px Arial';
-    tela.width = Math.min(1800, Math.ceil(ctx.measureText(texto).width) + 112);
-    tela.height = 184;
-    ctx.font = 'bold 108px Arial';
+    ctx.font = 'bold 96px Arial';
+    tela.width = Math.min(1400, Math.ceil(ctx.measureText(texto).width) + 96);
+    tela.height = 164;
+    ctx.font = 'bold 96px Arial';
     ctx.fillStyle = '#0b1e3a'; ctx.fillRect(0, 0, tela.width, tela.height);
     ctx.fillStyle = '#ffb703'; ctx.fillRect(0, tela.height - 24, tela.width, 24);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1515,7 +1521,7 @@
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
   function fachadaComercio(planta, centro, tags) {
-    if (letreirosPos.length >= (aparelhoLeve ? 420 : 900)) return;
+    if (letreirosPos.length >= (aparelhoLeve ? 340 : 900)) return;
     var melhor = null;
     for (var i = 0; i < planta.length; i++) {
       var a = planta[i], b = planta[(i + 1) % planta.length];
@@ -1549,6 +1555,8 @@
     vitrine.rotation.y = angulo;
     cena.add(registrarObjetoRelevo(vitrine));
     // vitrine de loja do centro: vidro dividido, porta e faixa da fachada
+    var detalheFachada = !aparelhoLeve || melhor.folga <= 13;
+    if (detalheFachada) {
     var vidroLoja = new THREE.Mesh(new THREE.BoxGeometry(largura*0.92, 2.05, 0.08),
       new THREE.MeshLambertMaterial({ color:0x2d4a5f }));
     vidroLoja.position.set(melhor.mx + nx * 0.13, 1.35, melhor.mz + nz * 0.13);
@@ -1566,11 +1574,20 @@
                            melhor.mz + dz * largura * 0.31 + nz * 0.19);
     portaLoja.rotation.y = angulo;
     cena.add(registrarObjetoRelevo(portaLoja));
-    var rotuloFachada = tags.name || (tags.shop ? 'Comércio' :
+    }
+    var categoriaFachada = tags.categoria || (tags.amenity === 'fuel' ? '⛽ Posto de gasolina' :
+      tags.shop === 'supermarket' ? '🛒 Supermercado' :
+      tags.shop === 'convenience' || tags.shop === 'grocery' ? '🛒 Mercado' :
+      tags.amenity === 'pharmacy' || tags.shop === 'chemist' ? 'Farmácia' :
+      tags.amenity === 'bank' ? 'Banco' :
+      tags.amenity === 'restaurant' || tags.amenity === 'fast_food' ? 'Restaurante' :
+      tags.amenity === 'cafe' ? 'Café' : tags.shop === 'bakery' ? 'Padaria' :
       tags.amenity === 'school' ? 'Escola' :
       tags.amenity === 'place_of_worship' ? 'Igreja' :
       (tags.amenity === 'hospital' || tags.amenity === 'clinic') ? 'Saúde' :
-      tags.amenity ? 'Serviço' : '');
+      tags.shop ? 'Comércio' : tags.amenity ? 'Serviço' : '');
+    var rotuloFachada = tags.name ? (categoriaFachada && /⛽|🛒/.test(categoriaFachada)
+      ? categoriaFachada + ' • ' + tags.name : tags.name) : categoriaFachada;
     if (rotuloFachada) {
       var infoT = texturaLetreiro(rotuloFachada);
       var altL = Math.min(1.25, largura / infoT.aspecto);
@@ -2222,18 +2239,30 @@
   }
   // categoria de referência só pelo que o mapa entrega; sem nome, sem placa
   function categoriaReferencia(tags) {
-    if (!tags || !tags.name) return null;
-    if (tags.leisure === 'park' || tags.leisure === 'garden' ||
-        tags.place === 'square' || tags.landuse === 'recreation_ground') return 'Praça/Parque';
+    if (!tags) return null;
+    var nome = !!String(tags.name || '').trim();
+    if (tags.amenity === 'fuel') return 'Posto de gasolina';
+    if (tags.shop === 'supermarket' || tags.shop === 'department_store' ||
+        tags.shop === 'mall' || tags.shop === 'wholesale') return 'Supermercado';
+    if (tags.shop === 'convenience' || tags.shop === 'grocery') return 'Mercado';
+    if (tags.amenity === 'pharmacy' || tags.shop === 'chemist') return 'Farmácia';
+    if (tags.amenity === 'bank') return 'Banco';
+    if (tags.amenity === 'restaurant' || tags.amenity === 'fast_food') return 'Restaurante';
+    if (tags.amenity === 'cafe') return 'Café';
+    if (tags.shop === 'bakery') return 'Padaria';
+    if (tags.amenity === 'marketplace') return 'Mercado';
     if (tags.amenity === 'place_of_worship' || tags.building === 'church' ||
-        tags.building === 'chapel' || tags.building === 'cathedral') return 'Igreja';
+        tags.building === 'chapel' || tags.building === 'cathedral' ||
+        tags.building === 'mosque' || tags.building === 'synagogue' ||
+        tags.building === 'temple') return 'Igreja';
     if (tags.amenity === 'school' || tags.amenity === 'university' ||
         tags.amenity === 'college' || tags.amenity === 'kindergarten' ||
-        tags.building === 'school' || tags.building === 'university') return 'Escola';
+        tags.amenity === 'language_school' || tags.amenity === 'music_school' ||
+        tags.amenity === 'driving_school' || tags.building === 'school' ||
+        tags.building === 'university' || tags.building === 'kindergarten') return 'Escola';
     if (tags.amenity === 'hospital' || tags.amenity === 'clinic' ||
-        tags.building === 'hospital' ||
-        tags.healthcare === 'hospital' || tags.healthcare === 'clinic' ||
-        tags.healthcare === 'centre') return 'Saúde';
+        tags.amenity === 'doctors' || tags.amenity === 'dentist' ||
+        tags.building === 'hospital' || tags.healthcare) return 'Saúde';
     if (tags.railway === 'station' || tags.railway === 'halt' ||
         tags.public_transport === 'station' || tags.amenity === 'bus_station') return 'Estação';
     if (tags.amenity === 'townhall' || tags.amenity === 'police' ||
@@ -2241,11 +2270,19 @@
         tags.amenity === 'courthouse' || tags.amenity === 'post_office' ||
         tags.amenity === 'community_centre' || tags.building === 'public' ||
         tags.building === 'civic' || tags.building === 'government') return 'Público';
+    if (tags.tourism === 'hotel' || tags.tourism === 'hostel' ||
+        tags.building === 'hotel') return 'Hotel';
+    if (!nome) return null; // generico sem nome nao vira placa inventada
+    if (tags.leisure === 'park' || tags.leisure === 'garden' ||
+        tags.place === 'square' || tags.landuse === 'recreation_ground') return 'Praça/Parque';
+    if (tags.leisure === 'sports_centre' || tags.leisure === 'stadium') return 'Esporte';
     if (tags.tourism === 'attraction' || tags.tourism === 'museum' ||
         tags.historic) return 'Referência';
+    if (tags.shop || tags.office || tags.tourism ||
+        tags.amenity === 'bar' || tags.amenity === 'pub' ||
+        tags.amenity === 'cinema' || tags.amenity === 'theatre') return 'Comércio';
     return null;
   }
-
   // Placa não substitui construção: lugar nomeado procura a pegada real
   // vista de cima no OSM/Overture (dentro dela, dentro do terreno ou na
   // borda compatível mais perto). Achou: nome vai p/ fachada da construção
@@ -2260,14 +2297,18 @@
     if (categoria === 'Escola') return 'escola';
     if (categoria === 'Saúde') return 'saude';
     if (categoria === 'Público') return 'publico';
-    if (categoria === 'Comércio') return 'comercio';
+    if (categoria === 'Posto de gasolina') return 'posto';
+    if (categoria === 'Supermercado') return 'supermercado';
+    if (['Comércio','Mercado','Farmácia','Banco','Restaurante','Café','Padaria','Hotel'].indexOf(categoria) >= 0) return 'comercio';
     if (categoria === 'Estação') return 'publico';
     return tipoPredio(tags || {});
   }
   function tipoCompativelLugar(esperado, tipo, categoria) {
     if (!tipo || tipo === esperado || tipo === 'predio') return true;
     if (categoria === 'Estação') return ['publico','comercio','galpao','escritorio'].indexOf(tipo) >= 0;
-    if (categoria === 'Comércio') return ['comercio','publico','escritorio','hotel','galpao'].indexOf(tipo) >= 0;
+    if (categoria === 'Posto de gasolina') return ['posto','comercio','galpao'].indexOf(tipo) >= 0;
+    if (categoria === 'Supermercado') return ['supermercado','comercio','galpao'].indexOf(tipo) >= 0;
+    if (['Comércio','Mercado','Farmácia','Banco','Restaurante','Café','Padaria','Hotel'].indexOf(categoria) >= 0) return ['comercio','posto','supermercado','publico','escritorio','hotel','galpao'].indexOf(tipo) >= 0;
     if (esperado === 'escola' || esperado === 'saude') return tipo === 'publico';
     if (esperado === 'publico') return tipo === 'escritorio';
     return false;
@@ -2287,14 +2328,15 @@
   function aplicarNomeNaConstrucao(predio, lugar) {
     if (!predio || !lugar) return false;
     var nome = String((lugar.tags || {}).name || '').trim();
-    if (!nome) return false;
-    if (predio.nomeAplicado === nome) return true;
-    predio.nomeAplicado = nome;
-    if (!predio.nome) predio.nome = nome;
+    var rotulo = nome || lugar.categoria || '';
+    if (!rotulo) return false;
+    if (predio.nomeAplicado === rotulo) return true;
+    predio.nomeAplicado = rotulo;
+    if (nome && !predio.nome) predio.nome = nome;
     var esperado = tipoEsperadoLugar(lugar.tags, lugar.categoria);
     if ((!predio.tipo || predio.tipo === 'predio') && esperado !== 'predio') predio.tipo = esperado;
     // nome real na fachada da pegada, virado p/ rua; sem placa solta
-    fachadaComercio(predio.planta, predio.centro, { name: nome });
+    fachadaComercio(predio.planta, predio.centro, { name: nome, categoria: lugar.categoria });
     if (!predio.marcadorCategoria && lugar.categoria === 'Igreja') {
       predio.marcadorCategoria = true;
       caixaEstrutura(0.28, 2.6, 0.28, 0xf2e8d5, predio.centro.x, predio.altura + 1.3, predio.centro.z);
@@ -2330,7 +2372,7 @@
       if (!mesmoNome && !compativel && distBorda > 0) continue;
       var limite = dentroTerreno ? 1e9 : mesmoNome ? 45 :
         (compativel && predio.tipo === esperado ? 14 :
-         lugar.categoria === 'Comércio' ? 10 : 6);
+         ['Comércio','Posto de gasolina','Supermercado','Mercado'].indexOf(lugar.categoria) >= 0 ? 12 : 6);
       if (distBorda > limite) continue;
       // vista de cima manda: dentro da pegada > dentro do terreno >
       // mesmo nome > categoria compatível > borda mais perto. Área da
@@ -2341,7 +2383,7 @@
       if (mesmoNome) nota -= 700;
       if (compativel && predio.tipo === esperado) nota -= 260;
       else if (compativel) nota -= 90;
-      if (lugar.categoria === 'Comércio' && (predio.centro.area || 0) > 9000 && !mesmoNome) nota += 180;
+      if (['Comércio','Mercado'].indexOf(lugar.categoria) >= 0 && (predio.centro.area || 0) > 9000 && !mesmoNome) nota += 180;
       if (nota < melhorNota) { melhorNota = nota; melhor = predio; }
     }
     return melhor;
@@ -2398,8 +2440,8 @@
   }
   function enfileirarLugarNomeado(x, z, tags, categoria, opcoes) {
     opcoes = opcoes || {};
-    if (!tags || !tags.name || categoria === 'Praça/Parque') return false;
-    var chave = normalizarNomeLugar(tags.name) + '|' + categoria + '|' +
+    if (!tags || (!tags.name && !categoria) || categoria === 'Praça/Parque') return false;
+    var chave = normalizarNomeLugar(tags.name || categoria) + '|' + categoria + '|' +
       Math.round(x / 35) + ',' + Math.round(z / 35);
     if (lugaresNomeadosChaves[chave]) return true;
     var lugar = { chave: chave, x: x, z: z, tags: tags, categoria: categoria,
@@ -2431,20 +2473,22 @@
   }
   setInterval(resolverLugaresPendentes, 2500);
   function placaReferencia(x, z, tags, categoria, discreta) {
-    if (referenciasPos.length >= 220) return false;
-    var nome = String(tags.name).trim();
+    if (referenciasPos.length >= (aparelhoLeve ? 170 : 220)) return false;
+    var nome = String(tags.name || '').trim();
     if (!nome) return false;
-    var chave = nome.toLowerCase() + '|' + Math.round(x / 45) + ',' + Math.round(z / 45);
+    var chave = (nome || categoria).toLowerCase() + '|' + Math.round(x / 45) + ',' + Math.round(z / 45);
     if (referenciasChaves[chave]) return false;
     for (var i = 0; i < referenciasPos.length; i++) {
       var outra = referenciasPos[i];
       var dist = Math.hypot(outra.x - x, outra.z - z);
-      if (outra.nome === nome && dist < 80) return false;
+      if (outra.nome === (nome || categoria) && dist < 80) return false;
       if (dist < 26) return false; // não empilha placas
     }
     var info = pistaMaisPerto(x, z);
     if (info && info.folga < 2.25) return false; // placa nunca na pista nem sobre ela
-    var texto = categoria + ' • ' + nome;
+    var iconeCategoria = categoria === 'Posto de gasolina' ? '⛽ ' :
+      (categoria === 'Supermercado' || categoria === 'Mercado') ? '🛒 ' : '';
+    var texto = iconeCategoria + (nome ? categoria + ' • ' + nome : categoria);
     var infoT = texturaLetreiro(texto);
     var altL = discreta ? 0.72 : 1.15, largL = Math.min(discreta ? 6 : 9.5, altL * infoT.aspecto);
     altL = largL / infoT.aspecto;
@@ -2457,7 +2501,7 @@
       materialCor(0x0b1e3a));
     poste.position.set(x, discreta ? 1.35 : 1.95, z); cena.add(registrarObjetoRelevo(poste));
     referenciasChaves[chave] = true;
-    var entrada = { x: x, z: z, nome: nome };
+    var entrada = { x: x, z: z, nome: nome || categoria };
     referenciasPos.push(entrada);
     totalReferencias++;
     return { malhas: [placa, poste], chaveReferencia: chave, entradaReferencia: entrada };
@@ -2465,7 +2509,7 @@
 
   function desenharLetreiroComercioDiscreto(lugar) {
     var item = { pos: [lugar.x, lugar.z], tags: lugar.tags };
-    if (letreirosPos.length >= (aparelhoLeve ? 420 : 900)) return null;
+    if (letreirosPos.length >= (aparelhoLeve ? 340 : 900)) return null;
     var info = pistaMaisPerto(item.pos[0], item.pos[1]);
     if (!info || !info.seg || info.folga > 30) return null;
     var seg = info.seg;
@@ -2482,7 +2526,7 @@
     for (var j = 0; j < letreirosPos.length; j++) {
       if (Math.hypot(letreirosPos[j].x - px, letreirosPos[j].z - pz) < 7) return null;
     }
-    var infoT = texturaLetreiro(item.tags.name);
+    var infoT = texturaLetreiro(item.tags.name || lugar.categoria || 'Comércio');
     var altL = 0.8, largL = Math.min(6, altL * infoT.aspecto); altL = largL / infoT.aspecto;
     var letreiro = new THREE.Mesh(new THREE.PlaneGeometry(largL, altL),
       new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
@@ -2550,8 +2594,8 @@
     var chavePredio = Math.round(centro.x*2)+','+Math.round(centro.z*2)+','+Math.round(centro.area);
     if (prediosChaves[chavePredio]) return;
     if (poligonoInvadePista(limpos, centro)) return;
-    var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Estação':8,'Referência':9,'Público':10,'Comércio':6};
-    var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Estação':0xd8dee6,'Referência':0xe6dcc8,'Público':0xe8dcc8,'Comércio':0xf5f0e1};
+    var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Estação':8,'Referência':9,'Público':10,'Comércio':6,'Posto de gasolina':5.2,'Supermercado':8,'Mercado':6,'Farmácia':5,'Banco':6,'Restaurante':5,'Café':4.5,'Padaria':4.5,'Hotel':14,'Esporte':10};
+    var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Estação':0xd8dee6,'Referência':0xe6dcc8,'Público':0xe8dcc8,'Comércio':0xf5f0e1,'Posto de gasolina':0xd9e6f2,'Supermercado':0xbfe3dd,'Mercado':0xf7d154,'Farmácia':0xd9f2e6,'Banco':0xd9e6f2,'Restaurante':0xf4a261,'Café':0xe8dcc8,'Padaria':0xf2c14e,'Hotel':0xe8dcc8,'Esporte':0xb9c49a};
     var dadosAlt = dadosAlturaPredio(tags, tipoEsperadoLugar(tags, categoria), centro.area);
     var altura = dadosAlt.altura;
     if (dadosAlt.fonte === 'estimada') altura = alturas[categoria] || altura;
@@ -2986,7 +3030,7 @@
         sinalizacaoFeita[id] = true;
         nosSinalizacao.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
       }
-      if (!sinalizacaoFeita['poi' + id] && tagsNo.name &&
+      if (!sinalizacaoFeita['poi' + id] && tagsNo.name && !categoriaReferencia(tagsNo) &&
           (tagsNo.shop || tagsNo.amenity || tagsNo.tourism || tagsNo.office)) {
         sinalizacaoFeita['poi' + id] = true;
         nosComercio.push({ pos: paraXZ(pontos[id].lat, pontos[id].lon), tags: tagsNo });
@@ -3349,7 +3393,7 @@
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
-      if (tipo === 'comercio' || ((tipo === 'escola' || tipo === 'igreja' || tipo === 'saude' || tipo === 'publico') && tags.name)) fachadaComercio(planta, centro, tags);
+      if (tipo === 'comercio' || tipo === 'posto' || tipo === 'supermercado' || ((tipo === 'escola' || tipo === 'igreja' || tipo === 'saude' || tipo === 'publico') && (tags.name || categoriaReferencia(tags)))) fachadaComercio(planta, centro, tags);
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
                          altura: altura, andares: dadosAltura.andares,
@@ -3380,7 +3424,7 @@
       var indicePredio = 0;
       function lotePredios() {
         var fimLote = Math.min(prediosCandidatos.length,
-          indicePredio + (aparelhoLeve ? 36 : 64));
+          indicePredio + (aparelhoLeve ? 28 : 64));
         for (; indicePredio < fimLote; indicePredio++) {
           processarCandidatoPredio(prediosCandidatos[indicePredio]);
         }
@@ -3574,8 +3618,8 @@
     }
     function etapaLugares() {
     nosComercio.forEach(function (item) {
-      enfileirarLugarNomeado(item.pos[0], item.pos[1], item.tags, 'Comércio',
-        { tipoFallback: 'comercio' });
+      enfileirarLugarNomeado(item.pos[0], item.pos[1], item.tags,
+        categoriaReferencia(item.tags) || 'Comércio', { tipoFallback: 'comercio' });
     });
 
     // pontos de ônibus reais do OSM: abrigo, placa, banco e passageiros
@@ -4507,8 +4551,10 @@
     if (/industrial|warehouse|factory|parking|garage/.test(texto)) return 'galpao';
     if (/hotel|hostel/.test(texto)) return 'hotel';
     if (/office/.test(texto)) return 'escritorio';
+    if (/fuel|gas_station|petrol/.test(texto)) return 'posto';
+    if (/supermarket|department_store|shopping_mall|wholesale/.test(texto)) return 'supermercado';
     if (/public|civic|government|transportation|station/.test(texto)) return 'publico';
-    if (/commercial|retail|shop|store|restaurant|market|supermarket/.test(texto)) return 'comercio';
+    if (/commercial|retail|shop|store|restaurant|market/.test(texto)) return 'comercio';
     if (/apartments|apartment|dormitory/.test(texto)) return 'apartamento';
     if (/house|detached|terrace|bungalow|hut|cabin/.test(texto)) return 'casa';
     if (/residential/.test(texto)) {
@@ -4559,8 +4605,8 @@
     // sao milhares de pegadas; selecionar so os melhores da rota mantem
     // as edificacoes voltando sem travar a direcao
     var preCarregandoOv = preCargaAtiva();
-    var tamanhoLoteOv = preCarregandoOv ? (aparelhoLeve ? 44 : 64)
-      : (aparelhoLeve ? 28 : 44);
+    var tamanhoLoteOv = preCarregandoOv ? (aparelhoLeve ? 36 : 64)
+      : (aparelhoLeve ? 22 : 44);
     reciclarOvertureLonge(tamanhoLoteOv);
     if (totalOverture >= OVERTURE_MAX) { atualizarEdificacoesPreCarga(0, 0); return; }
     var limiteFocoOv = preCarregandoOv
@@ -4679,10 +4725,12 @@
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
         tipo: tipoOv, nome: props.name || '', tags: props, fonte: 'overture',
         progressoRota: cand._infoRota ? cand._infoRota.progresso : NaN });
-      if (tipoOv === 'comercio' ||
+      if (tipoOv === 'comercio' || tipoOv === 'posto' || tipoOv === 'supermercado' ||
           ((tipoOv === 'escola' || tipoOv === 'igreja' || tipoOv === 'saude' ||
             tipoOv === 'publico') && props.name)) {
-        fachadaComercio(planta, cand.centro, { name: props.name || '' });
+        fachadaComercio(planta, cand.centro, { name: props.name || '',
+          categoria: tipoOv === 'posto' ? '⛽ Posto de gasolina' :
+            tipoOv === 'supermercado' ? '🛒 Supermercado' : '' });
       }
       if (tipoOv === 'casa') detalheCasa(planta, cand.centro, colecoesOv);
       cand.desenhado = true;
@@ -7385,7 +7433,7 @@
   var cursorLOD = { objetos: 0, predios: 0, postes: 0, arvores: 0 };
   function atualizarLOD(tempo, focoX, focoZ) {
     // em fatias: nunca varre a cidade inteira num quadro só (era a travada)
-    if (tempo - ultimoLOD < (aparelhoLeve ? 420 : 900)) return;
+    if (tempo - ultimoLOD < (aparelhoLeve ? 300 : 900)) return;
     ultimoLOD = tempo;
     function fatia(lista, chave, limiteItens, tratar) {
       if (!lista.length) return;
@@ -7394,7 +7442,7 @@
       for (var i = inicio; i < fim; i++) tratar(lista[i]);
       cursorLOD[chave] = fim >= lista.length ? 0 : fim;
     }
-    fatia(objetosRelevo, 'objetos', aparelhoLeve ? 900 : 2200, function (entrada) {
+    fatia(objetosRelevo, 'objetos', aparelhoLeve ? 520 : 2200, function (entrada) {
       var limite = entrada.obj.userData.distanciaVisivel || 560;
       var dxO = entrada.obj.position.x - focoX, dzO = entrada.obj.position.z - focoZ;
       var pertoO = dxO * dxO + dzO * dzO <= limite * limite;
@@ -7404,8 +7452,8 @@
       }
       entrada.obj.visible = pertoO;
     });
-    var limitePredio = aparelhoLeve ? 1180 : 1500;
-    fatia(prediosNaCena, 'predios', aparelhoLeve ? 900 : 2200, function (item) {
+    var limitePredio = aparelhoLeve ? 1080 : 1500;
+    fatia(prediosNaCena, 'predios', aparelhoLeve ? 520 : 2200, function (item) {
       var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
       var perto = dxP * dxP + dzP * dzP <= limitePredio * limitePredio;
       if (perto && item.foraCenaLOD) {
@@ -7449,8 +7497,8 @@
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 34 ? 1 : mediaQuadro > 27 ? 1.15 :
-           mediaQuadro > 21 ? 1.3 : Math.min(devicePixelRatio || 1, 1.5))
+        ? (mediaQuadro > 30 ? 1 : mediaQuadro > 24 ? 1.12 :
+           mediaQuadro > 19 ? 1.25 : Math.min(devicePixelRatio || 1, 1.35))
         : (mediaQuadro > 34 ? 1 : mediaQuadro > 25 ? 1.25 :
            Math.min(devicePixelRatio || 1, 1.6));
       var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
