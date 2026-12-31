@@ -1131,7 +1131,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v OSM leve viaduto certo</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v edificações centros certos</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1402,26 +1402,33 @@
     if (b === 'hospital' || tags.amenity === 'hospital' || tags.amenity === 'clinic' ||
         tags.amenity === 'doctors' || tags.amenity === 'dentist' ||
         tags.healthcare) return 'saude';
-    if (tags.shop || b === 'retail' || b === 'commercial' || b === 'supermarket' ||
-        b === 'kiosk' || tags.amenity === 'marketplace' ||
-        tags.amenity === 'restaurant' || tags.amenity === 'cafe' ||
-        tags.amenity === 'fast_food' || tags.amenity === 'bank' ||
-        tags.amenity === 'pharmacy' || tags.amenity === 'fuel' ||
-        tags.amenity === 'bar' || tags.amenity === 'bakery') return 'comercio';
+    // building explicito manda: casa com lojinha continua casa no volume,
+    // apartamento com amenity no terreo nao vira comercio baixo, etc.
     if (b === 'house' || b === 'detached' || b === 'semidetached_house' ||
         b === 'bungalow' || b === 'terrace' || b === 'residential' ||
         b === 'hut' || b === 'cabin') return 'casa';
     if (b === 'apartments' || b === 'dormitory') return 'apartamento';
     if (b === 'industrial' || b === 'warehouse' || b === 'factory' ||
-        b === 'storage_tank' || b === 'hangar' || tags.landuse === 'industrial') return 'galpao';
+        b === 'storage_tank' || b === 'hangar' || b === 'parking' ||
+        b === 'roof' || b === 'garage' || b === 'garages') return 'galpao';
     if (b === 'public' || b === 'civic' || b === 'government' ||
-        tags.amenity === 'townhall' || tags.amenity === 'police' ||
+        b === 'train_station' || b === 'transportation') return 'publico';
+    if (b === 'office') return 'escritorio';
+    if (b === 'hotel') return 'hotel';
+    if (b === 'retail' || b === 'commercial' || b === 'supermarket' ||
+        b === 'kiosk') return 'comercio';
+    if (tags.amenity === 'townhall' || tags.amenity === 'police' ||
         tags.amenity === 'fire_station' || tags.amenity === 'library' ||
         tags.amenity === 'courthouse' || tags.amenity === 'post_office' ||
-        tags.amenity === 'community_centre') return 'publico';
-    if (b === 'office' || tags.office) return 'escritorio';
-    if (b === 'hotel' || tags.tourism === 'hotel' || tags.tourism === 'hostel') return 'hotel';
-    if (tags.amenity || tags.shop || tags.tourism || tags.leisure) return 'comercio';
+        tags.amenity === 'community_centre' || tags.amenity === 'bus_station') return 'publico';
+    if (tags.office) return 'escritorio';
+    if (tags.tourism === 'hotel' || tags.tourism === 'hostel') return 'hotel';
+    if (tags.shop || tags.amenity === 'marketplace' ||
+        tags.amenity === 'restaurant' || tags.amenity === 'cafe' ||
+        tags.amenity === 'fast_food' || tags.amenity === 'bank' ||
+        tags.amenity === 'pharmacy' || tags.amenity === 'fuel' ||
+        tags.amenity === 'bar' || tags.amenity === 'bakery') return 'comercio';
+    if (tags.landuse === 'industrial') return 'galpao';
     return 'predio';
   }
   function numeroMetros(valor) {
@@ -1469,7 +1476,7 @@
     else if (tipo === 'escola' || tipo === 'saude' || tipo === 'publico') estimada = area > 1200 ? 10.5 : 7.5;
     else if (tipo === 'apartamento') estimada = area < 420 ? 12.5 : area < 1100 ? 15.5 : 12.5;
     else if (tipo === 'escritorio' || tipo === 'hotel') estimada = area < 600 ? 12.5 : 18.5;
-    else estimada = area < 200 ? 5.5 : area < 650 ? 9.5 : area < 1600 ? 12.5 : 9.5; // planta enorme sem altura = galpão/shopping baixo, não paredão
+    else estimada = area < 90 ? 5.5 : area < 260 ? 8.5 : area < 650 ? 11.5 : area < 1600 ? 12.5 : 9.5; // centro sem altura nao vira casa baixa; planta enorme = galpao/shopping baixo
     return { altura: estimada, base: 0,
              andares: Math.max(1, Math.round(estimada / 3.05)), fonte: 'estimada' };
   }
@@ -2282,9 +2289,15 @@
       var mesmoNome = !!(nomeNorm && predio.nome &&
         normalizarNomeLugar(predio.nome) === nomeNorm);
       var compativel = tipoCompativelLugar(esperado, predio.tipo, lugar.categoria);
-      if (!mesmoNome && !compativel && distBorda > 2) continue;
-      var limite = dentroTerreno ? 1e9 : (lugar.categoria === 'Comércio' ? 24 : 34);
-      if (distBorda > limite && !mesmoNome) continue;
+      // nome nao rouba o predio vizinho: so dentro da pegada/terreno, mesmo
+      // nome, ou borda colada com categoria exata. Predio ja nomeado com
+      // outro nome nao recebe o nome do lugar ao lado.
+      if (predio.nome && !mesmoNome && distBorda > 0) continue;
+      if (!mesmoNome && !compativel && distBorda > 0) continue;
+      var limite = dentroTerreno ? 1e9 : mesmoNome ? 45 :
+        (compativel && predio.tipo === esperado ? 14 :
+         lugar.categoria === 'Comércio' ? 10 : 6);
+      if (distBorda > limite) continue;
       // vista de cima manda: dentro da pegada > dentro do terreno >
       // mesmo nome > categoria compatível > borda mais perto. Área da
       // pegada entra só como desempate suave, sem inventar tamanho.
@@ -3073,13 +3086,13 @@
       var fechada = coords.length >= 4 &&
         Math.hypot(coords[0][0] - coords[coords.length - 1][0],
                    coords[0][1] - coords[coords.length - 1][1]) < 1.5;
-      if (((tagsVia.building || tagsVia['building:part']) && coords.length >= 3) ||
-          (fechada && (tagsVia.shop || tagsVia.amenity || tagsVia.office ||
-                       tagsVia.tourism || tagsVia.healthcare))) {
+      if ((tagsVia.building || tagsVia['building:part']) && coords.length >= 3 &&
+          tagsVia.building !== 'no' && tagsVia['building:part'] !== 'no') {
         viasDesenhadas[viaId] = true;
-        // guarda p/ desenhar depois de conhecer todas as ruas da região;
-        // tipo, cor e altura saem das tags que o mapa entrega
-        prediosCandidatos.push({ coords: coords, tags: tagsVia });
+        // so pegada building/building:part vira volume. Lote de escola,
+        // estacionamento, praca ou comercio sem building nao vira predio
+        // inventado; o nome liga depois na pegada real dentro dele.
+        prediosCandidatos.push({ coords: coords, tags: tagsVia, id: 'way' + viaId });
       }
     }
 
@@ -3098,21 +3111,18 @@
           !tagsRel.amenity && !tagsRel.office && !tagsRel.tourism &&
           !categoriaReferencia(tagsRel) && !ehAreaVerde(tagsRel) && !ehAgua(tagsRel)) continue;
       var membros = rel.querySelectorAll('member');
-      var aneis = [];
-      var jaCandidato = false;
+      var aneis = [], aneisInternos = [];
       for (var mb = 0; mb < membros.length; mb++) {
         var membro = membros[mb];
         if (membro.getAttribute('type') !== 'way') continue;
         var papel = membro.getAttribute('role');
-        if (papel && papel !== 'outer') continue; // buraco interno não desenha
         var viaMembro = mapaVias[membro.getAttribute('ref')];
         if (!viaMembro || viaMembro.coords.length < 2) continue;
-        if (viaMembro.tags.building || viaMembro.tags['building:part']) {
-          jaCandidato = true; // já entrou como via: não duplica
-        }
+        if (papel === 'inner') { aneisInternos.push(viaMembro.coords.slice()); continue; }
+        if (papel && papel !== 'outer') continue;
         aneis.push(viaMembro.coords.slice());
       }
-      if (jaCandidato || !aneis.length) continue;
+      if (!aneis.length) continue;
       // junta pedaços de anel pelas pontas (multipolígono dividido em vias)
       var anel = aneis.shift();
       var mudou = true;
@@ -3134,9 +3144,10 @@
       }
       if (anel.length >= 3) {
         // praça/parque/referência pura ganha placa, não volume inventado
-        if (tagsRel.building || tagsRel['building:part'] || tagsRel.shop ||
-            tagsRel.amenity || tagsRel.office || tagsRel.tourism || tagsRel.healthcare) {
-          prediosCandidatos.push({ coords: anel, tags: tagsRel });
+        if ((tagsRel.building || tagsRel['building:part']) &&
+            tagsRel.building !== 'no' && tagsRel['building:part'] !== 'no') {
+          prediosCandidatos.push({ coords: anel, tags: tagsRel, furos: aneisInternos,
+                                   id: 'rel' + rel.getAttribute('id') });
         }
         if (categoriaReferencia(tagsRel)) {
           referenciasCandidatas.push({ coords: anel, tags: tagsRel });
@@ -3150,10 +3161,10 @@
       }
       // anéis externos restantes (prédio com vários corpos) também no crivo
       aneis.forEach(function (resto) {
-        if (resto.length >= 3 && (tagsRel.building || tagsRel['building:part'] ||
-            tagsRel.shop || tagsRel.amenity || tagsRel.office || tagsRel.tourism ||
-            tagsRel.healthcare)) {
-          prediosCandidatos.push({ coords: resto, tags: tagsRel });
+        if (resto.length >= 3 && (tagsRel.building || tagsRel['building:part']) &&
+            tagsRel.building !== 'no' && tagsRel['building:part'] !== 'no') {
+          prediosCandidatos.push({ coords: resto, tags: tagsRel, furos: aneisInternos,
+                                   id: 'rel' + rel.getAttribute('id') });
         }
         if (resto.length >= 3 && categoriaReferencia(tagsRel)) {
           referenciasCandidatas.push({ coords: resto, tags: tagsRel });
@@ -3168,10 +3179,41 @@
     }
 
     estruturasCandidatas.forEach(function(candE){ desenharEstruturaVia(candE.coords, candE.tags); });
-    // segunda passada: só entra prédio fora da pista, com a planta encolhida;
-    // se ainda invadir, tenta encolher mais antes de desistir (recupera a
-    // casa/comércio da frente sem deixar paredão dentro da rua)
-    prediosCandidatos.forEach(function (cand) {
+    // Grandes centros: prepara, ordena pela rota e desenha em lotes curtos.
+    // Contorno com building:part dentro nao duplica volume: as partes reais
+    // (com altura/base proprias) sao o predio; o contorno e so o envelope.
+    prediosCandidatos = prediosCandidatos.filter(function (cand) {
+      var coordsPrep = cand.coords.slice();
+      if (coordsPrep.length > 3 && Math.hypot(coordsPrep[0][0]-coordsPrep[coordsPrep.length-1][0],
+          coordsPrep[0][1]-coordsPrep[coordsPrep.length-1][1]) < 0.01) coordsPrep.pop();
+      cand.coords = coordsPrep;
+      cand.centroPrep = centroidePoligono(coordsPrep);
+      cand.ehParte = !!((cand.tags || {})['building:part'] && !(cand.tags || {}).building);
+      return cand.centroPrep.area >= 3;
+    });
+    var partesPredio = prediosCandidatos.filter(function (c) { return c.ehParte; });
+    if (partesPredio.length) {
+      prediosCandidatos = prediosCandidatos.filter(function (cand) {
+        if (cand.ehParte) return true;
+        return !partesPredio.some(function (parte) {
+          return parte.centroPrep.area < cand.centroPrep.area * 0.92 &&
+            pontoNoPoligono(parte.centroPrep.x, parte.centroPrep.z, cand.coords);
+        });
+      });
+    }
+    prediosCandidatos.sort(function (a, b) {
+      function nota(cand) {
+        var info = (typeof distanciaRotaXZ === 'function')
+          ? distanciaRotaXZ(cand.centroPrep.x, cand.centroPrep.z) : null;
+        if (info && isFinite(info.dist)) {
+          return info.dist * 2 + Math.max(0, info.progresso - rotaProgressoAtual) * 0.15 +
+            Math.max(0, rotaProgressoAtual - info.progresso) * 0.8;
+        }
+        return Math.hypot(cand.centroPrep.x - focoAtualX, cand.centroPrep.z - focoAtualZ);
+      }
+      return nota(a) - nota(b);
+    });
+    function processarCandidatoPredio(cand) {
       var coords = cand.coords.slice();
       var primeiro = coords[0], ultimo = coords[coords.length - 1];
       if (coords.length > 3 && Math.hypot(primeiro[0]-ultimo[0], primeiro[1]-ultimo[1]) < 0.01) {
@@ -3179,12 +3221,6 @@
       }
       var centro = centroidePoligono(coords);
       if (centro.area < 3) return; // construção miúda demais
-      // terreno grande de escola/igreja/hospital sem tag building é o lote,
-      // não o prédio: não vira paredão; os corpos reais dentro dele desenham
-      var tagsCand = cand.tags || {};
-      if (!tagsCand.building && !tagsCand['building:part'] && centro.area > 1400 &&
-          (categoriaReferencia(tagsCand) || tagsCand.amenity || tagsCand.shop ||
-           tagsCand.office || tagsCand.tourism || tagsCand.healthcare || tagsCand.leisure)) return;
       var chavePredio = Math.round(centro.x * 2) + ',' + Math.round(centro.z * 2) +
                         ',' + Math.round(centro.area);
       if (prediosChaves[chavePredio]) return; // mesmo corpo já desenhado
@@ -3212,13 +3248,29 @@
       totalPredios++;
       var tags = cand.tags || {};
       var tipo = tipoPredio(tags);
-      if (tipo === 'predio' && centro.area < 260) tipo = 'casa'; // building=yes pequeno: casa baixa, sem paredão
+      if (tipo === 'predio' && centro.area < 175 && !tags.shop && !tags.amenity &&
+          !tags.office && !tags.tourism &&
+          !(parseFloat(tags['building:levels']) > 2) &&
+          !(numeroMetros(tags.height) > 7.5)) tipo = 'casa'; // so pegada pequena e baixa vira casa; centro nao vira casinha
       var dadosAltura = dadosAlturaPredio(tags, tipo, centro.area);
       var altura = dadosAltura.altura, basePredio = dadosAltura.base;
       var forma = new THREE.Shape();
       planta.forEach(function (c, idx) {
         if (idx === 0) forma.moveTo(c[0], -c[1]);
         else forma.lineTo(c[0], -c[1]);
+      });
+      (cand.furos || []).slice(0, 4).forEach(function (furoBruto) {
+        var furo = furoBruto.slice();
+        if (furo.length > 3 && Math.hypot(furo[0][0]-furo[furo.length-1][0],
+            furo[0][1]-furo[furo.length-1][1]) < 0.01) furo.pop();
+        if (furo.length < 3 || !pontoNoPoligono(centroidePoligono(furo).x,
+            centroidePoligono(furo).z, planta)) return;
+        var caminhoFuro = new THREE.Path();
+        furo.forEach(function (c, idx) {
+          if (idx === 0) caminhoFuro.moveTo(c[0], -c[1]);
+          else caminhoFuro.lineTo(c[0], -c[1]);
+        });
+        forma.holes.push(caminhoFuro);
       });
       var corTelhado = corDaTag(tags['roof:colour'] || tags['roof:color']) ||
         (tipo === 'casa' ? [0xa8574a,0xb5654d,0x9c4a38,0xc17c5b][Math.abs(Math.round(centro.x+centro.z))%4] : tipo === 'galpao' ? 0x8a939c : 0x6b7280); // telha cerâmica
@@ -3243,8 +3295,8 @@
                          nome: tags.name || '', tags: tags, fonte: 'osm' };
       registrarConstrucaoReal(itemPredio);
       prediosLocais.push(itemPredio);
-    });
-
+    }
+    function reverPrediosAntigos() {
     // rua nova pode revelar prédio antigo invadindo a pista: remove
     if (limitesNovos) {
       for (var pi = prediosNaCena.length - 1; pi >= 0; pi--) {
@@ -3260,6 +3312,22 @@
         }
       }
     }
+
+    }
+    return new Promise(function (resolveLotes) {
+      var indicePredio = 0;
+      function lotePredios() {
+        var fimLote = Math.min(prediosCandidatos.length,
+          indicePredio + (aparelhoLeve ? 36 : 64));
+        for (; indicePredio < fimLote; indicePredio++) {
+          processarCandidatoPredio(prediosCandidatos[indicePredio]);
+        }
+        if (indicePredio < prediosCandidatos.length) {
+          setTimeout(lotePredios, (typeof preCargaAtiva === 'function' && preCargaAtiva()) ? 0 : 6);
+        } else { reverPrediosAntigos(); resolveLotes(); }
+      }
+      lotePredios();
+    });
 
     }
     function etapaDetalhes() {
@@ -3544,7 +3612,7 @@
     return etapas.reduce(function (cadeia, etapa) {
       return cadeia.then(function () {
         return new Promise(function (resolve) {
-          setTimeout(function () { etapa(); resolve(); }, aparelhoLeve ? (typeof preCargaAtiva === 'function' && preCargaAtiva() ? 4 : 12) : 0);
+          setTimeout(function () { Promise.resolve(etapa()).then(resolve, resolve); }, aparelhoLeve ? (typeof preCargaAtiva === 'function' && preCargaAtiva() ? 4 : 12) : 0);
         });
       });
     }, Promise.resolve());
@@ -3755,7 +3823,7 @@
     var vias = ['highway','building','building:part','landuse','natural',
       'leisure','waterway','railway','barrier','amenity','shop','office',
       'tourism','healthcare','historic'];
-    var rels = ['building','landuse','natural','leisure','amenity','shop'];
+    var rels = ['building','building:part','landuse','natural','leisure','amenity','shop','office','tourism','healthcare','historic'];
     var q = '[out:xml][timeout:25];(';
     nos.forEach(function (k) { q += 'node[' + k + ']' + bb + ';'; });
     q += 'node[power~"pole|tower"]' + bb + ';';
@@ -3783,7 +3851,7 @@
           var textoPromessa = r.text();
           if (typeof caches !== 'undefined' && opcoes && opcoes.chaveCache) {
             textoPromessa.then(function (texto) {
-              caches.open('bh-vivo-osm-v4').then(function (cache) {
+              caches.open('bh-vivo-osm-v5').then(function (cache) {
                 cache.put(opcoes.chaveCache, new Response(texto,
                   { headers: { 'Content-Type': 'text/xml' } }));
               }).catch(function () {});
@@ -3793,7 +3861,7 @@
         });
     };
     if (typeof caches === 'undefined' || !opcoes || !opcoes.chaveCache) return buscarRede();
-    return caches.open('bh-vivo-osm-v4')
+    return caches.open('bh-vivo-osm-v5')
       .then(function (cache) { return cache.match(opcoes.chaveCache); })
       .then(function (resposta) { return resposta ? resposta.text() : buscarRede(); })
       .catch(buscarRede);
@@ -3956,7 +4024,7 @@
   }
 
   // ===== corredor da rota: cenário real carrega adiante do itinerário =====
-  var rotaProgressoAtual = 0, ultimoCorredorRota = -99999, rotaAmostra = [];
+  var rotaProgressoAtual = 0, ultimoCorredorRota = -99999, rotaAmostra = [], rotaVersao = 0;
   function distanciaRotaXZ(x, z) {
     if (!rotaAmostra.length) return null;
     var melhor2 = 1e18, progresso = 0;
@@ -4353,8 +4421,59 @@
     }
     return false;
   }
+
+  function tipoOverture(props, area) {
+    var classe = String(props.class || '').toLowerCase();
+    var subtipo = String(props.subtype || props.type || '').toLowerCase();
+    var texto = classe + ' ' + subtipo;
+    var alturaDado = parseFloat(props.height), andaresDado = parseFloat(props.num_floors);
+    if (/school|university|college|kindergarten|education/.test(texto)) return 'escola';
+    if (/church|chapel|cathedral|mosque|synagogue|temple|worship|religious/.test(texto)) return 'igreja';
+    if (/hospital|clinic|health/.test(texto)) return 'saude';
+    if (/industrial|warehouse|factory|parking|garage/.test(texto)) return 'galpao';
+    if (/hotel|hostel/.test(texto)) return 'hotel';
+    if (/office/.test(texto)) return 'escritorio';
+    if (/public|civic|government|transportation|station/.test(texto)) return 'publico';
+    if (/commercial|retail|shop|store|restaurant|market|supermarket/.test(texto)) return 'comercio';
+    if (/apartments|apartment|dormitory/.test(texto)) return 'apartamento';
+    if (/house|detached|terrace|bungalow|hut|cabin/.test(texto)) return 'casa';
+    if (/residential/.test(texto)) {
+      // residential no centro muitas vezes e predio de apartamentos:
+      // altura/andares/planta decidem, nao vira casinha com telhado
+      return (andaresDado >= 4 || alturaDado >= 12 || area >= 450)
+        ? 'apartamento' : (area < 220 && !(alturaDado > 8) ? 'casa' : 'predio');
+    }
+    return area < 150 && !(alturaDado > 8) && !(andaresDado > 2) ? 'casa' : 'predio';
+  }
+  function reciclarOvertureLonge(quantos) {
+    // teto cheio nao pode deixar o grande centro sem edificacao: sai o
+    // Overture longe/atras, entra a pegada real perto e adiante na rota
+    if (totalOverture < OVERTURE_MAX) return 0;
+    var candidatosRemover = [];
+    for (var i = prediosNaCena.length - 1; i >= 0; i--) {
+      var item = prediosNaCena[i];
+      if (item.fonte !== 'overture' || item.removido) continue;
+      var dx = item.centro.x - focoAtualX, dz = item.centro.z - focoAtualZ;
+      var dist = Math.hypot(dx, dz);
+      var atras = isFinite(item.progressoRota) &&
+        item.progressoRota < rotaProgressoAtual - 450;
+      if (dist > 1450 || atras) candidatosRemover.push({ item: item, dist: dist + (atras ? 900 : 0) });
+    }
+    candidatosRemover.sort(function (a, b) { return b.dist - a.dist; });
+    var removidos = 0;
+    candidatosRemover.slice(0, quantos).forEach(function (entrada) {
+      var item = entrada.item, idx = prediosNaCena.indexOf(item);
+      if (idx < 0) return;
+      cena.remove(item.malha); if (item.telhado) cena.remove(item.telhado);
+      if (item.malha.geometry) item.malha.geometry.dispose();
+      if (item.telhado && item.telhado.geometry) item.telhado.geometry.dispose();
+      item.removido = true; prediosNaCena.splice(idx, 1);
+      totalOverture--; totalPredios--; removidos++;
+    });
+    window.BHVivoOverture.total = totalOverture;
+    return removidos;
+  }
   function overtureDesenharLote() {
-    if (totalOverture >= OVERTURE_MAX) { atualizarEdificacoesPreCarga(0, 0); return; }
     if (overtureDesenhando) return;
     if (overtureCandidatos.length > 2600) {
       overtureCandidatos = overtureCandidatos.filter(function (c) {
@@ -4362,43 +4481,73 @@
       });
       window.BHVivoOverture.candidatos = overtureCandidatos.length;
     }
-    // prioridade: edificação real perto e adiante na rota que ele dirige;
-    // fora de rota, o redor do ônibus. Lote pequeno p/ não travar o celular
+    // prioridade sem varrer/ordenar o tile inteiro a cada lote: no centro
+    // sao milhares de pegadas; selecionar so os melhores da rota mantem
+    // as edificacoes voltando sem travar a direcao
     var preCarregandoOv = preCargaAtiva();
+    var tamanhoLoteOv = preCarregandoOv ? (aparelhoLeve ? 44 : 64)
+      : (aparelhoLeve ? 28 : 44);
+    reciclarOvertureLonge(tamanhoLoteOv);
+    if (totalOverture >= OVERTURE_MAX) { atualizarEdificacoesPreCarga(0, 0); return; }
     var limiteFocoOv = preCarregandoOv
-      ? Math.max(1250, preCargaRota.alvoEdificacoes + 650) : 1250;
-    var perto = overtureCandidatos.filter(function (cand) {
-      if (cand.desenhado || cand.rejeitado) return false;
+      ? Math.max(1400, preCargaRota.alvoEdificacoes + 700) : 1400;
+    var perto = [], totalPertoOv = 0, piorScoreOv = -Infinity;
+    for (var ci = 0; ci < overtureCandidatos.length; ci++) {
+      var cand = overtureCandidatos[ci];
+      if (cand.desenhado || cand.rejeitado) continue;
       var dxFoco = cand.centro.x - focoAtualX, dzFoco = cand.centro.z - focoAtualZ;
       var dFoco2 = dxFoco * dxFoco + dzFoco * dzFoco;
-      if (dFoco2 > limiteFocoOv * limiteFocoOv && !lugaresNomeadosPendentes.length) return false;
+      if (dFoco2 > limiteFocoOv * limiteFocoOv && !lugaresNomeadosPendentes.length) continue;
       var dFoco = Math.sqrt(dFoco2);
-      var infoRota = dFoco <= limiteFocoOv ? distanciaRotaXZ(cand.centro.x, cand.centro.z) : null;
-      cand._scoreRota = dFoco + 500;
-      // pegada que pode substituir placa pendente entra antes no lote
+      var infoRota = null;
+      if (dFoco <= limiteFocoOv && rotaAmostra.length) {
+        var baldeRota = rotaVersao + ':' + Math.floor(rotaProgressoAtual / 500);
+        if (cand._rotaVersao !== baldeRota) {
+          cand._infoRota = distanciaRotaXZ(cand.centro.x, cand.centro.z);
+          cand._rotaVersao = baldeRota;
+        }
+        infoRota = cand._infoRota;
+      }
+      var scoreOv = dFoco + 500, aceitoOv = false;
       for (var lp = 0; lp < lugaresNomeadosPendentes.length; lp++) {
         var lugarP = lugaresNomeadosPendentes[lp];
-        var dLugar = Math.hypot(cand.centro.x - lugarP.x, cand.centro.z - lugarP.z);
+        var dxLugar = cand.centro.x - lugarP.x, dzLugar = cand.centro.z - lugarP.z;
+        if (dxLugar * dxLugar + dzLugar * dzLugar > 130 * 130 && !lugarP.terreno) continue;
+        var dLugar = Math.hypot(dxLugar, dzLugar);
         var noTerreno = !!(lugarP.terreno && pontoNoPoligono(cand.centro.x, cand.centro.z, lugarP.terreno));
-        if (noTerreno || dLugar <= 95) cand._scoreRota = Math.min(cand._scoreRota, dLugar - 900);
+        if (noTerreno || dLugar <= 95) { scoreOv = Math.min(scoreOv, dLugar - 900); aceitoOv = true; }
       }
-      if (infoRota && infoRota.dist <= 540 &&
+      if (infoRota && infoRota.dist <= 560 &&
           infoRota.progresso >= rotaProgressoAtual - 220 &&
           infoRota.progresso <= rotaProgressoAtual +
-            (preCarregandoOv ? preCargaRota.alvoEdificacoes : 2800)) {
-        cand._scoreRota = infoRota.dist * 1.4 +
-          Math.max(0, infoRota.progresso - rotaProgressoAtual) * 0.18;
-        return true;
+            (preCarregandoOv ? preCargaRota.alvoEdificacoes : 3000)) {
+        // frente da avenida primeiro; fundo do quarteirao depois
+        scoreOv = Math.min(scoreOv, infoRota.dist * 1.55 +
+          Math.max(0, infoRota.progresso - rotaProgressoAtual) * 0.16);
+        aceitoOv = true;
       }
-      return dFoco <= (aparelhoLeve ? 820 : 950) || cand._scoreRota < 0 ||
-        (preCarregandoOv && infoRota && infoRota.dist <= 540 &&
-         infoRota.progresso <= preCargaRota.alvoEdificacoes);
-    }).sort(function (a, b) { return a._scoreRota - b._scoreRota; });
+      if (!aceitoOv && dFoco > (aparelhoLeve ? 900 : 1050)) continue;
+      totalPertoOv++;
+      cand._scoreRota = scoreOv;
+      if (perto.length < tamanhoLoteOv) {
+        perto.push(cand);
+        if (scoreOv > piorScoreOv) piorScoreOv = scoreOv;
+      } else if (scoreOv < piorScoreOv) {
+        var piorIdx = 0;
+        for (var pi2 = 1; pi2 < perto.length; pi2++) {
+          if (perto[pi2]._scoreRota > perto[piorIdx]._scoreRota) piorIdx = pi2;
+        }
+        perto[piorIdx] = cand;
+        piorScoreOv = -Infinity;
+        for (var pi3 = 0; pi3 < perto.length; pi3++) {
+          if (perto[pi3]._scoreRota > piorScoreOv) piorScoreOv = perto[pi3]._scoreRota;
+        }
+      }
+    }
+    perto.sort(function (a, b) { return a._scoreRota - b._scoreRota; });
     if (!perto.length) { atualizarEdificacoesPreCarga(0, 0); return; }
     overtureDesenhando = true;
-    // ônibus parado na pré-carga: lote maior, ainda em etapas curtas
-    var lote = perto.slice(0, preCarregandoOv ? (aparelhoLeve ? 40 : 56)
-      : (aparelhoLeve ? 24 : 40)), feitos = 0;
+    var lote = perto, feitos = 0;
     var colecoesOv = { portas:novaColecao(), garagens:novaColecao(),
                        varandas:novaColecao(), caminhos:novaColecao() };
     lote.forEach(function (cand) {
@@ -4414,27 +4563,16 @@
       }
       if (!planta) { cand.rejeitado = true; return; }
       var props = cand.props || {};
-      var classeOv2 = String(props.class || props.subtype || props.type || '').toLowerCase();
-      var tipoOv = /school|university|college|kindergarten|education/.test(classeOv2) ? 'escola' :
-        /church|chapel|cathedral|mosque|synagogue|temple|worship|religious/.test(classeOv2) ? 'igreja' :
-        /hospital|clinic|health/.test(classeOv2) ? 'saude' :
-        /commercial|retail|shop|store|restaurant|market|supermarket/.test(classeOv2) ? 'comercio' :
-        /industrial|warehouse|factory/.test(classeOv2) ? 'galpao' :
-        /apartments|dormitory/.test(classeOv2) ? 'apartamento' :
-        /hotel|hostel/.test(classeOv2) ? 'hotel' :
-        /office/.test(classeOv2) ? 'escritorio' :
-        /public|civic|government/.test(classeOv2) ? 'publico' :
-        /residential|house|detached|terrace|bungalow/.test(classeOv2) ? 'casa' :
-        (cand.centro.area < 260 ? 'casa' : 'predio');
+      var tipoOv = tipoOverture(props, cand.centro.area);
       var altura = parseFloat(props.height);
+      var baseOv = parseFloat(props.min_height);
+      if (!(baseOv >= 0)) baseOv = 0;
       if (!(altura > 2)) {
         var andares = parseFloat(props.num_floors);
-        // tamanho fiel: altura/andares do dado; sem dado, típico do tipo e
-        // da planta (casa pequena baixa, prédio grande alto, sem paredão)
-        altura = andares > 0 ? andares * 3.05 :
+        altura = andares > 0 ? andares * 3.05 + 0.4 :
           dadosAlturaPredio({}, tipoOv, cand.centro.area).altura;
       }
-      altura = Math.max(3, Math.min(160, altura));
+      altura = Math.max(baseOv + 2.6, Math.min(180, altura));
       var forma = new THREE.Shape();
       planta.forEach(function (c, idx) {
         if (idx === 0) forma.moveTo(c[0], -c[1]); else forma.lineTo(c[0], -c[1]);
@@ -4452,8 +4590,10 @@
         corPredio({}, tipoOv, sementeCor);
       var corTelhado = corDaTag(props.roof_color) ||
         (tipoOv === 'casa' ? 0xa8574a : tipoOv === 'galpao' ? 0x8a939c : 0x6b7280);
-      var predio = new THREE.Mesh(
-        new THREE.ExtrudeGeometry(forma, { depth: altura, bevelEnabled: false }),
+      var geoOv = new THREE.ExtrudeGeometry(forma,
+        { depth: Math.max(2.6, altura - baseOv), bevelEnabled: false });
+      if (baseOv > 0) geoOv.translate(0, 0, baseOv);
+      var predio = new THREE.Mesh(geoOv,
         [materialCor(corTelhado), materialFachada(corCorpo)]);
       predio.rotation.x = -Math.PI / 2;
       cena.add(registrarMalhaRelevo(predio, 'planta'));
@@ -4463,7 +4603,8 @@
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
       registrarConstrucaoReal({ malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
-        tipo: tipoOv, nome: props.name || '', tags: props, fonte: 'overture' });
+        tipo: tipoOv, nome: props.name || '', tags: props, fonte: 'overture',
+        progressoRota: cand._infoRota ? cand._infoRota.progresso : NaN });
       if (tipoOv === 'comercio' ||
           ((tipoOv === 'escola' || tipoOv === 'igreja' || tipoOv === 'saude' ||
             tipoOv === 'publico') && props.name)) {
@@ -4480,8 +4621,8 @@
     criarMalhaColecao(colecoesOv.varandas,
       new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}), 3);
     overtureDesenhando = false;
-    atualizarEdificacoesPreCarga(Math.max(0, perto.length - feitos), feitos);
-    if (perto.length > lote.length || feitos > 0) {
+    atualizarEdificacoesPreCarga(Math.max(0, totalPertoOv - feitos), feitos);
+    if (totalPertoOv > lote.length || feitos > 0) {
       setTimeout(overtureDesenharLote,
         preCargaAtiva() ? 45 : (aparelhoLeve ? 110 : 70));
     } else if (perto.length) {
@@ -6075,7 +6216,7 @@
       if (i > 0) acumulado += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
       rotaPontos.push({ x: pts[i][0], z: pts[i][1], dist: acumulado });
     }
-    rotaAmostra = [];
+    rotaAmostra = []; rotaVersao++;
     for (var ra = 0; ra < rotaPontos.length; ra++) {
       if (!rotaAmostra.length ||
           rotaPontos[ra].dist - rotaAmostra[rotaAmostra.length - 1].dist >= 38) {
