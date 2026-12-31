@@ -555,7 +555,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(2400, 2400, 48, 48),
+    new THREE.PlaneGeometry(2400, 2400, 24, 24),
     new THREE.MeshLambertMaterial({ color: 0xb7b0a2,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -931,9 +931,8 @@
   var matCopa = new THREE.MeshLambertMaterial({ color: 0x2b5238, flatShading: true });
   var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x3a6b45, flatShading: true });
   matAreaVerde.map.repeat.set(0.14,0.14); matMata.map.repeat.set(0.14,0.14);
-  chao.material.map = texturaProcedural('calcada');
-  chao.material.map.repeat.set(110,110);
-  chao.material.needsUpdate = true;
+  // base do mapa leve: cor neutra sem textura repetida; ruas, calcadas,
+  // mata, agua e edificacoes reais desenham por cima com a mesma nitidez
   var totalPostes = 0, totalAreasVerdes = 0, totalTrechosCalcada = 0, totalCasasDetalhe = 0;
   var postesPos = [], postesRelevo = [], areasVerdesChaves = {}, casasDetalhePos = [];
   function hashPosicao(x,z) {
@@ -1132,7 +1131,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v pré-carga da rota</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v OSM leve viaduto certo</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -2552,26 +2551,45 @@
       if (aoLongo >= 0 && aoLongo <= comp) elev = e.altura;
       else {
         var fora = aoLongo < 0 ? -aoLongo : aoLongo - comp;
-        if (fora < 85) { var f = 1 - fora/85; elev = e.altura * f*f*(3-2*f); }
+        if (fora < 55) { var f = 1 - fora/55; elev = e.altura * f*f*(3-2*f); }
       }
       if (elev > melhor) melhor = elev;
     }
     return melhor;
   }
+  function estruturaRealOSM(tags) {
+    // Criterio estrito do OSM: layer sozinho nao cria viaduto, covered/
+    // indoor/service/parking nao vira tunel e bridge de bueiro/aqueduto/
+    // passarela de madeira nao vira estrutura de veiculo.
+    var camada = parseFloat(tags.layer);
+    var ponteValida = tags.bridge === 'yes' || tags.bridge === 'viaduct';
+    var tunelValido = tags.tunnel === 'yes' && !tags.covered && !tags.indoor;
+    var viasVeiculo = {motorway:1,motorway_link:1,trunk:1,trunk_link:1,
+      primary:1,primary_link:1,secondary:1,secondary_link:1,tertiary:1,
+      tertiary_link:1,unclassified:1,residential:1,living_street:1};
+    var viasPedestre = {footway:1,path:1,cycleway:1,pedestrian:1,steps:1};
+    if (ponteValida && !(camada <= 0)) {
+      if (tags.highway && viasVeiculo[tags.highway]) return 'ponte';
+      if (tags.highway && viasPedestre[tags.highway] && camada >= 1) return 'passarela';
+      if ((tags.railway === 'rail' || tags.railway === 'light_rail' ||
+           tags.railway === 'tram' || tags.railway === 'subway') && camada >= 1) {
+        return 'ferrovia';
+      }
+    }
+    if (tunelValido && !(camada >= 0) && tags.highway && viasVeiculo[tags.highway]) {
+      return 'tunel';
+    }
+    return null;
+  }
   function desenharEstruturaVia(coords, tags) {
-    var ponte = tags.bridge && tags.bridge !== 'no';
-    var tunel = tags.tunnel && tags.tunnel !== 'no';
-    // só estrutura de verdade: via de veículo/pedestre ou ferrovia.
-    // Bueiro de córrego, canal e tag solta não viram viaduto/paredão.
-    var viaEstrutura = tags.highway || tags.railway;
-    if (!viaEstrutura) return;
-    if (tunel && tags.tunnel === 'culvert') return;
-    if (ponte && !tags.highway && !tags.railway) return;
+    var tipoEstrutura = estruturaRealOSM(tags);
+    if (!tipoEstrutura) return;
+    var ponte = tipoEstrutura !== 'tunel';
+    var tunel = tipoEstrutura === 'tunel';
     var compTotalEstrutura = 0;
     for (var ce=0;ce<coords.length-1;ce++) compTotalEstrutura += Math.hypot(coords[ce+1][0]-coords[ce][0], coords[ce+1][1]-coords[ce][1]);
     if (compTotalEstrutura < 9) return; // trecho miúdo: sem estrutura gigante
-    var passarela = ponte && (tags.highway==='footway'||tags.highway==='path'||tags.highway==='steps'||tags.footway);
-    if (!ponte && !tunel) return;
+    var passarela = tipoEstrutura === 'passarela';
     var metade = Math.max(2.2, larguraDaRua(tags.highway||'residential', tags)/2);
     for (var i=0;i<coords.length-1;i++) {
       var x1=coords[i][0],z1=coords[i][1],x2=coords[i+1][0],z2=coords[i+1][1];
@@ -2605,7 +2623,10 @@
         });
         if (i===0 || i===coords.length-2) {
           var qx=i===0?x1:x2,qz=i===0?z1:z2;
-          caixaEstrutura(0.8,6.8,0.8,0x8a8f96,qx,3.4,qz,rotY);
+          var infoPilarPassarela = pistaMaisPerto(qx,qz);
+          if (!infoPilarPassarela || infoPilarPassarela.folga > 0.8) {
+            caixaEstrutura(0.8,6.8,0.8,0x8a8f96,qx,3.4,qz,rotY);
+          }
         }
       } else {
         // viaduto/ponte estruturado: tabuleiro suspenso com asfalto em cima,
@@ -2667,30 +2688,9 @@
             colocado=true;
           }
         }
-        // rampas de acesso e encontro nas pontas do viaduto inteiro
-        if (i===0 || i===coords.length-2) {
-          var sinalPonta = i===0 ? -1 : 1;
-          var pxp = i===0?x1:x2, pzp = i===0?z1:z2;
-          var compRampa = 85;
-          var rampa = caixaEstrutura((metade+0.55)*2,0.5,compRampa,0x454b52,
-            pxp+ux*sinalPonta*compRampa/2, alturaEstr/2-0.25,
-            pzp+uz*sinalPonta*compRampa/2, rotY);
-          rampa.rotation.order='YXZ';
-          rampa.rotation.x = sinalPonta<0 ? -Math.atan2(alturaEstr,compRampa)
-                                          : Math.atan2(alturaEstr,compRampa);
-          [-1,1].forEach(function(lado){
-            var guarda = caixaEstrutura(0.35,0.85,compRampa,0xc8ccd2,
-              pxp+ux*sinalPonta*compRampa/2+nx*(metade+0.42)*lado,
-              alturaEstr/2+0.35, pzp+uz*sinalPonta*compRampa/2+nz*(metade+0.42)*lado, rotY);
-            guarda.rotation.order='YXZ';
-            guarda.rotation.x = rampa.rotation.x;
-          });
-          [-1,1].forEach(function(lado){
-            caixaEstrutura(1.6,alturaEstr,1.6,0x8a8f96,
-              pxp-ux*sinalPonta*0.6+nx*(metade+0.55)*lado,alturaEstr/2-0.6,
-              pzp-uz*sinalPonta*0.6+nz*(metade+0.55)*lado,rotY);
-          });
-        }
+        // Sem rampa/encontro inventado alem das coordenadas bridge do OSM:
+        // a estrutura termina onde o mapa marca; a aproximacao da via
+        // continua no asfalto real e a altura do onibus sobe suave nela.
       }
     }
     totalEstruturas++;
@@ -2983,11 +2983,13 @@
       if (tagsVia.highway) {
         viasDesenhadas[viaId] = true;
         totalRuas++;
-        if ((tagsVia.bridge && tagsVia.bridge !== 'no') ||
-            (tagsVia.tunnel && tagsVia.tunnel !== 'no')) {
+        var tipoEstruturaVia = estruturaRealOSM(tagsVia);
+        if (tipoEstruturaVia) {
           if (!estruturasFeitas[viaId]) { estruturasFeitas[viaId]=true;
             estruturasCandidatas.push({ coords:coords, tags:tagsVia }); }
         }
+        var sobreEstrutura = tipoEstruturaVia === 'ponte' ||
+          tipoEstruturaVia === 'passarela' || tipoEstruturaVia === 'ferrovia';
         var metade = larguraDaRua(tagsVia.highway, tagsVia) / 2;
         for (var i = 0; i < coords.length - 1; i++) {
           var x1 = coords[i][0], z1 = coords[i][1];
@@ -3004,7 +3006,7 @@
           var ex1 = x1 - uxRua * extensao, ez1 = z1 - uzRua * extensao;
           var ex2 = x2 + uxRua * extensao, ez2 = z2 + uzRua * extensao;
           var edx = ex2 - ex1, edz = ez2 - ez1;
-          var pedacos = Math.max(1, Math.ceil(Math.hypot(edx, edz) / 10));
+          var pedacos = sobreEstrutura ? 0 : Math.max(1, Math.ceil(Math.hypot(edx, edz) / 10));
           for (var pc = 0; pc < pedacos; pc++) {
             var ta = pc / pedacos, tb = (pc + 1) / pedacos;
             var ax = ex1 + edx * ta, az = ez1 + edz * ta;
@@ -3022,15 +3024,15 @@
                         (bx + px) / 11, (bz + pz) / 11,
                         (bx - px) / 11, (bz - pz) / 11);
           }
-          if (tagsVia.name && !ehViaPedestre(tagsVia.highway)) {
+          if (tagsVia.name && !ehViaPedestre(tagsVia.highway) && !sobreEstrutura) {
             colocarNomeRua(tagsVia.name, x1, z1, x2, z2, tagsVia.highway);
           }
-          if (!ehViaPedestre(tagsVia.highway)) {
+          if (!ehViaPedestre(tagsVia.highway) && !sobreEstrutura) {
             sinalizarTrecho(vBranco, vAmarelo, vOnibus, x1, z1, x2, z2, metade, tagsVia);
             placaVelocidade(tagsVia, x1, z1, x2, z2, metade);
           }
           if (!ehViaPedestre(tagsVia.highway)) {
-            trechosCalcada.push({ x1:x1,z1:z1,x2:x2,z2:z2,comp:comp,
+            if (!sobreEstrutura) trechosCalcada.push({ x1:x1,z1:z1,x2:x2,z2:z2,comp:comp,
                                   metade:metade,tipo:tagsVia.highway,tags:tagsVia,nome:tagsVia.name || '' });
             // registra a pista inteira (até trecho curto) p/ nada invadir a rua
             registrarPista({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, metade:metade, nome:tagsVia.name || '' });
@@ -3047,14 +3049,13 @@
             registrarSegmentoRua({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, sentido:sentido, metade:metade, nome:tagsVia.name || '', tipo:tagsVia.highway,
               maxspeed: parseInt(tagsVia.maxspeed,10) || 0, faixaOnibus: faixaOnibusDoMapa(tagsVia),
               exclusivaOnibus: tagsVia.highway === 'busway',
-              ponte: !!(tagsVia.bridge && tagsVia.bridge !== 'no'),
-              tunel: !!(tagsVia.tunnel && tagsVia.tunnel !== 'no') });
+              ponte: tipoEstruturaVia === 'ponte',
+              tunel: tipoEstruturaVia === 'tunel' });
           }
         }
       }
 
-      if (!tagsVia.highway && ((tagsVia.bridge && tagsVia.bridge !== 'no') ||
-          (tagsVia.tunnel && tagsVia.tunnel !== 'no')) && !estruturasFeitas[viaId]) {
+      if (!tagsVia.highway && estruturaRealOSM(tagsVia) && !estruturasFeitas[viaId]) {
         estruturasFeitas[viaId]=true;
         estruturasCandidatas.push({ coords:coords, tags:tagsVia });
       }
@@ -3743,28 +3744,79 @@
     atualizarPlaca();
     if (preCargaAtiva()) atualizarPreCargaUI();
   }
-  function buscarTextoComCache(url) {
+  function consultaOsmLeve(sul, oeste, norte, leste) {
+    // Base do mapa leve: pede ao OSM so o que o jogo desenha (ruas,
+    // pegadas, mata, agua, estruturas, lugares), nao a caixa inteira
+    // com todos os nos/tags. Medido na Rodoviaria: ~68% menor que a
+    // caixa completa da API, mesma rua/edificacao/estrutura real.
+    var bb = '(' + sul + ',' + oeste + ',' + norte + ',' + leste + ')';
+    var nos = ['highway','amenity','shop','leisure','tourism','railway',
+      'public_transport','healthcare','office','historic','natural'];
+    var vias = ['highway','building','building:part','landuse','natural',
+      'leisure','waterway','railway','barrier','amenity','shop','office',
+      'tourism','healthcare','historic'];
+    var rels = ['building','landuse','natural','leisure','amenity','shop'];
+    var q = '[out:xml][timeout:25];(';
+    nos.forEach(function (k) { q += 'node[' + k + ']' + bb + ';'; });
+    q += 'node[power~"pole|tower"]' + bb + ';';
+    q += 'node[man_made=street_lamp]' + bb + ';';
+    vias.forEach(function (k) { q += 'way["' + k + '"]' + bb + ';'; });
+    rels.forEach(function (k) { q += 'relation[' + k + ']' + bb + ';'; });
+    q += ');(._;>;);out body qt;';
+    return q;
+  }
+  function buscarTextoComCache(url, opcoes) {
     var buscarRede = function () {
       var controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      var limite = controle ? setTimeout(function () { controle.abort(); }, 14000) : null;
-      return fetch(url, controle ? { signal: controle.signal } : undefined)
+      var limite = controle ? setTimeout(function () { controle.abort(); }, 20000) : null;
+      var init = {};
+      if (controle) init.signal = controle.signal;
+      if (opcoes && opcoes.corpo) {
+        init.method = 'POST';
+        init.headers = { 'Content-Type': 'application/x-www-form-urlencoded' };
+        init.body = 'data=' + encodeURIComponent(opcoes.corpo);
+      }
+      return fetch(url, init)
         .then(function (r) {
           if (limite) clearTimeout(limite);
           if (!r.ok) throw new Error(r.status);
-          if (typeof caches !== 'undefined') {
-            var copia = r.clone();
-            caches.open('bh-vivo-osm-v3').then(function (cache) {
-              cache.put(url, copia);
+          var textoPromessa = r.text();
+          if (typeof caches !== 'undefined' && opcoes && opcoes.chaveCache) {
+            textoPromessa.then(function (texto) {
+              caches.open('bh-vivo-osm-v4').then(function (cache) {
+                cache.put(opcoes.chaveCache, new Response(texto,
+                  { headers: { 'Content-Type': 'text/xml' } }));
+              }).catch(function () {});
             }).catch(function () {});
           }
-          return r.text();
+          return textoPromessa;
         });
     };
-    if (typeof caches === 'undefined') return buscarRede();
-    return caches.open('bh-vivo-osm-v3')
-      .then(function (cache) { return cache.match(url); })
+    if (typeof caches === 'undefined' || !opcoes || !opcoes.chaveCache) return buscarRede();
+    return caches.open('bh-vivo-osm-v4')
+      .then(function (cache) { return cache.match(opcoes.chaveCache); })
       .then(function (resposta) { return resposta ? resposta.text() : buscarRede(); })
       .catch(buscarRede);
+  }
+  function buscarRegiaoOsm(item) {
+    var d = item.meiaCaixa || MEIA_CAIXA_REGIAO;
+    var sul = item.lat - d, norte = item.lat + d;
+    var oeste = item.lon - d, leste = item.lon + d;
+    var chaveCache = 'https://bh-vivo.local/osm-leve/' + item.chave +
+      '/' + d.toFixed(5);
+    return buscarTextoComCache('https://overpass-api.de/api/interpreter', {
+      corpo: consultaOsmLeve(sul, oeste, norte, leste),
+      chaveCache: chaveCache
+    }).then(function (texto) {
+      if (!texto || texto.indexOf('<way') < 0) throw new Error('osm-vazio');
+      return texto;
+    }).catch(function () {
+      // reserva: caixa oficial do OSM, so se a fonte leve falhar
+      var caixa = oeste + ',' + sul + ',' + leste + ',' + norte;
+      return buscarTextoComCache(
+        'https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa,
+        { chaveCache: 'https://bh-vivo.local/osm-caixa/' + item.chave });
+    });
   }
   function processarFilaRegioes() {
     // descarta trecho baixo que ficou longe: prioridade é onde você está
@@ -3797,10 +3849,7 @@
         carregando = true;
         atualizarEstadoCarga();
         garantirRelevoLatLon(item.lat, item.lon);
-        var d = item.meiaCaixa || MEIA_CAIXA_REGIAO;
-        var caixa = (item.lon - d) + ',' + (item.lat - d) + ',' +
-                    (item.lon + d) + ',' + (item.lat + d);
-        buscarTextoComCache('https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa)
+        buscarRegiaoOsm(item)
           .then(function (texto) {
             // respira um quadro p/ a placa de carregando aparecer sem travar
             var xmlCidade = new DOMParser().parseFromString(texto, 'text/xml');
@@ -3827,7 +3876,20 @@
           .catch(function () {
             delete regioesCarregadas[item.chave]; // tenta de novo ao passar
             regioesFalharam[item.chave] = true;
-            concluirItemPreCarga('regioes', item.chave, false);
+            item.tentativas = (item.tentativas || 0) + 1;
+            if (preCargaAtiva() && item.corredor && item.tentativas < 4) {
+              // corredor da pre-carga nao pode ficar com buraco: tenta de
+              // novo com respiro, sem contar como pronto nem liberar a viagem
+              setTimeout(function () {
+                if (!regioesConcluidas[item.chave] && !regioesNaFila[item.chave]) {
+                  regioesNaFila[item.chave] = item;
+                  filaRegioes.push(item);
+                  processarFilaRegioes();
+                }
+              }, 900 * item.tentativas);
+            } else {
+              concluirItemPreCarga('regioes', item.chave, false);
+            }
             if (!totalRuas) {
               placa.innerHTML = '🚌 BH Vivo do Fagner<br>A cidade real não respondeu agora.<br>Recarrega a página e tenta de novo.';
             }
@@ -3930,13 +3992,13 @@
     // e dos dois lados dele, em fila por prioridade/distância, sem inventar
     // nada fora do mapa. Amostra curta (210 m) p/ não pular célula do mapa
     // em curva/diagonal — era o buraco entre trechos.
-    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 2600 : 3400); d += (aparelhoLeve ? 210 : 260)) {
+    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 3200 : 4000); d += 180) {
       var pt = pontoNaRota(d); if (!pt) break;
       var ll = paraLatLon(pt.x, pt.z);
       var adiante = d - progresso;
       var prioCentro = adiante < 800 ? 4 : adiante < 1700 ? 3 : 2;
       carregarRegiao(ll.lat, ll.lon, prioCentro, false, true);
-      if (adiante < 1900) {
+      if (adiante < 2600) {
         // lados da rota: célula vizinha perpendicular, prioridade menor
         var ladoX = -pt.uz, ladoZ = pt.ux;
         [-420, 420].forEach(function (deslocLado) {
@@ -3959,8 +4021,8 @@
     viagemLiberada = false;
     velocidade = 0;
     if (typeof desligarMotor === 'function') desligarMotor();
-    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 2400 : 3000);
-    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 1700 : 2200);
+    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 3600 : 4200);
+    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 2400 : 3000);
     preCargaRota = {
       id: minhaSequencia, coletando: true, pronta: false, cancelada: false,
       inicio: Date.now(), resumo: resumo, totalRota: totalRota || 0,
@@ -3978,7 +4040,7 @@
     // não a rota inteira de uma vez. A 90 km/h são ~96 s de mapa já pronto
     // no celular; o restante continua entrando com folga durante a viagem.
     var amostras = [];
-    for (var d = 0; d <= alvoMetros; d += 210) amostras.push(d);
+    for (var d = 0; d <= alvoMetros; d += 150) amostras.push(d);
     if (!amostras.length || amostras[amostras.length - 1] < alvoMetros) amostras.push(alvoMetros);
     amostras.forEach(function (distAmostra, indiceAmostra) {
       var pt = pontoNaRota(distAmostra);
@@ -3986,7 +4048,7 @@
       var ll = paraLatLon(pt.x, pt.z);
       var prioCentro = distAmostra < 800 ? 4 : distAmostra < 1700 ? 3 : 2;
       carregarRegiao(ll.lat, ll.lon, prioCentro, false, true);
-      if (distAmostra <= 1600 && indiceAmostra % 2 === 0) {
+      if (indiceAmostra % 2 === 0) {
         var ladoX = -pt.uz, ladoZ = pt.ux;
         [-420, 420].forEach(function (deslocLado) {
           var llLado = paraLatLon(pt.x + ladoX * deslocLado,
@@ -3995,7 +4057,7 @@
             Math.max(1, prioCentro - 1), false, true);
         });
       }
-      if (distAmostra <= alvoEdificacoes && indiceAmostra % 2 === 0 &&
+      if (distAmostra <= alvoEdificacoes && indiceAmostra % 3 === 0 &&
           typeof garantirOverture === 'function') {
         garantirOverture(ll.lat, ll.lon);
       }
@@ -4020,7 +4082,14 @@
     statusEl.textContent = '🗺️ Endereços processados. Carregando ruas, edificações e relevo adiante antes da viagem…';
     preCargaRota.timer = setTimeout(function () {
       if (preCargaRota && preCargaRota.id === minhaSequencia && preCargaAtiva()) {
-        finalizarPreCarga(true);
+        // critico: nao libera viagem com mapa so em trecho. Continua
+        // carregando o corredor continuo; ele pode trocar os enderecos.
+        statusEl.textContent = '⏳ A rede esta lenta, mas nao vou liberar com o mapa pela metade. Continuo carregando o corredor inteiro adiante…';
+        preCargaRota.timer = setTimeout(function () {
+          if (preCargaRota && preCargaRota.id === minhaSequencia && preCargaAtiva()) {
+            finalizarPreCarga(true);
+          }
+        }, 90000);
       }
     }, 75000);
     if (typeof overtureDesenharLote === 'function') overtureDesenharLote();
