@@ -17,8 +17,9 @@ canvas{display:block}
 #gps.fechado{display:none}#gps h3{margin:0 0 6px;font-size:17px}#gps label{display:block;font-size:12px;font-weight:bold;margin-top:8px;color:#445}
 #gps input{width:100%;padding:10px;margin-top:3px;border:1px solid #bbb;border-radius:9px;font-size:15px}
 #gps button{width:100%;padding:11px;border:0;border-radius:9px;margin-top:9px;background:#ffb703;color:#231900;font-weight:bold;font-size:15px;cursor:pointer}
-#gps .secundario{background:#e8edf3;color:#0b1e3a}.opcoes div{padding:9px 8px;border-bottom:1px solid #eee;cursor:pointer;font-size:13px;line-height:1.3}
-.opcoes div:active,.opcoes div:hover{background:#fff3cd}.parada{display:flex;gap:6px;align-items:end}.parada>div{flex:1}.parada button{width:44px!important;background:#e63946!important;color:#fff!important}
+#gps .secundario{background:#e8edf3;color:#0b1e3a}.opcoes button{display:block;width:100%;text-align:left;padding:10px 8px!important;margin:0!important;border-bottom:1px solid #eee!important;border-radius:0!important;background:#fff!important;color:#0b1e3a!important;font-weight:normal!important;cursor:pointer;font-size:13px!important;line-height:1.3;touch-action:manipulation}
+.opcoes button:active,.opcoes button:hover{background:#fff3cd!important}.opcoes .aviso{padding:9px 8px;font-size:13px;color:#555}
+#gps .limpar{width:auto;padding:5px 10px;margin-top:4px;background:#e8edf3;color:#0b1e3a;font-size:12px}.parada{display:flex;gap:6px;align-items:end}.parada>div{flex:1}.parada button{width:44px!important;background:#e63946!important;color:#fff!important}
 #status{font-size:13px;color:#444;margin-top:8px;line-height:1.35}
 #partida{position:fixed;left:50%;transform:translateX(-50%);bottom:58px;z-index:20;border:0;border-radius:999px;padding:12px 20px;background:#e63946;color:#fff;font-weight:bold;font-size:16px;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.3)}
 #partida.ligado{background:#1b9e4b}
@@ -32,7 +33,7 @@ canvas{display:block}
 .pedal:active{background:#ffb703;color:#231900}#partida{bottom:150px}#vel{bottom:16px}}
 @media(max-width:820px){#placa{font-size:11px;max-width:34vw}#rua{font-size:12px;max-width:36vw}#guia{font-size:14px;top:50px}#mini{width:88px;height:88px;bottom:150px}}
 </style></head><body>
-<div class="chip" id="placa">🚌 BH Vivo do Fagner<br>v tráfego mobilidade<small id="carga">Carregando ruas e edificações reais…</small></div>
+<div class="chip" id="placa">🚌 BH Vivo do Fagner<br>v busca endereço<small id="carga">Carregando ruas e edificações reais…</small></div>
 <div class="chip" id="rua">Belo Horizonte</div>
 <div class="chip" id="guia"></div>
 <button id="botaoGps">🧭 Modo Livre / GPS</button>
@@ -628,27 +629,56 @@ var canonicos=[
  {re:/pra[çc]a sete/i,nome:'Praça Sete de Setembro — Belo Horizonte',lat:-19.9191,lon:-43.9386},
  {re:/terminal ibirité|esta[çc][aã]o ibirité/i,nome:'Terminal Ibirité',lat:-20.0228,lon:-44.0586}
 ];
+function buscarEndereco(q){
+ q=(q||'').trim().replace(/\s+/g,' ');
+ var achados=canonicos.filter(function(c){return c.re.test(q)}).map(function(c){return{nome:c.nome,lat:c.lat,lon:c.lon}});
+ if(achados.length)return Promise.resolve(achados);
+ function pedir(limitado){
+  var url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=br&accept-language=pt-BR&viewbox=-44.35,-19.65,-43.65,-20.25'+(limitado?'&bounded=1':'')+'&q='+encodeURIComponent(q);
+  var ctrl=('AbortController' in window)?new AbortController():null;
+  var timer=ctrl?setTimeout(function(){ctrl.abort()},8000):null;
+  return fetch(url,{headers:{'Accept':'application/json'},signal:ctrl?ctrl.signal:undefined})
+   .then(function(r){if(timer)clearTimeout(timer);if(!r.ok)throw new Error(r.status);return r.json()})
+   .then(function(lista){return (lista||[]).map(function(x){return{nome:x.display_name,lat:parseFloat(x.lat),lon:parseFloat(x.lon)}})
+    .filter(function(x){return isFinite(x.lat)&&isFinite(x.lon)})});
+ }
+ return pedir(true).then(function(lista){return lista.length?lista:pedir(false)});
+}
 function ligarBusca(input,caixaOpcoes){
- var timer=null;
+ var timer=null,seq=0;
+ input.type='text';input.setAttribute('inputmode','search');input.setAttribute('enterkeyhint','search');
+ input.setAttribute('autocapitalize','words');input.setAttribute('autocomplete','off');input.setAttribute('spellcheck','false');
+ var limpar=document.createElement('button');limpar.type='button';limpar.className='limpar';limpar.textContent='Limpar';
+ input.parentNode.insertBefore(limpar,caixaOpcoes);
+ limpar.onclick=function(){seq++;clearTimeout(timer);input.value='';input.dataset.lat='';input.dataset.lon='';caixaOpcoes.innerHTML='';input.focus()};
+ function mostrar(lista,q){
+  caixaOpcoes.innerHTML='';
+  if(!lista.length){caixaOpcoes.innerHTML='<div class="aviso">Nenhum lugar encontrado para “'+q+'”. Tente rua, bairro e cidade.</div>';return}
+  lista.slice(0,6).forEach(function(item){
+   var b=document.createElement('button');b.type='button';b.textContent='📍 '+item.nome;
+   b.onclick=function(){input.value=item.nome;input.dataset.lat=item.lat;input.dataset.lon=item.lon;caixaOpcoes.innerHTML='';$('status').textContent='Local escolhido: '+item.nome};
+   caixaOpcoes.appendChild(b);});
+ }
+ function buscar(){
+  var q=input.value.trim().replace(/\s+/g,' '),meu=++seq;
+  if(q.length<3){caixaOpcoes.innerHTML='';return}
+  caixaOpcoes.innerHTML='<div class="aviso">Buscando “'+q+'”…</div>';
+  buscarEndereco(q).then(function(lista){if(meu===seq)mostrar(lista,q)})
+   .catch(function(){if(meu===seq)caixaOpcoes.innerHTML='<div class="aviso">Não consegui buscar agora. Confira a internet e tente de novo.</div>'});
+ }
  input.addEventListener('input',function(){
   input.dataset.lat='';input.dataset.lon='';clearTimeout(timer);
-  var q=input.value.trim();caixaOpcoes.innerHTML='';if(q.length<3)return;
-  timer=setTimeout(function(){
-   var achados=canonicos.filter(function(c){return c.re.test(q)});
-   function mostrar(lista){
-    caixaOpcoes.innerHTML='';
-    lista.slice(0,6).forEach(function(item){
-     var d=document.createElement('div');d.textContent='📍 '+item.nome;
-     d.onclick=function(){input.value=item.nome;input.dataset.lat=item.lat;input.dataset.lon=item.lon;caixaOpcoes.innerHTML=''};
-     caixaOpcoes.appendChild(d);});
-   }
-   if(achados.length){mostrar(achados);return}
-   var url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=br&viewbox=-44.35,-19.65,-43.65,-20.25&bounded=1&q='+encodeURIComponent(q);
-   fetch(url,{headers:{'Accept':'application/json'}}).then(function(r){return r.json()}).then(function(lista){
-    mostrar(lista.map(function(x){return{nome:x.display_name,lat:parseFloat(x.lat),lon:parseFloat(x.lon)}}));
-   }).catch(function(){caixaOpcoes.innerHTML='<div>Não consegui buscar agora. Confira a internet.</div>'});
-  },350);
+  if(input.value.trim().length<3){seq++;caixaOpcoes.innerHTML='';return}
+  timer=setTimeout(buscar,300);
  });
+ input.addEventListener('compositionend',function(){clearTimeout(timer);timer=setTimeout(buscar,80)});
+ input.addEventListener('keydown',function(e){
+  e.stopPropagation();
+  if(e.key==='Enter'){e.preventDefault();clearTimeout(timer);
+   var primeira=caixaOpcoes.querySelector('button');
+   if(primeira&&input.value.trim().length>=3)primeira.click();else buscar();}
+ });
+ input.addEventListener('keyup',function(e){e.stopPropagation()});
 }
 ligarBusca($('origem'),$('opOrigem'));ligarBusca($('destino'),$('opDestino'));
 var totalParadas=0;
@@ -664,6 +694,15 @@ function pontoDoCampo(input){
  if(input.dataset.lat)return{lat:parseFloat(input.dataset.lat),lon:parseFloat(input.dataset.lon),nome:input.value};
  var q=input.value.trim(),c=canonicos.filter(function(x){return x.re.test(q)})[0];
  return c?{lat:c.lat,lon:c.lon,nome:c.nome}:null;
+}
+function resolverCampo(input){
+ var pronto=pontoDoCampo(input);if(pronto)return Promise.resolve(pronto);
+ var q=input.value.trim();if(q.length<3)return Promise.resolve(null);
+ return buscarEndereco(q).then(function(lista){
+  if(!lista.length)return null;var item=lista[0];
+  input.value=item.nome;input.dataset.lat=item.lat;input.dataset.lon=item.lon;
+  return{lat:item.lat,lon:item.lon,nome:item.nome};
+ }).catch(function(){return null});
 }
 var rota=null,rotaMalha=null,setasMalha=null,ultimaSetaProg=-9999,progresso=0,desvioLateral=0,paradasRota=[],proximaParada=0,chegou=false;
 var esperaParada=0,ultrapassandoJogador=false,rumoVisualExtra=0;
@@ -700,9 +739,10 @@ function pontoNaRota(d){
 }
 function tracarRota(){
  var campos=[$('origem')].concat(Array.prototype.slice.call(document.querySelectorAll('#paradas input'))).concat([$('destino')]);
- var pontos=campos.map(pontoDoCampo);
+ $('status').textContent='Buscando saída, paradas e chegada…';
+ Promise.all(campos.map(resolverCampo)).then(function(pontos){
  if(pontos.some(function(p){return!p})){
-  $('status').textContent='Escolha saída, paradas e chegada nas opções que aparecem ao digitar.';return}
+  $('status').textContent='Não encontrei algum endereço. Digite com espaços, rua/bairro/cidade e escolha nas opções.';return}
  $('status').textContent='Traçando rota pelas ruas reais…';
  var coords=pontos.map(function(p){return p.lon+','+p.lat}).join(';');
  fetch('https://router.project-osrm.org/route/v1/driving/'+coords+'?overview=full&geometries=geojson&steps=true')
@@ -727,18 +767,20 @@ function tracarRota(){
   desenharRota();$('gps').classList.add('fechado');
   $('status').textContent='Rota pronta: '+(rota.total/1000).toFixed(1).replace('.',',')+' km. Dê partida e acelere uma vez.';
   $('guia').style.display='block';
- }).catch(function(){$('status').textContent='Não consegui traçar essa rota. Confira os endereços e a internet.'});
+ });}).catch(function(){$('status').textContent='Não consegui traçar essa rota. Confira os endereços e a internet.'});
 }
 $('tracar').onclick=tracarRota;
 
 /* ===== controles fáceis ===== */
 var teclas={},acelerando=false,freando=false,direcaoToque=0;
+function digitando(e){var t=e.target;return !!(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.tagName==='SELECT'||t.isContentEditable))}
 addEventListener('keydown',function(e){
+ if(digitando(e))return;
  var k=e.key.toLowerCase();teclas[k]=true;
  if(['arrowup','arrowdown','arrowleft','arrowright',' '].indexOf(k)>=0)e.preventDefault();
  if(k==='l'&&!e.repeat)alternarPartida();
  if(k==='c'&&!e.repeat){cameraModo=(cameraModo+1)%2;onibus.visible=cameraModo===0}});
-addEventListener('keyup',function(e){teclas[e.key.toLowerCase()]=false});
+addEventListener('keyup',function(e){teclas[e.key.toLowerCase()]=false;if(digitando(e))return});
 function alternarPartida(){
  ligado=!ligado;if(!ligado){automatico=false;velocidade=0}
  $('partida').textContent=ligado?'🔑 L • Desligar':'🔑 L • Dar partida';
