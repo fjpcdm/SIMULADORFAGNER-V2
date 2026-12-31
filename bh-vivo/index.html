@@ -439,18 +439,29 @@
     Math.min(innerWidth, innerHeight) < 700;
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 360 : 400,
-    aparelhoLeve ? 1180 : 1350); // fim de tarde com neblina suave, como a referência
+  cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 520 : 520,
+    aparelhoLeve ? 1260 : 1400); // fim de tarde com neblina suave, como a referência
 
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, 2200);
-  var render = new THREE.WebGLRenderer({ antialias: !aparelhoLeve, alpha: false,
+  var render = new THREE.WebGLRenderer({ antialias: true, alpha: false,
     stencil: false, powerPreference: 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1 : 1.25);
+  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1.4 : 1.5);
   render.setPixelRatio(qualidadePixel);
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
-  if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
+  if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12; }
   document.body.appendChild(render.domElement);
+  // nitidez das texturas no asfalto/fachadas sem custo de geometria:
+  // filtro anisotrópico alto (limitado pelo aparelho) + cor sRGB
+  var anisotropiaMax = Math.min(8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
+  function nitidezTextura(textura) {
+    textura.anisotropy = anisotropiaMax;
+    if (THREE.sRGBEncoding) textura.encoding = THREE.sRGBEncoding;
+    textura.magFilter = THREE.LinearFilter;
+    textura.minFilter = THREE.LinearMipmapLinearFilter;
+    textura.generateMipmaps = true;
+    return textura;
+  }
 
   var luz = new THREE.DirectionalLight(0xffb36b, 0.9);
   luz.position.set(-420, 190, 150);
@@ -791,12 +802,12 @@
   // texturas procedurais próprias (sem asset copiado): asfalto, calçada,
   // grama e portão de garagem desenhados em canvas e reaproveitados
   function texturaProcedural(tipo) {
-    var tela = document.createElement('canvas'); tela.width = tela.height = 256;
+    var tela = document.createElement('canvas'); tela.width = tela.height = 512;
     var ctx = tela.getContext('2d');
+    if (tipo !== 'asfalto') ctx.scale(2, 2); // desenho 256 em textura 512: mais nítido
     var semente = 1234567;
     function aleatorio() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
     if (tipo === 'asfalto') {
-      tela.width = tela.height = 512;
       // cor original do asfalto, rua bem pavimentada em qualquer região:
       // cinza neutro uniforme, agregado fino, sem remendo/poça/mancha
       ctx.fillStyle = '#36393d'; ctx.fillRect(0,0,512,512);
@@ -840,8 +851,7 @@
     }
     var textura = new THREE.CanvasTexture(tela);
     textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
-    textura.anisotropy = aparelhoLeve ? 2 : 8;
-    return textura;
+    return nitidezTextura(textura);
   }
   var texturaAsfalto = texturaProcedural('asfalto');
   var matRua = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaAsfalto,
@@ -1077,7 +1087,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa contínuo</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa nítido</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1296,8 +1306,8 @@
   var texturaFachadaCache = null, matsFachada = {};
   function texturaFachada() {
     if (texturaFachadaCache) return texturaFachadaCache;
-    var tela = document.createElement('canvas'); tela.width = 256; tela.height = 256;
-    var ctx = tela.getContext('2d');
+    var tela = document.createElement('canvas'); tela.width = 512; tela.height = 512;
+    var ctx = tela.getContext('2d'); ctx.scale(2, 2);
     ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0,0,256,256);
     ctx.fillStyle = 'rgba(90,70,50,0.16)'; ctx.fillRect(0,244,256,12);
     // um andar por repetição: janela proporcional ao pé-direito real
@@ -1316,7 +1326,7 @@
     texturaFachadaCache = new THREE.CanvasTexture(tela);
     texturaFachadaCache.wrapS = texturaFachadaCache.wrapT = THREE.RepeatWrapping;
     texturaFachadaCache.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m
-    texturaFachadaCache.anisotropy = 8;
+    nitidezTextura(texturaFachadaCache);
     return texturaFachadaCache;
   }
   function materialFachada(cor) {
@@ -1438,17 +1448,16 @@
     if (texturasLetreiro[texto]) return texturasLetreiro[texto];
     var tela = document.createElement('canvas');
     var ctx = tela.getContext('2d');
-    ctx.font = 'bold 54px Arial';
-    tela.width = Math.min(900, Math.ceil(ctx.measureText(texto).width) + 56);
-    tela.height = 92;
-    ctx.font = 'bold 54px Arial';
+    ctx.font = 'bold 108px Arial';
+    tela.width = Math.min(1800, Math.ceil(ctx.measureText(texto).width) + 112);
+    tela.height = 184;
+    ctx.font = 'bold 108px Arial';
     ctx.fillStyle = '#0b1e3a'; ctx.fillRect(0, 0, tela.width, tela.height);
-    ctx.fillStyle = '#ffb703'; ctx.fillRect(0, tela.height - 12, tela.width, 12);
+    ctx.fillStyle = '#ffb703'; ctx.fillRect(0, tela.height - 24, tela.width, 24);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(texto, tela.width / 2, tela.height / 2 - 4, tela.width - 36);
-    var textura = new THREE.CanvasTexture(tela);
-    textura.anisotropy = aparelhoLeve ? 2 : 8;
+    ctx.fillText(texto, tela.width / 2, tela.height / 2 - 8, tela.width - 72);
+    var textura = nitidezTextura(new THREE.CanvasTexture(tela));
     texturasLetreiro[texto] = { textura: textura, aspecto: tela.width / tela.height };
     return texturasLetreiro[texto];
   }
@@ -1737,20 +1746,19 @@
     if (texturasNomeRua[nome]) return texturasNomeRua[nome];
     var tela = document.createElement('canvas');
     var ctx = tela.getContext('2d');
-    ctx.font = 'bold 72px Arial';
+    ctx.font = 'bold 144px Arial';
     var larguraTexto = Math.ceil(ctx.measureText(nome).width);
-    tela.width = larguraTexto + 48;
-    tela.height = 110;
-    ctx.font = 'bold 72px Arial';
+    tela.width = larguraTexto + 96;
+    tela.height = 220;
+    ctx.font = 'bold 144px Arial';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineWidth = 14;
+    ctx.lineWidth = 28;
     ctx.strokeStyle = 'rgba(20,20,20,0.85)';
-    ctx.strokeText(nome, tela.width / 2, tela.height / 2 + 2);
+    ctx.strokeText(nome, tela.width / 2, tela.height / 2 + 4);
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(nome, tela.width / 2, tela.height / 2 + 2);
-    var textura = new THREE.CanvasTexture(tela);
-    textura.anisotropy = aparelhoLeve ? 2 : 8;
+    ctx.fillText(nome, tela.width / 2, tela.height / 2 + 4);
+    var textura = nitidezTextura(new THREE.CanvasTexture(tela));
     texturasNomeRua[nome] = { textura: textura, aspecto: tela.width / tela.height };
     return texturasNomeRua[nome];
   }
@@ -1968,15 +1976,15 @@
     var chave = 'vel:' + valor;
     if (texturasLetreiro[chave]) return texturasLetreiro[chave];
     var tela = document.createElement('canvas');
-    tela.width = tela.height = 180;
-    var ctx = tela.getContext('2d');
+    tela.width = tela.height = 360;
+    var ctx = tela.getContext('2d'); ctx.scale(2, 2);
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, 180, 180);
     ctx.strokeStyle = '#d90429'; ctx.lineWidth = 26;
     ctx.beginPath(); ctx.arc(90, 90, 68, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = '#111111'; ctx.font = 'bold 74px Arial';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(String(valor), 90, 94);
-    var textura = new THREE.CanvasTexture(tela);
+    var textura = nitidezTextura(new THREE.CanvasTexture(tela));
     texturasLetreiro[chave] = { textura: textura, aspecto: 1 };
     return texturasLetreiro[chave];
   }
@@ -2016,8 +2024,8 @@
   function texturaPlacaSinal(tipo) {
     var chave = 'sinal:' + tipo;
     if (texturasLetreiro[chave]) return texturasLetreiro[chave];
-    var tela = document.createElement('canvas'); tela.width = tela.height = 200;
-    var ctx = tela.getContext('2d');
+    var tela = document.createElement('canvas'); tela.width = tela.height = 400;
+    var ctx = tela.getContext('2d'); ctx.scale(2, 2);
     ctx.clearRect(0, 0, 200, 200);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     if (tipo === 'pare') {
@@ -2047,7 +2055,7 @@
       ctx.fillStyle = '#1565c0'; ctx.fillRect(14, 14, 172, 172);
       ctx.fillStyle = '#fff'; ctx.font = 'bold 104px Arial'; ctx.fillText('🚶', 100, 106);
     }
-    var textura = new THREE.CanvasTexture(tela);
+    var textura = nitidezTextura(new THREE.CanvasTexture(tela));
     texturasLetreiro[chave] = { textura: textura, aspecto: 1 };
     return texturasLetreiro[chave];
   }
@@ -4185,7 +4193,7 @@
   pecaOnibus(new THREE.BoxGeometry(1.9,0.42,0.1), matPretoOnibus, 0,3.32,-5.5); // letreiro frontal
   var telaLetreiroOnibus = document.createElement('canvas');
   telaLetreiroOnibus.width = 512; telaLetreiroOnibus.height = 96;
-  var texturaLetreiroOnibus = new THREE.CanvasTexture(telaLetreiroOnibus);
+  var texturaLetreiroOnibus = nitidezTextura(new THREE.CanvasTexture(telaLetreiroOnibus));
   var letreiroFrontalOnibus = new THREE.Mesh(new THREE.PlaneGeometry(1.82,0.36),
     new THREE.MeshBasicMaterial({ map:texturaLetreiroOnibus }));
   letreiroFrontalOnibus.position.set(0,3.32,-5.56); letreiroFrontalOnibus.rotation.y = Math.PI;
@@ -6599,15 +6607,18 @@
     var passo = Math.max(0.2, Math.min(dtQuadro / 16.7, 8));
     tempoAnterior = tempo;
     mediaQuadro = mediaQuadro * 0.94 + Math.min(dtQuadro, 120) * 0.06;
-    if (++quadrosQualidade >= 45) {
+    if (++quadrosQualidade >= 90) {
       quadrosQualidade = 0;
+      // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
+      // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 30 ? 0.75 : mediaQuadro > 22 ? 0.85 :
-           mediaQuadro > 17 ? 0.95 : 1)
-        : (mediaQuadro > 34 ? 0.9 : mediaQuadro > 25 ? 1.05 :
-           Math.min(devicePixelRatio || 1, 1.25));
-      if (Math.abs(alvoPixel - qualidadePixel) > 0.05) {
-        qualidadePixel = alvoPixel;
+        ? (mediaQuadro > 34 ? 1 : mediaQuadro > 27 ? 1.15 :
+           mediaQuadro > 21 ? 1.3 : Math.min(devicePixelRatio || 1, 1.5))
+        : (mediaQuadro > 34 ? 1 : mediaQuadro > 25 ? 1.25 :
+           Math.min(devicePixelRatio || 1, 1.6));
+      var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
+      if (Math.abs(passoPixel) > 0.04) {
+        qualidadePixel += passoPixel;
         render.setPixelRatio(qualidadePixel);
         render.setSize(innerWidth, innerHeight);
       }
