@@ -558,7 +558,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v plotagens verdadeiras pedais baixo</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v porta maleiro plotagem rente</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -5812,7 +5812,7 @@
     ctx.textAlign = alinhamento || 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(texto, x, y, larguraMax || 10000);
   }
-  function desenharLateralModelo(ctx, W, H, modelo, ladoDireito) {
+  function desenharLateralModelo(ctx, W, H, modelo, ladoDireito, plotagemInteira) {
     // p=0 traseira, p=1 frente. No lado direito a frente fica à direita
     // da textura; no esquerdo, à esquerda — igual às fotos de referência.
     function X(p) { return ladoDireito ? p * W : (1 - p) * W; }
@@ -5986,11 +5986,6 @@
         ctx.lineTo(X(0.08 + jr * 0.135), 0.50 * H); ctx.stroke();
       }
       ret(0, 1, 0.94, 1, '#d8dde0');
-      ctx.strokeStyle = '#9aa4aa'; ctx.lineWidth = 3;
-      [0.16,0.34,0.52,0.70].forEach(function(p) {
-        ctx.strokeRect(Math.min(X(p), X(p + 0.15)), 0.60 * H,
-                       Math.abs(X(p + 0.15) - X(p)), 0.30 * H);
-      });
       var emp = empresaAtual();
       // Plotagem verdadeira de cada empresa, redesenhada das fotos atuais:
       // cor predominante, desenho das faixas e nome na posição da lateral.
@@ -6084,17 +6079,20 @@
       textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial',
                   empresaRodoviariaAtual==='gontijo'||empresaRodoviariaAtual==='aguabranca' ? '#333c42' : '#ffffff');
       textoCanvas(ctx, 'Viaggio 1050', X(0.94), 0.24 * H, 'bold 19px Arial', '#ffffff');
-      ctx.strokeStyle = 'rgba(20,28,36,.55)'; ctx.lineWidth = 3;
-      [0.16,0.34,0.52,0.70].forEach(function(p) {
-        ctx.strokeRect(Math.min(X(p), X(p + 0.15)), 0.68 * H,
-                       Math.abs(X(p + 0.15) - X(p)), 0.22 * H);
-      });
-      if (ladoDireito) {
-        // UMA porta rodoviária: a lateral só recorta o vão do vidro
-        // transparente e pinta a parte de baixo; a folha 3D é a única porta
-        ctx.clearRect(Math.min(X(0.888), X(0.952)), 0.22 * H,
-                      Math.abs(X(0.952) - X(0.888)), 0.36 * H);
-        ret(0.888, 0.952, 0.58, 0.94, emp.base);
+      if (!plotagemInteira) {
+        // Vãos reais recortados na lateral: as tampas do maleiro e a
+        // folha da porta são recortes desta mesma plotagem, então a
+        // faixa/desenho da empresa continua sem lista nem bloco solto.
+        [-2.6, -0.7, 1.2].forEach(function(zMal) {
+          var pMal = (6.1 - zMal) / 12.2, meiaMal = 0.83 / 12.2;
+          ctx.clearRect(Math.min(X(pMal - meiaMal), X(pMal + meiaMal)),
+                        0.722 * H, Math.abs(X(pMal + meiaMal) - X(pMal - meiaMal)),
+                        0.240 * H);
+        });
+        if (ladoDireito) {
+          ctx.clearRect(Math.min(X(0.862), X(0.938)), 0.070 * H,
+                        Math.abs(X(0.938) - X(0.862)), 0.895 * H);
+        }
       }
       [0.28,0.48,0.68].forEach(function(p) { ret(p, p + 0.018, 0.72, 0.76, '#ff9f1c'); });
       // respiros verticais traseiros do Viaggio, como na foto
@@ -6325,8 +6323,33 @@
     // saia oca: só laterais e extremidades; o salão/corredor ficam livres
     // (caixa sólida até o peitoril enterrava bancos e piso no Design dentro)
     [-1,1].forEach(function(ladoSaia){
-      peca(new THREE.BoxGeometry(0.10, peitoril - piso + 0.10, compOnibus - 0.28),
-        matCasca, ladoSaia * (largOnibus / 2 - 0.07), (piso + peitoril) / 2 - 0.03, 0);
+      if (!rodoviario) {
+        peca(new THREE.BoxGeometry(0.10, peitoril - piso + 0.10, compOnibus - 0.28),
+          matCasca, ladoSaia * (largOnibus / 2 - 0.07), (piso + peitoril) / 2 - 0.03, 0);
+        return;
+      }
+      // saia segmentada: não tapa a porta nem o vão/malas do maleiro
+      function painelSaia(y1, y2, z1, z2) {
+        if (z2 - z1 < 0.03) return;
+        peca(new THREE.BoxGeometry(0.10, y2 - y1, z2 - z1), matCasca,
+          ladoSaia * (largOnibus / 2 - 0.07), (y1 + y2) / 2, (z1 + z2) / 2);
+      }
+      var aberturasSaia = [[-3.43,-1.77],[-1.53,0.13],[0.37,2.03]];
+      if (ladoSaia > 0) aberturasSaia.push([-5.34,-4.42]);
+      aberturasSaia.sort(function(a,b){ return a[0]-b[0]; });
+      painelSaia(piso - 0.03, piso + 0.12, -meioC + 0.14, meioC - 0.14);
+      var zCursorSaia = -meioC + 0.14;
+      aberturasSaia.forEach(function(ab) {
+        painelSaia(piso + 0.12, piso + 0.88, zCursorSaia, ab[0]);
+        zCursorSaia = Math.max(zCursorSaia, ab[1]);
+      });
+      painelSaia(piso + 0.12, piso + 0.88, zCursorSaia, meioC - 0.14);
+      if (ladoSaia > 0) {
+        painelSaia(piso + 0.88, peitoril + 0.07, -meioC + 0.14, -5.34);
+        painelSaia(piso + 0.88, peitoril + 0.07, -4.42, meioC - 0.14);
+      } else {
+        painelSaia(piso + 0.88, peitoril + 0.07, -meioC + 0.14, meioC - 0.14);
+      }
     });
     [-1,1].forEach(function(extSaia){
       peca(new THREE.BoxGeometry(largOnibus - 0.14, peitoril - piso + 0.10, 0.10),
@@ -6370,12 +6393,44 @@
       peca(new THREE.BoxGeometry(1.55, 0.18, 4.6),
            new THREE.MeshLambertMaterial({ color:0xd8dee3 }), 0, alturaOnibus + 0.16, 0.4);
     }
-    var texDireita = texturaModeloOnibus(2048, 512, function(ctx, W, H) {
-      desenharLateralModelo(ctx, W, H, modeloOnibusAtual, true);
-    });
-    var texEsquerda = texturaModeloOnibus(2048, 512, function(ctx, W, H) {
-      desenharLateralModelo(ctx, W, H, modeloOnibusAtual, false);
-    });
+    var matPortaRodPlotagem = null, matsMaleiroPlotagem = {};
+    function texturaLateralComRecortes(ladoDireito) {
+      var tela = document.createElement('canvas');
+      tela.width = 2048; tela.height = 512;
+      var ctx = tela.getContext('2d');
+      desenharLateralModelo(ctx, 2048, 512, modeloOnibusAtual, ladoDireito, rodoviario);
+      if (rodoviario) {
+        function recorte(pCentro, larguraM, yCentro, alturaM) {
+          var pMin = pCentro - (larguraM / compOnibus) / 2;
+          var pMax = pCentro + (larguraM / compOnibus) / 2;
+          var sx = (ladoDireito ? pMin : 1 - pMax) * 2048;
+          var sw = (larguraM / compOnibus) * 2048;
+          var sy = (1 - (yCentro + alturaM / 2 - piso) / altCorpo) * 512;
+          var sh = (alturaM / altCorpo) * 512;
+          var rec = document.createElement('canvas');
+          rec.width = Math.max(64, Math.round(sw * 2));
+          rec.height = Math.max(64, Math.round(sh * 2));
+          rec.getContext('2d').drawImage(tela, sx, sy, sw, sh,
+                                         0, 0, rec.width, rec.height);
+          return new THREE.MeshLambertMaterial({
+            map:nitidezTextura(new THREE.CanvasTexture(rec)),
+            side:THREE.DoubleSide });
+        }
+        [-2.6, -0.7, 1.2].forEach(function(zMal) {
+          matsMaleiroPlotagem[(ladoDireito ? 'dir' : 'esq') + zMal] =
+            recorte((meioC - zMal) / compOnibus, 1.66, piso + 0.50, 0.76);
+        });
+        if (ladoDireito)
+          matPortaRodPlotagem = recorte(0.90, 0.84, piso + 0.62, 1.02);
+        // agora recorta os vãos na lateral; porta/maleiro já guardaram
+        // a plotagem inteira e voltam exatamente no mesmo lugar
+        ctx.clearRect(0, 0, 2048, 512);
+        desenharLateralModelo(ctx, 2048, 512, modeloOnibusAtual, ladoDireito, false);
+      }
+      return nitidezTextura(new THREE.CanvasTexture(tela));
+    }
+    var texDireita = texturaLateralComRecortes(true);
+    var texEsquerda = texturaLateralComRecortes(false);
     var texFrente = texturaModeloOnibus(768, 864, function(ctx, W, H) {
       desenharFrenteModelo(ctx, W, H, modeloOnibusAtual);
     });
@@ -7104,38 +7159,33 @@
       if (rodoviario) {
         // porta externa do Viaggio: folha única pantográfica, vidro alto,
         // borracha preta, painel inferior branco, maçaneta e degrau
-        var matBorrachaPorta=new THREE.MeshLambertMaterial({color:0xe8ecee}); // sem barra preta: vedação clara
-        var matBrancoPorta=new THREE.MeshLambertMaterial({color:parseInt(empresaAtual().base.slice(1),16)});
+        // rente à lateral: nada sobressaindo; folha inferior é o
+        // recorte exato da plotagem da empresa naquele trecho
+        var matVedacaoPorta = new THREE.MeshLambertMaterial({ color:0xe8ecee });
         var pecasPortaRod = [];
-        // sem painel sólido atrás do vidro: só batente superior e laterais
-        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.055, 0.10, largPorta+0.10),
-          matBorrachaPorta, largOnibus/2+0.025,alturaOnibus-0.28,zPorta));
-        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.065,1.58,largPorta-0.10),matPortaVidro,
-          largOnibus/2+0.065,piso+1.98,zPorta)); // vidro alto transparente
-        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.07,1.02,largPorta-0.08),matBrancoPorta,
-          largOnibus/2+0.065,piso+0.62,zPorta));
+        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.018, 0.10, largPorta+0.10),
+          matVedacaoPorta, largOnibus/2+0.007,alturaOnibus-0.28,zPorta));
+        var vidroPortaRod = peca(new THREE.PlaneGeometry(largPorta-0.10,1.58),matPortaVidro,
+          largOnibus/2+0.014,piso+1.98,zPorta);
+        vidroPortaRod.rotation.y = Math.PI/2;
+        pecasPortaRod.push(vidroPortaRod);
+        var folhaPortaRod = peca(new THREE.PlaneGeometry(largPorta-0.08,1.02),
+          matPortaRodPlotagem, largOnibus/2+0.016,piso+0.62,zPorta);
+        folhaPortaRod.rotation.y = Math.PI/2;
+        pecasPortaRod.push(folhaPortaRod);
         [-0.46,0.46].forEach(function(dzBatente){
-          pecasPortaRod.push(peca(new THREE.BoxGeometry(0.075,alturaOnibus-piso-0.46,0.035),
-            matBorrachaPorta,largOnibus/2+0.07,(alturaOnibus+piso)/2-0.08,
+          pecasPortaRod.push(peca(new THREE.BoxGeometry(0.018,alturaOnibus-piso-0.46,0.035),
+            matVedacaoPorta,largOnibus/2+0.007,(alturaOnibus+piso)/2-0.08,
             zPorta+dzBatente*largPorta));
         });
+        // maçaneta embutida, rente à folha
+        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.006,0.045,0.30),
+          new THREE.MeshLambertMaterial({color:0x39434c}),
+          largOnibus/2+0.013,piso+1.28,zPorta+0.24));
         pecasPortaRod.forEach(function(pecaRod){
           pecaRod.name = 'porta-ext-rod';
           pecaRod.userData = { x0:pecaRod.position.x, z0:pecaRod.position.z };
         });
-        // braços pantográficos e maçaneta externa
-        [-0.28,0.28].forEach(function(dzBraco){
-          var bracoPorta=peca(new THREE.BoxGeometry(0.045,0.07,0.42),
-            new THREE.MeshLambertMaterial({color:0x8b949c}),largOnibus/2+0.10,alturaOnibus-0.48,zPorta+dzBraco);
-          bracoPorta.rotation.x=dzBraco>0?0.5:-0.5;
-        });
-        peca(new THREE.BoxGeometry(0.055,0.07,0.34),new THREE.MeshLambertMaterial({color:0x8b949c}),
-          largOnibus/2+0.115,piso+1.28,zPorta+0.24);
-        peca(new THREE.BoxGeometry(0.16,0.09,largPorta-0.05),new THREE.MeshLambertMaterial({color:0x9aa4aa}),
-          largOnibus/2+0.08,piso+0.08,zPorta);
-        peca(new THREE.BoxGeometry(0.035,0.035,largPorta-0.08),
-          new THREE.MeshLambertMaterial({color:0xffd60a}),
-          largOnibus/2+0.16,piso+0.14,zPorta);
         return;
       }
       // batentes da porta (fixos); as folhas deslizam ao abrir
@@ -7194,7 +7244,6 @@
     if (rodoviario) {
       // maleiro do rodoviário (só nele): tampas laterais que levantam,
       // vão escuro e malas dentro, dos dois lados
-      var matMaleiro = new THREE.MeshLambertMaterial({ color:parseInt(corMaleiroEmpresa().slice(1),16) });
       var matVaoMaleiro = new THREE.MeshLambertMaterial({ color:0x1a2129 });
       var coresMala = [0xc8102e, 0x1d4f9c, 0xffb703, 0x2e7d4f, 0x6b4a8c, 0x333c42];
       [-1, 1].forEach(function(ladoMal){
@@ -7208,22 +7257,18 @@
               ladoMal * (largOnibus/2 - 0.34), piso + 0.40, zMal - 0.48 + mala * 0.48);
           }
           var tampa = new THREE.Group();
-          tampa.position.set(ladoMal * (largOnibus/2 + 0.03), piso + 0.88, zMal);
+          tampa.position.set(ladoMal * (largOnibus/2 + 0.014), piso + 0.88, zMal);
           tampa.name = 'maleiro-porta';
           tampa.userData = { lado:ladoMal };
-          var folhaMal = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.76, 1.66), matMaleiro);
-          folhaMal.position.y = -0.38; tampa.add(folhaMal);
-          var borrachaMal = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.06, 1.66),
-            new THREE.MeshLambertMaterial({ color:0x11161d }));
-          borrachaMal.position.y = -0.74; tampa.add(borrachaMal);
-          var puxadorMal = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.07, 0.34),
+          // tampa rente, com o recorte exato da plotagem da empresa
+          var folhaMal = new THREE.Mesh(new THREE.PlaneGeometry(1.66, 0.76),
+            matsMaleiroPlotagem[(ladoMal > 0 ? 'dir' : 'esq') + zMal]);
+          folhaMal.position.set(ladoMal * 0.002, -0.38, 0);
+          folhaMal.rotation.y = ladoMal > 0 ? Math.PI/2 : -Math.PI/2;
+          tampa.add(folhaMal);
+          var puxadorMal = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.035, 0.28),
             new THREE.MeshLambertMaterial({ color:0x39434c }));
-          puxadorMal.position.set(ladoMal * 0.04, -0.62, 0); tampa.add(puxadorMal);
-          [-0.62, 0.62].forEach(function(dzDob){
-            var dobradica = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.16),
-              new THREE.MeshLambertMaterial({ color:0x39434c }));
-            dobradica.position.set(0, -0.03, dzDob); tampa.add(dobradica);
-          });
+          puxadorMal.position.set(0, -0.62, 0); tampa.add(puxadorMal);
           onibus.add(tampa);
         });
       });
