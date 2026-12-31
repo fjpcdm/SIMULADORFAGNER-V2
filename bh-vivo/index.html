@@ -1257,7 +1257,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v Rodoviária BH foto</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v rota alinhada ao mapa</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 40 km/h • volante p/ virar' :
         'L partida • automático 40 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -4103,7 +4103,7 @@
           if (!r.ok) throw new Error(r.status);
           if (typeof caches !== 'undefined') {
             var copia = r.clone();
-            caches.open('bh-vivo-osm-v3').then(function (cache) {
+            caches.open('bh-vivo-osm-v4').then(function (cache) {
               cache.put(url, copia);
             }).catch(function () {});
           }
@@ -4111,7 +4111,7 @@
         });
     };
     if (typeof caches === 'undefined') return buscarRede();
-    return caches.open('bh-vivo-osm-v3')
+    return caches.open('bh-vivo-osm-v4')
       .then(function (cache) { return cache.match(url); })
       .then(function (resposta) { return resposta ? resposta.text() : buscarRede(); })
       .catch(buscarRede);
@@ -4267,6 +4267,10 @@
   function precarregarCorredor(coords) {
     if (!coords || coords.length < 2) return;
     sequenciaCorredor++;
+    // rota nova manda no carregamento: fila antiga (ex.: Praça Sete) não
+    // pode atrasar as ruas do trajeto escolhido nem desenhar fora dele
+    filaRegioes.length = 0;
+    regioesNaFila = {};
     amostrasCorredor = [];
     var acumulado = 0;
     for (var i = 0; i < coords.length; i++) {
@@ -6572,9 +6576,27 @@
     });
   }
 
+  function normalizarBusca(texto) {
+    return String(texto || '').toLowerCase().normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  }
+  function lugarConhecido(texto) {
+    var q = normalizarBusca(texto);
+    if (/(^| )(rodoviaria de bh|rodoviaria de belo horizonte|terminal rodoviario governador israel pinheiro|praca rio branco 100)( |$)/.test(q)) {
+      return { display_name:'Rodoviária de BH — Terminal Rodoviário Governador Israel Pinheiro, Praça Rio Branco, 100, Centro, Belo Horizonte, MG',
+               lat:'-19.91395', lon:'-43.94205' };
+    }
+    if (/(^| )(expominas|expominas bh)( |$)/.test(q) && !/(hotel|pousada|hostel|suites|convention)/.test(q)) {
+      return { display_name:'Expominas BH, Avenida Amazonas, 6200, Gameleira, Belo Horizonte, MG',
+               lat:'-19.93083', lon:'-43.990441' };
+    }
+    return null;
+  }
   function buscarEnderecos(texto) {
+    var conhecido = lugarConhecido(texto);
+    if (conhecido) return Promise.resolve([conhecido]);
     var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=br' +
-      '&viewbox=-44.35,-19.65,-43.65,-20.25&q=' +
+      '&bounded=1&viewbox=-44.35,-19.65,-43.65,-20.25&q=' +
       encodeURIComponent(texto + ', Minas Gerais');
     return fetchComTimeout(url, { headers: { 'Accept-Language': 'pt-BR' } }, 12000)
       .then(function (r) {
@@ -6583,9 +6605,22 @@
       })
       .then(function (lista) {
         if (!Array.isArray(lista)) throw new Error('busca inválida');
+        var q = normalizarBusca(texto);
         return lista.filter(function (item) {
           return item && isFinite(parseFloat(item.lat)) && isFinite(parseFloat(item.lon));
-        });
+        }).map(function (item) {
+          var nome = normalizarBusca(String(item.display_name || '').split(',')[0]);
+          var completo = normalizarBusca(item.display_name || '');
+          var nota = -(parseFloat(item.importance) || 0);
+          if (nome === q) nota -= 10;
+          else if (nome.indexOf(q) === 0) nota -= 6;
+          else if (completo.indexOf(q) >= 0) nota -= 3;
+          if (['bus_station','station','convention_centre','hospital','school','university','place_of_worship','townhall','marketplace'].indexOf(item.type) >= 0) nota -= 1.5;
+          if (['hotel','hostel','guest_house','apartment'].indexOf(item.type) >= 0 &&
+              !/(hotel|pousada|hostel|suites)/.test(q)) nota += 2;
+          item._notaBusca = nota;
+          return item;
+        }).sort(function (a, b) { return a._notaBusca - b._notaBusca; });
       });
   }
 
@@ -6760,6 +6795,33 @@
       color: 0xffd60a, side: THREE.DoubleSide, transparent: true, opacity: 0.96, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12 });
     var matBorda = new THREE.MeshBasicMaterial({
       color: 0x0b1e3a, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -11, polygonOffsetUnits: -11 });
+    // fita contínua colada na geometria OSRM: a rota desenhada é a mesma
+    // rua do cenário (mesma projeção paraXZ), sem depender só das setas
+    var vertsFita = [], idxFita = [];
+    for (var fi = 1; fi < rotaPontos.length; fi++) {
+      var fa = rotaPontos[fi - 1], fb = rotaPontos[fi];
+      var fdx = fb.x - fa.x, fdz = fb.z - fa.z, fcomp = Math.hypot(fdx, fdz);
+      if (fcomp < 0.4) continue;
+      var fux = fdx / fcomp, fuz = fdz / fcomp;
+      var fpx = -fuz * 1.15, fpz = fux * 1.15;
+      var fbase = vertsFita.length / 3;
+      var fya = alturaTerreno(fa.x, fa.z) + alturaEstruturaEm(fa.x, fa.z, fux, fuz) + 0.22;
+      var fyb = alturaTerreno(fb.x, fb.z) + alturaEstruturaEm(fb.x, fb.z, fux, fuz) + 0.22;
+      vertsFita.push(fa.x + fpx, fya, fa.z + fpz, fa.x - fpx, fya, fa.z - fpz,
+                     fb.x + fpx, fyb, fb.z + fpz, fb.x - fpx, fyb, fb.z - fpz);
+      idxFita.push(fbase, fbase + 1, fbase + 2, fbase + 1, fbase + 3, fbase + 2);
+    }
+    if (vertsFita.length) {
+      var geoFita = new THREE.BufferGeometry();
+      geoFita.setAttribute('position', new THREE.Float32BufferAttribute(vertsFita, 3));
+      geoFita.setIndex(idxFita);
+      var fita = new THREE.Mesh(geoFita, new THREE.MeshBasicMaterial({
+        color:0xffd60a, transparent:true, opacity:0.55, depthWrite:false,
+        polygonOffset:true, polygonOffsetFactor:-10, polygonOffsetUnits:-10 }));
+      fita.renderOrder = 10;
+      fita.userData.fitaRota = true;
+      grupo.add(fita);
+    }
     var proximaSeta = 7; // primeira seta logo adiante da saída, já visível
     for (var j = 1; j < rotaPontos.length; j++) {
       var a = rotaPontos[j - 1], b = rotaPontos[j];
@@ -6860,6 +6922,11 @@
           throw new Error('sem rota');
         }
         var coords = dados.routes[0].geometry.coordinates;
+        (dados.waypoints || []).forEach(function (wp, idxWp) {
+          if (idxWp === 0 || !wp.location) return;
+          var paradaRestante = restantes[idxWp - 1];
+          if (paradaRestante) { paradaRestante.lat = wp.location[1]; paradaRestante.lon = wp.location[0]; }
+        });
         if (setasRota) cena.remove(setasRota);
         setasRota = criarSetasRota(coords);
         cena.add(setasRota);
@@ -6930,6 +6997,7 @@
     if (melhorDist > 26 && destinoRota && !recalculandoRota && !modoLinhaAtual) recalcularRotaAgora();
     atualizarGuiaGps(progresso, melhorDist);
     setasRota.children.forEach(function (suporte) {
+      if (suporte.userData.fitaRota) { suporte.visible = true; return; }
       var adiante = suporte.userData.distRota - progresso;
       suporte.visible = adiante > 2.5 && adiante < 450;
       if (suporte.visible) {
@@ -6974,7 +7042,10 @@
                 dados.routes[0].geometry.coordinates.length < 2) {
               throw new Error('sem rota');
             }
-            return { a: a, b: b, paradas: paradas, rota: dados.routes[0] };
+            var waypoints = dados.waypoints || [];
+            var longe = waypoints.some(function (wp) { return wp && wp.distance > 1000; });
+            if (longe) throw new Error('ponto longe da rua');
+            return { a: a, b: b, paradas: paradas, rota: dados.routes[0], waypoints: waypoints };
           }, function (erro) {
             if (erro && erro.message === 'sem rota') throw erro;
             throw new Error('rede OSRM');
@@ -6982,6 +7053,7 @@
       })
       .then(function (resultado) {
         var a = resultado.a, b = resultado.b, rota = resultado.rota, paradas = resultado.paradas || [];
+        var waypointsRota = resultado.waypoints || [];
         var coords = rota.geometry.coordinates;
 
         sequenciaRota++; recalculandoRota = false; modoLinhaAtual = null; paradasLinha = []; resetarAutoLinha();
@@ -6991,6 +7063,10 @@
         if (marcadoresParadasLivres) cena.remove(marcadoresParadasLivres);
         marcadoresParadasLivres = new THREE.Group();
         paradasRotaLivre.forEach(function (parada, idxParada) {
+          var wpParada = waypointsRota[idxParada + 1];
+          if (wpParada && wpParada.location) {
+            parada.lat = wpParada.location[1]; parada.lon = wpParada.location[0];
+          }
           var pxz = paraXZ(parada.lat, parada.lon);
           var cone = new THREE.Mesh(new THREE.ConeGeometry(1.7, 5.5, 14),
             new THREE.MeshLambertMaterial({ color: 0x2a9d8f }));
@@ -7007,7 +7083,7 @@
         atualizarSetasRota(0);
 
         if (marcadorChegada) cena.remove(marcadorChegada);
-        var destino = paraXZ(b.lat, b.lon);
+        var destino = paraXZ(coords[coords.length - 1][1], coords[coords.length - 1][0]);
         marcadorChegada = new THREE.Mesh(
           new THREE.ConeGeometry(2.2, 7, 16),
           new THREE.MeshLambertMaterial({ color: 0xe63946 })
@@ -7025,14 +7101,17 @@
           if (Math.hypot(proximo[0] - inicio[0], proximo[1] - inicio[1]) > 3) break;
         }
         onibus.position.set(inicio[0], alturaTerreno(inicio[0], inicio[1]), inicio[1]);
-        garantirRelevoLatLon(a.lat, a.lon);
+        focoAtualX = inicio[0]; focoAtualZ = inicio[1];
+        garantirRelevoLatLon(coords[0][1], coords[0][0]);
         onibus.rotation.y = Math.atan2(-(proximo[0] - inicio[0]), -(proximo[1] - inicio[1]));
         velocidade = 0;
         desligarMotor();
         alturaOnibusSuave = null;
-        carregarRegiao(a.lat, a.lon, 3, true);
+        carregarRegiao(coords[0][1], coords[0][0], 3, true, true, 0);
+        ultimoSetas = 0;
+        atualizarSetasRota(0);
         document.getElementById('gps').classList.add('fechado');
-        setTimeout(function(){ garantirOverture(a.lat, a.lon); }, 1200);
+        setTimeout(function(){ garantirOverture(coords[0][1], coords[0][0]); }, 1200);
 
         var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
         atualizarDestinoCabine(b.nome || document.getElementById('chegada').value);
@@ -7044,6 +7123,8 @@
         var mensagem = erro && erro.message ? erro.message : '';
         if (mensagem === 'sem rota') {
           statusEl.textContent = 'Não achei caminho de carro entre esses endereços. Confira saída e chegada e tente de novo.';
+        } else if (mensagem === 'ponto longe da rua') {
+          statusEl.textContent = 'Um ponto escolhido ficou longe de rua dirigível. Escolha a opção exata da lista em origem, parada ou destino e tente de novo.';
         } else if (mensagem === 'rede OSRM') {
           statusEl.textContent = 'O serviço de rotas não respondeu. Confira a internet e aperte “Traçar rota e dirigir” de novo.';
         } else {
@@ -7339,16 +7420,9 @@
     var W = minimapa.width, H = minimapa.height, cx = W / 2, cy = H / 2;
     var fx = cameraModo === 2 ? pessoa.x : onibus.position.x;
     var fz = cameraModo === 2 ? pessoa.z : onibus.position.z;
-    // com rota traçada, o minimapa abre o zoom p/ mostrar a rota inteira
+    // minimapa local na mesma escala das ruas ao redor: rota inteira
+    // comprimida fazia o trajeto parecer fora das ruas do cenário
     var alcance = celularLeve ? 520 : 650; // metros do centro até a borda
-    if (rotaMinimapa.length > 1) {
-      var maisLonge = 0;
-      for (var rp = 0; rp < rotaMinimapa.length; rp++) {
-        maisLonge = Math.max(maisLonge,
-          Math.hypot(rotaMinimapa[rp][0] - fx, rotaMinimapa[rp][1] - fz));
-      }
-      alcance = Math.max(celularLeve ? 520 : 650, Math.min(12000, maisLonge * 1.08));
-    }
     var esc = cx / alcance;
     miniCtx.save(); miniCtx.beginPath(); miniCtx.arc(cx, cy, cx - 3, 0, Math.PI * 2); miniCtx.clip();
     miniCtx.fillStyle = noite ? '#16213d' : '#dce8d5';
@@ -7372,7 +7446,7 @@
       miniCtx.lineCap = 'round';
       for (var camada = 0; camada < 2; camada++) {
         miniCtx.strokeStyle = camada === 0 ? '#8a6d00' : '#ffd60a';
-        miniCtx.lineWidth = camada === 0 ? 11 : 7;
+        miniCtx.lineWidth = camada === 0 ? 9 : 5;
         miniCtx.beginPath();
         for (var rc = 0; rc < rotaMinimapa.length; rc++) {
           var rxm = cx + (rotaMinimapa[rc][0] - fx) * esc;
