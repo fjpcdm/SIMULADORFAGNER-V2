@@ -41,11 +41,13 @@
     #guiaGps .distGuia { font-size:13px; }
   }
   #botaoGps {
-    position:fixed; top:12px; right:12px; z-index:13; border:0; cursor:pointer;
+    position:fixed; top:12px; right:12px; z-index:40; touch-action:manipulation; -webkit-tap-highlight-color:transparent; border:0; cursor:pointer;
     padding:10px 16px; border-radius:999px; background:rgba(11,30,58,.9); color:#fff;
     font-weight:bold; font-size:15px; box-shadow:0 6px 18px rgba(0,0,0,.3);
   }
-  #gps.fechado { display:none; }
+  #gps.fechado { display:none !important; visibility:hidden !important; pointer-events:none !important; }
+  #botaoSatelite, #botaoVisaoRua, #baixar, label[for="chaveMapillary"], #chaveMapillary { display:none !important; }
+  #varreduraRota { font-size:12px !important; padding:6px 8px !important; }
   #botaoPartida {
     position:fixed; left:50%; transform:translateX(-50%); z-index:13; border:0; cursor:pointer;
     bottom:calc(58px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
@@ -59,7 +61,7 @@
   #placa .creditos { font-weight:normal; font-size:12px; opacity:.85; }
 
   #gps {
-    position:fixed; top:58px; right:12px; z-index:11; width:min(300px, calc(100vw - 24px));
+    position:fixed; top:58px; right:12px; z-index:39; width:min(300px, calc(100vw - 24px));
     background:rgba(255,255,255,.96); border-radius:14px; padding:12px; max-height:calc(100dvh - 70px); overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
     box-shadow:0 8px 24px rgba(0,0,0,.25); color:#0b1e3a;
   }
@@ -380,9 +382,41 @@
   <label for="chaveMapillary">📷 Mapillary — cole sua chave aqui (fica só neste aparelho)</label>
   <input id="chaveMapillary" type="password" placeholder="Chave Mapillary" autocomplete="off">
   <button id="botaoVisaoRua" type="button">📷 Visão rua: desligada</button>
-  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture Buildings/Places e, dentro de BH, BHMap/IDE-BHGEO (edificações, lotes, equipamentos e curvas de nível). Satélite opcional desligado.</div>
+  <div id="varreduraRota">🏙️ Cenário real carregando ao redor…</div>
   <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
 </div>
+
+<script>
+  // Painel Linhas/GPS: funciona mesmo se algum cenário demorar a carregar.
+  (function () {
+    var gps = document.getElementById('gps');
+    var botao = document.getElementById('botaoGps');
+    function fecharGps() {
+      gps.classList.add('fechado');
+      gps.style.display = 'none';
+      botao.setAttribute('aria-expanded', 'false');
+    }
+    function abrirGps() {
+      gps.classList.remove('fechado');
+      gps.style.display = 'block';
+      botao.setAttribute('aria-expanded', 'true');
+    }
+    window.BHVivoFecharGps = fecharGps;
+    window.BHVivoAbrirGps = abrirGps;
+    if (window.matchMedia && matchMedia('(pointer:coarse)').matches || innerWidth <= 820) fecharGps();
+    botao.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (gps.classList.contains('fechado') || gps.style.display === 'none') abrirGps();
+      else fecharGps();
+      botao.blur();
+    }, true);
+    document.getElementById('dirigirLinha').addEventListener('click', function () {
+      // fecha já no toque; o carregamento da linha continua no script principal
+      setTimeout(fecharGps, 60);
+    }, true);
+  })();
+</script>
 
 <div id="visaoRua" aria-label="Visão rua Mapillary"><img id="fotoRuaA" alt="Foto real da rua"><img id="fotoRuaB" alt="Foto real da rua"><div class="legendaRua" id="legendaRua">📷 Mapillary</div></div>
 <div id="velocimetro">0 km/h</div>
@@ -1141,11 +1175,10 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v linha carrega</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v painel simples</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
-        'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
-      '<br><span class="creditos">Cidade © OpenStreetMap/Overture Buildings+Places • BHMap/IDE-BHGEO PBH em BH • Satélite opcional • Mapillary só foto • Rota OSRM • Relevo SRTM + curvas PBH</span>';
+        'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
   }
 
   function larguraDaRua(tipo, tags) {
@@ -3796,11 +3829,7 @@
       ? 'BHMap PBH: ' + totalBHMapEdificacoes + ' edificações, ' + totalBHMapLotes +
         ' lotes, ' + totalBHMapEquipamentos + ' equipamentos, ' + totalBHMapCurvas +
         ' curvas de nível. ' : '';
-    el.textContent = '🔎 Varredura da rota: ' + totalPredios + ' construções reais (OSM/Overture/BHMap), ' + placesTxt + bhmapTxt +
-      poisLigados + ' identificadas na pegada' + (cats ? ' (' + cats + ')' : '') + ', ' +
-      poisPendentes.length + ' aguardando pegada, ' + totalReferencias + ' placas. ' +
-      (sateliteLigado ? sat + ' tiles de satélite ligados. ' : 'Satélite desligado. ') +
-      'Mapillary só foto de referência. Sem pegada real, sem construção inventada.';
+    el.textContent = '🏙️ Cenário real: ' + totalPredios + ' construções ao redor.';
     window.BHVivoVarredura = { construcoes: totalPredios, comercios: totalComercios,
       referencias: totalReferencias, satelite: sat, overture: totalOverture,
       identificados: poisLigados, pendentes: poisPendentes.length, porCategoria: poisPorCategoria,
@@ -4483,7 +4512,7 @@
   carregarRegiao(centro.lat, centro.lon);
   garantirOverture(centro.lat, centro.lon);
   garantirPlaces(centro.lat, centro.lon);
-  garantirBHMap(centro.lat, centro.lon);
+  // BHMap inicial é chamado depois das variáveis dele, mais abaixo.
 
   // ===== BHMap / IDE-BHGEO (PBH): lotes, equipamentos e curvas em BH =====
   // WFS oficial da Prefeitura de Belo Horizonte, sem chave e com CORS.
@@ -4767,6 +4796,7 @@
     });
   }
   function garantirBHMap(lat, lon) {
+    if (!bhmapCelulas || !bhmapFila) return; // nunca trava o jogo
     if (!dentroDeBH(lat, lon)) return; // fora de BH: OSM + Overture mandam
     var passo = 0.0035; // célula ~390 m, progressiva ao redor/na rota
     var cx = Math.floor(lon / passo), cy = Math.floor(lat / passo);
@@ -4777,6 +4807,7 @@
                      sul: cy * passo, norte: (cy + 1) * passo });
     bhmapProcessarFila();
   }
+  try { garantirBHMap(centro.lat, centro.lon); } catch (e) {}
 
   // ===== nosso ônibus protagonista, bem modelado visto de trás =====
   var onibus = new THREE.Group();
@@ -6558,6 +6589,7 @@
       return false;
     }
     statusEl.textContent = '⏳ Carregando linha ' + linha.nome + '…';
+    if (window.BHVivoFecharGps) window.BHVivoFecharGps();
     sequenciaRota++; recalculandoRota = false;
     modoLinhaAtual = { chave: chave, nome: linha.nome };
     var fim = coords[coords.length - 1];
@@ -6573,6 +6605,21 @@
     onibus.position.set(inicioCedo[0], alturaTerreno(inicioCedo[0], inicioCedo[1]), inicioCedo[1]);
     onibus.rotation.y = Math.atan2(-(proximoCedo[0]-inicioCedo[0]), -(proximoCedo[1]-inicioCedo[1]));
     velocidade = 0; desligarMotor(); alturaOnibusSuave = null;
+    cameraModo = 0; onibus.visible = true;
+    focoAtualX = inicioCedo[0]; focoAtualZ = inicioCedo[1];
+    if (typeof chao !== 'undefined' && chao) {
+      chao.position.x = Math.round(inicioCedo[0] / 50) * 50;
+      chao.position.z = Math.round(inicioCedo[1] / 50) * 50;
+      try { atualizarChaoRelevo(); } catch (e) {}
+    }
+    camera.position.set(
+      inicioCedo[0] + Math.sin(onibus.rotation.y) * 12.4,
+      onibus.position.y + 4.2,
+      inicioCedo[1] + Math.cos(onibus.rotation.y) * 12.4);
+    camera.lookAt(inicioCedo[0] - Math.sin(onibus.rotation.y) * 22,
+      onibus.position.y + 1.55,
+      inicioCedo[1] - Math.cos(onibus.rotation.y) * 22);
+    try { render.render(cena, camera); } catch (e) {}
     try { garantirRelevoLatLon(coords[0][1], coords[0][0]); } catch (e) {}
     try { carregarRegiao(coords[0][1], coords[0][0], 3, true); } catch (e) {}
     if (setasRota) cena.remove(setasRota);
@@ -6638,7 +6685,8 @@
       ' Ônibus na saída, pronto: aperte L, automático a 60 km/h, siga as setas.';
     // fecha o painel p/ a rua aparecer (no celular ele cobria a tela e
     // parecia que a linha não tinha carregado)
-    document.getElementById('gps').classList.add('fechado');
+    if (window.BHVivoFecharGps) window.BHVivoFecharGps();
+    try { render.render(cena, camera); } catch (e) {}
     return true;
   }
   (function montarSeletorLinhas() {
@@ -6665,9 +6713,9 @@
       setTimeout(function () {
         try {
           var okLinha = iniciarLinha(chaveEscolhida);
-          if (!okLinha) document.getElementById('gps').classList.remove('fechado');
+          if (!okLinha) if (window.BHVivoAbrirGps) window.BHVivoAbrirGps();
         } catch (erroLinha) {
-          document.getElementById('gps').classList.remove('fechado');
+          if (window.BHVivoAbrirGps) window.BHVivoAbrirGps();
           statusEl.textContent = '⚠️ Não consegui carregar a linha ' + nomeEscolhida +
             ' agora. Toque em “Dirigir esta linha” de novo; se repetir, recarregue a página.';
         }
@@ -7013,10 +7061,7 @@
   var gpsEl = document.getElementById('gps');
   var ehToque = window.matchMedia && matchMedia('(pointer:coarse)').matches;
   if (ehToque || innerWidth <= 820) gpsEl.classList.add('fechado');
-  document.getElementById('botaoGps').addEventListener('click', function () {
-    gpsEl.classList.toggle('fechado');
-    this.blur();
-  });
+  // toggle do painel já ligado no script inicial (toque confiável no celular)
   // volante touch no lugar das setas: lado esquerdo/direito viram, centro,
   // topo e base não comandam; deslizar p/ zona neutra solta a direção
   var volanteToqueEl = document.getElementById('volanteToque');
