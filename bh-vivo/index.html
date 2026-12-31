@@ -840,13 +840,13 @@
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMeioFio = new THREE.MeshLambertMaterial({ color: 0xd6d3cb, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
-  var matGrama = new THREE.MeshLambertMaterial({ color: 0xa9b49b, map: texturaProcedural('grama'),
+  var matGrama = new THREE.MeshLambertMaterial({ color: 0x7fae62, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0x829b78, map: texturaProcedural('grama'),
+  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0x5da24e, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matMata = new THREE.MeshLambertMaterial({ color: 0x647f5e, map: texturaProcedural('grama'),
+  var matMata = new THREE.MeshLambertMaterial({ color: 0x2e6b38, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matAgua = new THREE.MeshLambertMaterial({ color: 0x2e6f9e, transparent:true, opacity:0.92,
+  var matAgua = new THREE.MeshLambertMaterial({ color: 0x1b7fc4, transparent:true, opacity:0.92,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x5f7d55, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -913,18 +913,28 @@
     return false;
   }
   function ehAreaVerde(tags) {
+    // mata, parque, campo e verde só onde o mapa marca: verde fiel ao uso real
     return tags.leisure==='park' || tags.leisure==='garden' || tags.leisure==='pitch' ||
       tags.leisure==='nature_reserve' || tags.leisure==='common' ||
+      tags.leisure==='dog_park' || tags.leisure==='playground' ||
       tags.landuse==='grass' || tags.landuse==='forest' || tags.landuse==='meadow' ||
       tags.landuse==='recreation_ground' || tags.landuse==='village_green' ||
       tags.landuse==='orchard' || tags.landuse==='vineyard' || tags.landuse==='cemetery' ||
-      tags.landuse==='greenfield' || tags.natural==='wood' || tags.natural==='grassland' ||
-      tags.natural==='scrub' || tags.natural==='heath' || tags.natural==='wetland';
+      tags.landuse==='greenfield' || tags.landuse==='farmland' ||
+      tags.landuse==='plant_nursery' || tags.landuse==='allotments' ||
+      tags.natural==='wood' || tags.natural==='grassland' ||
+      tags.natural==='scrub' || tags.natural==='heath' || tags.natural==='wetland' ||
+      tags.natural==='tree_row' || tags.boundary==='national_park' ||
+      tags.protected_area==='yes';
   }
   function ehAgua(tags) {
+    // lago, represa, rio/ribeirão em área: azul só onde o mapa marca água
     return tags.natural==='water' || tags.natural==='bay' || tags.waterway==='riverbank' ||
+      tags.waterway==='river' && tags.area==='yes' ||
+      tags.water==='river' || tags.water==='lake' || tags.water==='pond' ||
+      tags.water==='reservoir' || tags.water==='stream' || tags.water==='canal' ||
       tags.landuse==='reservoir' || tags.landuse==='basin' || tags.leisure==='marina' ||
-      tags.amenity==='fountain' && tags.area==='yes';
+      (tags.amenity==='fountain' && tags.area==='yes');
   }
   var aguasChaves = {};
   function desenharAgua(coords, tags) {
@@ -971,7 +981,7 @@
     areasVerdesChaves[chave]=true;
     var forma=new THREE.Shape();
     limpos.forEach(function(c,idx){ if(idx===0)forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
-    var mata=tags.landuse==='forest'||tags.landuse==='orchard'||tags.natural==='wood'||tags.natural==='scrub'||tags.leisure==='nature_reserve';
+    var mata=tags.landuse==='forest'||tags.landuse==='orchard'||tags.natural==='wood'||tags.natural==='scrub'||tags.natural==='tree_row'||tags.leisure==='nature_reserve'||tags.boundary==='national_park';
     var area=new THREE.Mesh(new THREE.ShapeGeometry(forma), mata?matMata:matAreaVerde);
     area.rotation.x=-Math.PI/2; area.position.y=0.018; area.renderOrder=0;
     cena.add(registrarMalhaRelevo(area,'planta'));
@@ -1017,7 +1027,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v restaura cidade realista 11</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v cenário real da rota</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 40 km/h • volante p/ virar' :
         'L partida • automático 40 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -1245,20 +1255,39 @@
     return null;
   }
   function tipoPredio(tags) {
+    // categoria fiel às tags do mapa: casa é casa, escola é escola,
+    // igreja é igreja, comércio é comércio; sem tag, prédio comum
     var b = tags.building || tags['building:part'] || '';
-    if (tags.shop || b === 'retail' || b === 'commercial' || b === 'supermarket' ||
-        b === 'kiosk' || tags.amenity === 'marketplace') return 'comercio';
-    if (b === 'house' || b === 'detached' || b === 'semidetached_house' ||
-        b === 'bungalow' || b === 'terrace' || b === 'residential') return 'casa';
-    if (b === 'apartments' || b === 'dormitory') return 'apartamento';
-    if (b === 'industrial' || b === 'warehouse' || b === 'factory') return 'galpao';
-    if (b === 'church' || b === 'chapel' || b === 'cathedral' ||
-        tags.amenity === 'place_of_worship') return 'igreja';
+    if (b === 'church' || b === 'chapel' || b === 'cathedral' || b === 'mosque' ||
+        b === 'synagogue' || b === 'temple' || b === 'shrine' ||
+        tags.amenity === 'place_of_worship' || tags.religion) return 'igreja';
     if (b === 'school' || b === 'university' || b === 'kindergarten' ||
-        tags.amenity === 'school' || tags.amenity === 'university') return 'escola';
-    if (b === 'hospital' || tags.amenity === 'hospital' || tags.healthcare) return 'saude';
+        b === 'college' || tags.amenity === 'school' ||
+        tags.amenity === 'university' || tags.amenity === 'college' ||
+        tags.amenity === 'kindergarten' || tags.amenity === 'language_school' ||
+        tags.amenity === 'music_school' || tags.amenity === 'driving_school') return 'escola';
+    if (b === 'hospital' || tags.amenity === 'hospital' || tags.amenity === 'clinic' ||
+        tags.amenity === 'doctors' || tags.amenity === 'dentist' ||
+        tags.healthcare) return 'saude';
+    if (tags.shop || b === 'retail' || b === 'commercial' || b === 'supermarket' ||
+        b === 'kiosk' || tags.amenity === 'marketplace' ||
+        tags.amenity === 'restaurant' || tags.amenity === 'cafe' ||
+        tags.amenity === 'fast_food' || tags.amenity === 'bank' ||
+        tags.amenity === 'pharmacy' || tags.amenity === 'fuel' ||
+        tags.amenity === 'bar' || tags.amenity === 'bakery') return 'comercio';
+    if (b === 'house' || b === 'detached' || b === 'semidetached_house' ||
+        b === 'bungalow' || b === 'terrace' || b === 'residential' ||
+        b === 'hut' || b === 'cabin') return 'casa';
+    if (b === 'apartments' || b === 'dormitory') return 'apartamento';
+    if (b === 'industrial' || b === 'warehouse' || b === 'factory' ||
+        b === 'storage_tank' || b === 'hangar' || tags.landuse === 'industrial') return 'galpao';
+    if (b === 'public' || b === 'civic' || b === 'government' ||
+        tags.amenity === 'townhall' || tags.amenity === 'police' ||
+        tags.amenity === 'fire_station' || tags.amenity === 'library' ||
+        tags.amenity === 'courthouse' || tags.amenity === 'post_office' ||
+        tags.amenity === 'community_centre') return 'publico';
     if (b === 'office' || tags.office) return 'escritorio';
-    if (b === 'hotel' || tags.tourism === 'hotel') return 'hotel';
+    if (b === 'hotel' || tags.tourism === 'hotel' || tags.tourism === 'hostel') return 'hotel';
     if (tags.amenity || tags.shop || tags.tourism || tags.leisure) return 'comercio';
     return 'predio';
   }
@@ -1304,7 +1333,7 @@
     else if (tipo === 'comercio') estimada = area > 900 ? 7.5 : 4.8;
     else if (tipo === 'galpao') estimada = 7.5;
     else if (tipo === 'igreja') estimada = 11;
-    else if (tipo === 'escola' || tipo === 'saude') estimada = area > 1200 ? 10.5 : 7.5;
+    else if (tipo === 'escola' || tipo === 'saude' || tipo === 'publico') estimada = area > 1200 ? 10.5 : 7.5;
     else if (tipo === 'apartamento') estimada = area < 420 ? 12.5 : area < 1100 ? 15.5 : 12.5;
     else if (tipo === 'escritorio' || tipo === 'hotel') estimada = area < 600 ? 12.5 : 18.5;
     else estimada = area < 200 ? 5.5 : area < 650 ? 9.5 : area < 1600 ? 12.5 : 9.5; // planta enorme sem altura = galpão/shopping baixo, não paredão
@@ -1320,7 +1349,7 @@
       apartamento: [0xd9c7a7,0xb8c4ce,0xe8dcc8,0xcbb7d9],
       galpao: [0xb0b7bd,0x9fb4c7,0xc9c2b4],
       igreja: [0xf5f0e1,0xe8dcc8], escola: [0xf2c14e,0xa7c7e7],
-      saude: [0xf5f5f0,0xbfe3dd], escritorio: [0x9fc5e8,0xb8c4ce],
+      saude: [0xf5f5f0,0xbfe3dd], publico: [0xe8dcc8,0xd9c7a7,0xb8c4ce], escritorio: [0x9fc5e8,0xb8c4ce],
       hotel: [0xe8dcc8,0xd9c7a7], predio: coresPredio
     };
     var paleta = paletas[tipo] || coresPredio;
@@ -2087,6 +2116,17 @@
       }
       totalVolumesReferencia++; return;
     }
+    // lote grande de instituição sem building: piso do terreno + placa,
+    // sem extrudir o lote inteiro como prédio inventado
+    if (!tags.building && !tags['building:part'] && centro.area > 1400) {
+      var formaLote = new THREE.Shape();
+      limpos.forEach(function(c,i){ if(i===0) formaLote.moveTo(c[0],-c[1]); else formaLote.lineTo(c[0],-c[1]); });
+      var pisoLote = new THREE.Mesh(new THREE.ShapeGeometry(formaLote),
+        materialCor(categoria==='Escola'?0xb9c49a:0xcfc4ae));
+      pisoLote.rotation.x = -Math.PI/2; pisoLote.position.y = 0.07; pisoLote.renderOrder = 1;
+      cena.add(registrarMalhaRelevo(pisoLote,'planta'));
+      totalVolumesReferencia++; return;
+    }
     // se já há building desenhado neste footprint, não duplica volume
     var chavePredio = Math.round(centro.x*2)+','+Math.round(centro.z*2)+','+Math.round(centro.area);
     if (prediosChaves[chavePredio]) return;
@@ -2665,6 +2705,13 @@
       }
       var centro = centroidePoligono(coords);
       if (centro.area < 3) return; // construção miúda demais
+      // terreno grande de escola/igreja/hospital sem tag building é o lote,
+      // não o prédio: não vira paredão; os corpos reais dentro dele desenham
+      var tagsCand = cand.tags || {};
+      if (!tagsCand.building && !tagsCand['building:part'] && centro.area > 1400 &&
+          (tagsCand.amenity === 'school' || tagsCand.amenity === 'university' ||
+           tagsCand.amenity === 'kindergarten' || tagsCand.amenity === 'hospital' ||
+           tagsCand.amenity === 'place_of_worship' || tagsCand.leisure)) return;
       var chavePredio = Math.round(centro.x * 2) + ',' + Math.round(centro.z * 2) +
                         ',' + Math.round(centro.area);
       if (prediosChaves[chavePredio]) return; // mesmo corpo já desenhado
@@ -2715,7 +2762,7 @@
       telhado.rotation.x = -Math.PI / 2;
       telhado.position.y = altura + 0.06;
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
-      if (tipo === 'comercio') fachadaComercio(planta, centro, tags);
+      if (tipo === 'comercio' || ((tipo === 'escola' || tipo === 'igreja' || tipo === 'saude' || tipo === 'publico') && tags.name)) fachadaComercio(planta, centro, tags);
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
                          altura: altura, andares: dadosAltura.andares,
@@ -3152,6 +3199,47 @@
     processarFilaRegioes();
   }
 
+  // ===== corredor da rota: cenário real carrega adiante do itinerário =====
+  var rotaProgressoAtual = 0, ultimoCorredorRota = -99999, rotaAmostra = [];
+  function distanciaRotaXZ(x, z) {
+    if (!rotaAmostra.length) return null;
+    var melhor = 1e12, progresso = 0;
+    for (var i = 0; i < rotaAmostra.length; i++) {
+      var d = Math.hypot(rotaAmostra[i].x - x, rotaAmostra[i].z - z);
+      if (d < melhor) { melhor = d; progresso = rotaAmostra[i].dist; }
+    }
+    return { dist: melhor, progresso: progresso };
+  }
+  function pontoNaRota(distAlvo) {
+    if (typeof rotaPontos === 'undefined' || rotaPontos.length < 2) return null;
+    var total = rotaPontos[rotaPontos.length - 1].dist;
+    var alvo = Math.max(0, Math.min(total, distAlvo));
+    for (var i = 1; i < rotaPontos.length; i++) {
+      var a = rotaPontos[i - 1], b = rotaPontos[i];
+      if (alvo <= b.dist || i === rotaPontos.length - 1) {
+        var comp = Math.max(0.001, b.dist - a.dist), t = (alvo - a.dist) / comp;
+        t = Math.max(0, Math.min(1, t));
+        return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t,
+                 ux: (b.x - a.x) / comp, uz: (b.z - a.z) / comp, dist: alvo, total: total };
+      }
+    }
+    return null;
+  }
+  function carregarCorredorRota(progresso, forcar) {
+    if (typeof rotaPontos === 'undefined' || rotaPontos.length < 2) return;
+    if (!forcar && progresso - ultimoCorredorRota < 260) return;
+    ultimoCorredorRota = progresso;
+    // ruas, edificações, mata e água reais dos próximos ~2,6 km do trajeto,
+    // em fila leve (2 por vez), sem inventar nada fora do mapa
+    for (var d = Math.max(0, progresso - 120); d < progresso + 2600; d += 330) {
+      var pt = pontoNaRota(d); if (!pt) break;
+      var ll = paraLatLon(pt.x, pt.z);
+      carregarRegiao(ll.lat, ll.lon, d < progresso + 950 ? 3 : 2, false);
+      if (typeof garantirOverture === 'function') garantirOverture(ll.lat, ll.lon);
+      if (pt.dist >= pt.total) break;
+    }
+  }
+
   // ===== Overture Maps: pegadas reais onde o OSM não entrega construção =====
   // PMTiles/MVT gratuito, sem chave, lido por HTTP Range direto do S3 do
   // Overture (CORS liberado). Só footprint real entra; sem dado, sem prédio
@@ -3402,16 +3490,27 @@
   }
   function overtureDesenharLote() {
     if (overtureDesenhando || totalOverture >= OVERTURE_MAX) return;
+    // prioridade: edificação real perto e adiante na rota que ele dirige;
+    // fora de rota, o redor do ônibus. Lote pequeno p/ não travar o celular
     var perto = overtureCandidatos.filter(function (cand) {
-      return !cand.desenhado && !cand.rejeitado &&
-        Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= 780;
-    }).sort(function (a, b) {
-      return Math.hypot(a.centro.x - focoAtualX, a.centro.z - focoAtualZ) -
-             Math.hypot(b.centro.x - focoAtualX, b.centro.z - focoAtualZ);
-    });
+      if (cand.desenhado || cand.rejeitado) return false;
+      var dFoco = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
+      var infoRota = distanciaRotaXZ(cand.centro.x, cand.centro.z);
+      cand._scoreRota = dFoco + 500;
+      if (infoRota && infoRota.dist <= 280 &&
+          infoRota.progresso >= rotaProgressoAtual - 180 &&
+          infoRota.progresso <= rotaProgressoAtual + 1900) {
+        cand._scoreRota = infoRota.dist * 2 +
+          Math.max(0, infoRota.progresso - rotaProgressoAtual) * 0.32;
+        return true;
+      }
+      return dFoco <= 780;
+    }).sort(function (a, b) { return a._scoreRota - b._scoreRota; });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, 130), feitos = 0;
+    var lote = perto.slice(0, 90), feitos = 0;
+    var colecoesOv = { portas:novaColecao(), garagens:novaColecao(),
+                       varandas:novaColecao(), caminhos:novaColecao() };
     lote.forEach(function (cand) {
       if (totalOverture >= OVERTURE_MAX) return;
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
@@ -3425,11 +3524,25 @@
       }
       if (!planta) { cand.rejeitado = true; return; }
       var props = cand.props || {};
+      var classeOv2 = String(props.class || props.subtype || props.type || '').toLowerCase();
+      var tipoOv = /school|university|college|kindergarten|education/.test(classeOv2) ? 'escola' :
+        /church|chapel|cathedral|mosque|synagogue|temple|worship|religious/.test(classeOv2) ? 'igreja' :
+        /hospital|clinic|health/.test(classeOv2) ? 'saude' :
+        /commercial|retail|shop|store|restaurant|market|supermarket/.test(classeOv2) ? 'comercio' :
+        /industrial|warehouse|factory/.test(classeOv2) ? 'galpao' :
+        /apartments|dormitory/.test(classeOv2) ? 'apartamento' :
+        /hotel|hostel/.test(classeOv2) ? 'hotel' :
+        /office/.test(classeOv2) ? 'escritorio' :
+        /public|civic|government/.test(classeOv2) ? 'publico' :
+        /residential|house|detached|terrace|bungalow/.test(classeOv2) ? 'casa' :
+        (cand.centro.area < 260 ? 'casa' : 'predio');
       var altura = parseFloat(props.height);
       if (!(altura > 2)) {
         var andares = parseFloat(props.num_floors);
+        // tamanho fiel: altura/andares do dado; sem dado, típico do tipo e
+        // da planta (casa pequena baixa, prédio grande alto, sem paredão)
         altura = andares > 0 ? andares * 3.05 :
-          (cand.centro.area < 180 ? 5.2 : cand.centro.area < 700 ? 8.5 : 11);
+          dadosAlturaPredio({}, tipoOv, cand.centro.area).altura;
       }
       altura = Math.max(3, Math.min(160, altura));
       var forma = new THREE.Shape();
@@ -3446,9 +3559,9 @@
       });
       var sementeCor = Math.abs(Math.round(cand.centro.x * 3 + cand.centro.z));
       var corCorpo = corDaTag(props.facade_color) ||
-        coresPredio[sementeCor % coresPredio.length];
+        corPredio({}, tipoOv, sementeCor);
       var corTelhado = corDaTag(props.roof_color) ||
-        (cand.centro.area < 260 ? 0xa8574a : 0x6b7280);
+        (tipoOv === 'casa' ? 0xa8574a : tipoOv === 'galpao' ? 0x8a939c : 0x6b7280);
       var predio = new THREE.Mesh(
         new THREE.ExtrudeGeometry(forma, { depth: altura, bevelEnabled: false }),
         [materialCor(corTelhado), materialFachada(corCorpo)]);
@@ -3460,17 +3573,24 @@
       cena.add(registrarMalhaRelevo(telhado, 'planta'));
       prediosNaCena.push({ malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture' });
-      var classeOv = String(props.class || props.subtype || props.type || '').toLowerCase();
-      if (/commercial|retail|shop|store/.test(classeOv)) {
+      if (tipoOv === 'comercio' ||
+          ((tipoOv === 'escola' || tipoOv === 'igreja' || tipoOv === 'saude' ||
+            tipoOv === 'publico') && props.name)) {
         fachadaComercio(planta, cand.centro, { name: props.name || '' });
       }
+      if (tipoOv === 'casa') detalheCasa(planta, cand.centro, colecoesOv);
       cand.desenhado = true;
       totalOverture++; totalPredios++; feitos++;
       window.BHVivoOverture.total = totalOverture;
     });
+    criarMalhaColecao(colecoesOv.caminhos, matCalcada, 2);
+    criarMalhaColecao(colecoesOv.portas, matPortaCasa, 3);
+    criarMalhaColecao(colecoesOv.garagens, matGaragem, 3);
+    criarMalhaColecao(colecoesOv.varandas,
+      new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}), 3);
     overtureDesenhando = false;
     if (feitos > 0) {
-      setTimeout(overtureDesenharLote, 120);
+      setTimeout(overtureDesenharLote, 160);
     }
   }
   function garantirOverture(lat, lon) {
@@ -4941,6 +5061,15 @@
       if (i > 0) acumulado += Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]);
       rotaPontos.push({ x: pts[i][0], z: pts[i][1], dist: acumulado });
     }
+    rotaAmostra = [];
+    for (var ra = 0; ra < rotaPontos.length; ra++) {
+      if (!rotaAmostra.length ||
+          rotaPontos[ra].dist - rotaAmostra[rotaAmostra.length - 1].dist >= 38) {
+        rotaAmostra.push(rotaPontos[ra]);
+      }
+    }
+    if (rotaPontos.length) rotaAmostra.push(rotaPontos[rotaPontos.length - 1]);
+    rotaProgressoAtual = 0; ultimoCorredorRota = -99999;
     manobrasRota = [];
     for (var m = 1; m < rotaPontos.length - 1; m++) {
       var ant = rotaPontos[m - 1], atu = rotaPontos[m], dep = rotaPontos[m + 1];
@@ -4978,13 +5107,16 @@
       if (comp < 0.5) continue;
       while (proximaSeta <= b.dist) {
         var t = (proximaSeta - a.dist) / comp;
-        var x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+        // seta na faixa da direita da via do itinerário, sempre adiante
+        var uxS = (b.x - a.x) / comp, uzS = (b.z - a.z) / comp;
+        var x = a.x + (b.x - a.x) * t - uzS * 1.55;
+        var z = a.z + (b.z - a.z) * t + uxS * 1.55;
         var angulo = Math.atan2(-(b.x - a.x), -(b.z - a.z));
         var borda = new THREE.Mesh(geoSeta, matBorda);
         borda.rotation.set(-Math.PI / 2, 0, 0);
-        borda.scale.set(1.62, 1.62, 1);
+        borda.scale.set(1.28, 1.28, 1);
         var seta = new THREE.Mesh(geoSeta, matSeta);
-        seta.scale.set(1.42, 1.42, 1);
+        seta.scale.set(1.1, 1.1, 1);
         seta.rotation.set(-Math.PI / 2, 0, 0);
         var suporte = new THREE.Group();
         suporte.add(borda); suporte.add(seta);
@@ -4993,10 +5125,56 @@
         suporte.rotation.y = angulo;
         suporte.userData.distRota = proximaSeta;
         grupo.add(suporte);
-        proximaSeta += 16;
+        proximaSeta += 21;
       }
     }
+    carregarCorredorRota(0, true);
     return grupo;
+  }
+
+  // seta-guia viva: fica sempre adiante, na via em que ele está dirigindo,
+  // apontando o itinerário mesmo entre uma seta pintada e outra
+  var setaGuiaVia = null;
+  function garantirSetaGuiaVia() {
+    if (setaGuiaVia) return setaGuiaVia;
+    var forma = new THREE.Shape();
+    forma.moveTo(0, 3.1); forma.lineTo(2.25, -0.5); forma.lineTo(0.9, -0.5);
+    forma.lineTo(0.9, -2.6); forma.lineTo(-0.9, -2.6); forma.lineTo(-0.9, -0.5);
+    forma.lineTo(-2.25, -0.5); forma.closePath();
+    var geo = new THREE.ShapeGeometry(forma);
+    var grupo = new THREE.Group();
+    var borda = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color:0x0b1e3a, side:THREE.DoubleSide, transparent:true, opacity:0.94,
+      depthWrite:false, polygonOffset:true, polygonOffsetFactor:-13, polygonOffsetUnits:-13 }));
+    borda.rotation.set(-Math.PI/2,0,0); borda.scale.set(1.34,1.34,1);
+    borda.position.y = 0.36; borda.renderOrder = 13;
+    var seta = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color:0xffd60a, side:THREE.DoubleSide, transparent:true, opacity:0.98,
+      depthWrite:false, polygonOffset:true, polygonOffsetFactor:-14, polygonOffsetUnits:-14 }));
+    seta.rotation.set(-Math.PI/2,0,0); seta.scale.set(1.16,1.16,1);
+    seta.position.y = 0.4; seta.renderOrder = 14;
+    grupo.add(borda); grupo.add(seta); grupo.visible = false;
+    cena.add(grupo); setaGuiaVia = grupo; return grupo;
+  }
+  function atualizarSetaGuiaVia(progresso, distFora) {
+    var grupo = garantirSetaGuiaVia();
+    var alvo = pontoNaRota(progresso + 30);
+    if (!alvo || alvo.total - progresso < 14) { grupo.visible = false; return; }
+    var x, z, angulo;
+    if (distFora <= 26) {
+      // na rota: 30 m adiante, na faixa da direita da via do itinerário
+      x = alvo.x - alvo.uz * 1.55; z = alvo.z + alvo.ux * 1.55;
+      angulo = Math.atan2(-alvo.ux, -alvo.uz);
+    } else {
+      // fora da rota: seta 20 m à frente do ônibus, na via atual,
+      // apontando de volta para o itinerário enquanto recalcula
+      var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
+      x = onibus.position.x + fx * 20; z = onibus.position.z + fz * 20;
+      angulo = Math.atan2(-(alvo.x - x), -(alvo.z - z));
+    }
+    grupo.position.set(x, alturaTerreno(x, z), z);
+    grupo.rotation.y = angulo;
+    grupo.visible = true;
   }
 
   // guia do GPS sempre visível com antecedência: seta grande no HUD +
@@ -5106,11 +5284,14 @@
     }
     // saiu da rota (mais de 26 m do caminho): recalcula imediatamente,
     // sem teleportar o ônibus nem desligar o motor
+    rotaProgressoAtual = progresso;
+    carregarCorredorRota(progresso, false);
     if (melhorDist > 26 && destinoRota && !recalculandoRota && !modoLinhaAtual) recalcularRotaAgora();
     atualizarGuiaGps(progresso, melhorDist);
+    atualizarSetaGuiaVia(progresso, melhorDist);
     setasRota.children.forEach(function (suporte) {
       var adiante = suporte.userData.distRota - progresso;
-      suporte.visible = adiante > 2.5 && adiante < 450;
+      suporte.visible = adiante > 3 && adiante < 380;
       if (suporte.visible) {
         suporte.position.y = alturaTerreno(suporte.position.x, suporte.position.z);
       }
