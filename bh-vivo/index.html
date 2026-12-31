@@ -442,7 +442,8 @@
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 6000);
   var render = new THREE.WebGLRenderer({ antialias: true });
   render.setSize(innerWidth, innerHeight);
-  render.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  var qualidadePixel = Math.min(devicePixelRatio || 1, 1.35);
+  render.setPixelRatio(qualidadePixel);
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
   document.body.appendChild(render.domElement);
@@ -507,7 +508,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(1900, 1900, 96, 96),
+    new THREE.PlaneGeometry(1900, 1900, 64, 64),
     new THREE.MeshLambertMaterial({ color: 0xb7b0a2,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -633,7 +634,7 @@
       if (vizinha !== null) { soma += vizinha * o[2]; pesos += o[2]; }
     });
     var altura = (soma / pesos - ALTITUDE_REFERENCIA) * ESCALA_RELEVO_JOGO;
-    if (cacheAlturaTerreno.size > 30000) cacheAlturaTerreno.clear();
+    if (cacheAlturaTerreno.size > 70000) cacheAlturaTerreno.clear();
     cacheAlturaTerreno.set(chaveCache, altura);
     return altura;
   }
@@ -1028,7 +1029,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v 90 motorista viadutos relevo</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v leve fluido freio</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -3429,7 +3430,7 @@
       return Math.hypot(pa[0]-focoAtualX, pa[1]-focoAtualZ) -
              Math.hypot(pb[0]-focoAtualX, pb[1]-focoAtualZ);
     });
-    var limiteCarga = filaRegioes.some(function (f) { return f.prioridade >= 4; }) ? 1 : 2;
+    var limiteCarga = 1; // uma região por vez: desenhar cidade é o trecho pesado
     while (carregamentosAtivos < limiteCarga && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
@@ -3470,7 +3471,7 @@
             carregamentosAtivos--;
             carregando = carregamentosAtivos > 0;
             atualizarEstadoCarga();
-            processarFilaRegioes();
+            setTimeout(processarFilaRegioes, 90); // respiro p/ dirigir entre regiões
           });
       })(filaRegioes.shift());
     }
@@ -3524,12 +3525,15 @@
   var rotaProgressoAtual = 0, ultimoCorredorRota = -99999, rotaAmostra = [];
   function distanciaRotaXZ(x, z) {
     if (!rotaAmostra.length) return null;
-    var melhor = 1e12, progresso = 0;
+    var melhor2 = 1e18, progresso = 0;
     for (var i = 0; i < rotaAmostra.length; i++) {
-      var d = Math.hypot(rotaAmostra[i].x - x, rotaAmostra[i].z - z);
-      if (d < melhor) { melhor = d; progresso = rotaAmostra[i].dist; }
+      if (rotaAmostra[i].dist < rotaProgressoAtual - 350 ||
+          rotaAmostra[i].dist > rotaProgressoAtual + 3000) continue;
+      var dxA = rotaAmostra[i].x - x, dzA = rotaAmostra[i].z - z;
+      var d2 = dxA * dxA + dzA * dzA;
+      if (d2 < melhor2) { melhor2 = d2; progresso = rotaAmostra[i].dist; }
     }
-    return { dist: melhor, progresso: progresso };
+    return { dist: Math.sqrt(melhor2), progresso: progresso };
   }
   function pontoNaRota(distAlvo) {
     if (typeof rotaPontos === 'undefined' || rotaPontos.length < 2) return null;
@@ -3815,6 +3819,12 @@
   }
   function overtureDesenharLote() {
     if (overtureDesenhando || totalOverture >= OVERTURE_MAX) return;
+    if (overtureCandidatos.length > 2600) {
+      overtureCandidatos = overtureCandidatos.filter(function (c) {
+        return !c.desenhado && !c.rejeitado;
+      });
+      window.BHVivoOverture.candidatos = overtureCandidatos.length;
+    }
     // prioridade: edificação real perto e adiante na rota que ele dirige;
     // fora de rota, o redor do ônibus. Lote pequeno p/ não travar o celular
     var perto = overtureCandidatos.filter(function (cand) {
@@ -3840,7 +3850,7 @@
     }).sort(function (a, b) { return a._scoreRota - b._scoreRota; });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, 150), feitos = 0;
+    var lote = perto.slice(0, 42), feitos = 0;
     var colecoesOv = { portas:novaColecao(), garagens:novaColecao(),
                        varandas:novaColecao(), caminhos:novaColecao() };
     lote.forEach(function (cand) {
@@ -3923,7 +3933,7 @@
       new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}), 3);
     overtureDesenhando = false;
     if (perto.length > lote.length || feitos > 0) {
-      setTimeout(overtureDesenharLote, 140);
+      setTimeout(overtureDesenharLote, 70);
     } else if (perto.length) {
       setTimeout(overtureDesenharLote, 700); // rua ainda carregando: tenta de novo
     }
@@ -4964,9 +4974,10 @@
       var desejada = Math.min(v.velMax, Math.max(limiteVia, 28/216));
       var motivoParada = null;
       var px = v.grupo.position.x, pz = v.grupo.position.z;
+      var longeV = (px-focoAtualX)*(px-focoAtualX) + (pz-focoAtualZ)*(pz-focoAtualZ) > 750*750;
       // veículo à frente só conta na mesma faixa e mesmo sentido:
       // carro na faixa ao lado ou na contramão não trava o fluxo
-      veiculos.forEach(function(outro){
+      if (!longeV) veiculos.forEach(function(outro){
         if (outro === v || !outro.seg) return;
         if (outro.fx*v.fx + outro.fz*v.fz < 0.72) return; // outro sentido
         var dx = outro.grupo.position.x-px, dz = outro.grupo.position.z-pz;
@@ -4984,7 +4995,7 @@
       // semáforo OSM da própria via/sentido: para poucos segundos no
       // vermelho e avança no verde; sinal da rua cruzada não segura
       var sinalMaisPerto = null;
-      for (var si = 0; si < semaforos.length; si++) {
+      for (var si = 0; !longeV && si < semaforos.length; si++) {
         var sinal = semaforos[si];
         var sdx = sinal.x - px, sdz = sinal.z - pz;
         var adianteS = sdx * v.fx + sdz * v.fz;
@@ -5007,7 +5018,7 @@
         }
       }
       // morador atravessando na faixa, na frente e na faixa do veículo
-      moradores.forEach(function (m) {
+      if (!longeV) moradores.forEach(function (m) {
         if (m.estado !== 'atravessando') return;
         var mdx = m.grupo.position.x - px, mdz = m.grupo.position.z - pz;
         var mAdiante = mdx * v.fx + mdz * v.fz;
@@ -5037,7 +5048,7 @@
           Math.abs(velocidade) < 0.125 && (v.seg.metade || 0) >= 4.4 &&
           !v.seg.ponte && !v.seg.tunel) {
         var contramaoLivre = true;
-        veiculos.forEach(function(outro){
+        if (!longeV) veiculos.forEach(function(outro){
           if (outro === v || !outro.seg) return;
           if (outro.fx*v.fx + outro.fz*v.fz > -0.6) return; // mesmo sentido
           var odx = outro.grupo.position.x-px, odz = outro.grupo.position.z-pz;
@@ -5131,6 +5142,8 @@
 
     moradores.forEach(function(m){
       if (!m.seg) return;
+      if ((m.grupo.position.x-focoAtualX)*(m.grupo.position.x-focoAtualX) +
+          (m.grupo.position.z-focoAtualZ)*(m.grupo.position.z-focoAtualZ) > 650*650) return;
       function moverPessoaAte(alvoX, alvoZ, velocidadePessoa) {
         var dx = alvoX - m.grupo.position.x, dz = alvoZ - m.grupo.position.z;
         var dist = Math.hypot(dx, dz);
@@ -6037,7 +6050,7 @@
   var miniCtx = minimapa.getContext('2d');
   var ultimoMinimapa = 0;
   function desenharMinimapa(tempo) {
-    if (tempo - ultimoMinimapa < 380) return;
+    if (tempo - ultimoMinimapa < 650) return;
     ultimoMinimapa = tempo;
     var W = minimapa.width, H = minimapa.height, cx = W / 2, cy = H / 2;
     var fx = cameraModo === 2 ? pessoa.x : onibus.position.x;
@@ -6060,12 +6073,24 @@
     miniCtx.strokeStyle = noite ? '#5b6b8c' : '#ffffff';
     miniCtx.lineWidth = Math.max(1.5, 5 * 650 / alcance);
     miniCtx.beginPath();
-    for (var i = 0; i < segmentosRua.length; i++) {
-      var seg = segmentosRua[i];
-      var mx = (seg.x1 + seg.x2) / 2 - fx, mz = (seg.z1 + seg.z2) / 2 - fz;
-      if (Math.abs(mx) > alcance || Math.abs(mz) > alcance) continue;
-      miniCtx.moveTo(cx + (seg.x1 - fx) * esc, cy + (seg.z1 - fz) * esc);
-      miniCtx.lineTo(cx + (seg.x2 - fx) * esc, cy + (seg.z2 - fz) * esc);
+    var alcanceRuas = Math.min(alcance, 900);
+    var celMini = Math.ceil(alcanceRuas / celulaPista);
+    var ccxMini = Math.floor(fx / celulaPista), cczMini = Math.floor(fz / celulaPista);
+    consultaPista++;
+    for (var gxMini = ccxMini - celMini; gxMini <= ccxMini + celMini; gxMini++) {
+      for (var gzMini = cczMini - celMini; gzMini <= cczMini + celMini; gzMini++) {
+        var listaMini = gradePista[gxMini + ',' + gzMini];
+        if (!listaMini) continue;
+        for (var im = 0; im < listaMini.length; im++) {
+          var seg = listaMini[im];
+          if (seg._consulta === consultaPista) continue;
+          seg._consulta = consultaPista;
+          var mx = (seg.x1 + seg.x2) / 2 - fx, mz = (seg.z1 + seg.z2) / 2 - fz;
+          if (Math.abs(mx) > alcanceRuas || Math.abs(mz) > alcanceRuas) continue;
+          miniCtx.moveTo(cx + (seg.x1 - fx) * esc, cy + (seg.z1 - fz) * esc);
+          miniCtx.lineTo(cx + (seg.x2 - fx) * esc, cy + (seg.z2 - fz) * esc);
+        }
+      }
     }
     miniCtx.stroke();
     // rota GPS amarela inteira, por cima das ruas
@@ -6141,10 +6166,12 @@
     destinoCabineEl.textContent = texto || 'Escolha o destino no GPS';
     destinoCabineEl.title = destinoCabineEl.textContent;
   }
-  function atualizarCabine(passo, altitude) {
+  function atualizarCabine(passo, altitude, tempo) {
     var mostrar = cameraModo === 1;
     cabineEl.style.display = mostrar ? 'block' : 'none';
     if (!mostrar) { anguloVolante *= 0.8; return; }
+    if (tempo && atualizarCabine.ultimo && tempo - atualizarCabine.ultimo < 50) return;
+    atualizarCabine.ultimo = tempo || 0;
     var alvoVolante = 0;
     if (teclas['a'] || teclas['arrowleft']) alvoVolante = -125;
     if (teclas['d'] || teclas['arrowright']) alvoVolante = 125;
@@ -6315,8 +6342,12 @@
   });
   document.querySelectorAll('.toque button[data-tecla]').forEach(function (botao) {
     var tecla = botao.getAttribute('data-tecla');
-    botao.addEventListener('pointerdown', function (e) { e.preventDefault(); teclas[tecla] = true; });
-    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (evento) {
+    botao.addEventListener('pointerdown', function (e) {
+      e.preventDefault();
+      try { botao.setPointerCapture(e.pointerId); } catch (err) {}
+      teclas[tecla] = true;
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (evento) {
       botao.addEventListener(evento, function () { teclas[tecla] = false; });
     });
   });
@@ -6326,16 +6357,28 @@
   // objetos pequenos longe somem da renderização (não da cidade): placa,
   // nome de rua, letreiro e prédio muito longe não pesam nem viram vulto
   function atualizarLOD(tempo, focoX, focoZ) {
-    if (tempo - ultimoLOD < 1100) return;
+    if (tempo - ultimoLOD < 1400) return;
     ultimoLOD = tempo;
     objetosRelevo.forEach(function (entrada) {
-      if (!entrada.obj.parent) return;
       var limite = entrada.obj.userData.distanciaVisivel || 720;
-      entrada.obj.visible = Math.hypot(entrada.obj.position.x - focoX,
-                                       entrada.obj.position.z - focoZ) <= limite;
+      var dxO = entrada.obj.position.x - focoX, dzO = entrada.obj.position.z - focoZ;
+      var pertoO = dxO*dxO + dzO*dzO <= limite*limite;
+      if (pertoO && entrada.foraCenaLOD) { cena.add(entrada.obj); entrada.foraCenaLOD = false; }
+      else if (!pertoO && entrada.obj.parent === cena) {
+        cena.remove(entrada.obj); entrada.foraCenaLOD = true;
+      }
+      entrada.obj.visible = pertoO;
     });
     prediosNaCena.forEach(function (item) {
-      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= 1450;
+      var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
+      var perto = dxP*dxP + dzP*dzP <= 1450*1450;
+      if (perto && item.foraCenaLOD) {
+        cena.add(item.malha); if (item.telhado) cena.add(item.telhado);
+        item.foraCenaLOD = false;
+      } else if (!perto && item.malha.parent === cena) {
+        cena.remove(item.malha); if (item.telhado) cena.remove(item.telhado);
+        item.foraCenaLOD = true;
+      }
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
     });
@@ -6354,10 +6397,24 @@
       if (entrada.copas2) entrada.copas2.visible = pertoArvores;
     });
   }
+  var paradoPorFreio = false, freioParadoDesde = 0, mediaQuadro = 16.7, quadrosQualidade = 0;
   function animar(tempo) {
     requestAnimationFrame(animar);
-    var passo = Math.min((tempo - tempoAnterior) / 16.7, 3) || 1; // 1 = quadro de 60 fps
+    var dtQuadro = tempoAnterior ? tempo - tempoAnterior : 16.7;
+    // tempo real: se o celular engasgar, o ônibus não anda em câmera lenta
+    var passo = Math.max(0.2, Math.min(dtQuadro / 16.7, 8));
     tempoAnterior = tempo;
+    mediaQuadro = mediaQuadro * 0.94 + Math.min(dtQuadro, 120) * 0.06;
+    if (++quadrosQualidade >= 90) {
+      quadrosQualidade = 0;
+      var alvoPixel = mediaQuadro > 34 ? 0.85 : mediaQuadro > 25 ? 1 :
+        mediaQuadro > 19 ? 1.15 : Math.min(devicePixelRatio || 1, 1.5);
+      if (Math.abs(alvoPixel - qualidadePixel) > 0.05) {
+        qualidadePixel = alvoPixel;
+        render.setPixelRatio(qualidadePixel);
+        render.setSize(innerWidth, innerHeight);
+      }
+    }
 
     var andarPessoa = 0;
     if (cameraModo === 2) {
@@ -6381,11 +6438,37 @@
       } else if (embarcando) {
         velocidade = 0; // embarque segura o ônibus no ponto
       } else if (teclas['s'] || teclas['arrowdown']) {
-        // freio firme; segurando já parado, entra a ré devagar
-        velocidade = Math.max(velocidade - 0.035 * passo, -0.15);
+        // freio firme e imediato: primeiro para o ônibus. Ré só depois de
+        // 2 s com o freio pressionado já parado; soltar antes cancela.
+        if (velocidade > 0.001) {
+          velocidade = Math.max(velocidade - 0.042 * passo, 0);
+          freioParadoDesde = velocidade <= 0.001 ? tempo : 0;
+          paradoPorFreio = velocidade <= 0.001;
+        } else if (velocidade < -0.001) {
+          velocidade = Math.max(velocidade - 0.02 * passo, -0.15);
+          paradoPorFreio = false;
+        } else {
+          velocidade = 0;
+          paradoPorFreio = true;
+          if (!freioParadoDesde) freioParadoDesde = tempo;
+          if (tempo - freioParadoDesde >= 2000) {
+            velocidade = -0.03; // ré entra devagar após a espera
+            paradoPorFreio = false;
+            freioParadoDesde = 0;
+          }
+        }
       } else if (teclas['w'] || teclas['arrowup']) {
+        // acelerar cancela espera e ré na hora
+        paradoPorFreio = false;
+        freioParadoDesde = 0;
+        if (velocidade < 0) velocidade = 0;
         // acelerar manual aumenta além dos 90 km/h automáticos
         velocidade = Math.min(velocidade + 0.016 * passo, VELOCIDADE_MAXIMA);
+      } else if (paradoPorFreio || velocidade < 0) {
+        // soltou o freio: cancela espera e ré, ônibus fica parado
+        velocidade = 0;
+        paradoPorFreio = true;
+        freioParadoDesde = 0;
       } else if (velocidade < VELOCIDADE_AUTOMATICA) {
         // automático: sobe suave até 90 km/h e mantém
         velocidade = Math.min(VELOCIDADE_AUTOMATICA,
@@ -6416,7 +6499,7 @@
           if (sinalJogador.distParada <= passoMovimento) {
             fracaoMovimento = Math.max(0, sinalJogador.distParada / passoMovimento);
             velocidade = 0;
-            statusEl.textContent = '🚦 Sinal vermelho: pare e espere o verde.';
+            if (statusEl.textContent !== '🚦 Sinal vermelho: pare e espere o verde.') statusEl.textContent = '🚦 Sinal vermelho: pare e espere o verde.';
           } else if (sinalJogador.distParada < 30) {
             velocidade = Math.min(velocidade,
               Math.max(0.035, sinalJogador.distParada / 55));
@@ -6433,7 +6516,7 @@
       if ((novoX !== onibus.position.x || novoZ !== onibus.position.z) &&
           veiculoColidindo(novoX, novoZ, onibus.rotation.y)) {
         velocidade = 0;
-        statusEl.textContent = '🚌 Veículo à frente: pare e espere abrir espaço.';
+        if (statusEl.textContent !== '🚌 Veículo à frente: pare e espere abrir espaço.') statusEl.textContent = '🚌 Veículo à frente: pare e espere abrir espaço.';
       } else {
         onibus.position.x = novoX;
         onibus.position.z = novoZ;
@@ -6562,7 +6645,7 @@
     var altAqui = altitudeReal(focoX, focoZ);
     var textoAltitude = altAqui === null ? '' :
       ' • alt ' + Math.round(altAqui) + ' m';
-    atualizarCabine(passo, altAqui);
+    atualizarCabine(passo, altAqui, tempo);
     if (!animar.ultimoHudRua || tempo - animar.ultimoHudRua > 450) {
       animar.ultimoHudRua = tempo;
       var infoRua = pistaMaisPerto(focoX, focoZ);
@@ -6612,10 +6695,16 @@
         if (marcoEl.textContent !== textoMarco) marcoEl.textContent = textoMarco;
       } else marcoEl.style.display = 'none';
     }
-    velocimetro.textContent = cameraModo === 2
-      ? '🚶 Explorar a pé • C volta' + textoAltitude
-      : Math.round(Math.abs(velocidade) * 60 * 3.6) + ' km/h • ' +
-        nomesCamera[cameraModo] + textoAltitude;
+    if (!animar.ultimoVelocimetro || tempo - animar.ultimoVelocimetro > 110) {
+      animar.ultimoVelocimetro = tempo;
+      var textoVelocimetro = cameraModo === 2
+        ? '🚶 Explorar a pé • C volta' + textoAltitude
+        : Math.round(Math.abs(velocidade) * 60 * 3.6) + ' km/h • ' +
+          nomesCamera[cameraModo] + textoAltitude;
+      if (velocimetro.textContent !== textoVelocimetro) {
+        velocimetro.textContent = textoVelocimetro;
+      }
+    }
     render.render(cena, camera);
   }
   requestAnimationFrame(animar);
@@ -6623,6 +6712,7 @@
   addEventListener('resize', function () {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    render.setPixelRatio(qualidadePixel);
     render.setSize(innerWidth, innerHeight);
   });
 </script>
