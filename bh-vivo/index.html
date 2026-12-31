@@ -383,6 +383,12 @@
 
 <div id="gps">
   <h3>🧭 Modo Livre — onde você vai?</h3>
+  <label for="modeloOnibus">🚌 Escolha o ônibus</label>
+  <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
+    <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
+    <option value="metropolitano">Metropolitano — Marcopolo Torino • Mercedes-Benz OF-1721 BT6</option>
+    <option value="rodoviario">Rodoviário — Marcopolo Viaggio G7 1050</option>
+  </select>
   <label for="saida">De onde vou sair?</label>
   <input id="saida" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
   <div class="opcoes" id="opcoesSaida"></div>
@@ -1131,7 +1137,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v gráfico leve pontos cidade</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v modelos direção trânsito</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -2215,15 +2221,29 @@
   var referenciasChaves = {};
   var lugaresNomeadosPendentes = [], lugaresNomeadosChaves = {};
   var totalLugaresEmConstrucao = 0;
-  var CICLO_SEMAFORO = 16000; // 6 s verde, 1,5 s amarelo, 8,5 s vermelho
+  var CICLO_SEMAFORO = 16000;
+  var fasesSemaforoCruzamento = {};
+  function faseAleatoriaSemaforo(sinal) {
+    // cada cruzamento sorteia ciclo/verde/defasagem uma vez; os dois
+    // eixos do mesmo cruzamento compartilham o sorteio e alternam
+    var chave = Math.round(sinal.x / 45) + ',' + Math.round(sinal.z / 45);
+    if (!fasesSemaforoCruzamento[chave]) {
+      var ciclo = 14000 + Math.random() * 8000;       // 14 a 22 s
+      var verde = 5000 + Math.random() * 3500;        // 5 a 8,5 s
+      fasesSemaforoCruzamento[chave] = {
+        ciclo: ciclo, verde: verde, amarelo: 1500,
+        defasagem: Math.random() * ciclo
+      };
+    }
+    return fasesSemaforoCruzamento[chave];
+  }
   function estadoSemaforo(sinal, tempo) {
-    // defasagem por cruzamento: nem todos os sinais do trajeto fecham
-    // juntos; ruas cruzadas do mesmo cruzamento alternam (meio ciclo)
-    var t = ((tempo + (sinal.defasagem || 0) +
-              sinal.grupo * (CICLO_SEMAFORO / 2)) % CICLO_SEMAFORO +
-             CICLO_SEMAFORO) % CICLO_SEMAFORO;
-    if (t < 6000) return 'verde';
-    if (t < 7500) return 'amarelo';
+    if (!sinal.faseAleatoria) sinal.faseAleatoria = faseAleatoriaSemaforo(sinal);
+    var fase = sinal.faseAleatoria;
+    var t = ((tempo + fase.defasagem + sinal.grupo * (fase.ciclo / 2)) % fase.ciclo +
+             fase.ciclo) % fase.ciclo;
+    if (t < fase.verde) return 'verde';
+    if (t < fase.verde + fase.amarelo) return 'amarelo';
     return 'vermelho';
   }
   function atualizarSemaforos(tempo) {
@@ -3643,9 +3663,13 @@
       var grupoPonto = new THREE.Group();
       var posteP = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.5,8), materialCor(0x343a40));
       posteP.position.set(-2.35,1.75,0); grupoPonto.add(posteP);
-      var placaP = new THREE.Mesh(new THREE.PlaneGeometry(1.55,1.16),
-        new THREE.MeshBasicMaterial({ map: texturaPontoOnibus().textura, side: THREE.DoubleSide }));
-      placaP.position.set(-2.35,3.15,0); placaP.renderOrder = 8; grupoPonto.add(placaP);
+      [-0.035,0.035].forEach(function(deslocPlaca, ladoPlaca){
+        var placaP = new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.42),
+          new THREE.MeshBasicMaterial({ map: texturaPontoOnibus().textura }));
+        placaP.position.set(-2.35,3.22,deslocPlaca);
+        if (ladoPlaca === 0) placaP.rotation.y = Math.PI;
+        placaP.renderOrder = 8; grupoPonto.add(placaP);
+      });
       [-1.85,1.85].forEach(function(xp){
         var apoio = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,2.65,8), materialCor(0x495057));
         apoio.position.set(xp,1.32,0.62); grupoPonto.add(apoio);
@@ -4812,89 +4836,345 @@
   carregarRegiao(centro.lat, centro.lon);
   garantirOverture(centro.lat, centro.lon);
 
-  // ===== nosso ônibus protagonista, bem modelado visto de trás =====
+  // ===== ônibus protagonista: três modelos escolhidos no menu =====
+  // Plotagens refeitas por desenho próprio a partir das fotos do Fagner:
+  // BHTrans azul/branco, metropolitano vermelho/branco e rodoviário branco.
   var onibus = new THREE.Group();
-  function pecaOnibus(geo, mat, x, y, z) {
-    var peca = new THREE.Mesh(geo, mat); peca.position.set(x,y,z); onibus.add(peca); return peca;
-  }
-  var matOnibus = new THREE.MeshLambertMaterial({ color:0xf5f7f8 });
-  var matOnibusClaro = new THREE.MeshLambertMaterial({ color:0xf4f7f9 });
-  var matVidroOnibus = new THREE.MeshLambertMaterial({ color:0x142b3d });
-  var matPretoOnibus = new THREE.MeshLambertMaterial({ color:0x20262c });
-  // carroceria com teto claro, saia e faixa amarela
-  pecaOnibus(new THREE.BoxGeometry(2.58,2.55,10.9), matOnibus, 0,2.02,0);
-  pecaOnibus(new THREE.BoxGeometry(2.42,0.34,10.55), matOnibusClaro, 0,3.42,0);
-  pecaOnibus(new THREE.BoxGeometry(2.64,0.78,10.96), new THREE.MeshLambertMaterial({color:0xff7a00}), 0,1.02,0);
-  pecaOnibus(new THREE.BoxGeometry(2.62,0.42,10.98), matPretoOnibus, 0,0.62,0);
-  // plotagem metropolitana laranja, azul e roxinho nas laterais/traseira
-  [-1.325,1.325].forEach(function(x){
-    var faixaAzul = pecaOnibus(new THREE.BoxGeometry(0.045,0.52,10.7),
-      new THREE.MeshLambertMaterial({color:0x1565c0}), x,1.62,0);
-    var faixaRoxa = pecaOnibus(new THREE.BoxGeometry(0.05,0.34,7.8),
-      new THREE.MeshLambertMaterial({color:0x7b2d8b}), x,2.02,0.7);
-    faixaRoxa.rotation.x = x > 0 ? -0.10 : 0.10;
-    var faixaLaranjaDiag = pecaOnibus(new THREE.BoxGeometry(0.055,0.42,4.6),
-      new THREE.MeshLambertMaterial({color:0xff7a00}), x,1.78,-3.15);
-    faixaLaranjaDiag.rotation.x = x > 0 ? 0.28 : -0.28;
-  });
-  pecaOnibus(new THREE.BoxGeometry(2.6,0.55,0.08), new THREE.MeshLambertMaterial({color:0x1565c0}), 0,2.05,5.53);
-  pecaOnibus(new THREE.BoxGeometry(2.6,0.34,0.09), new THREE.MeshLambertMaterial({color:0x7b2d8b}), 0,1.48,5.54);
-  pecaOnibus(new THREE.BoxGeometry(2.6,0.62,0.08), new THREE.MeshLambertMaterial({color:0xff7a00}), 0,1.72,-5.53);
-  // portas de vidro do lado direito (+x, sentido de marcha)
-  [-4.35,-0.55,3.55].forEach(function(z){
-    pecaOnibus(new THREE.BoxGeometry(0.06,2.05,1.18), matVidroOnibus, 1.335,1.72,z);
-    pecaOnibus(new THREE.BoxGeometry(0.07,2.1,0.07), matPretoOnibus, 1.34,1.72,z);
-  });
-  // janelas laterais segmentadas e para-brisa
-  [-1.315,1.315].forEach(function(x){
-    for (var j=0;j<6;j++) pecaOnibus(new THREE.BoxGeometry(0.045,0.92,1.28), matVidroOnibus, x,2.72,-4.15+j*1.52);
-  });
-  pecaOnibus(new THREE.BoxGeometry(2.28,1.22,0.09), matVidroOnibus, 0,2.72,-5.49);
-  pecaOnibus(new THREE.BoxGeometry(1.9,0.42,0.1), matPretoOnibus, 0,3.32,-5.5); // letreiro frontal
+  var modeloOnibusAtual = 'bhtrans';
+  var compOnibus = 11.2, largOnibus = 2.58, alturaOnibus = 3.22;
+  var textoLetreiroAtual = 'BH VIVO';
   var telaLetreiroOnibus = document.createElement('canvas');
   telaLetreiroOnibus.width = 512; telaLetreiroOnibus.height = 96;
   var texturaLetreiroOnibus = nitidezTextura(new THREE.CanvasTexture(telaLetreiroOnibus));
-  var letreiroFrontalOnibus = new THREE.Mesh(new THREE.PlaneGeometry(1.82,0.36),
-    new THREE.MeshBasicMaterial({ map:texturaLetreiroOnibus }));
-  letreiroFrontalOnibus.position.set(0,3.32,-5.56); letreiroFrontalOnibus.rotation.y = Math.PI;
-  onibus.add(letreiroFrontalOnibus);
+  var materialLetreiroOnibus = new THREE.MeshBasicMaterial({ map:texturaLetreiroOnibus });
   function desenharLetreiroOnibus(texto) {
+    textoLetreiroAtual = String(texto || 'BH VIVO');
     var ctxL = telaLetreiroOnibus.getContext('2d');
     ctxL.fillStyle = '#160f02'; ctxL.fillRect(0,0,512,96);
     ctxL.fillStyle = '#ffb703'; ctxL.font = 'bold 44px Arial';
     ctxL.textAlign = 'center'; ctxL.textBaseline = 'middle';
-    ctxL.fillText(String(texto || 'BH VIVO'), 256, 50, 492);
+    ctxL.fillText(textoLetreiroAtual, 256, 50, 492);
     texturaLetreiroOnibus.needsUpdate = true;
   }
   desenharLetreiroOnibus('BH VIVO');
-  // traseira detalhada: vidro grande, lanternas, placa, para-choque e grade
-  pecaOnibus(new THREE.BoxGeometry(2.18,1.18,0.09), matVidroOnibus, 0,2.78,5.49);
-  pecaOnibus(new THREE.BoxGeometry(2.34,0.18,0.1), matOnibusClaro, 0,3.42,5.5);
-  [-1.02,1.02].forEach(function(x){
-    pecaOnibus(new THREE.BoxGeometry(0.34,0.72,0.1), new THREE.MeshBasicMaterial({color:0xd62828}), x,1.72,5.52);
-    pecaOnibus(new THREE.BoxGeometry(0.34,0.22,0.11), new THREE.MeshBasicMaterial({color:0xffb703}), x,2.18,5.52);
-  });
-  pecaOnibus(new THREE.BoxGeometry(0.86,0.28,0.08), new THREE.MeshBasicMaterial({color:0xf4f6f8}), 0,1.28,5.54);
-  pecaOnibus(new THREE.BoxGeometry(1.35,0.42,0.07), matPretoOnibus, 0,1.78,5.52);
-  pecaOnibus(new THREE.BoxGeometry(2.66,0.34,0.22), matPretoOnibus, 0,0.48,5.52);
-  // faróis, grade frontal e espelhos
-  [-0.92,0.92].forEach(function(x){
-    pecaOnibus(new THREE.BoxGeometry(0.46,0.3,0.09), new THREE.MeshBasicMaterial({color:0xffe6a3}), x,1.32,-5.52);
-    pecaOnibus(new THREE.BoxGeometry(0.08,0.08,0.72), matPretoOnibus, x*1.48,3.05,-5.18);
-    pecaOnibus(new THREE.BoxGeometry(0.12,0.62,0.34), matPretoOnibus, x*1.55,2.82,-5.48);
-  });
-  pecaOnibus(new THREE.BoxGeometry(1.15,0.42,0.08), matPretoOnibus, 0,1.05,-5.52);
-  // rodas com calotas
-  var rodaGeo = new THREE.CylinderGeometry(0.56,0.56,0.42,22);
-  var calotaGeo = new THREE.CylinderGeometry(0.28,0.28,0.45,18);
-  [[-1.22,-3.65],[1.22,-3.65],[-1.22,3.65],[1.22,3.65]].forEach(function(pos){
-    var roda=pecaOnibus(rodaGeo,matPretoOnibus,pos[0],0.56,pos[1]); roda.rotation.z=Math.PI/2;
-    var calota=pecaOnibus(calotaGeo,new THREE.MeshLambertMaterial({color:0xc7ced4}),pos[0],0.56,pos[1]); calota.rotation.z=Math.PI/2;
-  });
-  var sombraOnibus = new THREE.Mesh(new THREE.PlaneGeometry(3.25, 11.6),
-    new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.32, depthWrite:false }));
-  sombraOnibus.rotation.x = -Math.PI/2; sombraOnibus.position.y = 0.045;
-  sombraOnibus.renderOrder = 2; onibus.add(sombraOnibus);
+
+  function texturaModeloOnibus(largura, altura, desenhar) {
+    var tela = document.createElement('canvas');
+    tela.width = largura; tela.height = altura;
+    desenhar(tela.getContext('2d'), largura, altura);
+    return nitidezTextura(new THREE.CanvasTexture(tela));
+  }
+  function textoCanvas(ctx, texto, x, y, fonte, cor, alinhamento, larguraMax) {
+    ctx.fillStyle = cor; ctx.font = fonte;
+    ctx.textAlign = alinhamento || 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(texto, x, y, larguraMax || 10000);
+  }
+  function desenharLateralModelo(ctx, W, H, modelo, ladoDireito) {
+    // p=0 traseira, p=1 frente. No lado direito a frente fica à direita
+    // da textura; no esquerdo, à esquerda — igual às fotos de referência.
+    function X(p) { return ladoDireito ? p * W : (1 - p) * W; }
+    function ret(p1, p2, y1, y2, cor) {
+      ctx.fillStyle = cor;
+      ctx.fillRect(Math.min(X(p1), X(p2)), y1 * H,
+                   Math.abs(X(p2) - X(p1)), (y2 - y1) * H);
+    }
+    function poligono(pontos, cor) {
+      ctx.fillStyle = cor; ctx.beginPath();
+      pontos.forEach(function(pt, i) {
+        if (i === 0) ctx.moveTo(X(pt[0]), pt[1] * H);
+        else ctx.lineTo(X(pt[0]), pt[1] * H);
+      });
+      ctx.closePath(); ctx.fill();
+    }
+    function janela(p1, p2, y1, y2) {
+      ret(p1, p2, y1, y2, '#263746');
+      ret(p1, p2, y1, y1 + 0.035, '#5d7484');
+      ctx.strokeStyle = '#101820'; ctx.lineWidth = 3;
+      ctx.strokeRect(Math.min(X(p1), X(p2)), y1 * H,
+                     Math.abs(X(p2) - X(p1)), (y2 - y1) * H);
+    }
+    function porta(centro, rotulo, corFaixa) {
+      var p1 = centro - 0.052, p2 = centro + 0.052;
+      ret(p1, p2, 0.20, 0.94, '#1d2b36');
+      ret(p1 + 0.006, centro - 0.004, 0.24, 0.72, '#435866');
+      ret(centro + 0.004, p2 - 0.006, 0.24, 0.72, '#435866');
+      ret(p1, p2, 0.90, 0.94, corFaixa || '#ffd60a');
+      ctx.strokeStyle = '#0d141b'; ctx.lineWidth = 4;
+      ctx.strokeRect(Math.min(X(p1), X(p2)), 0.20 * H,
+                     Math.abs(X(p2) - X(p1)), 0.74 * H);
+      ctx.beginPath(); ctx.moveTo(X(centro), 0.20 * H);
+      ctx.lineTo(X(centro), 0.94 * H); ctx.stroke();
+      textoCanvas(ctx, rotulo, X(centro), 0.135 * H, 'bold 25px Arial', '#111820');
+      textoCanvas(ctx, rotulo === 'Entrada' ? '↑' : '↓', X(centro), 0.83 * H,
+                  'bold 34px Arial', '#ffffff');
+    }
+    function arcoRoda(p) {
+      ctx.fillStyle = '#11161c'; ctx.beginPath();
+      ctx.arc(X(p), 0.96 * H, 0.075 * W, Math.PI, 0); ctx.fill();
+    }
+    function acessibilidade(p, y) {
+      ret(p - 0.018, p + 0.018, y - 0.055, y + 0.055, '#1266c5');
+      textoCanvas(ctx, '♿', X(p), y * H, 'bold 38px Arial', '#ffffff');
+    }
+
+    ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H);
+    if (modelo === 'bhtrans') {
+      // azul-marinho com recortes diagonais brancos da plotagem BHTrans
+      poligono([[0,0.03],[1,0.03],[1,0.58],[0.84,0.58],[0.76,0.82],
+                [0.63,0.58],[0.38,0.58],[0.30,0.84],[0.18,0.58],[0,0.58]], '#071d4d');
+      poligono([[0,0.78],[0.16,0.58],[0.25,0.58],[0.13,0.96],[0,0.96]], '#071d4d');
+      poligono([[0.70,0.58],[0.84,0.58],[0.94,0.96],[0.80,0.96]], '#071d4d');
+      ret(0, 1, 0.94, 1, '#1b2430');
+      for (var j = 0; j < 6; j++) janela(0.055 + j * 0.145, 0.175 + j * 0.145, 0.16, 0.50);
+      janela(0.925, 0.985, 0.18, 0.52); // janela do motorista/cobrador
+      if (ladoDireito) {
+        porta(0.875, 'Entrada'); porta(0.535, 'Saída'); porta(0.205, 'Saída');
+        textoCanvas(ctx, 'PREFEITURA', X(0.365), 0.66 * H, 'bold 31px Arial', '#12351f');
+        textoCanvas(ctx, 'BELO HORIZONTE', X(0.365), 0.735 * H, 'bold 22px Arial', '#12351f');
+        textoCanvas(ctx, 'Elevador', X(0.70), 0.82 * H, 'bold 28px Arial', '#111820');
+        textoCanvas(ctx, 'AR-CONDICIONADO', X(0.70), 0.65 * H, 'bold 18px Arial', '#ffffff');
+        acessibilidade(0.625, 0.82);
+      } else {
+        textoCanvas(ctx, 'PREFEITURA DE BELO HORIZONTE', X(0.50), 0.70 * H,
+                    'bold 42px Arial', '#ffffff', 'center', W * 0.52);
+        textoCanvas(ctx, 'AR-CONDICIONADO', X(0.82), 0.67 * H, 'bold 18px Arial', '#ffffff');
+        acessibilidade(0.30, 0.83);
+      }
+      textoCanvas(ctx, 'Consórcio', X(0.055), 0.72 * H, 'italic bold 22px Arial',
+                  ladoDireito ? '#ffffff' : '#111820');
+    } else if (modelo === 'metropolitano') {
+      // vermelho com varredura branca do Marcopolo Torino metropolitano
+      poligono([[0,0.02],[1,0.02],[1,0.62],[0.78,0.62],[0.66,0.96],
+                [0.38,0.96],[0.28,0.62],[0,0.62]], '#e30613');
+      poligono([[0,0.62],[0.28,0.62],[0.38,0.96],[0,0.96]], '#f7f8f8');
+      poligono([[0.78,0.62],[1,0.62],[1,0.96],[0.66,0.96]], '#f7f8f8');
+      ret(0, 1, 0.94, 1, '#20262c');
+      for (var jm = 0; jm < 6; jm++) janela(0.055 + jm * 0.145, 0.175 + jm * 0.145, 0.17, 0.51);
+      janela(0.925, 0.985, 0.19, 0.53);
+      // painel publicitário abstrato da lateral, sem copiar a arte da foto
+      var grad = ctx.createLinearGradient(X(0.30), 0, X(0.68), 0);
+      grad.addColorStop(0, '#f4a261'); grad.addColorStop(1, '#ffd60a');
+      ctx.fillStyle = grad;
+      ctx.fillRect(Math.min(X(0.30), X(0.68)), 0.60 * H, Math.abs(X(0.68) - X(0.30)), 0.27 * H);
+      if (ladoDireito) {
+        porta(0.875, 'ENTRADA'); porta(0.535, 'SAÍDA'); porta(0.175, 'SAÍDA');
+        textoCanvas(ctx, '30697', X(0.075), 0.68 * H, 'bold 30px Arial', '#111820');
+        textoCanvas(ctx, 'ELEVADOR', X(0.705), 0.80 * H, 'bold 27px Arial', '#111820');
+        acessibilidade(0.635, 0.65);
+      } else {
+        textoCanvas(ctx, 'ELEVADOR', X(0.22), 0.82 * H, 'bold 27px Arial', '#ffffff');
+        textoCanvas(ctx, '30697', X(0.86), 0.70 * H, 'bold 30px Arial', '#111820');
+        acessibilidade(0.78, 0.82);
+      }
+    } else {
+      // rodoviário branco, faixa panorâmica preta e bagageiros
+      ret(0, 1, 0.02, 0.10, '#ffffff');
+      poligono([[0.035,0.20],[0.86,0.16],[0.94,0.30],[0.94,0.50],
+                [0.06,0.50],[0.025,0.34]], '#0b0f14');
+      for (var jr = 1; jr < 6; jr++) {
+        ctx.strokeStyle = '#e8ecee'; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.moveTo(X(0.08 + jr * 0.135), 0.17 * H);
+        ctx.lineTo(X(0.08 + jr * 0.135), 0.50 * H); ctx.stroke();
+      }
+      ret(0, 1, 0.94, 1, '#d8dde0');
+      ctx.strokeStyle = '#9aa4aa'; ctx.lineWidth = 3;
+      [0.16,0.34,0.52,0.70].forEach(function(p) {
+        ctx.strokeRect(Math.min(X(p), X(p + 0.15)), 0.60 * H,
+                       Math.abs(X(p + 0.15) - X(p)), 0.30 * H);
+      });
+      textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial', '#333c42');
+      textoCanvas(ctx, 'Viaggio 1050', X(0.94), 0.24 * H, 'bold 19px Arial', '#ffffff');
+      if (ladoDireito) {
+        // porta rodoviária à direita, logo atrás do posto do motorista
+        ret(0.885, 0.955, 0.22, 0.94, '#eef1f2');
+        janela(0.895, 0.945, 0.25, 0.55);
+        ctx.strokeStyle = '#7d878e'; ctx.lineWidth = 4;
+        ctx.strokeRect(Math.min(X(0.885), X(0.955)), 0.22 * H,
+                       Math.abs(X(0.955) - X(0.885)), 0.72 * H);
+      }
+      [0.28,0.48,0.68].forEach(function(p) { ret(p, p + 0.018, 0.72, 0.76, '#ff9f1c'); });
+    }
+    arcoRoda(0.82); arcoRoda(0.18);
+  }
+  function desenharFrenteModelo(ctx, W, H, modelo) {
+    ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H);
+    var cor = modelo === 'bhtrans' ? '#071d4d' : modelo === 'metropolitano' ? '#e30613' : '#ffffff';
+    ctx.fillStyle = cor; ctx.fillRect(0, 0, W, modelo === 'rodoviario' ? H * 0.10 : H * 0.34);
+    if (modelo !== 'rodoviario') {
+      ctx.beginPath(); ctx.moveTo(0, H * 0.34); ctx.lineTo(W * 0.30, H * 0.62);
+      ctx.lineTo(W * 0.70, H * 0.62); ctx.lineTo(W, H * 0.34);
+      ctx.lineTo(W, H * 0.78); ctx.lineTo(0, H * 0.78); ctx.closePath();
+      ctx.fillStyle = cor; ctx.fill();
+    }
+    // para-brisa dividido; rodoviário com vidro alto e curvo
+    ctx.fillStyle = modelo === 'rodoviario' ? '#090d12' : '#263746';
+    var yVidro = modelo === 'rodoviario' ? 0.10 : 0.16;
+    var hVidro = modelo === 'rodoviario' ? 0.38 : 0.34;
+    ctx.fillRect(W * 0.07, H * yVidro, W * 0.40, H * hVidro);
+    ctx.fillRect(W * 0.53, H * yVidro, W * 0.40, H * hVidro);
+    ctx.strokeStyle = '#111820'; ctx.lineWidth = 7;
+    ctx.strokeRect(W * 0.07, H * yVidro, W * 0.86, H * hVidro);
+    ctx.beginPath(); ctx.moveTo(W * 0.50, H * yVidro); ctx.lineTo(W * 0.50, H * (yVidro + hVidro)); ctx.stroke();
+    if (modelo === 'rodoviario') {
+      textoCanvas(ctx, 'Marcopolo', W * 0.50, H * 0.53, 'italic bold 30px Arial', '#333c42');
+      textoCanvas(ctx, 'Viaggio 1050', W * 0.50, H * 0.60, 'bold 24px Arial', '#69737a');
+    } else {
+      textoCanvas(ctx, modelo === 'bhtrans' ? 'PREFEITURA DE BELO HORIZONTE' : '30697',
+                  W * 0.50, H * 0.68, 'bold 27px Arial', '#ffffff', 'center', W * 0.82);
+      if (modelo === 'metropolitano') {
+        ctx.fillStyle = '#1266c5'; ctx.fillRect(W * 0.62, H * 0.52, W * 0.11, H * 0.11);
+        textoCanvas(ctx, '♿', W * 0.675, H * 0.575, 'bold 42px Arial', '#ffffff');
+      }
+    }
+    [-1,1].forEach(function(lado) {
+      var cx = W * (lado < 0 ? 0.16 : 0.84);
+      ctx.fillStyle = '#eaf6ff'; ctx.beginPath();
+      ctx.ellipse(cx, H * 0.80, W * 0.11, H * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#39434c'; ctx.lineWidth = 4; ctx.stroke();
+    });
+    ctx.fillStyle = modelo === 'rodoviario' ? '#d90429' : '#f4f6f8';
+    ctx.fillRect(W * 0.40, H * 0.88, W * 0.20, H * 0.07);
+    ctx.fillStyle = '#20262c'; ctx.fillRect(0, H * 0.96, W, H * 0.04);
+  }
+  function desenharTraseiraModelo(ctx, W, H, modelo) {
+    ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H);
+    var cor = modelo === 'bhtrans' ? '#071d4d' : modelo === 'metropolitano' ? '#e30613' : '#ffffff';
+    ctx.fillStyle = cor; ctx.fillRect(0, 0, W, modelo === 'rodoviario' ? H * 0.08 : H * 0.30);
+    ctx.fillStyle = modelo === 'rodoviario' ? '#090d12' : '#263746';
+    ctx.fillRect(W * 0.10, H * 0.13, W * 0.80, H * (modelo === 'rodoviario' ? 0.34 : 0.30));
+    if (modelo !== 'rodoviario') {
+      ctx.fillStyle = cor; ctx.fillRect(0, H * 0.52, W, H * 0.28);
+      textoCanvas(ctx, modelo === 'bhtrans' ? 'PREFEITURA DE BELO HORIZONTE' : '30697',
+                  W * 0.50, H * 0.66, 'bold 28px Arial', '#ffffff', 'center', W * 0.86);
+    } else {
+      ctx.fillStyle = '#20262c';
+      for (var i = 0; i < 4; i++) ctx.fillRect(W * 0.28, H * (0.58 + i * 0.055), W * 0.44, H * 0.025);
+      textoCanvas(ctx, 'Marcopolo', W * 0.72, H * 0.84, 'italic bold 25px Arial', '#333c42');
+    }
+    [-1,1].forEach(function(lado) {
+      var x = lado < 0 ? W * 0.04 : W * 0.88;
+      ctx.fillStyle = '#d90429'; ctx.fillRect(x, H * 0.58, W * 0.08, H * 0.24);
+      ctx.fillStyle = '#ffb703'; ctx.fillRect(x, H * 0.58, W * 0.08, H * 0.07);
+    });
+    ctx.fillStyle = modelo === 'rodoviario' ? '#d90429' : '#f4f6f8';
+    ctx.fillRect(W * 0.40, H * 0.88, W * 0.20, H * 0.07);
+    ctx.fillStyle = '#20262c'; ctx.fillRect(0, H * 0.96, W, H * 0.04);
+  }
+
+  function construirModeloOnibus(modelo) {
+    modeloOnibusAtual = ['bhtrans','metropolitano','rodoviario'].indexOf(modelo) >= 0
+      ? modelo : 'bhtrans';
+    var rodoviario = modeloOnibusAtual === 'rodoviario';
+    compOnibus = rodoviario ? 12.2 : 11.2;
+    largOnibus = rodoviario ? 2.60 : 2.58;
+    alturaOnibus = rodoviario ? 3.62 : 3.22;
+    while (onibus.children.length) {
+      var filho = onibus.children[0];
+      onibus.remove(filho);
+      filho.traverse(function(obj) {
+        if (obj.geometry) obj.geometry.dispose();
+        var mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(function(mat) {
+          if (!mat || mat === materialLetreiroOnibus) return;
+          if (mat.map && mat.map !== texturaLetreiroOnibus) mat.map.dispose();
+          mat.dispose();
+        });
+      });
+    }
+    function peca(geo, mat, x, y, z) {
+      var mesh = new THREE.Mesh(geo, mat);
+      mesh.position.set(x, y, z); onibus.add(mesh); return mesh;
+    }
+    var piso = rodoviario ? 0.46 : 0.40;
+    var altCorpo = alturaOnibus - piso;
+    var centroY = piso + altCorpo / 2;
+    var corBase = modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
+                  modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xffffff;
+    peca(new THREE.BoxGeometry(largOnibus, altCorpo, compOnibus),
+         new THREE.MeshLambertMaterial({ color:0xf7f8f8 }), 0, centroY, 0);
+    peca(new THREE.BoxGeometry(largOnibus - 0.18, 0.16, compOnibus - 0.35),
+         new THREE.MeshLambertMaterial({ color:rodoviario ? 0xffffff : corBase }),
+         0, alturaOnibus + 0.03, 0);
+    if (!rodoviario) {
+      peca(new THREE.BoxGeometry(1.55, 0.18, 4.6),
+           new THREE.MeshLambertMaterial({ color:0xd8dee3 }), 0, alturaOnibus + 0.16, 0.4);
+    }
+    var texDireita = texturaModeloOnibus(1400, 360, function(ctx, W, H) {
+      desenharLateralModelo(ctx, W, H, modeloOnibusAtual, true);
+    });
+    var texEsquerda = texturaModeloOnibus(1400, 360, function(ctx, W, H) {
+      desenharLateralModelo(ctx, W, H, modeloOnibusAtual, false);
+    });
+    var texFrente = texturaModeloOnibus(640, 720, function(ctx, W, H) {
+      desenharFrenteModelo(ctx, W, H, modeloOnibusAtual);
+    });
+    var texTraseira = texturaModeloOnibus(640, 720, function(ctx, W, H) {
+      desenharTraseiraModelo(ctx, W, H, modeloOnibusAtual);
+    });
+    var lateralDir = peca(new THREE.PlaneGeometry(compOnibus - 0.06, altCorpo - 0.03),
+      new THREE.MeshLambertMaterial({ map:texDireita }), largOnibus / 2 + 0.014, centroY, 0);
+    lateralDir.rotation.y = Math.PI / 2;
+    var lateralEsq = peca(new THREE.PlaneGeometry(compOnibus - 0.06, altCorpo - 0.03),
+      new THREE.MeshLambertMaterial({ map:texEsquerda }), -largOnibus / 2 - 0.014, centroY, 0);
+    lateralEsq.rotation.y = -Math.PI / 2;
+    var frente = peca(new THREE.PlaneGeometry(largOnibus - 0.04, altCorpo - 0.03),
+      new THREE.MeshLambertMaterial({ map:texFrente }), 0, centroY, -compOnibus / 2 - 0.014);
+    frente.rotation.y = Math.PI;
+    peca(new THREE.PlaneGeometry(largOnibus - 0.04, altCorpo - 0.03),
+      new THREE.MeshLambertMaterial({ map:texTraseira }), 0, centroY, compOnibus / 2 + 0.014);
+    // letreiro frontal e lateral sempre com o destino/itinerário atual
+    var letreiro = peca(new THREE.PlaneGeometry(rodoviario ? 1.65 : 1.92, 0.34),
+      materialLetreiroOnibus, 0, alturaOnibus - (rodoviario ? 0.34 : 0.30),
+      -compOnibus / 2 - 0.035);
+    letreiro.rotation.y = Math.PI;
+    var letreiroLateral = peca(new THREE.PlaneGeometry(1.28, 0.24),
+      materialLetreiroOnibus, largOnibus / 2 + 0.035,
+      alturaOnibus - 0.58, -compOnibus * 0.385);
+    letreiroLateral.rotation.y = Math.PI / 2;
+    // espelhos: rodoviário com braços longos, urbanos compactos
+    var matPreto = new THREE.MeshLambertMaterial({ color:0x151a20 });
+    [-1,1].forEach(function(lado) {
+      var alcance = rodoviario ? 0.62 : 0.30;
+      var braco = peca(new THREE.BoxGeometry(alcance, 0.07, 0.07), matPreto,
+        lado * (largOnibus / 2 + alcance / 2), alturaOnibus - 0.42, -compOnibus / 2 + 0.18);
+      braco.rotation.y = lado * (rodoviario ? 0.22 : 0.08);
+      peca(new THREE.BoxGeometry(0.13, rodoviario ? 0.78 : 0.58, 0.34), matPreto,
+        lado * (largOnibus / 2 + alcance), alturaOnibus - 0.82, -compOnibus / 2 - 0.02);
+    });
+    // rodas nos eixos das fotos, com calotas
+    var raioRoda = rodoviario ? 0.54 : 0.52;
+    var geoRoda = new THREE.CylinderGeometry(raioRoda, raioRoda, 0.42, 22);
+    var geoCalota = new THREE.CylinderGeometry(0.27, 0.27, 0.45, 18);
+    var matCalota = new THREE.MeshLambertMaterial({ color:0xc7ced4 });
+    [[-1,-0.32],[1,-0.32],[-1,0.32],[1,0.32]].forEach(function(pos) {
+      var x = pos[0] * (largOnibus / 2 - 0.10), z = pos[1] * compOnibus;
+      var roda = peca(geoRoda, matPreto, x, raioRoda, z); roda.rotation.z = Math.PI / 2;
+      var calota = peca(geoCalota, matCalota, x, raioRoda, z); calota.rotation.z = Math.PI / 2;
+    });
+    var sombra = peca(new THREE.PlaneGeometry(largOnibus + 0.65, compOnibus + 0.55),
+      new THREE.MeshBasicMaterial({ color:0x000000, transparent:true, opacity:0.30, depthWrite:false }),
+      0, 0.045, 0);
+    sombra.rotation.x = -Math.PI / 2; sombra.renderOrder = 2;
+    desenharLetreiroOnibus(textoLetreiroAtual);
+  }
+  var nomesModeloOnibus = {
+    bhtrans: 'BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L',
+    metropolitano: 'Metropolitano — Marcopolo Torino • Mercedes-Benz OF-1721 BT6',
+    rodoviario: 'Rodoviário — Marcopolo Viaggio G7 1050'
+  };
+  var seletorModeloOnibus = document.getElementById('modeloOnibus');
+  var modeloSalvo = null;
+  try { modeloSalvo = localStorage.getItem('bh-vivo-modelo-onibus'); } catch (e) {}
+  construirModeloOnibus(modeloSalvo || 'bhtrans');
+  if (seletorModeloOnibus) {
+    seletorModeloOnibus.value = modeloOnibusAtual;
+    seletorModeloOnibus.addEventListener('change', function() {
+      construirModeloOnibus(this.value);
+      try { localStorage.setItem('bh-vivo-modelo-onibus', modeloOnibusAtual); } catch (e) {}
+      statusEl.textContent = '🚌 Ônibus escolhido: ' + nomesModeloOnibus[modeloOnibusAtual] + '.';
+      this.blur();
+    });
+  }
   onibus.position.set(0, 0, 30);
   cena.add(onibus);
 
@@ -5721,7 +6001,7 @@
     return menor;
   }
   function caixaJogador(x, z, rotY) {
-    return caixaOBB(x, z, -Math.sin(rotY), -Math.cos(rotY), 11, 2.6);
+    return caixaOBB(x, z, -Math.sin(rotY), -Math.cos(rotY), compOnibus, largOnibus);
   }
   function veiculoColidindo(x, z, rotY) {
     var caixa = caixaJogador(x, z, rotY);
@@ -5768,7 +6048,7 @@
       var lateral = Math.abs(-dz * fx + dx * fz);
       if (lateral > sinal.metade + 2.5) continue;
       if (Math.abs(sinal.ux * fx + sinal.uz * fz) < 0.72) continue;
-      var distParada = adiante - 7.6;
+      var distParada = adiante - (compOnibus / 2 + 2.1);
       if (!melhor || distParada < melhor.distParada) {
         melhor = { sinal: sinal, estado: estadoSemaforo(sinal, tempo),
                    distParada: distParada };
@@ -5884,7 +6164,7 @@
       var adianteJ = dxJ*v.fx + dzJ*v.fz;
       var lateralJ = Math.abs(-dzJ*v.fx + dxJ*v.fz);
       if (adianteJ > 0 && adianteJ < 52 && lateralJ < (v.larg + 2.6)/2 + 0.8) {
-        var folgaJ = adianteJ - (v.comp/2 + 5.5);
+        var folgaJ = adianteJ - (v.comp/2 + compOnibus/2);
         if (folgaJ < 24) {
           var alvoJ = Math.abs(velocidade) + Math.max(0, folgaJ - 3.5) * 0.012;
           if (folgaJ < 1.2 && Math.abs(velocidade) < 0.012) { alvoJ = 0; motivoParada = 'jogador'; }
@@ -5963,19 +6243,51 @@
           }
         }
       }
-      // veículo na frente do jogador anda mais rápido p/ fluir (sem
-      // corrida): acelera suave até perto do ritmo dele, respeitando
-      // teto urbano/rodoviário e o limite da via quando houver margem.
+      // Perto do jogador, o trânsito acompanha a MESMA velocidade dele
+      // (até o padrão de 90 km/h), sem virar corrida e sem fechar a
+      // frente: quem está adiante mantém o ritmo; quem está atrás não
+      // encosta. Sinal, PARE, faixa e veículo à frente continuam mandando.
       var atrasJ = -adianteJ;
-      if (atrasJ > 0 && atrasJ < 78 && lateralJ < 3.6 &&
-          Math.abs(velocidade) > v.velAtual + 0.02 && !motivoParada) {
-        var tetoFluxoKmh = v.seg.maxspeed ? Math.min(v.seg.maxspeed + 8, 90) :
-          (v.seg.tipo === 'motorway' || v.seg.tipo === 'trunk' ? 90 :
-           v.seg.tipo === 'primary' ? 70 : v.seg.tipo === 'secondary' ? 60 : 50);
-        if (v.tipo === 'caminhao' || v.tipo === 'carreta') tetoFluxoKmh = Math.min(tetoFluxoKmh, 80);
-        if (v.tipo === 'onibus') tetoFluxoKmh = Math.min(tetoFluxoKmh, 70);
-        desejada = Math.max(desejada,
-          Math.min(Math.abs(velocidade) * 0.94, tetoFluxoKmh / 216, v.velMax + 0.035));
+      var mesmoSentidoJ = v.fx * (-Math.sin(onibus.rotation.y)) +
+                          v.fz * (-Math.cos(onibus.rotation.y)) > 0.72;
+      if (!longeV && mesmoSentidoJ && Math.abs(adianteJ) < 95 && lateralJ < 7.5 &&
+          Math.abs(velocidade) > 0.02 && !motivoParada) {
+        var ritmoJogador = Math.min(Math.abs(velocidade), 90 / 216);
+        if (atrasJ > 0) {
+          // na frente: nunca mais lento que o jogador a ponto de travar
+          desejada = Math.max(desejada, ritmoJogador);
+        } else if (adianteJ > 0) {
+          // atrás: acompanha o ritmo, mas a folga segura já limitou acima
+          desejada = Math.max(desejada, Math.min(ritmoJogador, v.velMax + 0.06));
+        }
+      }
+      // Jogador desviando/trocando de faixa: o carro na situação ESPERA.
+      // Previsão curta das caixas orientadas; se o caminho do ônibus vai
+      // cruzar o do carro, ele freia e só retoma quando liberar.
+      if (!longeV && Math.abs(velocidade) > 0.02) {
+        var fxJog = -Math.sin(onibus.rotation.y), fzJog = -Math.cos(onibus.rotation.y);
+        var distJog = Math.hypot(dxJ, dzJ);
+        if (distJog < 62) {
+          var caixaJogFutura = caixaJogador(
+            onibus.position.x + fxJog * velocidade * 72,
+            onibus.position.z + fzJog * velocidade * 72,
+            onibus.rotation.y + (typeof anguloDirecaoSuave !== 'undefined'
+              ? anguloDirecaoSuave * 0.35 : 0));
+          var caixaCarroFutura = caixaOBB(
+            px + v.fx * v.velAtual * 72, pz + v.fz * v.velAtual * 72,
+            v.fx, v.fz, v.comp, v.larg);
+          var caixaCarroAgora = caixaOBB(px, pz, v.fx, v.fz, v.comp, v.larg);
+          if (colisaoOBB(caixaJogFutura, caixaCarroFutura) ||
+              colisaoOBB(caixaJogFutura, caixaCarroAgora)) {
+            // já ao lado e liberando: completa; senão espera o desvio
+            var aoLadoLiberando = Math.abs(adianteJ) < v.comp / 2 &&
+                                  lateralJ > (v.larg + largOnibus) / 2 + 0.4;
+            if (!aoLadoLiberando) {
+              desejada = 0; motivoParada = 'desvio do jogador';
+              v.ultrapassando = false;
+            }
+          }
+        }
       }
       // ultrapassagem do jogador: atrás de ônibus lento/parado, sinaliza
       // pela esquerda se a outra mão estiver livre, passa e retorna à
@@ -7172,6 +7484,18 @@
       miniCtx.fill();
       miniCtx.strokeStyle = '#0b1e3a'; miniCtx.lineWidth = 3; miniCtx.stroke();
     }
+    // ícones 🚌 dos pontos reais próximos, sem poluir o minimapa
+    miniCtx.font = 'bold 24px Arial'; miniCtx.textAlign = 'center';
+    var iconesPonto = 0;
+    for (var ip = 0; ip < pontosOnibusReais.length && iconesPonto < 28; ip++) {
+      var ptoMini = pontosOnibusReais[ip];
+      var dxPto = (ptoMini.x - fx) * esc, dzPto = (ptoMini.z - fz) * esc;
+      if (Math.hypot(dxPto, dzPto) > cx - 24) continue;
+      miniCtx.fillStyle = '#ff8c1a';
+      miniCtx.beginPath(); miniCtx.arc(cx + dxPto, cy + dzPto, 15, 0, Math.PI * 2); miniCtx.fill();
+      miniCtx.fillText('🚌', cx + dxPto, cy + dzPto + 8);
+      iconesPonto++;
+    }
     // ponto com passageiros (amarelo) e destino do GPS (vermelho)
     if (passageiros.some(function (p) { return !p.embarcou; })) {
       pontoNoMapa(ponto.position.x, ponto.position.z, '#ffb703', 11);
@@ -7224,10 +7548,9 @@
     if (!mostrar) { anguloVolante *= 0.8; return; }
     if (tempo && atualizarCabine.ultimo && tempo - atualizarCabine.ultimo < (aparelhoLeve ? 85 : 50)) return;
     atualizarCabine.ultimo = tempo || 0;
-    var alvoVolante = 0;
-    if (teclas['a'] || teclas['arrowleft']) alvoVolante = -125;
-    if (teclas['d'] || teclas['arrowright']) alvoVolante = 125;
-    anguloVolante += (alvoVolante - anguloVolante) * Math.min(1, 0.16 * passo);
+    var alvoVolante = (typeof anguloDirecaoSuave !== 'undefined'
+      ? anguloDirecaoSuave : 0) * 125;
+    anguloVolante += (alvoVolante - anguloVolante) * Math.min(1, 0.20 * passo);
     volanteCabineEl.style.transform = 'rotate(' + anguloVolante.toFixed(1) + 'deg)';
     var kmh = Math.round(Math.abs(velocidade) * 60 * 3.6);
     var anguloAgulha = -120 + Math.min(kmh, 120) / 120 * 240;
@@ -7316,7 +7639,7 @@
       cameraModo === 1 ? '. Cabine: volante gira com A/D e B buzina. Aperte C para trocar.' : '. Aperte C para trocar.');
   }
   addEventListener('keydown', function (e) {
-    if (document.activeElement && document.activeElement.tagName === 'INPUT') return;
+    if (document.activeElement && ['INPUT','SELECT','TEXTAREA'].indexOf(document.activeElement.tagName) >= 0) return;
     var tecla = e.key.toLowerCase();
     teclas[tecla] = true;
     if (tecla === 'c' && !e.repeat) trocarCamera();
@@ -7387,18 +7710,24 @@
   // topo e base não comandam; deslizar p/ zona neutra solta a direção
   var volanteToqueEl = document.getElementById('volanteToque');
   var ponteiroVolante = null;
+  var entradaVolanteToque = 0; // -1 esquerda, +1 direita, proporcional
   function aplicarVolanteToque(e) {
     var r = volanteToqueEl.getBoundingClientRect();
     var dx = (e.clientX - (r.left + r.width/2)) / (r.width/2);
     var dy = (e.clientY - (r.top + r.height/2)) / (r.height/2);
-    var lado = Math.abs(dx) > 0.34 && Math.abs(dy) < 0.78;
-    teclas['a'] = lado && dx < 0;
-    teclas['d'] = lado && dx > 0;
+    // só laterais comandam; zona morta larga filtra o toque leve natural
+    // que fazia o ônibus ziguezaguear ao segurar o volante
+    var lado = Math.abs(dx) > 0.38 && Math.abs(dy) < 0.78;
+    var intensidade = lado ? Math.min(1, (Math.abs(dx) - 0.38) / 0.52) : 0;
+    entradaVolanteToque = (dx < 0 ? -1 : 1) * intensidade;
+    teclas['a'] = entradaVolanteToque < -0.04;
+    teclas['d'] = entradaVolanteToque > 0.04;
     volanteToqueEl.style.transform =
-      'rotate(' + (teclas['a'] ? -38 : teclas['d'] ? 38 : 0) + 'deg)';
+      'rotate(' + (entradaVolanteToque * 105).toFixed(1) + 'deg)';
   }
   function soltarVolanteToque() {
     ponteiroVolante = null;
+    entradaVolanteToque = 0;
     teclas['a'] = false; teclas['d'] = false;
     volanteToqueEl.style.transform = 'rotate(0deg)';
   }
@@ -7485,6 +7814,7 @@
     });
   }
   var paradoPorFreio = false, freioParadoDesde = 0, mediaQuadro = 16.7, quadrosQualidade = 0;
+  var anguloDirecaoSuave = 0, ultimaInversaoDirecao = 0, ultimoSinalDirecao = 0;
   function animar(tempo) {
     requestAnimationFrame(animar);
     var dtQuadro = tempoAnterior ? tempo - tempoAnterior : 16.7;
@@ -7576,13 +7906,65 @@
           velocidade - 0.008 * passo);
       }
 
+      // Direção perfeita, sem zigue-zague: entrada proporcional com zona
+      // morta, ângulo do volante filtrado (ataque/retorno suaves), giro
+      // físico por velocidade e assistência leve de faixa só com toque
+      // leve ou sem toque — toque firme sempre manda.
       var rotAnterior = onibus.rotation.y;
-      var giroVolante = 0.026 * Math.max(0.72, Math.min(1, 0.42 / (0.16 + Math.abs(velocidade))));
-      if (teclas['a'] || teclas['arrowleft']) onibus.rotation.y += giroVolante * passo;
-      if (teclas['d'] || teclas['arrowright']) onibus.rotation.y -= giroVolante * passo;
+      var entradaTeclado = ((teclas['a'] || teclas['arrowleft']) ? -1 : 0) +
+                           ((teclas['d'] || teclas['arrowright']) ? 1 : 0);
+      var entradaDirecao = Math.abs(entradaVolanteToque) > 0.04
+        ? entradaVolanteToque : entradaTeclado;
+      if (Math.abs(entradaDirecao) < 0.10) entradaDirecao = 0;
+      var sinalEntrada = entradaDirecao > 0 ? 1 : entradaDirecao < 0 ? -1 : 0;
+      if (sinalEntrada && ultimoSinalDirecao && sinalEntrada !== ultimoSinalDirecao &&
+          tempo - ultimaInversaoDirecao < 220 && Math.abs(entradaDirecao) < 0.55) {
+        entradaDirecao = 0; // alternância rápida e leve = tremida da mão
+      } else if (sinalEntrada && sinalEntrada !== ultimoSinalDirecao) {
+        ultimaInversaoDirecao = tempo;
+      }
+      if (sinalEntrada) ultimoSinalDirecao = sinalEntrada;
+      var dtSeg = Math.max(0.004, Math.min(0.05, passo / 60));
+      var tauDirecao = entradaDirecao === 0 ? 0.16 : 0.30;
+      anguloDirecaoSuave += (entradaDirecao - anguloDirecaoSuave) *
+        (1 - Math.exp(-dtSeg / tauDirecao));
+      if (Math.abs(anguloDirecaoSuave) < 0.004 && entradaDirecao === 0) {
+        anguloDirecaoSuave = 0;
+      }
+      var velMs = Math.abs(velocidade) * 60;
+      var giroMaximo = velMs < 3 ? 0.62 : velMs < 12 ? 0.48 :
+                       velMs < 20 ? 0.38 : 0.30; // rad/s, firme a 90 km/h
+      var entradaCurva = Math.sign(anguloDirecaoSuave) *
+        Math.pow(Math.abs(anguloDirecaoSuave), 1.35);
+      var giro = -entradaCurva * giroMaximo * dtSeg *
+        (velocidade < 0 ? -1 : 1);
+      // assistência de faixa: com toque leve/sem toque, alinha de leve ao
+      // rumo da rota adiante; nunca briga com virada firme nem recalcula
+      if (Math.abs(entradaDirecao) < 0.35 && velMs > 2 &&
+          typeof pontoNaRota === 'function' && rotaPontos.length > 1 &&
+          !recalculandoRota) {
+        var alvoRota = pontoNaRota(rotaProgressoAtual +
+          Math.max(28, velMs * 1.6));
+        if (alvoRota) {
+          var rumoRota = Math.atan2(-alvoRota.ux, -alvoRota.uz);
+          var diferencaRumo = rumoRota - onibus.rotation.y;
+          while (diferencaRumo > Math.PI) diferencaRumo -= Math.PI * 2;
+          while (diferencaRumo < -Math.PI) diferencaRumo += Math.PI * 2;
+          var distRotaAssist = typeof distanciaRotaXZ === 'function'
+            ? distanciaRotaXZ(onibus.position.x, onibus.position.z) : null;
+          if (Math.abs(diferencaRumo) < 0.38 &&
+              (!distRotaAssist || distRotaAssist.dist < 18)) {
+            var correcao = Math.max(-0.055, Math.min(0.055,
+              diferencaRumo * 0.55)) * dtSeg;
+            giro += correcao * (1 - Math.abs(entradaDirecao) / 0.35);
+          }
+        }
+      }
+      if (velMs > 0.15) onibus.rotation.y += giro;
       if (onibus.rotation.y !== rotAnterior &&
           veiculoColidindo(onibus.position.x, onibus.position.z, onibus.rotation.y)) {
         onibus.rotation.y = rotAnterior;
+        anguloDirecaoSuave *= 0.45;
       }
 
       // semáforo de verdade p/ o jogador: freia e para no vermelho por
@@ -7606,6 +7988,29 @@
         }
       }
 
+      // anti-batida preditivo: veículo na mesma faixa adiante limita a
+      // velocidade pela folga; o trânsito espera no desvio e o jogador
+      // não encosta em ninguém
+      if (velocidade > 0) {
+        var fxAnti = -Math.sin(onibus.rotation.y), fzAnti = -Math.cos(onibus.rotation.y);
+        for (var va = 0; va < veiculos.length; va++) {
+          var veicAnti = veiculos[va];
+          if (!veicAnti.seg && !veicAnti.foraRota) continue;
+          var dxAnti = veicAnti.grupo.position.x - onibus.position.x;
+          var dzAnti = veicAnti.grupo.position.z - onibus.position.z;
+          var adianteAnti = dxAnti * fxAnti + dzAnti * fzAnti;
+          var lateralAnti = Math.abs(-dzAnti * fxAnti + dxAnti * fzAnti);
+          if (adianteAnti <= 0 || adianteAnti > 58) continue;
+          if (lateralAnti > (largOnibus + (veicAnti.larg || 1.9)) / 2 + 0.55) continue;
+          var folgaAnti = adianteAnti - (compOnibus + (veicAnti.comp || 4.4)) / 2;
+          var tetoAnti = Math.max(0, (veicAnti.velAtual || 0) +
+            Math.max(0, folgaAnti - 3.0) * 0.010);
+          if (folgaAnti < 26 && velocidade > tetoAnti) {
+            velocidade = Math.max(tetoAnti, velocidade - 0.030 * passo);
+            if (folgaAnti < 1.0) velocidade = Math.min(velocidade, veicAnti.velAtual || 0);
+          }
+        }
+      }
       var novoX = onibus.position.x -
         Math.sin(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
       var novoZ = onibus.position.z -
