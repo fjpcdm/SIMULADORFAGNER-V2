@@ -490,7 +490,7 @@
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 6000);
   var render = new THREE.WebGLRenderer({ antialias: true });
   render.setSize(innerWidth, innerHeight);
-  render.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+  render.setPixelRatio(Math.min(devicePixelRatio || 1, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 1.15 : 1.5));
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
   document.body.appendChild(render.domElement);
@@ -1175,7 +1175,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v painel simples</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v linha automática</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -3602,7 +3602,7 @@
       return Math.hypot(pa[0]-focoAtualX,pa[1]-focoAtualZ) -
              Math.hypot(pb[0]-focoAtualX,pb[1]-focoAtualZ);
     });
-    while (carregamentosAtivos < 2 && filaRegioes.length) {
+    while (carregamentosAtivos < (((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 1 : 2) && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
         regioesCarregadas[item.chave] = true;
@@ -3686,12 +3686,12 @@
         var b = paraXZ(coords[i][1], coords[i][0]);
         acumulado += Math.hypot(b[0]-a[0], b[1]-a[1]);
       }
-      if (acumulado > 9000) break;
+      if (acumulado > 6200) break;
       if (acumulado >= proximoOsm) {
         var prioridade = acumulado < 1300 ? 3 : acumulado < 3800 ? 2 : 1;
         carregarRegiao(coords[i][1], coords[i][0], prioridade, acumulado < 500, true);
         garantirRelevoLatLon(coords[i][1], coords[i][0]);
-        proximoOsm = acumulado + 380;
+        proximoOsm = acumulado + 520;
       }
       if (acumulado % 700 < 60 && typeof garantirSateliteAoRedor === 'function') {
         garantirSateliteAoRedor(coords[i][1], coords[i][0], 1);
@@ -3705,9 +3705,9 @@
               if (typeof garantirBHMap === 'function') garantirBHMap(lat, lon);
             }
           }, atraso);
-        })(coords[i][1], coords[i][0], indiceOverture * 1100, minhaSequencia);
+        })(coords[i][1], coords[i][0], indiceOverture * 1700, minhaSequencia);
         indiceOverture++;
-        proximoOverture = acumulado + 1350;
+        proximoOverture = acumulado + 1900;
       }
     }
   }
@@ -4202,7 +4202,7 @@
     });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, 130), feitos = 0;
+    var lote = perto.slice(0, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 26 : 55), feitos = 0;
     lote.forEach(function (cand) {
       if (totalOverture >= OVERTURE_MAX) return;
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
@@ -4272,7 +4272,7 @@
     overtureDesenhando = false;
     if (feitos > 0) tentarLigarPoisPendentes(false);
     if (feitos > 0) {
-      setTimeout(overtureDesenharLote, 120);
+      setTimeout(overtureDesenharLote, 520);
     }
   }
   function garantirOverture(lat, lon) {
@@ -4423,7 +4423,7 @@
       return (b.institucional - a.institucional) ||
         (Math.hypot(a.x-focoAtualX,a.z-focoAtualZ) - Math.hypot(b.x-focoAtualX,b.z-focoAtualZ)) ||
         (b.confianca - a.confianca);
-    }).slice(0, 170);
+    }).slice(0, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 42 : 90);
     var novos = 0;
     perto.forEach(function (cand) {
       cand.feito = true;
@@ -4499,15 +4499,16 @@
     placesFila.push({ tile: tile, chave: chave });
     placesProcessarFila();
   }
+  var turnoCenarioLeve = 0;
   setInterval(function () {
+    // um trabalho pesado por vez: cenário progressivo sem congelar a tela
     var ll = paraLatLon(focoAtualX, focoAtualZ);
-    garantirOverture(ll.lat, ll.lon);
-    garantirPlaces(ll.lat, ll.lon);
-    garantirBHMap(ll.lat, ll.lon);
-    placesProcessarPerto();
-    bhmapDesenharLote();
-    overtureDesenharLote();
-  }, 4000);
+    turnoCenarioLeve = (turnoCenarioLeve + 1) % 4;
+    if (turnoCenarioLeve === 0) garantirOverture(ll.lat, ll.lon);
+    else if (turnoCenarioLeve === 1) { garantirPlaces(ll.lat, ll.lon); placesProcessarPerto(); }
+    else if (turnoCenarioLeve === 2) { garantirBHMap(ll.lat, ll.lon); bhmapDesenharLote(); }
+    else overtureDesenharLote();
+  }, 2600);
 
   carregarRegiao(centro.lat, centro.lon);
   garantirOverture(centro.lat, centro.lon);
@@ -4622,7 +4623,7 @@
       return Math.hypot(a.centro.x-focoAtualX, a.centro.z-focoAtualZ) -
              Math.hypot(b.centro.x-focoAtualX, b.centro.z-focoAtualZ);
     });
-    for (var i = 0; i < bhmapCandidatos.length && feitos < 90; i++) {
+    for (var i = 0; i < bhmapCandidatos.length && feitos < (((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 22 : 45); i++) {
       var cand = bhmapCandidatos[i];
       if (cand.desenhado || cand.rejeitado) continue;
       if (Math.hypot(cand.centro.x-focoAtualX, cand.centro.z-focoAtualZ) > 900) continue;
@@ -5770,7 +5771,7 @@
   var contextoCenario = { tipo:'bairro', alvoVeiculos:30, alvoMoradores:24 };
   var ultimoContexto = 0;
   function atualizarContextoCenario(tempo) {
-    if (tempo - ultimoContexto < 1800) return;
+    if (tempo - ultimoContexto < 3500) return;
     ultimoContexto = tempo;
     var seg = typeof segmentoPerto === 'function'
       ? segmentoPerto(onibus.position.x, onibus.position.z, 260) : null;
@@ -6138,6 +6139,68 @@
   var destinoRota = null; // {lat,lon,nome} p/ recalcular se sair da rota
   var recalculandoRota = false, ultimoRecalculo = 0, sequenciaRota = 0;
   var modoLinhaAtual = null, paradasLinha = [], indiceParadaLinha = 0, marcadoresLinha = null;
+  var ultimoIndiceRota = 1;
+  // automático da linha: acelerar liga, freio desliga; segue o trajeto
+  // cadastrado, reduz na curva, para no ponto e no sinal vermelho
+  var autoLinha = { ativo:false, progresso:0, indice:1, aguardandoPonto:false,
+                    paradaAtendida:-1, statusEm:0 };
+  function resetarAutoLinha() {
+    autoLinha.ativo = false; autoLinha.progresso = 0; autoLinha.indice = 1;
+    autoLinha.aguardandoPonto = false; autoLinha.paradaAtendida = -1;
+  }
+  function pontoRotaEmDistancia(distAlvo) {
+    if (!rotaPontos.length) return null;
+    var total = rotaPontos[rotaPontos.length - 1].dist;
+    var d = Math.max(0, Math.min(total, distAlvo));
+    var i = Math.max(1, Math.min(autoLinha.indice || 1, rotaPontos.length - 1));
+    while (i < rotaPontos.length - 1 && rotaPontos[i].dist < d) i++;
+    while (i > 1 && rotaPontos[i - 1].dist > d) i--;
+    autoLinha.indice = i;
+    var a = rotaPontos[i - 1], b = rotaPontos[i];
+    var comp = Math.max(0.001, b.dist - a.dist);
+    var t = Math.max(0, Math.min(1, (d - a.dist) / comp));
+    return { x:a.x + (b.x-a.x)*t, z:a.z + (b.z-a.z)*t,
+             fx:(b.x-a.x)/comp, fz:(b.z-a.z)/comp, dist:d, total:total };
+  }
+  function sincronizarProgressoLinha() {
+    var melhorDist = 1e12, progresso = 0, indice = 1;
+    for (var i = 1; i < rotaPontos.length; i++) {
+      var a = rotaPontos[i-1], b = rotaPontos[i];
+      var dx = b.x-a.x, dz = b.z-a.z, comp2 = dx*dx + dz*dz;
+      var t = comp2 > 0 ? ((onibus.position.x-a.x)*dx + (onibus.position.z-a.z)*dz) / comp2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      var d = Math.hypot(a.x+dx*t-onibus.position.x, a.z+dz*t-onibus.position.z);
+      if (d < melhorDist) { melhorDist = d; progresso = a.dist + (b.dist-a.dist)*t; indice = i; }
+    }
+    autoLinha.progresso = progresso; autoLinha.indice = indice;
+    ultimoIndiceRota = indice;
+    return progresso;
+  }
+  function velocidadeAlvoAutoLinha() {
+    var alvo = VELOCIDADE_AUTOMATICA; // 60 km/h
+    var aqui = pontoRotaEmDistancia(autoLinha.progresso + 8);
+    var adiante = pontoRotaEmDistancia(autoLinha.progresso + 48);
+    if (aqui && adiante) {
+      var cruz = aqui.fx*adiante.fz - aqui.fz*adiante.fx;
+      var ponto = aqui.fx*adiante.fx + aqui.fz*adiante.fz;
+      var ang = Math.abs(Math.atan2(cruz, ponto));
+      var tetoCurva = ang > 1.0 ? 16 : ang > 0.65 ? 24 : ang > 0.4 ? 34 : ang > 0.22 ? 45 : 60;
+      alvo = Math.min(alvo, tetoCurva / 216);
+    }
+    // parada cadastrada adiante: aproxima devagar e para no ponto
+    if (paradasLinha.length && indiceParadaLinha < paradasLinha.length &&
+        indiceParadaLinha !== autoLinha.paradaAtendida) {
+      var faltaPonto = paradasLinha[indiceParadaLinha].distRota - autoLinha.progresso;
+      if (faltaPonto > -3 && faltaPonto < 95) {
+        alvo = Math.min(alvo, Math.sqrt(2 * 1.15 * Math.max(0, faltaPonto)) / 60);
+        if (faltaPonto <= 1.4) alvo = 0;
+      }
+    }
+    var total = rotaPontos.length ? rotaPontos[rotaPontos.length-1].dist : 0;
+    var faltaFim = total - autoLinha.progresso;
+    if (faltaFim < 80) alvo = Math.min(alvo, Math.sqrt(2 * 1.15 * Math.max(0, faltaFim)) / 60);
+    return alvo;
+  }
 
   function fetchComTimeout(url, opcoes, limiteMs) {
     opcoes = opcoes || {};
@@ -6262,6 +6325,7 @@
   function criarSetasRota(coords) {
     var grupo = new THREE.Group();
     rotaPontos = [];
+    ultimoIndiceRota = 1;
     var acumulado = 0;
     var pts = coords.map(function (c) { return paraXZ(c[1], c[0]); });
     for (var i = 0; i < pts.length; i++) {
@@ -6417,8 +6481,10 @@
     if (!setasRota || rotaPontos.length < 2) return;
     if (tempo && tempo - ultimoSetas < 80) return;
     ultimoSetas = tempo || 0;
-    var melhorDist = 1e12, progresso = 0;
-    for (var i = 1; i < rotaPontos.length; i++) {
+    var melhorDist = 1e12, progresso = 0, melhorIndice = ultimoIndiceRota || 1;
+    var iIni = Math.max(1, (ultimoIndiceRota || 1) - 45);
+    var iFim = Math.min(rotaPontos.length - 1, (ultimoIndiceRota || 1) + 180);
+    for (var i = iIni; i <= iFim; i++) {
       var aR = rotaPontos[i - 1], bR = rotaPontos[i];
       var dxR = bR.x - aR.x, dzR = bR.z - aR.z;
       var comp2R = dxR * dxR + dzR * dzR;
@@ -6430,8 +6496,21 @@
       if (d < melhorDist) {
         melhorDist = d;
         progresso = aR.dist + (bR.dist - aR.dist) * tR;
+        melhorIndice = i;
       }
     }
+    if (melhorDist > 70 && (iIni > 1 || iFim < rotaPontos.length - 1)) {
+      // teleporte/troca de rota: uma busca completa rara, não a cada quadro
+      for (var i2 = 1; i2 < rotaPontos.length; i2++) {
+        var a2 = rotaPontos[i2-1], b2 = rotaPontos[i2];
+        var dx2 = b2.x-a2.x, dz2 = b2.z-a2.z, c2 = dx2*dx2+dz2*dz2;
+        var t2 = c2 > 0 ? ((onibus.position.x-a2.x)*dx2+(onibus.position.z-a2.z)*dz2)/c2 : 0;
+        t2 = Math.max(0, Math.min(1, t2));
+        var d2 = Math.hypot(a2.x+dx2*t2-onibus.position.x, a2.z+dz2*t2-onibus.position.z);
+        if (d2 < melhorDist) { melhorDist = d2; progresso = a2.dist+(b2.dist-a2.dist)*t2; melhorIndice = i2; }
+      }
+    }
+    ultimoIndiceRota = melhorIndice;
     // saiu da rota (mais de 26 m do caminho): recalcula imediatamente,
     // sem teleportar o ônibus nem desligar o motor
     if (melhorDist > 26 && destinoRota && !recalculandoRota && !modoLinhaAtual) recalcularRotaAgora();
@@ -6486,7 +6565,7 @@
         var a = resultado.a, b = resultado.b, rota = resultado.rota;
         var coords = rota.geometry.coordinates;
 
-        sequenciaRota++; recalculandoRota = false; modoLinhaAtual = null; paradasLinha = [];
+        sequenciaRota++; recalculandoRota = false; modoLinhaAtual = null; paradasLinha = []; resetarAutoLinha();
         if (marcadoresLinha) { cena.remove(marcadoresLinha); marcadoresLinha = null; }
         destinoRota = { lat: b.lat, lon: b.lon, nome: b.nome };
         if (setasRota) cena.remove(setasRota);
@@ -6592,6 +6671,7 @@
     if (window.BHVivoFecharGps) window.BHVivoFecharGps();
     sequenciaRota++; recalculandoRota = false;
     modoLinhaAtual = { chave: chave, nome: linha.nome };
+    resetarAutoLinha();
     var fim = coords[coords.length - 1];
     destinoRota = { lat: fim[1], lon: fim[0], nome: linha.nome };
     // ônibus na saída logo no começo: mesmo se algum cenário demorar ou
@@ -6682,7 +6762,7 @@
       (paradasLinha.length
         ? paradasLinha.length + ' pontos cadastrados, passageiros no próximo ponto.'
         : 'só trajeto cadastrado, sem pontos no arquivo.') +
-      ' Ônibus na saída, pronto: aperte L, automático a 60 km/h, siga as setas.';
+      ' Ônibus na saída, pronto: aperte L e acelere uma vez que ele dirige automático pela linha.';
     // fecha o painel p/ a rua aparecer (no celular ele cobria a tela e
     // parecia que a linha não tinha carregado)
     if (window.BHVivoFecharGps) window.BHVivoFecharGps();
@@ -6820,7 +6900,7 @@
   var miniCtx = minimapa.getContext('2d');
   var ultimoMinimapa = 0;
   function desenharMinimapa(tempo) {
-    if (tempo - ultimoMinimapa < 380) return;
+    if (tempo - ultimoMinimapa < 650) return;
     ultimoMinimapa = tempo;
     var W = minimapa.width, H = minimapa.height, cx = W / 2, cy = H / 2;
     var fx = cameraModo === 2 ? pessoa.x : onibus.position.x;
@@ -6979,8 +7059,11 @@
     motorLigado = !motorLigado;
     if (!motorLigado) velocidade = 0;
     atualizarBotaoPartida();
+    if (!motorLigado) autoLinha.ativo = false;
     statusEl.textContent = motorLigado
-      ? '🔑 Partida dada! Ônibus automático a 60 km/h. Acelere para aumentar, S para frear.'
+      ? (modoLinhaAtual
+          ? '🔑 Partida dada! Acelere uma vez: o ônibus dirige automático pela linha. Freio desliga o automático.'
+          : '🔑 Partida dada! Ônibus automático a 60 km/h. Acelere para aumentar, S para frear.')
       : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
   }
 
@@ -7101,19 +7184,24 @@
     });
   });
 
-  var ultimoCheck = 0, tempoAnterior = 0, ultimoLOD = 0;
+  var ultimoCheck = 0, tempoAnterior = 0, ultimoLOD = 0, ultimaVida = 0, passoVidaAcumulado = 0;
   var alturaOnibusSuave = null, pitchOnibusSuave = 0, rollOnibusSuave = 0;
   // objetos pequenos longe somem da renderização (não da cidade): placa,
   // nome de rua, letreiro e prédio muito longe não pesam nem viram vulto
   function atualizarLOD(tempo, focoX, focoZ) {
-    if (tempo - ultimoLOD < 1100) return;
+    if (tempo - ultimoLOD < 750) return;
     ultimoLOD = tempo;
-    objetosRelevo.forEach(function (entrada) {
-      if (!entrada.obj.parent) return;
+    // LOD em fatias: nunca varre a cidade inteira num quadro só
+    var inicioLOD = atualizarLOD.cursor || 0;
+    var fimLOD = Math.min(objetosRelevo.length, inicioLOD + 450);
+    for (var li = inicioLOD; li < fimLOD; li++) {
+      var entrada = objetosRelevo[li];
+      if (!entrada.obj.parent) continue;
       var limite = entrada.obj.userData.distanciaVisivel || 720;
       entrada.obj.visible = Math.hypot(entrada.obj.position.x - focoX,
                                        entrada.obj.position.z - focoZ) <= limite;
-    });
+    }
+    atualizarLOD.cursor = fimLOD >= objetosRelevo.length ? 0 : fimLOD;
     prediosNaCena.forEach(function (item) {
       var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= 1150;
       item.malha.visible = perto;
@@ -7160,6 +7248,34 @@
         }
       } else if (embarcando) {
         velocidade = 0; // embarque segura o ônibus no ponto
+      } else if (modoLinhaAtual && (teclas['s'] || teclas['arrowdown'])) {
+        // freio na linha: desliga o automático e para firme, sem ré
+        if (autoLinha.ativo) statusEl.textContent = '🛑 Freio: automático da linha desligado. Acelere para ligar de novo.';
+        autoLinha.ativo = false;
+        velocidade = Math.max(0, velocidade - 0.04 * passo);
+      } else if (modoLinhaAtual && (teclas['w'] || teclas['arrowup']) && !autoLinha.ativo) {
+        if (autoLinha.aguardandoPonto &&
+            passageiros.some(function(p){ return !p.embarcou; })) {
+          velocidade = 0;
+          statusEl.textContent = '🚌 Parado no ponto: aperte E para embarcar. Depois acelere para seguir automático.';
+        } else {
+          if (autoLinha.aguardandoPonto) {
+            autoLinha.paradaAtendida = indiceParadaLinha;
+            autoLinha.aguardandoPonto = false;
+          }
+          sincronizarProgressoLinha();
+          autoLinha.ativo = true;
+          statusEl.textContent = '🚌 Automático da linha ligado: seguindo o trajeto, curvas e pontos. Freio desliga.';
+          var alvoLiga = velocidadeAlvoAutoLinha();
+          velocidade += Math.max(-0.02*passo, Math.min(0.007*passo, alvoLiga-velocidade));
+        }
+      } else if (modoLinhaAtual && autoLinha.ativo) {
+        var alvoAuto = velocidadeAlvoAutoLinha();
+        velocidade += Math.max(-0.022*passo, Math.min(0.007*passo, alvoAuto-velocidade));
+        if (velocidade < 0.0005 && alvoAuto === 0) velocidade = 0;
+      } else if (modoLinhaAtual) {
+        // linha sem automático: fica parado até acelerar (não sai sozinho)
+        velocidade = Math.max(0, velocidade - 0.03 * passo);
       } else if (teclas['s'] || teclas['arrowdown']) {
         // freio firme; segurando já parado, entra a ré devagar
         velocidade = Math.max(velocidade - 0.035 * passo, -0.15);
@@ -7177,8 +7293,10 @@
       }
 
       var rotAnterior = onibus.rotation.y;
-      if (teclas['a'] || teclas['arrowleft']) onibus.rotation.y += 0.02 * passo;
-      if (teclas['d'] || teclas['arrowright']) onibus.rotation.y -= 0.02 * passo;
+      if (!(modoLinhaAtual && autoLinha.ativo)) {
+        if (teclas['a'] || teclas['arrowleft']) onibus.rotation.y += 0.02 * passo;
+        if (teclas['d'] || teclas['arrowright']) onibus.rotation.y -= 0.02 * passo;
+      }
       if (onibus.rotation.y !== rotAnterior &&
           veiculoColidindo(onibus.position.x, onibus.position.z, onibus.rotation.y)) {
         onibus.rotation.y = rotAnterior;
@@ -7192,7 +7310,11 @@
           sinalJogador.distParada > -1) {
         var passoMovimento = Math.max(0.001, velocidade * passo);
         if (sinalJogador.estado === 'vermelho' || sinalJogador.distParada > 9) {
-          if (sinalJogador.distParada <= passoMovimento) {
+          if (sinalJogador.distParada < 2) {
+            fracaoMovimento = 0; // parado no vermelho, sem avançar aos poucos
+            velocidade = 0;
+            statusEl.textContent = '🚦 Sinal vermelho: pare e espere o verde.';
+          } else if (sinalJogador.distParada <= passoMovimento) {
             fracaoMovimento = Math.max(0, sinalJogador.distParada / passoMovimento);
             velocidade = 0;
             statusEl.textContent = '🚦 Sinal vermelho: pare e espere o verde.';
@@ -7205,17 +7327,55 @@
         }
       }
 
-      var novoX = onibus.position.x -
-        Math.sin(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
-      var novoZ = onibus.position.z -
-        Math.cos(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
-      if ((novoX !== onibus.position.x || novoZ !== onibus.position.z) &&
-          veiculoColidindo(novoX, novoZ, onibus.rotation.y)) {
-        velocidade = 0;
-        statusEl.textContent = '🚌 Veículo à frente: pare e espere abrir espaço.';
+      if (modoLinhaAtual && autoLinha.ativo) {
+        var avanco = Math.max(0, velocidade) * passo * fracaoMovimento;
+        var novoProgresso = autoLinha.progresso + avanco;
+        var destinoAuto = pontoRotaEmDistancia(novoProgresso);
+        var olharAuto = pontoRotaEmDistancia(novoProgresso + 14 + Math.abs(velocidade) * 42);
+        if (destinoAuto && olharAuto) {
+          var rotAlvoAuto = Math.atan2(-(olharAuto.x-destinoAuto.x),
+                                       -(olharAuto.z-destinoAuto.z));
+          if (veiculoColidindo(destinoAuto.x, destinoAuto.z, rotAlvoAuto) && avanco > 0) {
+            velocidade = 0;
+            if (tempo - autoLinha.statusEm > 2500) {
+              autoLinha.statusEm = tempo;
+              statusEl.textContent = '🚌 Veículo à frente: automático esperando abrir espaço.';
+            }
+          } else {
+            autoLinha.progresso = novoProgresso;
+            onibus.position.x = destinoAuto.x;
+            onibus.position.z = destinoAuto.z;
+            var difRot = rotAlvoAuto - onibus.rotation.y;
+            while (difRot > Math.PI) difRot -= Math.PI*2;
+            while (difRot < -Math.PI) difRot += Math.PI*2;
+            var giroMax = 0.028 * passo;
+            onibus.rotation.y += Math.max(-giroMax, Math.min(giroMax, difRot));
+            // chegou no ponto cadastrado: para e espera embarque (E)
+            if (paradasLinha.length && indiceParadaLinha < paradasLinha.length &&
+                indiceParadaLinha !== autoLinha.paradaAtendida &&
+                paradasLinha[indiceParadaLinha].distRota - autoLinha.progresso <= 1.4 &&
+                paradasLinha[indiceParadaLinha].distRota - autoLinha.progresso > -4) {
+              velocidade = 0; autoLinha.ativo = false; autoLinha.aguardandoPonto = true;
+              statusEl.textContent = '🚌 Ponto da linha: aperte E para embarcar. Depois acelere para seguir automático.';
+            } else if (destinoAuto.total - autoLinha.progresso <= 1.2) {
+              velocidade = 0; autoLinha.ativo = false;
+              statusEl.textContent = '🏁 Fim do trajeto da linha. Escolha outra linha em Linhas / GPS.';
+            }
+          }
+        }
       } else {
-        onibus.position.x = novoX;
-        onibus.position.z = novoZ;
+        var novoX = onibus.position.x -
+          Math.sin(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
+        var novoZ = onibus.position.z -
+          Math.cos(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
+        if ((novoX !== onibus.position.x || novoZ !== onibus.position.z) &&
+            veiculoColidindo(novoX, novoZ, onibus.rotation.y)) {
+          velocidade = 0;
+          statusEl.textContent = '🚌 Veículo à frente: pare e espere abrir espaço.';
+        } else {
+          onibus.position.x = novoX;
+          onibus.position.z = novoZ;
+        }
       }
     }
 
@@ -7305,7 +7465,11 @@
         olharLongeZ);
     }
 
-    atualizarVida(passo, tempo);
+    passoVidaAcumulado += passo;
+    if (tempo - ultimaVida >= 33) {
+      atualizarVida(Math.min(passoVidaAcumulado, 4), tempo);
+      passoVidaAcumulado = 0; ultimaVida = tempo;
+    }
     if (cameraModo !== 2) resolverColisaoJogador();
     atualizarSom(tempo);
     atualizarSetasRota(tempo);
