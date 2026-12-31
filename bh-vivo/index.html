@@ -1131,7 +1131,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v edificações centros certos</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v ruas imediatas</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -3098,6 +3098,30 @@
 
     // prédios em relação/multipolígono: anéis externos entram no mesmo crivo
     }
+    function etapaRuasImediatas() {
+    // ruas e pintura entram logo apos ler as vias, antes de predios,
+    // calcadas, postes e arvores: rua nunca espera detalhe para aparecer
+    if (vertices.length) {
+      var geoRuas = new THREE.BufferGeometry();
+      geoRuas.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      geoRuas.setAttribute('uv', new THREE.Float32BufferAttribute(uvsRua, 2));
+      geoRuas.setIndex(indices);
+      geoRuas.computeVertexNormals();
+      cena.add(registrarMalhaRelevo(new THREE.Mesh(geoRuas, matRua), 'mundo'));
+    }
+    // pintura viária mesclada: divisórias, eixo e bordos
+    [[vOnibus, 0x8e3b34], [vBranco, 0xf5f5f0], [vAmarelo, 0xf7c948]].forEach(function (par) {
+      if (!par[0].length) return;
+      var geoFaixas = new THREE.BufferGeometry();
+      geoFaixas.setAttribute('position', new THREE.Float32BufferAttribute(par[0], 3));
+      geoFaixas.setIndex(indicesQuads(par[0].length / 3));
+      var malhaFaixas = new THREE.Mesh(geoFaixas, new THREE.MeshBasicMaterial({
+        color: par[1], side: THREE.DoubleSide, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
+      malhaFaixas.renderOrder = 4;
+      cena.add(registrarMalhaRelevo(malhaFaixas, 'mundo'));
+    });
+    }
     function etapaRelacoesPredios() {
     var relacoes = xml.querySelectorAll('relation');
     for (var ri = 0; ri < relacoes.length; ri++) {
@@ -3385,14 +3409,6 @@
     posicoesArvores = posicoesArvores.map(ajustarArvore).filter(function (pos) { return !!pos; });
     totalArvores += posicoesArvores.length;
 
-    if (vertices.length) {
-      var geoRuas = new THREE.BufferGeometry();
-      geoRuas.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-      geoRuas.setAttribute('uv', new THREE.Float32BufferAttribute(uvsRua, 2));
-      geoRuas.setIndex(indices);
-      geoRuas.computeVertexNormals();
-      cena.add(registrarMalhaRelevo(new THREE.Mesh(geoRuas, matRua), 'mundo'));
-    }
 
     if (posicoesArvores.length) {
       var troncos = new THREE.InstancedMesh(
@@ -3419,18 +3435,6 @@
     }
 
 
-    // pintura viária mesclada: divisórias, eixo e bordos
-    [[vOnibus, 0x8e3b34], [vBranco, 0xf5f5f0], [vAmarelo, 0xf7c948]].forEach(function (par) {
-      if (!par[0].length) return;
-      var geoFaixas = new THREE.BufferGeometry();
-      geoFaixas.setAttribute('position', new THREE.Float32BufferAttribute(par[0], 3));
-      geoFaixas.setIndex(indicesQuads(par[0].length / 3));
-      var malhaFaixas = new THREE.Mesh(geoFaixas, new THREE.MeshBasicMaterial({
-        color: par[1], side: THREE.DoubleSide, depthWrite: false,
-        polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }));
-      malhaFaixas.renderOrder = 4;
-      cena.add(registrarMalhaRelevo(malhaFaixas, 'mundo'));
-    });
 
     // faixa de pedestres, semáforo e parada só onde o OSM marca o nó
     }
@@ -3607,12 +3611,12 @@
       }
     }
     }
-    var etapas = [etapaNos, etapaVias, etapaRelacoesPredios, etapaDetalhes,
+    var etapas = [etapaNos, etapaVias, etapaRuasImediatas, etapaRelacoesPredios, etapaDetalhes,
                   etapaSinais, etapaLugares];
     return etapas.reduce(function (cadeia, etapa) {
       return cadeia.then(function () {
         return new Promise(function (resolve) {
-          setTimeout(function () { Promise.resolve(etapa()).then(resolve, resolve); }, aparelhoLeve ? (typeof preCargaAtiva === 'function' && preCargaAtiva() ? 4 : 12) : 0);
+          setTimeout(function () { Promise.resolve(etapa()).then(resolve, resolve); }, aparelhoLeve ? 1 : 0);
         });
       });
     }, Promise.resolve());
@@ -3623,6 +3627,7 @@
   // Agora: quadrados menores (~0,58 km), região atual primeiro, vizinhos
   // depois em segundo plano, no máximo 2 pedidos e cache do navegador.
   var filaRegioes = [], regioesNaFila = {}, carregamentosAtivos = 0;
+  var cacheTextoRegioes = {}; // regiao ja baixada volta na hora, sem rede
   var cadeiaDesenhoCidade = Promise.resolve(); // rede em paralelo, desenho um por vez
   var regioesConcluidas = {}, regioesFalharam = {};
   // Pré-carga da viagem: endereços -> rota -> mapa do corredor -> só então
@@ -3836,7 +3841,7 @@
   function buscarTextoComCache(url, opcoes) {
     var buscarRede = function () {
       var controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      var limite = controle ? setTimeout(function () { controle.abort(); }, 20000) : null;
+      var limite = controle ? setTimeout(function () { controle.abort(); }, 14000) : null;
       var init = {};
       if (controle) init.signal = controle.signal;
       if (opcoes && opcoes.corpo) {
@@ -3867,23 +3872,35 @@
       .catch(buscarRede);
   }
   function buscarRegiaoOsm(item) {
+    if (cacheTextoRegioes[item.chave]) {
+      return Promise.resolve(cacheTextoRegioes[item.chave]);
+    }
     var d = item.meiaCaixa || MEIA_CAIXA_REGIAO;
     var sul = item.lat - d, norte = item.lat + d;
     var oeste = item.lon - d, leste = item.lon + d;
     var chaveCache = 'https://bh-vivo.local/osm-leve/' + item.chave +
       '/' + d.toFixed(5);
-    return buscarTextoComCache('https://overpass-api.de/api/interpreter', {
+    var leve = buscarTextoComCache('https://overpass-api.de/api/interpreter', {
       corpo: consultaOsmLeve(sul, oeste, norte, leste),
       chaveCache: chaveCache
     }).then(function (texto) {
       if (!texto || texto.indexOf('<way') < 0) throw new Error('osm-vazio');
       return texto;
-    }).catch(function () {
-      // reserva: caixa oficial do OSM, so se a fonte leve falhar
-      var caixa = oeste + ',' + sul + ',' + leste + ',' + norte;
-      return buscarTextoComCache(
-        'https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa,
-        { chaveCache: 'https://bh-vivo.local/osm-caixa/' + item.chave });
+    });
+    // se a fonte leve demorar, a caixa oficial entra em paralelo e vence
+    // quem responder primeiro: trecho de rua nao fica 20 s esperando timeout
+    var reserva = new Promise(function (resolve, reject) {
+      setTimeout(function () {
+        var caixa = oeste + ',' + sul + ',' + leste + ',' + norte;
+        buscarTextoComCache(
+          'https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa,
+          { chaveCache: 'https://bh-vivo.local/osm-caixa/' + item.chave })
+          .then(resolve, reject);
+      }, aparelhoLeve ? 3500 : 4500);
+    });
+    return Promise.race([leve, reserva]).then(function (texto) {
+      cacheTextoRegioes[item.chave] = texto;
+      return texto;
     });
   }
   function processarFilaRegioes() {
@@ -3896,35 +3913,46 @@
       // pré-carregamento era o que deixava o mapa só em trechos
       if ((!itemFila.corredor && itemFila.prioridade < 2 &&
           distFila > (aparelhoLeve ? 1050 : 1300)) ||
-          (itemFila.corredor && distFila > 3400)) {
+          (itemFila.corredor && distFila > 7600)) {
         delete regioesNaFila[itemFila.chave];
         filaRegioes.splice(i, 1);
         concluirItemPreCarga('regioes', itemFila.chave, false);
       }
     }
     filaRegioes.sort(function (a, b) {
-      if (b.prioridade !== a.prioridade) return b.prioridade - a.prioridade;
-      var pa = paraXZ(a.lat, a.lon), pb = paraXZ(b.lat, b.lon);
-      return Math.hypot(pa[0]-focoAtualX, pa[1]-focoAtualZ) -
-             Math.hypot(pb[0]-focoAtualX, pb[1]-focoAtualZ);
+      // ordem da viagem manda: saida primeiro, depois o corredor na
+      // sequencia do trajeto (centro antes dos lados), resto por distancia
+      function ordem(item) {
+        if (item.prioridade >= 5) return -100000;
+        if (item.corredor && item.ordemRota !== undefined) {
+          return item.ordemRota - (typeof rotaProgressoAtual !== 'undefined' ? rotaProgressoAtual : 0);
+        }
+        var p = paraXZ(item.lat, item.lon);
+        return 100000 + Math.hypot(p[0]-focoAtualX, p[1]-focoAtualZ);
+      }
+      return ordem(a) - ordem(b);
     });
-    var limiteCarga = preCargaAtiva() ? 3 : (aparelhoLeve ? 2 : 3); // parado: busca mais; desenho serializado
+    var limiteCarga = preCargaAtiva() ? 6 : (aparelhoLeve ? 4 : 5); // rede em paralelo; desenho serializado
     while (carregamentosAtivos < limiteCarga && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
         regioesCarregadas[item.chave] = true;
         carregamentosAtivos++;
+        var vagaLiberada = false;
         carregando = true;
         atualizarEstadoCarga();
         garantirRelevoLatLon(item.lat, item.lon);
         buscarRegiaoOsm(item)
           .then(function (texto) {
-            // respira um quadro p/ a placa de carregando aparecer sem travar
-            var xmlCidade = new DOMParser().parseFromString(texto, 'text/xml');
+            // vaga de rede libera ja: desenho entra na fila propria e nao
+            // segura os proximos downloads (era o gargalo do meio do trajeto)
+            vagaLiberada = true;
+            carregamentosAtivos--;
+            carregando = carregamentosAtivos > 0;
+            processarFilaRegioes();
             cadeiaDesenhoCidade = cadeiaDesenhoCidade.then(function () {
-              return desenharCidade(xmlCidade).then(function () {
-                if (typeof overtureDesenharLote === 'function') overtureDesenharLote();
-              });
+              var xmlCidade = new DOMParser().parseFromString(texto, 'text/xml');
+              return desenharCidade(xmlCidade);
             }).catch(function () {});
             return cadeiaDesenhoCidade;
           })
@@ -3945,7 +3973,7 @@
             delete regioesCarregadas[item.chave]; // tenta de novo ao passar
             regioesFalharam[item.chave] = true;
             item.tentativas = (item.tentativas || 0) + 1;
-            if (preCargaAtiva() && item.corredor && item.tentativas < 4) {
+            if (item.corredor && item.tentativas < 6) {
               // corredor da pre-carga nao pode ficar com buraco: tenta de
               // novo com respiro, sem contar como pronto nem liberar a viagem
               setTimeout(function () {
@@ -3954,7 +3982,7 @@
                   filaRegioes.push(item);
                   processarFilaRegioes();
                 }
-              }, 900 * item.tentativas);
+              }, Math.min(4500, 700 * item.tentativas));
             } else {
               concluirItemPreCarga('regioes', item.chave, false);
             }
@@ -3963,16 +3991,18 @@
             }
           })
           .then(function () {
-            carregamentosAtivos--;
-            carregando = carregamentosAtivos > 0;
+            if (!vagaLiberada) {
+              carregamentosAtivos--;
+              carregando = carregamentosAtivos > 0;
+            }
             atualizarEstadoCarga();
-            setTimeout(processarFilaRegioes, preCargaAtiva() ? 25 : (aparelhoLeve ? 70 : 40)); // desenho serializado
+            setTimeout(processarFilaRegioes, 10);
           });
       })(filaRegioes.shift());
     }
     atualizarEstadoCarga();
   }
-  function carregarRegiao(lat, lon, prioridade, expandir, corredor) {
+  function carregarRegiao(lat, lon, prioridade, expandir, corredor, ordemRota) {
     if (prioridade === undefined) prioridade = 2;
     if (expandir === undefined) expandir = prioridade >= 2;
     var latRegiao = Math.round(lat / PASSO_REGIAO) * PASSO_REGIAO;
@@ -3985,11 +4015,16 @@
       existente.prioridade = Math.max(existente.prioridade, prioridade);
       existente.expandir = existente.expandir || expandir;
       existente.corredor = existente.corredor || !!corredor;
+      if (ordemRota !== undefined &&
+          (existente.ordemRota === undefined || ordemRota < existente.ordemRota)) {
+        existente.ordemRota = ordemRota;
+      }
       processarFilaRegioes();
       return chave;
     }
     var item = { lat: latRegiao, lon: lonRegiao, chave: chave,
-                 prioridade: prioridade, expandir: expandir, corredor: !!corredor };
+                 prioridade: prioridade, expandir: expandir, corredor: !!corredor,
+                 ordemRota: ordemRota };
     regioesNaFila[chave] = item;
     filaRegioes.push(item);
     processarFilaRegioes();
@@ -4054,29 +4089,29 @@
   }
   function carregarCorredorRota(progresso, forcar) {
     if (typeof rotaPontos === 'undefined' || rotaPontos.length < 2) return;
-    if (!forcar && progresso - ultimoCorredorRota < (aparelhoLeve ? 160 : 160)) return;
+    if (!forcar && progresso - ultimoCorredorRota < 80) return;
     ultimoCorredorRota = progresso;
     // ruas, edificações, mata e água reais dos próximos ~2,6 km do trajeto
     // e dos dois lados dele, em fila por prioridade/distância, sem inventar
     // nada fora do mapa. Amostra curta (210 m) p/ não pular célula do mapa
     // em curva/diagonal — era o buraco entre trechos.
-    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 3200 : 4000); d += 180) {
+    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 5200 : 6200); d += 180) {
       var pt = pontoNaRota(d); if (!pt) break;
       var ll = paraLatLon(pt.x, pt.z);
       var adiante = d - progresso;
       var prioCentro = adiante < 800 ? 4 : adiante < 1700 ? 3 : 2;
-      carregarRegiao(ll.lat, ll.lon, prioCentro, false, true);
-      if (adiante < 2600) {
+      carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d);
+      if (adiante < 3600) {
         // lados da rota: célula vizinha perpendicular, prioridade menor
         var ladoX = -pt.uz, ladoZ = pt.ux;
         [-420, 420].forEach(function (deslocLado) {
           var llLado = paraLatLon(pt.x + ladoX * deslocLado,
                                   pt.z + ladoZ * deslocLado);
           carregarRegiao(llLado.lat, llLado.lon,
-            Math.max(1, prioCentro - 1), false, true);
+            Math.max(1, prioCentro - 1), false, true, d + 650);
         });
       }
-      if (adiante < (aparelhoLeve ? 1500 : 2000) && typeof garantirOverture === 'function') {
+      if (adiante < (aparelhoLeve ? 2300 : 3000) && typeof garantirOverture === 'function') {
         garantirOverture(ll.lat, ll.lon);
       }
       if (pt.dist >= pt.total) break;
@@ -4089,8 +4124,8 @@
     viagemLiberada = false;
     velocidade = 0;
     if (typeof desligarMotor === 'function') desligarMotor();
-    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 3600 : 4200);
-    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 2400 : 3000);
+    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 5200 : 6200);
+    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 3000 : 3800);
     preCargaRota = {
       id: minhaSequencia, coletando: true, pronta: false, cancelada: false,
       inicio: Date.now(), resumo: resumo, totalRota: totalRota || 0,
@@ -4115,14 +4150,14 @@
       if (!pt) return;
       var ll = paraLatLon(pt.x, pt.z);
       var prioCentro = distAmostra < 800 ? 4 : distAmostra < 1700 ? 3 : 2;
-      carregarRegiao(ll.lat, ll.lon, prioCentro, false, true);
+      carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra);
       if (indiceAmostra % 2 === 0) {
         var ladoX = -pt.uz, ladoZ = pt.ux;
         [-420, 420].forEach(function (deslocLado) {
           var llLado = paraLatLon(pt.x + ladoX * deslocLado,
                                   pt.z + ladoZ * deslocLado);
           carregarRegiao(llLado.lat, llLado.lon,
-            Math.max(1, prioCentro - 1), false, true);
+            Math.max(1, prioCentro - 1), false, true, distAmostra + 650);
         });
       }
       if (distAmostra <= alvoEdificacoes && indiceAmostra % 3 === 0 &&
@@ -6032,6 +6067,7 @@
   // ===== GPS: digitar saída e chegada, com opções (Nominatim) =====
   var escolhidos = { saida: null, chegada: null }; var chavesParadas = []; var marcadoresParadas = null;
   var setasRota = null, marcadorChegada = null;
+  var asfaltoRotaImediato = null, entradaAsfaltoRota = null, ultimoAjusteAsfaltoRota = -99999;
   var rotaPontos = []; // {x,z,dist} p/ setas aparecerem adiante e sumirem ao passar
   var rotaMinimapa = [];
   var manobrasRota = []; // rota GPS em XZ, p/ desenhar inteira no minimapa
@@ -6240,6 +6276,64 @@
         } else manobrasRota.push({ dist: atu.dist, ang: ang });
       }
     }
+    // via do itinerario desenhada de imediato com a geometria real da
+    // rota (asfalto comum, sem faixa amarela), por baixo do asfalto OSM:
+    // a rua que ele dirige nunca some esperando regiao carregar; ruas
+    // laterais e edificacoes entram pelo corredor em seguida.
+    if (asfaltoRotaImediato) {
+      cena.remove(asfaltoRotaImediato);
+      if (entradaAsfaltoRota) {
+        var idxMalha = malhasRelevo.indexOf(entradaAsfaltoRota);
+        if (idxMalha >= 0) malhasRelevo.splice(idxMalha, 1);
+      }
+      asfaltoRotaImediato.geometry.dispose();
+      asfaltoRotaImediato = null; entradaAsfaltoRota = null;
+    }
+    if (rotaPontos.length > 1) {
+      var vRota = [], iRota = [], uvRota = [], metadeRota = 3.9;
+      var dirRota = [], distRotaV = [];
+      for (var sr = 0; sr < rotaPontos.length - 1; sr++) {
+        var pa = rotaPontos[sr], pb = rotaPontos[sr + 1];
+        var dxS = pb.x - pa.x, dzS = pb.z - pa.z;
+        var compS = Math.hypot(dxS, dzS);
+        if (compS < 0.5) continue;
+        var uxS = dxS / compS, uzS = dzS / compS;
+        var pxS = -uzS * metadeRota, pzS = uxS * metadeRota;
+        var pedS = Math.max(1, Math.ceil(compS / 12));
+        for (var pcS = 0; pcS < pedS; pcS++) {
+          var taS = pcS / pedS, tbS = (pcS + 1) / pedS;
+          var axS = pa.x + dxS * taS, azS = pa.z + dzS * taS;
+          var bxS = pa.x + dxS * tbS, bzS = pa.z + dzS * tbS;
+          var yAS = 0.015 + alturaEstruturaEm(axS, azS, uxS, uzS);
+          var yBS = 0.015 + alturaEstruturaEm(bxS, bzS, uxS, uzS);
+          var baseS = vRota.length / 3;
+          vRota.push(axS + pxS, yAS, azS + pzS, axS - pxS, yAS, azS - pzS,
+                     bxS + pxS, yBS, bzS + pzS, bxS - pxS, yBS, bzS - pzS);
+          iRota.push(baseS, baseS + 1, baseS + 2, baseS + 1, baseS + 3, baseS + 2);
+          for (var qS = 0; qS < 4; qS++) {
+            dirRota.push(uxS, uzS);
+            distRotaV.push(pa.dist + compS * (qS < 2 ? taS : tbS));
+          }
+          uvRota.push((axS + pxS) / 11, (azS + pzS) / 11,
+                      (axS - pxS) / 11, (azS - pzS) / 11,
+                      (bxS + pxS) / 11, (bzS + pzS) / 11,
+                      (bxS - pxS) / 11, (bzS - pzS) / 11);
+        }
+      }
+      if (vRota.length) {
+        var geoRota = new THREE.BufferGeometry();
+        geoRota.setAttribute('position', new THREE.Float32BufferAttribute(vRota, 3));
+        geoRota.setAttribute('uv', new THREE.Float32BufferAttribute(uvRota, 2));
+        geoRota.setIndex(iRota);
+        geoRota.computeVertexNormals();
+        asfaltoRotaImediato = new THREE.Mesh(geoRota, matRua);
+        cena.add(registrarMalhaRelevo(asfaltoRotaImediato, 'mundo'));
+        entradaAsfaltoRota = malhasRelevo[malhasRelevo.length - 1];
+        entradaAsfaltoRota.dirsRota = dirRota;
+        entradaAsfaltoRota.distsRota = distRotaV;
+        ultimoAjusteAsfaltoRota = -99999;
+      }
+    }
     // apenas UMA seta no asfalto: a seta-guia viva adiante do ônibus.
     // O corredor carrega depois que o ônibus já está na saída, para a
     // fila priorizar o cenário inicial e não a posição antiga.
@@ -6399,6 +6493,19 @@
     // saiu da rota (mais de 26 m do caminho): recalcula imediatamente,
     // sem teleportar o ônibus nem desligar o motor
     rotaProgressoAtual = progresso;
+    if (entradaAsfaltoRota && progresso - ultimoAjusteAsfaltoRota > 120) {
+      // viaduto que carregou depois levanta o asfalto imediato da rota
+      ultimoAjusteAsfaltoRota = progresso;
+      var baseAR = entradaAsfaltoRota.base;
+      var dirsAR = entradaAsfaltoRota.dirsRota || [];
+      var distsAR = entradaAsfaltoRota.distsRota || [];
+      for (var ia = 0, iv = 0; ia < baseAR.length; ia += 3, iv++) {
+        if (distsAR[iv] < progresso - 300 || distsAR[iv] > progresso + 2200) continue;
+        baseAR[ia + 1] = 0.015 + alturaEstruturaEm(
+          baseAR[ia], baseAR[ia + 2], dirsAR[iv * 2], dirsAR[iv * 2 + 1]);
+      }
+      aplicarMalhaRelevo(entradaAsfaltoRota);
+    }
     carregarCorredorRota(progresso, false);
     if (melhorDist > 26 && destinoRota && !recalculandoRota && !modoLinhaAtual) recalcularRotaAgora();
     atualizarGuiaGps(progresso, melhorDist);
