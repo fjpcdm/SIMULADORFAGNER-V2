@@ -339,6 +339,32 @@
     #volanteCabine { width:112px; }
     .mostrador { width:82px; }
   }
+  #botaoDesign {
+    position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
+    bottom:calc(176px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:13; border:0; border-radius:999px; cursor:pointer;
+    background:rgba(11,30,58,.88); color:#fff; font-weight:bold; font-size:14px;
+    padding:10px 14px; box-shadow:0 6px 16px rgba(0,0,0,.32);
+    touch-action:manipulation; -webkit-user-select:none; user-select:none;
+  }
+  #menuDesign {
+    position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
+    bottom:calc(224px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:14; display:none; flex-direction:column; gap:8px; padding:10px;
+    border-radius:16px; background:rgba(8,20,38,.94); color:#fff;
+    box-shadow:0 10px 28px rgba(0,0,0,.42); font-family:Arial, Helvetica, sans-serif;
+  }
+  #menuDesign.aberto { display:flex; }
+  #menuDesign strong { font-size:13px; letter-spacing:.4px; }
+  #menuDesign button {
+    border:0; border-radius:11px; cursor:pointer; padding:10px 14px;
+    background:#17365f; color:#fff; font-weight:bold; font-size:14px; text-align:left;
+  }
+  #menuDesign button.ativo { background:#ffb703; color:#231900; }
+  @media (pointer:fine) {
+    #botaoDesign { bottom:86px; }
+    #menuDesign { bottom:134px; }
+  }
   @media (max-width:640px) {
     #cabine .coluna { width:18px; bottom:16vh; }
     #cabine .teto { height:22px; }
@@ -448,6 +474,13 @@
 </div>
 
 <canvas id="minimapa" width="300" height="300" aria-label="Minimapa"></canvas>
+<button id="botaoDesign" type="button" aria-label="Abrir câmeras de design do ônibus" aria-expanded="false">📷 Design</button>
+<div id="menuDesign" role="menu" aria-label="Câmeras de design do ônibus">
+  <strong>📷 Design do ônibus</strong>
+  <button type="button" id="designFora">🚌 Ver por fora</button>
+  <button type="button" id="designDentro">💺 Ver por dentro</button>
+  <button type="button" id="designFechar">✖ Fechar design</button>
+</div>
 
 <div class="toque" id="toqueDirecao">
   <div id="volanteToque" role="button" aria-label="Volante: toque no lado esquerdo ou direito para virar">
@@ -1137,10 +1170,10 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v ônibus fotos direção</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v direção leve design letreiros</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
-        'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
+        'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
       '<br><span class="creditos">Cidade © OpenStreetMap/Overture • Rota OSRM • Relevo SRTM</span>';
   }
 
@@ -2669,25 +2702,35 @@
     return melhor;
   }
   function estruturaRealOSM(tags) {
-    // Criterio estrito do OSM: layer sozinho nao cria viaduto, covered/
-    // indoor/service/parking nao vira tunel e bridge de bueiro/aqueduto/
-    // passarela de madeira nao vira estrutura de veiculo.
+    // Critério estrito e sem confusão viaduto x túnel:
+    // - viaduto/ponte: bridge=yes/viaduct e layer nunca negativo;
+    // - túnel: tunnel=yes e layer nunca positivo;
+    // - bridge + tunnel no mesmo trecho é ambíguo: só o layer decide
+    //   (positivo = viaduto, negativo = túnel, sem layer = nada inventado);
+    // - layer sozinho, covered/indoor, building_passage, bueiro, aqueduto,
+    //   service/parking e via sob outra via sem tag não viram estrutura.
     var camada = parseFloat(tags.layer);
+    var temCamada = isFinite(camada);
     var ponteValida = tags.bridge === 'yes' || tags.bridge === 'viaduct';
     var tunelValido = tags.tunnel === 'yes' && !tags.covered && !tags.indoor;
     var viasVeiculo = {motorway:1,motorway_link:1,trunk:1,trunk_link:1,
       primary:1,primary_link:1,secondary:1,secondary_link:1,tertiary:1,
       tertiary_link:1,unclassified:1,residential:1,living_street:1};
     var viasPedestre = {footway:1,path:1,cycleway:1,pedestrian:1,steps:1};
-    if (ponteValida && !(camada <= 0)) {
+    if (ponteValida && tunelValido) {
+      if (!temCamada || camada === 0) return null; // ambíguo: não inventa
+      if (camada < 0) ponteValida = false; else tunelValido = false;
+    }
+    if (ponteValida && (!temCamada || camada > 0)) {
       if (tags.highway && viasVeiculo[tags.highway]) return 'ponte';
-      if (tags.highway && viasPedestre[tags.highway] && camada >= 1) return 'passarela';
+      if (tags.highway && viasPedestre[tags.highway] && temCamada && camada >= 1) return 'passarela';
       if ((tags.railway === 'rail' || tags.railway === 'light_rail' ||
-           tags.railway === 'tram' || tags.railway === 'subway') && camada >= 1) {
+           tags.railway === 'tram' || tags.railway === 'subway') && temCamada && camada >= 1) {
         return 'ferrovia';
       }
+      return null;
     }
-    if (tunelValido && !(camada >= 0) && tags.highway && viasVeiculo[tags.highway]) {
+    if (tunelValido && (!temCamada || camada < 0) && tags.highway && viasVeiculo[tags.highway]) {
       return 'tunel';
     }
     return null;
@@ -2699,7 +2742,7 @@
     var tunel = tipoEstrutura === 'tunel';
     var compTotalEstrutura = 0;
     for (var ce=0;ce<coords.length-1;ce++) compTotalEstrutura += Math.hypot(coords[ce+1][0]-coords[ce][0], coords[ce+1][1]-coords[ce][1]);
-    if (compTotalEstrutura < 9) return; // trecho miúdo: sem estrutura gigante
+    if (compTotalEstrutura < (tunel ? 18 : 12)) return; // passagem curta não vira túnel/viaduto gigante
     var passarela = tipoEstrutura === 'passarela';
     var metade = Math.max(2.2, larguraDaRua(tags.highway||'residential', tags)/2);
     for (var i=0;i<coords.length-1;i++) {
@@ -5185,15 +5228,107 @@
          new THREE.MeshLambertMaterial({ color:corBase }), 0, piso + 0.22, -meioC - 0.05);
     peca(new THREE.BoxGeometry(largOnibus - 0.10, 0.34, 0.16),
          new THREE.MeshLambertMaterial({ color:corBase }), 0, piso + 0.22, meioC + 0.05);
-    // letreiro frontal e lateral sempre com o destino/itinerário atual
-    var letreiro = peca(new THREE.PlaneGeometry(rodoviario ? 1.65 : 1.92, 0.34),
-      materialLetreiroOnibus, 0, alturaOnibus - (rodoviario ? 0.34 : 0.30),
-      -meioC - 0.035);
-    letreiro.rotation.y = Math.PI;
-    var letreiroLateral = peca(new THREE.PlaneGeometry(1.28, 0.24),
-      materialLetreiroOnibus, largOnibus / 2 + 0.035,
-      alturaOnibus - 0.58, -compOnibus * 0.385);
-    letreiroLateral.rotation.y = Math.PI / 2;
+    // Letreiros como ônibus de verdade, por modelo:
+    // BHTrans/metropolitano: frente central + os dois lados, perto da frente.
+    // Rodoviário: só na frente, canto superior direito do para-brisa
+    // (visto de frente), sem letreiro lateral.
+    if (rodoviario) {
+      var letreiroRod = peca(new THREE.PlaneGeometry(1.02, 0.27),
+        materialLetreiroOnibus, -largOnibus * 0.27, alturaOnibus - 0.42,
+        -meioC - 0.045);
+      letreiroRod.rotation.y = Math.PI;
+      letreiroRod.name = 'letreiro-frente-rodoviario';
+    } else {
+      var letreiro = peca(new THREE.PlaneGeometry(1.92, 0.34),
+        materialLetreiroOnibus, 0, alturaOnibus - 0.30, -meioC - 0.035);
+      letreiro.rotation.y = Math.PI;
+      letreiro.name = 'letreiro-frente';
+      [1, -1].forEach(function(ladoLetreiro) {
+        var letreiroLateral = peca(new THREE.PlaneGeometry(1.28, 0.24),
+          materialLetreiroOnibus, ladoLetreiro * (largOnibus / 2 + 0.035),
+          alturaOnibus - 0.58, -compOnibus * 0.385);
+        letreiroLateral.rotation.y = ladoLetreiro > 0 ? Math.PI / 2 : -Math.PI / 2;
+        letreiroLateral.name = ladoLetreiro > 0 ? 'letreiro-lado-direito' : 'letreiro-lado-esquerdo';
+      });
+    }
+    // teto plotado visto de cima/fora: faixa da cor do modelo, escotilhas
+    // e ar-condicionado, como nas fotos em todos os ângulos
+    var texTeto = texturaModeloOnibus(512, 1024, function(ctx, W, H) {
+      ctx.fillStyle = rodoviario ? '#ffffff' : (modeloOnibusAtual === 'bhtrans' ? '#071d4d' : '#e30613');
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#f7f8f8'; ctx.fillRect(W * 0.16, H * 0.04, W * 0.68, H * 0.92);
+      ctx.strokeStyle = '#9aa4aa'; ctx.lineWidth = 5;
+      ctx.strokeRect(W * 0.34, H * 0.30, W * 0.32, H * 0.16);
+      ctx.strokeRect(W * 0.34, H * 0.62, W * 0.32, H * 0.16);
+      if (!rodoviario) {
+        ctx.fillStyle = '#d8dee3'; ctx.fillRect(W * 0.24, H * 0.38, W * 0.52, H * 0.34);
+        ctx.strokeStyle = '#7d878e';
+        for (var vt = 0; vt < 6; vt++) {
+          ctx.beginPath(); ctx.moveTo(W * 0.27, H * (0.41 + vt * 0.05));
+          ctx.lineTo(W * 0.73, H * (0.41 + vt * 0.05)); ctx.stroke();
+        }
+      }
+    });
+    var tetoPlotado = peca(new THREE.PlaneGeometry(largOnibus - 0.22, compOnibus - 0.9),
+      new THREE.MeshLambertMaterial({ map:texTeto }), 0, alturaOnibus + 0.085, 0.1);
+    tetoPlotado.rotation.x = -Math.PI / 2;
+    // interior do design (só aparece na câmera Design dentro): piso,
+    // corredor, fileiras de bancos, teto com luzes, painel e volante.
+    var interior = new THREE.Group();
+    interior.name = 'interiorDesign';
+    interior.visible = false;
+    onibus.add(interior);
+    function pecaInt(geo, mat, x, y, z) {
+      var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+      interior.add(m); return m;
+    }
+    var corBanco = rodoviario ? 0x274b73 :
+      (modeloOnibusAtual === 'bhtrans' ? 0x123a6d : 0x8f1020);
+    var matBanco = new THREE.MeshLambertMaterial({ color:corBanco });
+    var matBancoClaro = new THREE.MeshLambertMaterial({ color:0xd7dee6 });
+    var matInterior = new THREE.MeshLambertMaterial({ color:0xe8ecee });
+    var matPisoInt = new THREE.MeshLambertMaterial({ color:0x2b333b });
+    pecaInt(new THREE.BoxGeometry(largOnibus - 0.24, 0.08, compOnibus - 0.7),
+      matPisoInt, 0, piso + 0.10, 0);
+    pecaInt(new THREE.BoxGeometry(largOnibus - 0.24, 0.08, compOnibus - 0.7),
+      matInterior, 0, alturaOnibus - 0.16, 0);
+    [-0.55, 0.55].forEach(function(xLuz) {
+      pecaInt(new THREE.BoxGeometry(0.22, 0.05, compOnibus - 1.6),
+        new THREE.MeshBasicMaterial({ color:0xfff3c4 }), xLuz, alturaOnibus - 0.22, 0);
+    });
+    // painel, volante e letreiro interno na frente
+    pecaInt(new THREE.BoxGeometry(largOnibus - 0.35, 0.72, 0.42),
+      new THREE.MeshLambertMaterial({ color:0x151c24 }), 0, piso + 0.78, -meioC + 0.62);
+    var volanteInt = pecaInt(new THREE.TorusGeometry(0.27, 0.035, 8, 24),
+      new THREE.MeshLambertMaterial({ color:0x11161d }),
+      -largOnibus * 0.28, piso + 1.12, -meioC + 0.98);
+    volanteInt.rotation.x = -0.35;
+    var letreiroInt = pecaInt(new THREE.PlaneGeometry(1.25, 0.24),
+      materialLetreiroOnibus, 0, alturaOnibus - 0.48, -meioC + 0.48);
+    letreiroInt.rotation.y = Math.PI;
+    // bancos 2+2 com corredor; rodoviário mais espaçado e com apoio de cabeça
+    var passoBanco = rodoviario ? 0.98 : 0.82;
+    var geoAssento = new THREE.BoxGeometry(0.46, 0.13, 0.46);
+    var geoEncosto = new THREE.BoxGeometry(0.46, rodoviario ? 0.78 : 0.62, 0.13);
+    var geoApoio = new THREE.BoxGeometry(0.30, 0.20, 0.11);
+    for (var zb = -meioC + (rodoviario ? 2.15 : 2.45); zb < meioC - 0.75; zb += passoBanco) {
+      [-0.82, -0.34, 0.34, 0.82].forEach(function(xb) {
+        pecaInt(geoAssento, matBanco, xb, piso + 0.58, zb);
+        var enc = pecaInt(geoEncosto, matBanco, xb, piso + 0.98, zb + 0.27);
+        enc.rotation.x = rodoviario ? 0.16 : 0.07;
+        if (rodoviario) pecaInt(geoApoio, matBancoClaro, xb, piso + 1.48, zb + 0.34);
+      });
+    }
+    // balaústres amarelos dos urbanos
+    if (!rodoviario) {
+      var matBalaustre = new THREE.MeshLambertMaterial({ color:0xffd60a });
+      for (var zp = -meioC + 2.2; zp < meioC - 0.8; zp += 1.64) {
+        [-0.16, 0.16].forEach(function(xp) {
+          pecaInt(new THREE.CylinderGeometry(0.025, 0.025, alturaOnibus - piso - 0.35, 8),
+            matBalaustre, xp, (alturaOnibus + piso) / 2, zp);
+        });
+      }
+    }
     // espelhos: rodoviário com braços longos curvos, urbanos compactos
     [-1,1].forEach(function(lado) {
       var alcance = rodoviario ? 0.62 : 0.30;
@@ -7685,9 +7820,39 @@
   var velocidade = 0;
   var teclas = {};
   var cameraModo = 0; // 0 Longe, 1 Motorista, 2 Explorar a pé
-  var nomesCamera = ['Externa', 'Motorista', 'Explorar a pé', 'De cima'];
+  var nomesCamera = ['Externa', 'Motorista', 'Explorar a pé', 'De cima', 'Design fora', 'Design dentro'];
+  var cameraDesignAtiva = false, cameraAntesDesign = 0;
   var pessoa = { x: 4, z: 30, angulo: 0 };
+  function aplicarVisibilidadeDesign() {
+    var interiorDesign = onibus.getObjectByName('interiorDesign');
+    if (interiorDesign) interiorDesign.visible = cameraModo === 5;
+    onibus.visible = cameraModo !== 1;
+    cabineEl.style.display = cameraModo === 1 ? 'block' : 'none';
+    var menuDesignEl = document.getElementById('menuDesign');
+    if (menuDesignEl) {
+      document.getElementById('designFora').classList.toggle('ativo', cameraModo === 4);
+      document.getElementById('designDentro').classList.toggle('ativo', cameraModo === 5);
+    }
+  }
+  function abrirDesign(modoDesign) {
+    if (!cameraDesignAtiva) cameraAntesDesign = cameraModo === 2 ? 0 : cameraModo;
+    cameraDesignAtiva = true;
+    cameraModo = modoDesign;
+    aplicarVisibilidadeDesign();
+    statusEl.textContent = modoDesign === 4
+      ? '📷 Design por fora: plotagem, portas, letreiros e teto do ônibus. Feche em Design para voltar.'
+      : '📷 Design por dentro: bancos, corredor, painel, volante e letreiro interno. Feche em Design para voltar.';
+  }
+  function fecharDesign() {
+    cameraDesignAtiva = false;
+    cameraModo = cameraAntesDesign;
+    document.getElementById('menuDesign').classList.remove('aberto');
+    document.getElementById('botaoDesign').setAttribute('aria-expanded', 'false');
+    aplicarVisibilidadeDesign();
+    statusEl.textContent = 'Câmera: ' + nomesCamera[cameraModo] + '.';
+  }
   function trocarCamera() {
+    if (cameraDesignAtiva) { fecharDesign(); return; }
     cameraModo = (cameraModo + 1) % 4;
     if (cameraModo === 2) {
       pessoa.x = onibus.position.x + 4;
@@ -7696,8 +7861,7 @@
       velocidade = 0;
       motorLigado = false; atualizarBotaoPartida();
     }
-    onibus.visible = cameraModo !== 1;
-    cabineEl.style.display = cameraModo === 1 ? 'block' : 'none';
+    aplicarVisibilidadeDesign();
     statusEl.textContent = 'Câmera: ' + nomesCamera[cameraModo] +
       (cameraModo === 2 ? '. Ande com W/A/S/D. Aperte C para voltar ao ônibus.' :
       cameraModo === 1 ? '. Cabine: volante gira com A/D e B buzina. Aperte C para trocar.' : '. Aperte C para trocar.');
@@ -7707,6 +7871,7 @@
     var tecla = e.key.toLowerCase();
     teclas[tecla] = true;
     if (tecla === 'c' && !e.repeat) trocarCamera();
+    if (tecla === 'v' && !e.repeat) alternarMenuDesign();
     if (tecla === 'e' && !e.repeat) embarcarPassageiros();
     if (tecla === 'n' && !e.repeat) alternarNoite();
     if (tecla === 'b' && !e.repeat) buzinar();
@@ -7722,6 +7887,25 @@
   document.getElementById('botaoCamera').addEventListener('pointerdown', function (e) {
     e.preventDefault();
     trocarCamera();
+  });
+  function alternarMenuDesign() {
+    var menuDesignEl = document.getElementById('menuDesign');
+    var abrir = !menuDesignEl.classList.contains('aberto');
+    menuDesignEl.classList.toggle('aberto', abrir);
+    document.getElementById('botaoDesign').setAttribute('aria-expanded', abrir ? 'true' : 'false');
+    if (abrir) statusEl.textContent = '📷 Design do ônibus: escolha ver por fora ou por dentro.';
+  }
+  document.getElementById('botaoDesign').addEventListener('pointerdown', function (e) {
+    e.preventDefault(); alternarMenuDesign();
+  });
+  document.getElementById('designFora').addEventListener('pointerdown', function (e) {
+    e.preventDefault(); abrirDesign(4);
+  });
+  document.getElementById('designDentro').addEventListener('pointerdown', function (e) {
+    e.preventDefault(); abrirDesign(5);
+  });
+  document.getElementById('designFechar').addEventListener('pointerdown', function (e) {
+    e.preventDefault(); fecharDesign();
   });
   function alternarChuva() {
     chuvaLigada = !chuvaLigada;
@@ -7782,8 +7966,8 @@
     // só laterais comandam, mas com zona morta estreita: toque claro no
     // lado vira na hora (a zona larga anterior impedia virar). O filtro
     // contra zigue-zague fica no ângulo suave, não em bloquear o toque.
-    var lado = Math.abs(dx) > 0.16 && Math.abs(dy) < 0.92;
-    var intensidade = lado ? Math.min(1, 0.38 + (Math.abs(dx) - 0.16) / 0.62) : 0;
+    var lado = Math.abs(dx) > 0.08 && Math.abs(dy) < 0.94;
+    var intensidade = lado ? Math.min(1, 0.55 + (Math.abs(dx) - 0.08) / 0.55) : 0;
     entradaVolanteToque = (dx < 0 ? -1 : 1) * intensidade;
     teclas['a'] = entradaVolanteToque < -0.04;
     teclas['d'] = entradaVolanteToque > 0.04;
@@ -7980,32 +8164,39 @@
                            ((teclas['d'] || teclas['arrowright']) ? 1 : 0);
       var entradaDirecao = Math.abs(entradaVolanteToque) > 0.04
         ? entradaVolanteToque : entradaTeclado;
-      if (Math.abs(entradaDirecao) < 0.10) entradaDirecao = 0;
+      if (Math.abs(entradaDirecao) < 0.05) entradaDirecao = 0;
       var sinalEntrada = entradaDirecao > 0 ? 1 : entradaDirecao < 0 ? -1 : 0;
       if (sinalEntrada && ultimoSinalDirecao && sinalEntrada !== ultimoSinalDirecao &&
-          tempo - ultimaInversaoDirecao < 140 && Math.abs(entradaDirecao) < 0.30) {
-        entradaDirecao = 0; // alternância rápida e leve = tremida da mão
+          tempo - ultimaInversaoDirecao < 450 && Math.abs(entradaDirecao) < 0.65) {
+        entradaDirecao *= 0.18; ultimaInversaoDirecao = tempo; // alternância rápida = tremida
       } else if (sinalEntrada && sinalEntrada !== ultimoSinalDirecao) {
         ultimaInversaoDirecao = tempo;
       }
       if (sinalEntrada) ultimoSinalDirecao = sinalEntrada;
       var dtSeg = Math.max(0.004, Math.min(0.05, passo / 60));
-      var tauDirecao = entradaDirecao === 0 ? 0.18 : 0.12;
+      var tauDirecao = entradaDirecao === 0 ? 0.16 : 0.075; // leve: responde já, retorno suave
       anguloDirecaoSuave += (entradaDirecao - anguloDirecaoSuave) *
         (1 - Math.exp(-dtSeg / tauDirecao));
       if (Math.abs(anguloDirecaoSuave) < 0.004 && entradaDirecao === 0) {
         anguloDirecaoSuave = 0;
       }
       var velMs = Math.abs(velocidade) * 60;
-      var giroMaximo = velMs < 3 ? 0.85 : velMs < 12 ? 0.68 :
-                       velMs < 20 ? 0.54 : 0.44; // rad/s: vira de verdade, firme a 90
+      var giroMaximo = velMs < 3 ? 0.95 : velMs < 12 ? 0.78 :
+                       velMs < 20 ? 0.66 : 0.56; // rad/s: leve p/ virar, firme a 90
       var entradaCurva = Math.sign(anguloDirecaoSuave) *
-        Math.pow(Math.abs(anguloDirecaoSuave), 1.12);
-      var giro = -entradaCurva * giroMaximo * dtSeg *
+        Math.pow(Math.abs(anguloDirecaoSuave), 0.82);
+      var giroAlvo = -entradaCurva * giroMaximo *
         (velocidade < 0 ? -1 : 1);
+      // taxa de giro filtrada: a frente não chicoteia de um lado p/ outro,
+      // então toque leve alternado não vira zigue-zague na pista
+      if (typeof animar.giroSuave !== 'number') animar.giroSuave = 0;
+      animar.giroSuave += (giroAlvo - animar.giroSuave) *
+        (1 - Math.exp(-dtSeg / 0.11));
+      if (entradaDirecao === 0 && Math.abs(animar.giroSuave) < 0.004) animar.giroSuave = 0;
+      var giro = animar.giroSuave * dtSeg;
       // assistência de faixa: com toque leve/sem toque, alinha de leve ao
       // rumo da rota adiante; nunca briga com virada firme nem recalcula
-      if (entradaDirecao === 0 && velMs > 2 &&
+      if (Math.abs(entradaDirecao) < 0.35 && velMs > 2 &&
           typeof pontoNaRota === 'function' && rotaPontos.length > 1 &&
           !recalculandoRota) {
         var alvoRota = pontoNaRota(rotaProgressoAtual +
@@ -8019,8 +8210,9 @@
             ? distanciaRotaXZ(onibus.position.x, onibus.position.z) : null;
           if (Math.abs(diferencaRumo) < 0.38 &&
               (!distRotaAssist || distRotaAssist.dist < 18)) {
-            var correcao = Math.max(-0.035, Math.min(0.035,
-              diferencaRumo * 0.45)) * dtSeg;
+            var tetoCorrecao = 0.085 - Math.abs(entradaDirecao) * 0.12;
+            var correcao = Math.max(-tetoCorrecao, Math.min(tetoCorrecao,
+              diferencaRumo * 0.65)) * dtSeg;
             giro += correcao;
           }
         }
@@ -8137,7 +8329,9 @@
     }
 
     onibus.visible = cameraModo !== 1;
-    if (cameraModo !== 1 && camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
+    var interiorDesignAtual = onibus.getObjectByName('interiorDesign');
+    if (interiorDesignAtual) interiorDesignAtual.visible = cameraModo === 5;
+    if (cameraModo !== 1 && cameraModo !== 5 && camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
     if (cameraModo === 2) {
       camera.position.set(pessoa.x, alturaPessoa + 1.8, pessoa.z);
       var olharPessoaX = pessoa.x - Math.sin(pessoa.angulo) * 10;
@@ -8155,6 +8349,25 @@
       if (camera.fov !== 66) { camera.fov = 66; camera.updateProjectionMatrix(); }
       camera.position.set(camMotX, onibus.position.y + 2.78, camMotZ);
       camera.lookAt(frenteMotX, onibus.position.y + 1.85, frenteMotZ);
+    } else if (cameraModo === 4) {
+      // design por fora: três-quartos dianteiro direito, ônibus inteiro
+      var fxDes = -Math.sin(onibus.rotation.y), fzDes = -Math.cos(onibus.rotation.y);
+      var rxDes = -fzDes, rzDes = fxDes;
+      var camDesX = onibus.position.x + fxDes * (compOnibus * 0.72) + rxDes * 10.5;
+      var camDesZ = onibus.position.z + fzDes * (compOnibus * 0.72) + rzDes * 10.5;
+      camera.position.set(camDesX,
+        Math.max(onibus.position.y + 5.4, alturaTerreno(camDesX, camDesZ) + 4.2), camDesZ);
+      camera.lookAt(onibus.position.x, onibus.position.y + alturaOnibus * 0.48, onibus.position.z);
+    } else if (cameraModo === 5) {
+      // design por dentro: fundo do corredor olhando bancos, painel e rua
+      if (camera.fov !== 68) { camera.fov = 68; camera.updateProjectionMatrix(); }
+      var fxInt = -Math.sin(onibus.rotation.y), fzInt = -Math.cos(onibus.rotation.y);
+      var camIntX = onibus.position.x - fxInt * (compOnibus / 2 - 1.05);
+      var camIntZ = onibus.position.z - fzInt * (compOnibus / 2 - 1.05);
+      camera.position.set(camIntX, onibus.position.y + alturaOnibus - 0.72, camIntZ);
+      camera.lookAt(onibus.position.x + fxInt * compOnibus * 0.65,
+        onibus.position.y + alturaOnibus * 0.52,
+        onibus.position.z + fzInt * compOnibus * 0.65);
     } else if (cameraModo === 3) {
       // de cima: orientação, ônibus pequeno e ruas ao redor
       var camCimaX = onibus.position.x + Math.sin(onibus.rotation.y) * 42;
