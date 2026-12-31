@@ -1255,7 +1255,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v design fiel vidro transparente</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v interior realista portas</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -5761,8 +5761,16 @@
     var topoJanela = alturaOnibus - (rodoviario ? 0.52 : 0.46);
     var matCasca = new THREE.MeshLambertMaterial({ color:0xf7f8f8 });
     var matPilar = new THREE.MeshLambertMaterial({ color: rodoviario ? 0xf7f8f8 : 0x141c26 });
-    peca(new THREE.BoxGeometry(largOnibus - 0.14, peitoril - piso + 0.10, compOnibus - 0.28),
-      matCasca, 0, (piso + peitoril) / 2 - 0.03, 0);
+    // saia oca: só laterais e extremidades; o salão/corredor ficam livres
+    // (caixa sólida até o peitoril enterrava bancos e piso no Design dentro)
+    [-1,1].forEach(function(ladoSaia){
+      peca(new THREE.BoxGeometry(0.10, peitoril - piso + 0.10, compOnibus - 0.28),
+        matCasca, ladoSaia * (largOnibus / 2 - 0.07), (piso + peitoril) / 2 - 0.03, 0);
+    });
+    [-1,1].forEach(function(extSaia){
+      peca(new THREE.BoxGeometry(largOnibus - 0.14, peitoril - piso + 0.10, 0.10),
+        matCasca, 0, (piso + peitoril) / 2 - 0.03, extSaia * (meioC - 0.12));
+    });
     // faixa acima das janelas e trilhos do peitoril nos dois lados
     [-1, 1].forEach(function(ladoCasca) {
       peca(new THREE.BoxGeometry(0.10, alturaOnibus - topoJanela + 0.10, compOnibus - 0.55),
@@ -5950,13 +5958,17 @@
     }
     // tecido azul estampado das fotos (urbano e rodoviário), desenho próprio
     var texBanco = texturaModeloOnibus(256, 256, function(ctx,W,H){
-      ctx.fillStyle = '#1d3f6e'; ctx.fillRect(0,0,W,H);
-      ctx.strokeStyle = 'rgba(120,180,230,.75)'; ctx.lineWidth = 5;
-      for (var i=0;i<7;i++){ ctx.beginPath();
-        ctx.arc((i*53)%W,(i*83)%H,26+(i%3)*12,0,Math.PI*1.5); ctx.stroke(); }
-      ctx.fillStyle = 'rgba(255,214,10,.8)';
-      for (var j=0;j<10;j++){ ctx.beginPath();
-        ctx.arc((j*71+30)%W,(j*47+20)%H,5,0,Math.PI*2); ctx.fill(); }
+      var gradBanco=ctx.createLinearGradient(0,0,W,H);
+      gradBanco.addColorStop(0,'#244a7d'); gradBanco.addColorStop(.55,'#162f55');
+      gradBanco.addColorStop(1,'#2b5b96'); ctx.fillStyle=gradBanco; ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle='rgba(150,205,245,.8)'; ctx.lineWidth=5;
+      for (var i=0;i<12;i++){ ctx.beginPath();
+        ctx.arc((i*67)%W,(i*91)%H,24+(i%4)*13,(i%3),Math.PI*1.65+(i%3)); ctx.stroke(); }
+      ctx.strokeStyle='rgba(255,214,10,.75)'; ctx.lineWidth=3;
+      for (var k=0;k<8;k++){ ctx.beginPath();
+        ctx.arc((k*83+35)%W,(k*59+25)%H,17+(k%3)*8,0,Math.PI*1.4); ctx.stroke(); }
+      ctx.fillStyle='rgba(255,255,255,.16)';
+      for (var j=0;j<900;j++) ctx.fillRect((j*37)%W,(j*53)%H,2,2);
     });
     var matBanco = new THREE.MeshLambertMaterial({ map:texBanco });
     var texEncostoAmarelo = texturaModeloOnibus(256, 256, function(ctx,W,H){
@@ -5967,8 +5979,16 @@
       ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3;
       ctx.strokeRect(8,8,W-16,H-16);
     });
+    var texEncostoRod = texturaModeloOnibus(256,256,function(ctx,W,H){
+      ctx.fillStyle='#778391'; ctx.fillRect(0,0,W,H*0.58);
+      ctx.fillStyle='#46525e'; ctx.fillRect(0,H*0.58,W,H*0.42);
+      ctx.fillStyle='rgba(255,255,255,.14)'; ctx.fillRect(0,0,W,10);
+      ctx.strokeStyle='rgba(30,40,50,.45)'; ctx.lineWidth=4;
+      ctx.strokeRect(14,14,W-28,H-28);
+      ctx.beginPath(); ctx.moveTo(18,H*0.58); ctx.lineTo(W-18,H*0.58); ctx.stroke();
+    });
     var matEncosto = rodoviario
-      ? new THREE.MeshLambertMaterial({ map:texBanco })
+      ? new THREE.MeshLambertMaterial({ map:texEncostoRod })
       : new THREE.MeshLambertMaterial({ map:texEncostoAmarelo });
     var matBancoClaro = new THREE.MeshLambertMaterial({ color:0x2f5da8 });
     var matInterior = new THREE.MeshLambertMaterial({ color:0xe8ecee });
@@ -6051,7 +6071,7 @@
     encMotorista.rotation.x = 0.10;
     // corredor com faixa central e degraus das portas à direita
     pecaInt(new THREE.BoxGeometry(0.52, 0.025, compOnibus - 1.5),
-      new THREE.MeshLambertMaterial({ color:0xffd60a }), 0, piso + 0.155, 0.15);
+      new THREE.MeshLambertMaterial({ color:rodoviario ? 0x4a3f3a : 0x252c33 }), 0, piso + 0.155, 0.15);
     if (!rodoviario) {
       // catraca perto da porta de entrada + corrimão do teto
       var catraca = pecaInt(new THREE.CylinderGeometry(0.30, 0.30, 0.92, 14),
@@ -6182,6 +6202,212 @@
         new THREE.MeshLambertMaterial({ color:0xffd60a }),
         largOnibus * 0.34, piso + 1.25, -meioC + 1.72);
     }
+
+    // ===== realismo interno das fotos: salão, corredor, bancos e portas =====
+    // Tudo mesclado por material logo abaixo, para não pesar o celular.
+    (function detalharInteriorRealista(){
+      var matCinzaClaro=new THREE.MeshLambertMaterial({color:0xd7dde2});
+      var matCinzaMedio=new THREE.MeshLambertMaterial({color:0x8b949c});
+      var matCinzaEscuro=new THREE.MeshLambertMaterial({color:0x343c44});
+      var matPretoInt=new THREE.MeshLambertMaterial({color:0x151a20});
+      var matAmareloInt=new THREE.MeshLambertMaterial({color:0xffd60a});
+      var matAzulInt=new THREE.MeshLambertMaterial({color:0x1d4f9c});
+      var matVermelhoInt=new THREE.MeshLambertMaterial({color:0xc8102e});
+      var matVidroInt=new THREE.MeshLambertMaterial({color:0xbfe3f2,transparent:true,opacity:0.20,depthWrite:false,side:THREE.DoubleSide});
+      function caixaInt(w,h,d,mat,x,y,z,rx,ry,rz){
+        var m=pecaInt(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
+        if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry; if(rz)m.rotation.z=rz; return m;
+      }
+      function tuboInt(r,comp,mat,x,y,z,eixo){
+        var m=pecaInt(new THREE.CylinderGeometry(r,r,comp,10),mat,x,y,z);
+        if(eixo==='z')m.rotation.x=Math.PI/2;
+        if(eixo==='x')m.rotation.z=Math.PI/2;
+        return m;
+      }
+      // piso de borracha/carpet com corredor central e frisos laterais
+      var texPiso=texturaModeloOnibus(256,256,function(ctx,W,H){
+        ctx.fillStyle=rodoviario?'#403936':'#242b32';ctx.fillRect(0,0,W,H);
+        for(var i=0;i<1800;i++){ctx.fillStyle=i%5?'rgba(255,255,255,.10)':'rgba(0,0,0,.28)';
+          ctx.fillRect((i*41)%W,(i*67)%H,2,2);}
+        ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(W*0.46,0,W*0.08,H);
+      });
+      var pisoTex=pecaInt(new THREE.PlaneGeometry(largOnibus-0.28,compOnibus-0.85),
+        new THREE.MeshLambertMaterial({map:texPiso}),0,piso+0.165,0);
+      pisoTex.rotation.x=-Math.PI/2;
+      [-0.31,0.31].forEach(function(xFriso){
+        caixaInt(0.035,0.018,compOnibus-1.5,rodoviario?matCinzaMedio:matAmareloInt,
+          xFriso,piso+0.18,0.1);
+      });
+      // caixas de roda internas, como no salão real
+      [-0.32,0.32].forEach(function(fzRoda){
+        [-1,1].forEach(function(ladoRoda){
+          caixaInt(0.52,0.48,1.45,matCinzaEscuro,ladoRoda*(largOnibus/2-0.43),
+            piso+0.36,fzRoda*compOnibus);
+          caixaInt(0.54,0.08,1.52,matCinzaMedio,ladoRoda*(largOnibus/2-0.43),
+            piso+0.63,fzRoda*compOnibus);
+        });
+      });
+      // teto moldado: centro, sancas laterais, dutos, saídas de ar e luzes
+      caixaInt(largOnibus-0.72,0.07,compOnibus-0.95,matCinzaClaro,0,alturaOnibus-0.20,0);
+      [-1,1].forEach(function(ladoTeto){
+        var sanca=caixaInt(0.48,0.10,compOnibus-0.95,matCinzaClaro,
+          ladoTeto*(largOnibus/2-0.42),alturaOnibus-0.34,0);
+        sanca.rotation.z=ladoTeto*0.38;
+        caixaInt(0.30,0.16,compOnibus-1.25,matCinzaClaro,
+          ladoTeto*(largOnibus/2-0.34),alturaOnibus-0.48,0);
+        for(var zVent=-meioC+1.35;zVent<meioC-0.9;zVent+=0.62){
+          caixaInt(0.20,0.025,0.34,matPretoInt,ladoTeto*(largOnibus/2-0.34),
+            alturaOnibus-0.57,zVent);
+        }
+      });
+      for(var zLuz=-meioC+1.7;zLuz<meioC-1.0;zLuz+=1.65){
+        caixaInt(0.72,0.035,0.34,new THREE.MeshBasicMaterial({color:0xfff6d8}),
+          0,alturaOnibus-0.245,zLuz);
+        caixaInt(0.82,0.025,0.44,matCinzaMedio,0,alturaOnibus-0.225,zLuz);
+      }
+      // escotilha do ar/emergência no teto
+      caixaInt(1.05,0.07,1.25,matCinzaClaro,0,alturaOnibus-0.27,-meioC+2.05);
+      caixaInt(0.72,0.025,0.16,matVermelhoInt,0,alturaOnibus-0.315,-meioC+2.05);
+      caixaInt(0.16,0.025,0.72,matVermelhoInt,0,alturaOnibus-0.315,-meioC+2.05);
+      // molduras internas das janelas, martelos de emergência e avisos
+      var pilaresInt=rodoviario?[-0.39,-0.27,-0.13,0.0,0.14,0.28,0.42]:
+                                [-0.43,-0.29,-0.12,0.05,0.21,0.37,0.47];
+      [-1,1].forEach(function(ladoJan){
+        caixaInt(0.055,0.09,compOnibus-0.9,matPretoInt,
+          ladoJan*(largOnibus/2-0.20),peitoril+0.03,0);
+        caixaInt(0.055,0.09,compOnibus-0.9,matPretoInt,
+          ladoJan*(largOnibus/2-0.20),topoJanela-0.03,0);
+        pilaresInt.forEach(function(fzPilar,idxPilar){
+          caixaInt(0.06,topoJanela-peitoril,0.10,matPretoInt,
+            ladoJan*(largOnibus/2-0.20),(peitoril+topoJanela)/2,fzPilar*compOnibus);
+          if(idxPilar%2===0){
+            caixaInt(0.07,0.24,0.07,matVermelhoInt,
+              ladoJan*(largOnibus/2-0.27),peitoril+0.42,fzPilar*compOnibus+0.16);
+          }
+        });
+        // painel inferior revestido com friso e alto-falantes
+        caixaInt(0.045,0.16,compOnibus-1.0,matCinzaMedio,
+          ladoJan*(largOnibus/2-0.22),peitoril-0.18,0);
+        for(var zSom=-meioC+1.8;zSom<meioC-1.1;zSom+=2.1){
+          var som=pecaInt(new THREE.CylinderGeometry(0.11,0.11,0.035,16),matPretoInt,
+            ladoJan*(largOnibus/2-0.25),alturaOnibus-0.66,zSom);
+          som.rotation.z=Math.PI/2;
+        }
+      });
+      // bancos moldados: abas laterais, costura central, apoio e bolso traseiro
+      var passoDet=rodoviario?0.98:0.82;
+      for(var zb2=-meioC+(rodoviario?2.15:2.45);zb2<meioC-0.75;zb2+=passoDet){
+        [-0.82,-0.34,0.34,0.82].forEach(function(xb2){
+          [-1,1].forEach(function(ladoBanco){
+            caixaInt(0.09,0.16,0.46,matBanco,xb2+ladoBanco*0.225,piso+0.66,zb2);
+            caixaInt(0.08,0.58,0.10,rodoviario?matBanco:matEncosto,
+              xb2+ladoBanco*0.225,piso+0.98,zb2+0.24,rodoviario?0.16:0.07);
+          });
+          caixaInt(0.035,0.025,0.42,matCinzaEscuro,xb2,piso+0.665,zb2);
+          // bolso/revista atrás do encosto e alça superior
+          caixaInt(0.34,0.30,0.035,rodoviario?matCinzaEscuro:matBanco,
+            xb2,piso+0.92,zb2+0.355,rodoviario?0.16:0.07);
+          tuboInt(0.018,0.34,matCinzaMedio,xb2,piso+(rodoviario?1.43:1.36),zb2+0.39,'x');
+          if(rodoviario){
+            // apoio de pés e apoio de braço central dobrável
+            caixaInt(0.36,0.045,0.22,matCinzaEscuro,xb2,piso+0.28,zb2-0.34,-0.35);
+            caixaInt(0.06,0.06,0.42,matCinzaEscuro,
+              xb2+(xb2<0?0.27:-0.27),piso+0.84,zb2);
+          }else{
+            // pé central em T, como na foto urbana
+            caixaInt(0.06,0.48,0.06,matCinzaEscuro,xb2,piso+0.34,zb2+0.08);
+            caixaInt(0.34,0.045,0.06,matCinzaEscuro,xb2,piso+0.13,zb2+0.08);
+          }
+        });
+      }
+      if(!rodoviario){
+        // balaústres amarelos com junções pretas e botões de parada
+        for(var zp2=-meioC+2.2;zp2<meioC-0.8;zp2+=1.64){
+          [-0.16,0.16].forEach(function(xp2){
+            [piso+0.55,alturaOnibus-0.55].forEach(function(yJuncao){
+              var juncao=pecaInt(new THREE.CylinderGeometry(0.045,0.045,0.13,10),
+                matPretoInt,xp2,yJuncao,zp2);
+            });
+            caixaInt(0.075,0.13,0.045,matVermelhoInt,xp2+(xp2<0?-0.045:0.045),
+              piso+1.18,zp2);
+          });
+        }
+        // divisória de vidro atrás do motorista e corrimãos curvos da entrada
+        caixaInt(1.05,1.55,0.035,matVidroInt,-largOnibus*0.27,piso+1.18,-meioC+2.02);
+        caixaInt(1.10,0.07,0.06,matAmareloInt,-largOnibus*0.27,piso+1.98,-meioC+2.02);
+        [-0.15,0.55].forEach(function(xCorr){
+          tuboInt(0.028,1.25,matAmareloInt,xCorr,piso+0.78,-meioC+1.72,'y');
+          tuboInt(0.028,0.72,matAmareloInt,xCorr,piso+1.42,-meioC+2.05,'z');
+        });
+        // painel superior Caio com texto e espelho, conforme a foto
+        var texCaio=texturaModeloOnibus(1024,256,function(ctx,W,H){
+          ctx.fillStyle='#454e57';ctx.fillRect(0,0,W,H);
+          ctx.fillStyle='#e8ecee';ctx.font='bold 58px Arial';ctx.textAlign='center';
+          ctx.fillText('CAIO',W*0.62,H*0.48);
+          ctx.font='bold 25px Arial';ctx.fillText('É PROIBIDO FUMAR',W*0.82,H*0.22);
+          ctx.fillStyle='#20262c';ctx.fillRect(W*0.43,H*0.58,W*0.17,H*0.25);
+          ctx.fillStyle='#bfe3f2';ctx.fillRect(W*0.45,H*0.61,W*0.13,H*0.19);
+          ctx.fillStyle='#ffb703';ctx.fillRect(W*0.28,H*0.62,W*0.09,H*0.16);
+        });
+        var painelCaio=pecaInt(new THREE.PlaneGeometry(largOnibus-0.42,0.52),
+          new THREE.MeshBasicMaterial({map:texCaio}),0,alturaOnibus-0.43,-meioC+0.66);
+        painelCaio.rotation.y=Math.PI;
+      }else{
+        // bagageiros com portas, puxadores, luzes de leitura e saídas de ar
+        [-1,1].forEach(function(ladoBag2){
+          for(var zBag=-meioC+2.35;zBag<meioC-1.25;zBag+=1.55){
+            caixaInt(0.58,0.30,1.42,matCinzaClaro,ladoBag2*(largOnibus/2-0.48),
+              alturaOnibus-0.64,zBag);
+            caixaInt(0.035,0.045,0.52,matCinzaEscuro,ladoBag2*(largOnibus/2-0.78),
+              alturaOnibus-0.72,zBag);
+            caixaInt(0.16,0.035,0.24,new THREE.MeshBasicMaterial({color:0xfff6d8}),
+              ladoBag2*(largOnibus/2-0.62),alturaOnibus-0.82,zBag-0.42);
+            var ar=pecaInt(new THREE.CylinderGeometry(0.075,0.075,0.035,14),matPretoInt,
+              ladoBag2*(largOnibus/2-0.62),alturaOnibus-0.82,zBag+0.30);
+          }
+          // cortinas com dobras amarradas, sem fechar o vidro
+          for(var zCort2=-meioC+2.0;zCort2<meioC-1.1;zCort2+=1.62){
+            [-0.10,0,0.10].forEach(function(dzCort){
+              caixaInt(0.075,1.02,0.085,matAzulInt,ladoBag2*(largOnibus/2-0.28),
+                alturaOnibus-1.20,zCort2+dzCort,0,0,ladoBag2*0.06);
+            });
+            caixaInt(0.09,0.09,0.30,matCinzaEscuro,ladoBag2*(largOnibus/2-0.28),
+              alturaOnibus-1.55,zCort2);
+          }
+        });
+        // cabine rodoviária envolvente, console e banco do motorista moldado
+        caixaInt(1.28,0.78,0.52,matCinzaEscuro,-largOnibus*0.24,piso+0.82,-meioC+0.78);
+        caixaInt(0.52,0.62,1.05,matCinzaEscuro,-largOnibus*0.03,piso+0.48,-meioC+1.25);
+        caixaInt(0.62,0.18,0.62,new THREE.MeshLambertMaterial({color:0x6b7280}),
+          -largOnibus*0.28,piso+0.68,-meioC+1.48);
+        caixaInt(0.62,0.86,0.16,new THREE.MeshLambertMaterial({color:0x6b7280}),
+          -largOnibus*0.28,piso+1.14,-meioC+1.78,0.12);
+      }
+      // portas por dentro: folhas, borrachas, vidros, corrimãos e degraus
+      var portasInt=rodoviario?[0.90]:[0.875,0.535,0.205];
+      portasInt.forEach(function(pPortaInt){
+        var zPortaInt=meioC-pPortaInt*compOnibus;
+        var largPortaInt=rodoviario?0.92:1.08;
+        caixaInt(0.055,alturaOnibus-piso-0.48,largPortaInt+0.10,matPretoInt,
+          largOnibus/2-0.16,(alturaOnibus+piso)/2-0.08,zPortaInt);
+        [-0.25,0.25].forEach(function(deslInt){
+          caixaInt(0.045,alturaOnibus-piso-0.62,largPortaInt/2-0.055,
+            rodoviario?matCinzaClaro:matCinzaMedio,largOnibus/2-0.20,
+            (alturaOnibus+piso)/2-0.12,zPortaInt+deslInt*largPortaInt);
+          caixaInt(0.03,1.02,largPortaInt/2-0.14,matVidroInt,largOnibus/2-0.235,
+            piso+1.55,zPortaInt+deslInt*largPortaInt);
+          tuboInt(0.022,1.18,rodoviario?matCinzaMedio:matAmareloInt,
+            largOnibus/2-0.31,piso+1.02,zPortaInt+deslInt*largPortaInt*0.72,'y');
+        });
+        // caixa de degraus recuada com bordas amarelas
+        [0,1,2].forEach(function(degrau){
+          caixaInt(0.42-degrau*0.07,0.07,largPortaInt-0.08,matCinzaEscuro,
+            largOnibus/2-0.38+degrau*0.035,piso+0.10+degrau*0.17,zPortaInt);
+          caixaInt(0.035,0.035,largPortaInt-0.08,matAmareloInt,
+            largOnibus/2-0.58+degrau*0.035,piso+0.15+degrau*0.17,zPortaInt);
+        });
+      });
+    })();
     // Mescla o interior por material: detalhe de ônibus de verdade sem
     // virar centenas de desenhos e pesar o celular.
     (function mesclarInterior() {
@@ -6226,6 +6452,39 @@
     (rodoviario ? [0.90] : [0.875, 0.535, 0.205]).forEach(function(pPorta){
       var zPorta = meioC - pPorta * compOnibus;
       var largPorta = rodoviario ? 0.92 : 1.08;
+      if (rodoviario) {
+        // porta externa do Viaggio: folha única pantográfica, vidro alto,
+        // borracha preta, painel inferior branco, maçaneta e degrau
+        var matBorrachaPorta=new THREE.MeshLambertMaterial({color:0x11161d});
+        var matBrancoPorta=new THREE.MeshLambertMaterial({color:0xf7f8f8});
+        peca(new THREE.BoxGeometry(0.055, alturaOnibus-piso-0.42, largPorta+0.10),
+          matBorrachaPorta, largOnibus/2+0.025,(alturaOnibus+piso)/2-0.08,zPorta);
+        peca(new THREE.BoxGeometry(0.065,1.42,largPorta-0.10),matPortaVidro,
+          largOnibus/2+0.065,piso+1.92,zPorta);
+        peca(new THREE.BoxGeometry(0.07,0.10,largPorta-0.04),matBorrachaPorta,
+          largOnibus/2+0.07,piso+1.16,zPorta);
+        peca(new THREE.BoxGeometry(0.07,1.02,largPorta-0.08),matBrancoPorta,
+          largOnibus/2+0.065,piso+0.62,zPorta);
+        [-0.46,0.46].forEach(function(dzBatente){
+          peca(new THREE.BoxGeometry(0.075,alturaOnibus-piso-0.46,0.07),
+            matBorrachaPorta,largOnibus/2+0.07,(alturaOnibus+piso)/2-0.08,
+            zPorta+dzBatente*largPorta);
+        });
+        // braços pantográficos e maçaneta externa
+        [-0.28,0.28].forEach(function(dzBraco){
+          var bracoPorta=peca(new THREE.BoxGeometry(0.045,0.07,0.42),
+            matBorrachaPorta,largOnibus/2+0.10,alturaOnibus-0.48,zPorta+dzBraco);
+          bracoPorta.rotation.x=dzBraco>0?0.5:-0.5;
+        });
+        peca(new THREE.BoxGeometry(0.055,0.07,0.34),matBorrachaPorta,
+          largOnibus/2+0.115,piso+1.28,zPorta+0.24);
+        peca(new THREE.BoxGeometry(0.16,0.09,largPorta-0.05),matBorrachaPorta,
+          largOnibus/2+0.08,piso+0.08,zPorta);
+        peca(new THREE.BoxGeometry(0.035,0.035,largPorta-0.08),
+          new THREE.MeshLambertMaterial({color:0xffd60a}),
+          largOnibus/2+0.16,piso+0.14,zPorta);
+        return;
+      }
       peca(new THREE.BoxGeometry(0.07, alturaOnibus - piso - 0.55, largPorta),
         matPortaMoldura, largOnibus/2 + 0.035, (alturaOnibus+piso)/2 - 0.12, zPorta);
       [-0.25, 0.25].forEach(function(desl){
