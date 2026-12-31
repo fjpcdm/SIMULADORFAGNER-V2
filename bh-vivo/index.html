@@ -202,6 +202,48 @@
     #minimapa { width:150px; height:150px; }
   }
 
+  /* faixa superior única: GPS, velocidade, distância, guia e minimapa */
+  #faixaSuperior {
+    position:fixed; top:calc(8px + env(safe-area-inset-top,0px)); left:8px; right:8px;
+    z-index:14; display:flex; align-items:flex-start; gap:8px; pointer-events:none;
+  }
+  #faixaSuperior > * { pointer-events:auto; }
+  #faixaSuperior #botaoGps { position:static; flex:0 0 auto; padding:10px 15px; }
+  #faixaSuperior #velocimetro, #faixaSuperior #contadorDistancia {
+    position:static; transform:none; flex:0 0 auto; margin-top:1px;
+    padding:9px 12px; font-size:13px; border-radius:999px;
+    background:rgba(11,30,58,.88); color:#fff; font-weight:bold; white-space:nowrap;
+    box-shadow:0 6px 18px rgba(0,0,0,.28); pointer-events:none;
+  }
+  #faixaSuperior #guiaGps {
+    position:static; transform:none; flex:1 1 auto; min-width:0; max-width:430px;
+    margin:0 auto; padding:7px 13px 7px 9px; border-radius:16px;
+  }
+  #faixaSuperior #guiaGps .textoGuia { overflow:hidden; text-overflow:ellipsis; }
+  #faixaSuperior #minimapa {
+    position:static; flex:0 0 auto; width:92px; height:92px; margin-left:auto;
+    border:3px solid rgba(11,30,58,.92); border-radius:14px; background:#dce8d5;
+    box-shadow:0 8px 24px rgba(0,0,0,.28); pointer-events:none;
+  }
+  #gps { top:112px; }
+  body.design360 #faixaSuperior { display:none !important; }
+  @media (max-width:820px) {
+    #faixaSuperior { left:6px; right:6px; gap:5px; }
+    #faixaSuperior #botaoGps { padding:8px 10px; font-size:13px; }
+    #faixaSuperior #velocimetro, #faixaSuperior #contadorDistancia { padding:8px 8px; font-size:11.5px; }
+    #faixaSuperior #guiaGps { padding:6px 8px; gap:5px; }
+    #faixaSuperior #guiaGps .setaGuia { font-size:22px; }
+    #faixaSuperior #guiaGps .textoGuia { display:none; }
+    #faixaSuperior #guiaGps .distGuia { font-size:11.5px; margin:0; }
+    #faixaSuperior #minimapa { width:64px; height:64px; border-width:2px; border-radius:11px; }
+    #gps { top:82px; }
+  }
+  @media (max-width:430px) {
+    #faixaSuperior #contadorDistancia { max-width:92px; overflow:hidden; text-overflow:ellipsis; }
+    #faixaSuperior #guiaGps { max-width:58px; justify-content:center; }
+    #faixaSuperior #guiaGps .distGuia { display:none; }
+  }
+
   /* ===== cabine do motorista (só na câmera Motorista) ===== */
   #cabine {
     position:fixed; inset:0; z-index:9; display:none; pointer-events:none;
@@ -378,8 +420,11 @@
     bottom:calc(164px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     z-index:13; display:flex; gap:10px; }
   #setasConversao button { width:58px; height:48px; border-radius:14px; border:2px solid rgba(255,255,255,.65);
-    background:rgba(11,30,58,.88); color:#fff; font-size:30px; font-weight:bold; touch-action:none; }
+    background:rgba(11,30,58,.88); color:#fff; font-size:30px; font-weight:bold; touch-action:none;
+    transform:scale(1); transition:transform .18s ease, background .12s ease, opacity .12s ease; }
   #setasConversao button.ativa { background:#ffb703; color:#111820; box-shadow:0 0 18px rgba(255,183,3,.9); }
+  #setasConversao button.selecionada { transform:scale(1.14); }
+  #setasConversao button.outra { transform:scale(.88); opacity:.72; }
   #contadorDistancia { position:fixed; left:50%; transform:translateX(-50%); z-index:10;
     bottom:calc(56px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
     background:rgba(11,30,58,.68); color:#fff; font-size:12px; font-weight:bold;
@@ -401,22 +446,28 @@
   #painelOnibus {
     position:fixed; right:calc(10px + env(safe-area-inset-right,0px));
     bottom:calc(228px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
-    z-index:15; display:none; grid-template-columns:repeat(4,54px); gap:9px;
+    z-index:15; display:none; grid-template-columns:repeat(4,64px); gap:8px; max-height:min(76vh,560px); overflow:auto;
     padding:12px; border-radius:18px; background:rgba(8,20,38,.95);
     border:2px solid rgba(255,183,3,.75); box-shadow:0 12px 30px rgba(0,0,0,.45);
   }
   #painelOnibus.aberto { display:grid; }
   #painelOnibus button {
-    width:54px; height:54px; border:2px solid rgba(255,255,255,.28); border-radius:14px;
-    background:#17365f; color:#fff; font-size:27px; cursor:pointer;
+    width:64px; height:68px; border:2px solid rgba(255,255,255,.28); border-radius:14px;
+    background:#17365f; color:#fff; font-size:26px; line-height:1; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px;
     touch-action:manipulation; -webkit-user-select:none; user-select:none;
   }
+  #painelOnibus button small {
+    display:block; max-width:60px; font-size:10.5px; line-height:1.05; font-weight:bold;
+    color:#eaf2ff; overflow-wrap:anywhere;
+  }
+  #painelOnibus button.ativo small { color:#231900; }
   #painelOnibus button.ativo {
     background:#ffb703; border-color:#fff3c4;
     box-shadow:0 0 16px rgba(255,183,3,.9);
   }
   #painelOnibus #fecharPainelOnibus {
-    grid-column:4; width:38px; height:38px; justify-self:end; font-size:17px;
+    grid-column:4; width:64px; height:68px; justify-self:end; font-size:20px;
     border-radius:50%; background:rgba(255,255,255,.14);
   }
   @media (pointer:fine) {
@@ -461,8 +512,13 @@
 </head>
 <body>
 
-<div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
-<button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 Modo Livre / GPS</button>
+<div id="faixaSuperior" aria-label="Informações da viagem">
+  <button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 GPS</button>
+  <div id="velocimetro">0 km/h</div>
+  <div id="contadorDistancia">📏 0 m</div>
+  <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
+  <canvas id="minimapa" width="184" height="184" aria-label="Minimapa quadrado da rota"></canvas>
+</div>
 <div id="preCarga" role="status" aria-live="polite">
   <div id="preCargaTitulo">🗺️ Carregando o mapa da rota…</div>
   <div id="preCargaTexto">Processando os endereços e preparando ruas e edificações adiante. O ônibus fica desligado até terminar.</div>
@@ -472,7 +528,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 Modo Livre — onde você vai? <small style="color:#b77900">v tela limpa chave portas rodas</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v faixa cima letreiro setas</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -495,8 +551,6 @@
   <button id="sairJogo" type="button">🚪 Sair do jogo</button>
 </div>
 
-<div id="velocimetro">0 km/h</div>
-<div id="contadorDistancia">📏 0 m percorridos</div>
 
 <div id="cabine" aria-hidden="true">
   <div class="teto"></div>
@@ -537,21 +591,21 @@
 
 <button id="botaoPainelOnibus" type="button" aria-label="Abrir painel de funções do ônibus" aria-expanded="false">🎛️</button>
 <div id="painelOnibus" role="menu" aria-label="Painel de funções do ônibus">
-  <button type="button" id="painelFarol" aria-label="Faróis" title="Faróis">💡</button>
-  <button type="button" id="painelAr" aria-label="Ar-condicionado" title="Ar-condicionado">❄️</button>
-  <button type="button" id="painelAlerta" aria-label="Pisca-alerta" title="Pisca-alerta">⚠️</button>
-  <button type="button" id="fecharPainelOnibus" aria-label="Fechar painel" title="Fechar">✖</button>
-  <button type="button" id="painelPortas" aria-label="Portas e embarque" title="Portas">🚪</button>
-  <button type="button" id="painelBuzina" aria-label="Buzina" title="Buzina">📯</button>
-  <button type="button" id="painelLuzInterna" aria-label="Luz interna" title="Luz interna">🔆</button>
-  <button type="button" id="painelChuva" aria-label="Chuva e limpador" title="Chuva">🌧️</button>
-  <button type="button" id="painelFreioMao" aria-label="Freio de estacionamento" title="Freio de mão">🅿️</button>
-  <button type="button" id="painelPartida" aria-label="Partida" title="Partida">🔑</button>
-  <button type="button" id="painelCamera" aria-label="Câmera" title="Câmera">📷</button>
-  <button type="button" id="painelNoite" aria-label="Dia e noite" title="Dia/noite">🌙</button>
-  <button type="button" id="painelSom" aria-label="Som" title="Som">🔊</button>
-  <button type="button" id="painelDesign" aria-label="Design do ônibus" title="Design">🚌</button>
-  <button type="button" id="painelMaleiro" aria-label="Maleiro" title="Maleiro" style="display:none">🧳</button>
+  <button type="button" id="painelFarol" aria-label="Faróis" title="Faróis"><span>💡</span><small>Faróis</small></button>
+  <button type="button" id="painelAr" aria-label="Ar-condicionado" title="Ar-condicionado"><span>❄️</span><small>Ar-cond.</small></button>
+  <button type="button" id="painelAlerta" aria-label="Pisca-alerta" title="Pisca-alerta"><span>⚠️</span><small>Pisca-alerta</small></button>
+  <button type="button" id="fecharPainelOnibus" aria-label="Fechar painel" title="Fechar"><span>✖</span><small>Fechar</small></button>
+  <button type="button" id="painelPortas" aria-label="Portas e embarque" title="Portas"><span>🚪</span><small>Portas</small></button>
+  <button type="button" id="painelBuzina" aria-label="Buzina" title="Buzina"><span>📯</span><small>Buzina</small></button>
+  <button type="button" id="painelLuzInterna" aria-label="Luz interna" title="Luz interna"><span>🔆</span><small>Luz interna</small></button>
+  <button type="button" id="painelChuva" aria-label="Chuva e limpador" title="Chuva"><span>🌧️</span><small>Chuva</small></button>
+  <button type="button" id="painelFreioMao" aria-label="Freio de estacionamento" title="Freio de mão"><span>🅿️</span><small>Freio de mão</small></button>
+  <button type="button" id="painelPartida" aria-label="Partida" title="Partida"><span>🔑</span><small>Ligar ônibus</small></button>
+  <button type="button" id="painelCamera" aria-label="Câmera" title="Câmera"><span>📷</span><small>Muda câmera</small></button>
+  <button type="button" id="painelNoite" aria-label="Dia e noite" title="Dia/noite"><span>🌙</span><small>Dia/noite</small></button>
+  <button type="button" id="painelSom" aria-label="Som" title="Som"><span>🔊</span><small>Som</small></button>
+  <button type="button" id="painelDesign" aria-label="Design do ônibus" title="Design"><span>🚌</span><small>Design</small></button>
+  <button type="button" id="painelMaleiro" aria-label="Maleiro" title="Maleiro" style="display:none"><span>🧳</span><small>Maleiro</small></button>
 </div>
 <button id="fecharDesignDiscreto" type="button" aria-label="Fechar câmera Design 360">✖</button>
 <div id="menuDesign" role="menu" aria-label="Câmeras de design do ônibus">
@@ -5998,8 +6052,9 @@
     // Rodoviário: só na frente, canto superior direito do para-brisa
     // (visto de frente), sem letreiro lateral.
     if (rodoviario) {
-      var letreiroRod = peca(new THREE.PlaneGeometry(1.52, 0.42),
-        materialLetreiroOnibus, -largOnibus * 0.235, alturaOnibus - 0.48,
+      // letreiro ocupando a metade direita do para-brisa, na parte de cima
+      var letreiroRod = peca(new THREE.PlaneGeometry(largOnibus * 0.50, 0.50),
+        materialLetreiroOnibus, -largOnibus * 0.25, alturaOnibus - 0.43,
         -meioC - 0.14);
       letreiroRod.rotation.y = Math.PI;
       letreiroRod.name = 'letreiro-frente-rodoviario';
@@ -9235,6 +9290,47 @@
     if (d >= 650) return VELOCIDADE_AUTOMATICA;
     return (30 + (d - 250) / 400 * 60) / 216;
   }
+  function desenharMinimapaRota() {
+    var cv = document.getElementById('minimapa');
+    if (!cv || !cv.getContext || typeof onibus === 'undefined') return;
+    var ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#dce8d5'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = 'rgba(90,120,85,.25)'; ctx.lineWidth = 2;
+    for (var g = 1; g < 4; g++) {
+      ctx.beginPath(); ctx.moveTo(W * g / 4, 0); ctx.lineTo(W * g / 4, H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, H * g / 4); ctx.lineTo(W, H * g / 4); ctx.stroke();
+    }
+    var pts = (typeof rotaPontos !== 'undefined' && rotaPontos.length > 1)
+      ? rotaPontos : [{ x:onibus.position.x, z:onibus.position.z }];
+    var minX = onibus.position.x, maxX = minX, minZ = onibus.position.z, maxZ = minZ;
+    pts.forEach(function(p) {
+      minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+      minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+    });
+    var esc = Math.min((W - 28) / Math.max(80, maxX - minX),
+                       (H - 28) / Math.max(80, maxZ - minZ));
+    var cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
+    function mx(x) { return W / 2 + (x - cx) * esc; }
+    function mz(z) { return H / 2 + (z - cz) * esc; }
+    if (pts.length > 1) {
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 11; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+      ctx.beginPath(); pts.forEach(function(p, i) { i ? ctx.lineTo(mx(p.x), mz(p.z)) : ctx.moveTo(mx(p.x), mz(p.z)); }); ctx.stroke();
+      ctx.strokeStyle = '#1677d2'; ctx.lineWidth = 6;
+      ctx.beginPath(); pts.forEach(function(p, i) { i ? ctx.lineTo(mx(p.x), mz(p.z)) : ctx.moveTo(mx(p.x), mz(p.z)); }); ctx.stroke();
+      var fim = pts[pts.length - 1];
+      ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(mx(fim.x), mz(fim.z), 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(mx(fim.x), mz(fim.z), 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+    var bx = mx(onibus.position.x), bz = mz(onibus.position.z);
+    var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
+    var ang = Math.atan2(fz, fx);
+    ctx.save(); ctx.translate(bx, bz); ctx.rotate(ang);
+    ctx.fillStyle = '#ffb703'; ctx.strokeStyle = '#0b1e3a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(15, 0); ctx.lineTo(-10, -9); ctx.lineTo(-5, 0); ctx.lineTo(-10, 9);
+    ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    ctx.fillStyle = '#0b1e3a'; ctx.font = 'bold 17px Arial'; ctx.fillText('N', 8, 21);
+  }
   function atualizarSetasConversao(tempo) {
     var esq = document.getElementById('setaEsquerda');
     var dir = document.getElementById('setaDireita');
@@ -9243,6 +9339,10 @@
     var alerta = typeof painelOnibus !== 'undefined' && painelOnibus.alerta;
     esq.classList.toggle('ativa', (setaConversao < 0 || alerta) && piscando);
     dir.classList.toggle('ativa', (setaConversao > 0 || alerta) && piscando);
+    esq.classList.toggle('selecionada', setaConversao < 0);
+    dir.classList.toggle('selecionada', setaConversao > 0);
+    esq.classList.toggle('outra', setaConversao > 0);
+    dir.classList.toggle('outra', setaConversao < 0);
     esq.setAttribute('aria-pressed', setaConversao < 0 ? 'true' : 'false');
     dir.setAttribute('aria-pressed', setaConversao > 0 ? 'true' : 'false');
   }
@@ -9872,9 +9972,13 @@
       // seta de conversão: reduz o bastante para a curva (32 km/h);
       // desliga ao concluir a virada ou após 14 s, e o padrão volta
       if (setaConversao) {
-        var difRumoSeta = Math.abs(onibus.rotation.y - setaInicioRumo);
-        while (difRumoSeta > Math.PI) difRumoSeta = Math.abs(difRumoSeta - Math.PI * 2);
-        if ((difRumoSeta > 0.96 && tempo - setaInicioTempo > 1200) ||
+        var difRumoSeta = onibus.rotation.y - setaInicioRumo;
+        while (difRumoSeta > Math.PI) difRumoSeta -= Math.PI * 2;
+        while (difRumoSeta < -Math.PI) difRumoSeta += Math.PI * 2;
+        // direita gira o rumo para um lado e esquerda para o outro:
+        // ao completar a virada no sentido sinalizado, apaga sozinha
+        var virouNoSentido = difRumoSeta * -setaConversao > 0.65;
+        if ((virouNoSentido && tempo - setaInicioTempo > 900) ||
             tempo - setaInicioTempo > 14000) {
           setaConversao = 0;
           statusEl.textContent = 'Conversão concluída: voltando à velocidade padrão.';
@@ -10190,9 +10294,8 @@
     if (!animar.ultimoVelocimetro || tempo - animar.ultimoVelocimetro > (aparelhoLeve ? 180 : 110)) {
       animar.ultimoVelocimetro = tempo;
       var textoVelocimetro = cameraModo === 2
-        ? '🚶 Explorar a pé • C volta' + textoAltitude
-        : Math.round(Math.abs(velocidade) * 60 * 3.6) + ' km/h • ' +
-          nomesCamera[cameraModo] + textoAltitude;
+        ? '🚶 a pé'
+        : Math.round(Math.abs(velocidade) * 60 * 3.6) + ' km/h';
       if (velocimetro.textContent !== textoVelocimetro) {
         velocimetro.textContent = textoVelocimetro;
       }
@@ -10200,10 +10303,10 @@
       if (contadorEl) {
         var textoContador = '📏 ' + (distanciaViagemMetros < 1000
           ? Math.round(distanciaViagemMetros) + ' m'
-          : (distanciaViagemMetros / 1000).toFixed(2).replace('.', ',') + ' km') +
-          ' percorridos';
+          : (distanciaViagemMetros / 1000).toFixed(2).replace('.', ',') + ' km');
         if (contadorEl.textContent !== textoContador) contadorEl.textContent = textoContador;
       }
+      desenharMinimapaRota();
     }
     render.render(cena, camera);
   }
