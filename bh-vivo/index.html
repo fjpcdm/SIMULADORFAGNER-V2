@@ -164,7 +164,7 @@
     }
     #toquePedal {
       right:calc(10px + env(safe-area-inset-right,0px));
-      bottom:calc(12px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+      top:calc(190px + env(safe-area-inset-top,0px)); bottom:auto;
       flex-direction:column; gap:8px; align-items:flex-end;
     }
     .linhaPedais { display:flex; gap:8px; }
@@ -209,7 +209,7 @@
   }
   #faixaSuperior > * { pointer-events:auto; }
   #faixaSuperior #botaoGps { position:static; flex:0 0 auto; padding:10px 15px; }
-  #faixaSuperior #velocimetro, #faixaSuperior #contadorDistancia {
+  #faixaSuperior #velocimetro, #faixaSuperior #contadorDistancia, #faixaSuperior #ocupacaoOnibus {
     position:static; transform:none; flex:0 0 auto; margin-top:1px;
     padding:9px 12px; font-size:13px; border-radius:999px;
     background:rgba(11,30,58,.88); color:#fff; font-weight:bold; white-space:nowrap;
@@ -225,11 +225,12 @@
     border:3px solid rgba(11,30,58,.92); border-radius:14px; background:#dce8d5;
     box-shadow:0 8px 24px rgba(0,0,0,.28); pointer-events:none;
   }
-  #gps { top:188px; }
+  #gps { top:188px; max-height:calc(100dvh - 200px); overflow:auto; }
   /* no Design a faixa limpa sai, mas o menu de opções continua em cima */
   body.design360 #faixaSuperior #botaoGps,
   body.design360 #faixaSuperior #velocimetro,
   body.design360 #faixaSuperior #contadorDistancia,
+  body.design360 #faixaSuperior #ocupacaoOnibus,
   body.design360 #faixaSuperior #guiaGps,
   body.design360 #faixaSuperior #minimapa { display:none !important; }
   body.design360 #faixaSuperior #botaoPainelOnibus {
@@ -238,17 +239,17 @@
   @media (max-width:820px) {
     #faixaSuperior { left:6px; right:6px; gap:5px; }
     #faixaSuperior #botaoGps { padding:8px 10px; font-size:13px; }
-    #faixaSuperior #velocimetro, #faixaSuperior #contadorDistancia { padding:8px 8px; font-size:11.5px; }
+    #faixaSuperior #velocimetro, #faixaSuperior #contadorDistancia, #faixaSuperior #ocupacaoOnibus { padding:8px 8px; font-size:11.5px; }
     #faixaSuperior #guiaGps { padding:6px 8px; gap:5px; }
     #faixaSuperior #guiaGps .setaGuia { font-size:22px; }
     #faixaSuperior #guiaGps .textoGuia { display:none; }
     #faixaSuperior #guiaGps .distGuia { font-size:11.5px; margin:0; }
     #faixaSuperior #minimapa { width:112px; height:112px; border-width:2px; border-radius:12px; }
-    #gps { top:132px; }
+    #gps { top:132px; max-height:calc(100dvh - 144px); }
   }
   @media (max-width:430px) {
     #faixaSuperior #minimapa { width:96px; height:96px; }
-    #gps { top:116px; }
+    #gps { top:116px; max-height:calc(100dvh - 128px); }
     #faixaSuperior #contadorDistancia { max-width:92px; overflow:hidden; text-overflow:ellipsis; }
     #faixaSuperior #guiaGps { max-width:58px; justify-content:center; }
     #faixaSuperior #guiaGps .distGuia { display:none; }
@@ -353,7 +354,7 @@
   #marchaCabine { font-size:clamp(34px,5vw,54px); font-weight:bold; color:#37ff9a; line-height:1; }
   #altCabine { margin-top:5px; font-size:clamp(11px,1.5vw,16px); font-weight:bold; color:#d7dee6; }
   #passCabine { margin-top:3px; font-size:clamp(10px,1.3vw,14px); color:#ffb703; font-weight:bold; }
-  #volanteCabine {
+  #volanteCabine { display:none !important; /* um volante só: o de toque */
     position:relative; flex:0 0 auto; width:clamp(118px,19vw,196px); aspect-ratio:1;
     margin-bottom:-30px; border:clamp(15px,2.4vw,24px) solid #11161d; border-radius:50%;
     box-shadow:inset 0 0 0 4px #39434e,0 12px 26px rgba(0,0,0,.5);
@@ -426,8 +427,8 @@
     box-shadow:0 4px 14px rgba(0,0,0,.28); touch-action:manipulation;
   }
   #fecharDesignDiscreto.visivel { display:block; }
-  #setasConversao { position:fixed; left:calc(18px + env(safe-area-inset-left,0px));
-    bottom:calc(164px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  #setasConversao { position:fixed; left:calc(12px + env(safe-area-inset-left,0px));
+    top:calc(190px + env(safe-area-inset-top,0px)); bottom:auto;
     z-index:13; display:flex; gap:10px; }
   #setasConversao button { width:58px; height:48px; border-radius:14px; border:2px solid rgba(255,255,255,.65);
     background:rgba(11,30,58,.88); color:#fff; font-size:30px; font-weight:bold; touch-action:none;
@@ -504,6 +505,13 @@
     #botaoDesign { bottom:86px; }
     #menuDesign { bottom:146px; }
   }
+  @media (max-width:820px) {
+    #setasConversao { top:calc(132px + env(safe-area-inset-top,0px)); left:8px; }
+    #setasConversao button { width:52px; height:44px; font-size:27px; }
+  }
+  @media (pointer:coarse) and (max-width:820px) {
+    #toquePedal { top:calc(132px + env(safe-area-inset-top,0px)); }
+  }
   @media (max-width:640px) {
     #cabine .coluna { width:18px; bottom:16vh; }
     #cabine .teto { height:22px; }
@@ -536,6 +544,7 @@
   <button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 GPS</button>
   <div id="velocimetro">0 km/h</div>
   <div id="contadorDistancia">📏 0 m</div>
+  <div id="ocupacaoOnibus" title="Passageiros a bordo">👥 0/75</div>
   <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
   <button id="botaoPainelOnibus" type="button" aria-label="Abrir menu de opções do ônibus" aria-expanded="false" title="Opções">🎛️</button>
   <canvas id="minimapa" width="320" height="320" aria-label="Minimapa quadrado da região e da rota"></canvas>
@@ -549,13 +558,17 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v ruas ultra minimapa região luzes</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v empresas linha digitada</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
     <option value="metropolitano">Metropolitano — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
     <option value="rodoviario">Rodoviário — Marcopolo Viaggio G7 1050</option>
   </select>
+  <div id="empresaRodoviariaWrap" style="display:none">
+    <label for="empresaRodoviaria">🏢 Empresa da viagem rodoviária</label>
+    <select id="empresaRodoviaria" aria-label="Escolher empresa rodoviária"></select>
+  </div>
   <label for="saida">De onde vou sair?</label>
   <input id="saida" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
   <div class="opcoes" id="opcoesSaida"></div>
@@ -565,9 +578,13 @@
   <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
   <div class="opcoes" id="opcoesChegada"></div>
   <button id="tracar" type="button">Traçar rota e abrir direto</button>
-  <label for="seletorLinha" style="display:none">🚌 Modo Linha — linhas cadastradas</label>
-  <select id="seletorLinha" style="display:none"></select>
-  <button id="dirigirLinha" type="button" style="display:none">Dirigir esta linha</button>
+  <label for="buscaLinha">🔎 Digite o número ou nome da linha (BHTrans/Metropolitano)</label>
+  <input id="buscaLinha" placeholder="Ex.: 303M, 33, Terminal Ibirité" autocomplete="off">
+  <div class="opcoes" id="opcoesLinha"></div>
+  <div id="painelLinha" style="background:#10243a;color:#fff;border-radius:10px;padding:9px 11px;margin:6px 0;font-weight:bold"></div>
+  <label for="seletorLinha">🚌 Modo Linha — linhas cadastradas (pontos do arquivo; sem inventar)</label>
+  <select id="seletorLinha" aria-label="Escolher linha cadastrada"></select>
+  <button id="dirigirLinha" type="button">Dirigir esta linha</button>
   <div id="status">Digite e escolha nas opções que aparecerem.</div>
   <button id="sairJogo" type="button">🚪 Sair do jogo</button>
 </div>
@@ -4331,7 +4348,7 @@
         pessoaPonto.position.set(passX, alturaTerreno(passX,passZ), passZ);
         pessoaPonto.rotation.y = Math.atan2(info.x-passX, info.z-passZ);
       }
-      pontosOnibusReais.push({x:px,z:pz});
+      pontosOnibusReais.push({x:px,z:pz,nome:item.tags.name||''});
       totalPontosReais++;
     });
     nosReferencia.forEach(referenciaNo);
@@ -4342,9 +4359,11 @@
 
     atualizarPlaca();
     // ponto com passageiros nasce fora da pista, ao lado de rua real
-    if (typeof ponto !== 'undefined' && ponto && !pontoPosicionado && segmentosRua.length) {
+    // ponto genérico só fora de rota; na rota valem linha/OSM real
+    if (typeof ponto !== 'undefined' && ponto && !pontoPosicionado && segmentosRua.length &&
+        !(typeof rotaPontos !== 'undefined' && rotaPontos.length > 1)) {
       if (posicionarPontoPerto(onibus.position.x + 18, onibus.position.z - 20)) {
-        renovarPassageiros();
+        prepararServicoPonto(0, 'ponto de ônibus');
       }
     }
     }
@@ -5709,6 +5728,26 @@
   var modeloOnibusAtual = 'bhtrans';
   var compOnibus = 11.2, largOnibus = 2.58, alturaOnibus = 3.22;
   var textoLetreiroAtual = 'BH VIVO';
+  // Empresas rodoviárias: redesenho próprio das cores/faixas conhecidas,
+  // sem copiar logo nem foto de nenhuma empresa.
+  var EMPRESAS_RODOVIARIAS = {
+    cometa:{nome:'Viação Cometa',c1:'#0b3d91',c2:'#39b5e8',c3:'#ffd60a'},
+    guanabara:{nome:'Guanabara',c1:'#0a4d8c',c2:'#00a9ce',c3:'#8dc63f'},
+    passaro:{nome:'Pássaro Verde',c1:'#0b6e2f',c2:'#37b24d',c3:'#ffd60a'},
+    gontijo:{nome:'Gontijo',c1:'#0b3d91',c2:'#e30613',c3:'#39b5e8'},
+    saritur:{nome:'Saritur',c1:'#0a4d8c',c2:'#f28c28',c3:'#39b5e8'},
+    unida:{nome:'Unida',c1:'#123a7a',c2:'#e30613',c3:'#f4f6f8'},
+    saoluiz:{nome:'Viação São Luiz',c1:'#0b6e2f',c2:'#ffd60a',c3:'#0a4d8c'},
+    aguabranca:{nome:'Água Branca',c1:'#0a6ebd',c2:'#37c8d9',c3:'#0b3d91'},
+    itapemirim:{nome:'Itapemirim',c1:'#ffd60a',c2:'#0b3d91',c3:'#e30613'},
+    teixeira:{nome:'Teixeira',c1:'#7a1f2b',c2:'#f28c28',c3:'#f4f6f8'},
+    itauna:{nome:'Itaúna',c1:'#0b6e2f',c2:'#0a4d8c',c3:'#ffd60a'}
+  };
+  var empresaRodoviariaAtual = 'gontijo';
+  try { var empSalva = localStorage.getItem('bh-vivo-empresa-rodoviaria');
+    if (EMPRESAS_RODOVIARIAS[empSalva]) empresaRodoviariaAtual = empSalva; } catch(e) {}
+  function empresaAtual() { return EMPRESAS_RODOVIARIAS[empresaRodoviariaAtual]; }
+  var grupoPassageirosInternos = null;
   var itinerarioLetreiro = { de: '', para: '' };
   var telaLetreiroOnibus = document.createElement('canvas');
   telaLetreiroOnibus.width = 512; telaLetreiroOnibus.height = 96;
@@ -5945,6 +5984,13 @@
         ctx.strokeRect(Math.min(X(p), X(p + 0.15)), 0.60 * H,
                        Math.abs(X(p + 0.15) - X(p)), 0.30 * H);
       });
+      var emp = empresaAtual();
+      // faixa varrida da empresa sobre o branco, redesenho próprio
+      poligono([[0.02,0.96],[0.30,0.58],[0.72,0.58],[0.98,0.78],[0.98,0.96]], emp.c1);
+      poligono([[0.02,0.96],[0.30,0.66],[0.72,0.66],[0.98,0.84],[0.98,0.96]], emp.c2);
+      poligono([[0.02,0.96],[0.30,0.76],[0.72,0.76],[0.98,0.90],[0.98,0.96]], emp.c3);
+      textoCanvas(ctx, emp.nome.toUpperCase(), X(0.47), 0.545 * H,
+                  'italic bold 44px Arial', emp.c1, 'center', W * 0.52);
       textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial', '#333c42');
       textoCanvas(ctx, 'Viaggio 1050', X(0.94), 0.24 * H, 'bold 19px Arial', '#ffffff');
       if (ladoDireito) {
@@ -5991,7 +6037,12 @@
     if (modelo === 'rodoviario') {
       // frente do Viaggio G7 1050 da foto: testeira branca curva, faixa
       // preta do para-brisa, logo central, grade em V e faróis alongados
-      ctx.fillStyle = '#111820'; ctx.fillRect(W * 0.035, H * 0.055, W * 0.93, H * 0.045);
+      var empF = empresaAtual();
+      ctx.fillStyle = empF.c1; ctx.fillRect(0, 0, W, H * 0.055);
+      ctx.fillStyle = empF.c2; ctx.fillRect(0, H * 0.055, W, H * 0.02);
+      textoCanvas(ctx, empF.nome.toUpperCase(), W * 0.50, H * 0.028,
+                  'italic bold 26px Arial', '#ffffff', 'center', W * 0.8);
+      ctx.fillStyle = '#111820'; ctx.fillRect(W * 0.035, H * 0.075, W * 0.93, H * 0.03);
       ctx.strokeStyle = '#c7ced4'; ctx.lineWidth = 7;
       ctx.beginPath(); ctx.moveTo(W * 0.08, H * 0.50);
       ctx.quadraticCurveTo(W * 0.50, H * 0.43, W * 0.92, H * 0.50); ctx.stroke();
@@ -6065,7 +6116,12 @@
       textoCanvas(ctx, 'PREFEITURA DE BELO HORIZONTE',
                   W * 0.50, H * 0.66, 'bold 28px Arial', '#ffffff', 'center', W * 0.86);
     } else {
-      ctx.fillStyle = '#d90429'; ctx.fillRect(W * 0.10, H * 0.105, W * 0.80, H * 0.022);
+      var empT = empresaAtual();
+      ctx.fillStyle = empT.c1; ctx.fillRect(0, 0, W, H * 0.06);
+      ctx.fillStyle = empT.c2; ctx.fillRect(0, H * 0.06, W, H * 0.025);
+      textoCanvas(ctx, empT.nome.toUpperCase(), W * 0.50, H * 0.03,
+                  'italic bold 26px Arial', '#ffffff', 'center', W * 0.8);
+      ctx.fillStyle = empT.c3; ctx.fillRect(W * 0.10, H * 0.105, W * 0.80, H * 0.022);
       ctx.fillStyle = '#20262c';
       for (var i = 0; i < 4; i++) ctx.fillRect(W * 0.28, H * (0.58 + i * 0.055), W * 0.44, H * 0.025);
       textoCanvas(ctx, 'Marcopolo', W * 0.72, H * 0.84, 'italic bold 25px Arial', '#333c42');
@@ -6087,6 +6143,8 @@
     compOnibus = rodoviario ? 12.2 : 11.2;
     largOnibus = rodoviario ? 2.60 : 2.58;
     alturaOnibus = rodoviario ? 3.62 : 3.22;
+    if (grupoPassageirosInternos && grupoPassageirosInternos.parent === onibus)
+      onibus.remove(grupoPassageirosInternos); // passageiros sobrevivem à troca de modelo
     while (onibus.children.length) {
       var filho = onibus.children[0];
       onibus.remove(filho);
@@ -7108,6 +7166,7 @@
       0, 0.045, 0);
     sombra.rotation.x = -Math.PI / 2; sombra.renderOrder = 2;
     desenharLetreiroOnibus(textoLetreiroAtual);
+    if (grupoPassageirosInternos) onibus.add(grupoPassageirosInternos);
   }
   var nomesModeloOnibus = {
     bhtrans: 'BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L',
@@ -7122,18 +7181,51 @@
     seletorModeloOnibus.value = modeloOnibusAtual;
     seletorModeloOnibus.addEventListener('change', function() {
       construirModeloOnibus(this.value);
+      if (typeof atualizarPassageirosInternos === 'function') atualizarPassageirosInternos(true);
+      if (typeof atualizarIndicadorOcupacao === 'function') atualizarIndicadorOcupacao();
       atualizarLetreiroItinerario();
       try { localStorage.setItem('bh-vivo-modelo-onibus', modeloOnibusAtual); } catch (e) {}
-      statusEl.textContent = '🚌 Ônibus escolhido: ' + nomesModeloOnibus[modeloOnibusAtual] + '.';
+      var wrapEmp = document.getElementById('empresaRodoviariaWrap');
+      if (wrapEmp) wrapEmp.style.display = modeloOnibusAtual === 'rodoviario' ? '' : 'none';
+      statusEl.textContent = '🚌 Ônibus escolhido: ' + nomesModeloOnibus[modeloOnibusAtual] +
+        (modeloOnibusAtual === 'rodoviario' ? ' • ' + empresaAtual().nome : '') + '.';
       this.blur();
     });
   }
+  (function montarEmpresasRodoviarias() {
+    var sel = document.getElementById('empresaRodoviaria');
+    var wrap = document.getElementById('empresaRodoviariaWrap');
+    if (!sel) return;
+    Object.keys(EMPRESAS_RODOVIARIAS).forEach(function (chave) {
+      var op = document.createElement('option');
+      op.value = chave; op.textContent = EMPRESAS_RODOVIARIAS[chave].nome;
+      sel.appendChild(op);
+    });
+    sel.value = empresaRodoviariaAtual;
+    if (wrap) wrap.style.display = modeloOnibusAtual === 'rodoviario' ? '' : 'none';
+    sel.addEventListener('change', function () {
+      empresaRodoviariaAtual = this.value;
+      try { localStorage.setItem('bh-vivo-empresa-rodoviaria', empresaRodoviariaAtual); } catch(e) {}
+      if (modeloOnibusAtual !== 'rodoviario') {
+        construirModeloOnibus('rodoviario');
+        if (seletorModeloOnibus) seletorModeloOnibus.value = 'rodoviario';
+        if (wrap) wrap.style.display = '';
+      } else construirModeloOnibus('rodoviario');
+      if (typeof atualizarPassageirosInternos === 'function') atualizarPassageirosInternos(true);
+      atualizarLetreiroItinerario();
+      statusEl.textContent = '🏢 Empresa escolhida: ' + empresaAtual().nome +
+        ' — plotagem redesenhada nas cores dela. Coloque a rota e abra direto.';
+      this.blur();
+    });
+  })();
   onibus.position.set(0, 0, 30);
   cena.add(onibus);
 
   // ===== cidade viva: trânsito, moradores e ponto com passageiros =====
   var veiculos = [], moradores = [], passageiros = [];
   var passageirosEmbarcados = 0, embarcando = false, pontoEsgotadoEm = 0;
+  var desembarcantes = [], servicoPonto = null, ultimoBuscaPontoRota = 0;
+  var pontosRotaAtendidos = {}, ultimoPontoAtendidoDist = -99999;
   var coresVeiculo = [0xe63946,0xf4a261,0x2a9d8f,0x4361ee,0xf8f9fa,0x6c757d,0xffd60a,0x7209b7];
   var coresRoupa = [0xe63946,0x4361ee,0x2a9d8f,0xffb703,0xf8f9fa,0x7209b7,0xfb8500,0x06d6a0];
 
@@ -7344,17 +7436,64 @@
     return g;
   }
 
-  function criarPessoa(cor) {
+  // pessoa humana leve: tons de pele, cabelos, roupas e alturas variados
+  // (todas as etnias), geometrias/materiais reaproveitados p/ não pesar
+  var tonsPelePessoa = [0xffe0bd,0xf1c27d,0xe0ac69,0xc68642,0x8d5524,0x5c3836,0x3b2219];
+  var coresCabeloPessoa = [0x111111,0x2b2118,0x4a2f1d,0x7a4a21,0xb08968,0xd9d9d9,0x8e44ad];
+  var coresCalcaPessoa = [0x26324a,0x343a40,0x5b4a3f,0x746a5a,0x1d3557,0x6d6875];
+  var geoPessoaCache = {}, matPessoaCache = {};
+  function geoPessoa(chave, criar) {
+    if (!geoPessoaCache[chave]) geoPessoaCache[chave] = criar();
+    return geoPessoaCache[chave];
+  }
+  function matPessoa(cor) {
+    if (!matPessoaCache[cor]) matPessoaCache[cor] = new THREE.MeshLambertMaterial({ color: cor });
+    return matPessoaCache[cor];
+  }
+  var sementePessoa = 7;
+  function sorteioPessoa() {
+    sementePessoa = (sementePessoa * 1103515245 + 12345) % 2147483648;
+    return sementePessoa / 2147483648;
+  }
+  function criarPessoa(cor, sentado) {
     var g = new THREE.Group();
-    var corpoP = new THREE.Mesh(new THREE.CylinderGeometry(0.28,0.34,1.05,10),
-      new THREE.MeshLambertMaterial({ color: cor }));
-    corpoP.position.y = 0.95; g.add(corpoP);
-    var cabeca = new THREE.Mesh(new THREE.SphereGeometry(0.27,12,10),
-      new THREE.MeshLambertMaterial({ color: 0xf1c27d }));
-    cabeca.position.y = 1.78; g.add(cabeca);
-    var pernas = new THREE.Mesh(new THREE.BoxGeometry(0.42,0.55,0.3),
-      new THREE.MeshLambertMaterial({ color: 0x343a40 }));
-    pernas.position.y = 0.28; g.add(pernas);
+    var pele = tonsPelePessoa[Math.floor(sorteioPessoa() * tonsPelePessoa.length)];
+    var cabelo = coresCabeloPessoa[Math.floor(sorteioPessoa() * coresCabeloPessoa.length)];
+    var calca = coresCalcaPessoa[Math.floor(sorteioPessoa() * coresCalcaPessoa.length)];
+    var alturaP = 0.92 + sorteioPessoa() * 0.16; // criança/adulto baixo a adulto alto
+    function parte(geo, mat, x, y, z, rx, rz) {
+      var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
+      if (rx) m.rotation.x = rx; if (rz) m.rotation.z = rz; g.add(m); return m;
+    }
+    var geoCabeca = geoPessoa('cabeca', function(){ return new THREE.SphereGeometry(0.21, 12, 10); });
+    var geoCabelo = geoPessoa('cabelo', function(){ return new THREE.SphereGeometry(0.225, 12, 8, 0, Math.PI*2, 0, Math.PI*0.55); });
+    var geoTronco = geoPessoa('tronco', function(){ return new THREE.CylinderGeometry(0.24, 0.30, 0.72, 10); });
+    var geoBraco = geoPessoa('braco', function(){ return new THREE.CylinderGeometry(0.07, 0.06, 0.62, 7); });
+    var geoPerna = geoPessoa('perna', function(){ return new THREE.CylinderGeometry(0.09, 0.075, 0.78, 7); });
+    var geoSapato = geoPessoa('sapato', function(){ return new THREE.BoxGeometry(0.14, 0.09, 0.28); });
+    if (sentado) {
+      parte(geoTronco, matPessoa(cor), 0, 0.52, 0.10, 0.08);
+      parte(geoCabeca, matPessoa(pele), 0, 1.08, 0.06);
+      parte(geoCabelo, matPessoa(cabelo), 0, 1.12, 0.08);
+      [-1,1].forEach(function(lado){
+        parte(geoBraco, matPessoa(cor), lado*0.30, 0.48, 0.02, 0.25, lado*0.18);
+        parte(geoPerna, matPessoa(calca), lado*0.13, 0.16, -0.22, Math.PI/2.25);
+        parte(geoSapato, matPessoa(0x222222), lado*0.13, -0.08, -0.48);
+      });
+    } else {
+      parte(geoTronco, matPessoa(cor), 0, 1.08, 0);
+      parte(geoCabeca, matPessoa(pele), 0, 1.66, 0);
+      parte(geoCabelo, matPessoa(cabelo), 0, 1.71, 0.015);
+      [-1,1].forEach(function(lado){
+        parte(geoBraco, matPessoa(cor), lado*0.32, 1.05, 0, 0, lado*0.16);
+        parte(geoPerna, matPessoa(calca), lado*0.14, 0.42, 0);
+        parte(geoSapato, matPessoa(0x222222), lado*0.14, 0.045, -0.05);
+      });
+      if (sorteioPessoa() < 0.35) // mochila/bolsa de parte dos passageiros
+        parte(geoPessoa('mochila', function(){ return new THREE.BoxGeometry(0.34,0.46,0.16); }),
+          matPessoa(coresRoupa[Math.floor(sorteioPessoa()*coresRoupa.length)]), 0, 1.10, 0.30);
+    }
+    g.scale.setScalar(alturaP);
     g.traverse(function (filho) {
       if (filho !== g) { filho.updateMatrix(); filho.matrixAutoUpdate = false; }
     });
@@ -7698,7 +7837,7 @@
   var teto = new THREE.Mesh(new THREE.BoxGeometry(4.2,0.16,1.35),
     new THREE.MeshLambertMaterial({ color: 0x0b1e3a }));
   teto.position.set(0,2.75,0.55); ponto.add(teto);
-  ponto.position.set(9, 0, 16);
+  ponto.position.set(9, 0, 16); ponto.visible = false; // só aparece em ponto real/da linha
   cena.add(ponto);
   var pontoPosicionado = false, pontoLado = 1;
 
@@ -7730,16 +7869,16 @@
           pontoLado = lados[l];
           banco.position.z = 0.8 * pontoLado;
           teto.position.z = 0.55 * pontoLado;
-          pontoPosicionado = true;
+          pontoPosicionado = true; ponto.visible = true;
           return true;
         }
       }
     }
-    pontoPosicionado = false;
+    pontoPosicionado = false; ponto.visible = false;
     return false;
   }
 
-  function renovarPassageiros() {
+  function renovarPassageiros(qtdVisual) {
     passageiros.forEach(function(p){ cena.remove(p.grupo); });
     passageiros = [];
     embarcando = false;
@@ -7747,16 +7886,138 @@
     var aoLongoX = Math.cos(ponto.rotation.y), aoLongoZ = -Math.sin(ponto.rotation.y);
     var foraX = Math.sin(ponto.rotation.y) * pontoLado;
     var foraZ = Math.cos(ponto.rotation.y) * pontoLado;
-    for (var i = 0; i < 5; i++) {
+    var totalVisual = qtdVisual === undefined ? 5 :
+      Math.max(0, Math.min(14, Math.round(qtdVisual)));
+    for (var i = 0; i < totalVisual; i++) {
       var pessoaP = criarPessoa(coresRoupa[(i+2) % coresRoupa.length]);
-      var desloc = -1.4 + i * 0.75;
+      var desloc = (i - (totalVisual - 1) / 2) * 0.72;
       var ppx = ponto.position.x + aoLongoX * desloc + foraX * 1.6;
       var ppz = ponto.position.z + aoLongoZ * desloc + foraZ * 1.6;
       pessoaP.position.set(ppx, alturaTerreno(ppx, ppz), ppz);
       passageiros.push({ grupo:pessoaP, embarcou:false });
     }
   }
-  renovarPassageiros();
+  // sem rota/ponto real ainda: nenhum passageiro inventado na tela
+
+  // ===== ocupação por horário/dia, capacidade e passageiros dentro =====
+  // Urbano/metropolitano: 75 (sentados + em pé). Rodoviário: 46 sentados.
+  // Sai do início com ocupação ideal do horário, enche nos pontos do
+  // começo/meio e esvazia perto do término. Contagem é real até a
+  // capacidade; o visual interno é leve (parte sentada/em pé).
+  function capacidadeAtualOnibus() {
+    return modeloOnibusAtual === 'rodoviario' ? 46 : 75;
+  }
+  function fatorOcupacaoHorario(agora) {
+    agora = agora || new Date();
+    var dia = agora.getDay(), h = agora.getHours() + agora.getMinutes() / 60;
+    var fator;
+    if (dia === 0) fator = h < 6 ? 0.10 : h < 10 ? 0.32 : h < 18 ? 0.48 : h < 22 ? 0.36 : 0.16;
+    else if (dia === 6) fator = h < 6 ? 0.12 : h < 9 ? 0.48 : h < 14 ? 0.68 : h < 19 ? 0.62 : h < 23 ? 0.40 : 0.18;
+    else if (h < 5) fator = 0.10;
+    else if (h < 6) fator = 0.34;
+    else if (h < 9) fator = 0.94;       // pico da manhã
+    else if (h < 11) fator = 0.56;
+    else if (h < 14) fator = 0.70;      // almoço
+    else if (h < 17) fator = 0.62;
+    else if (h < 20) fator = 0.96;      // pico da tarde
+    else if (h < 23) fator = 0.42;
+    else fator = 0.18;
+    return fator;
+  }
+  function formaOcupacaoRota(fracao) {
+    var f = Math.max(0, Math.min(1, fracao || 0));
+    if (f < 0.35) return 0.48 + (f / 0.35) * 0.52;       // enchendo
+    if (f < 0.68) return 1;                              // trecho cheio
+    return Math.max(0.06, 1 - ((f - 0.68) / 0.32) * 0.94); // esvaziando
+  }
+  function ocupacaoAlvoNaRota(progresso) {
+    var total = (typeof rotaPontos !== 'undefined' && rotaPontos.length > 1)
+      ? rotaPontos[rotaPontos.length - 1].dist : 0;
+    var fracao = total > 0 ? (progresso || 0) / total : 0;
+    return Math.max(0, Math.min(capacidadeAtualOnibus(),
+      Math.round(capacidadeAtualOnibus() * fatorOcupacaoHorario() *
+        formaOcupacaoRota(fracao))));
+  }
+  function atualizarIndicadorOcupacao() {
+    var cap = capacidadeAtualOnibus();
+    passageirosEmbarcados = Math.max(0, Math.min(cap, Math.round(passageirosEmbarcados)));
+    var el = document.getElementById('ocupacaoOnibus');
+    if (el) el.textContent = '👥 ' + passageirosEmbarcados + '/' + cap;
+    var passEl = document.getElementById('passCabine');
+    if (passEl) passEl.textContent = passageirosEmbarcados + '/' + cap + ' passageiros';
+  }
+  function atualizarPassageirosInternos(forcar) {
+    if (!grupoPassageirosInternos) {
+      grupoPassageirosInternos = new THREE.Group();
+      grupoPassageirosInternos.name = 'passageirosInternos';
+    }
+    if (grupoPassageirosInternos.parent !== onibus) onibus.add(grupoPassageirosInternos);
+    var cap = capacidadeAtualOnibus();
+    var aBordo = Math.max(0, Math.min(cap, passageirosEmbarcados));
+    var rod = modeloOnibusAtual === 'rodoviario';
+    var piso = rod ? 0.46 : 0.40, meioC = compOnibus / 2;
+    // visual leve: até 40 pessoas; a contagem 👥 continua a real (75/46)
+    var visual = Math.min(aBordo, aparelhoLeve ? 34 : 42);
+    var assinatura = modeloOnibusAtual + '|' + visual;
+    if (!forcar && atualizarPassageirosInternos.assinatura === assinatura) return;
+    atualizarPassageirosInternos.assinatura = assinatura;
+    while (grupoPassageirosInternos.children.length)
+      grupoPassageirosInternos.remove(grupoPassageirosInternos.children[0]);
+    var lugares = [];
+    var passo = rod ? 0.98 : 0.82;
+    for (var zb = -meioC + (rod ? 2.15 : 2.45); zb < meioC - 0.75; zb += passo) {
+      [-0.90, -0.44, 0.44, 0.90].forEach(function(xb) {
+        if (!rod && xb > 0 && zb > meioC - 1.95) return;
+        lugares.push({ x: xb, z: zb, sentado: true });
+      });
+    }
+    var sentadosVisuais = Math.min(visual, lugares.length);
+    for (var i = 0; i < sentadosVisuais; i++) {
+      var pessoaSentada = criarPessoa(coresRoupa[i % coresRoupa.length], true);
+      cena.remove(pessoaSentada);
+      pessoaSentada.position.set(lugares[i].x, piso + 0.62, lugares[i].z - 0.05);
+      pessoaSentada.rotation.y = Math.PI; // olhando para a frente (-z)
+      grupoPassageirosInternos.add(pessoaSentada);
+    }
+    if (!rod) { // em pé no corredor, segurando nos balaústres
+      var emPe = visual - sentadosVisuais;
+      for (var j = 0; j < emPe; j++) {
+        var pessoaEmPe = criarPessoa(coresRoupa[(j + 3) % coresRoupa.length]);
+        cena.remove(pessoaEmPe);
+        pessoaEmPe.position.set(j % 2 ? 0.17 : -0.17, piso + 0.17,
+          -meioC + 2.75 + j * 0.58);
+        pessoaEmPe.rotation.y = Math.PI;
+        grupoPassageirosInternos.add(pessoaEmPe);
+      }
+    }
+  }
+  function iniciarOcupacaoViagem() {
+    servicoPonto = null; embarcando = false; desembarcantes = [];
+    pontosRotaAtendidos = {}; ultimoPontoAtendidoDist = -99999;
+    passageirosEmbarcados = ocupacaoAlvoNaRota(0); // ocupação ideal da saída
+    atualizarIndicadorOcupacao();
+    atualizarPassageirosInternos(true);
+    return passageirosEmbarcados;
+  }
+  function prepararServicoPonto(progressoPonto, nomePonto) {
+    var alvo = ocupacaoAlvoNaRota(progressoPonto);
+    var total = (typeof rotaPontos !== 'undefined' && rotaPontos.length > 1)
+      ? rotaPontos[rotaPontos.length - 1].dist : 0;
+    var fracao = total > 0 ? progressoPonto / total : 0;
+    var rotatividade = fracao > 0.85 ? 0 : Math.round(2 + fatorOcupacaoHorario() * 5);
+    var desembarcam = Math.max(0, Math.min(passageirosEmbarcados,
+      passageirosEmbarcados - alvo + rotatividade));
+    var embarcam = Math.max(0, Math.min(capacidadeAtualOnibus() - (passageirosEmbarcados - desembarcam),
+      alvo - (passageirosEmbarcados - desembarcam)));
+    if (fracao > 0.96) { desembarcam = passageirosEmbarcados; embarcam = 0; alvo = 0; }
+    servicoPonto = { progresso: progressoPonto, nome: nomePonto || 'ponto de ônibus',
+      alvo: alvo, embarcam: embarcam, desembarcam: desembarcam, feito: false };
+    renovarPassageiros(Math.min(14, embarcam));
+    return servicoPonto;
+  }
+  atualizarIndicadorOcupacao();
+  atualizarPassageirosInternos(true);
+
 
   // ===== som do jogo (WebAudio, sem arquivo externo) =====
   // Motor: gravação real do ônibus do Fagner (trecho estável de 13,8 s a
@@ -8606,24 +8867,45 @@
   }
 
   function embarcarPassageiros() {
-    var esperando = passageiros.filter(function(p){ return !p.embarcou; }).length;
-    if (!esperando) {
-      statusEl.textContent = '🚌 Ponto sem passageiros agora. Continue dirigindo que outro ponto aparece.';
+    if (embarcando) return true;
+    if (!pontoPosicionado || !servicoPonto) {
+      statusEl.textContent = '🚌 Nenhum ponto da rota por perto agora. Siga até o próximo ponto.';
       return false;
     }
-    if (distanciaAoPonto() > 24) {
-      statusEl.textContent = '🚌 Aproxime o ônibus do ponto amarelo para embarcar (' +
+    var esperando = passageiros.filter(function(p){ return !p.embarcou; }).length;
+    if (!esperando && !servicoPonto.desembarcam) {
+      statusEl.textContent = '🚌 Ponto sem embarque/desembarque agora (' +
+        passageirosEmbarcados + '/' + capacidadeAtualOnibus() + ' a bordo).';
+      return false;
+    }
+    if (distanciaAoPonto() > 30) {
+      statusEl.textContent = '🚌 Aproxime o ônibus do ponto para embarcar (' +
         Math.round(distanciaAoPonto()) + ' m).';
       return false;
     }
-    if (Math.abs(velocidade) > VELOCIDADE_AUTOMATICA + 0.02) {
-      statusEl.textContent = '🚌 Reduza a velocidade no ponto e aperte E para embarcar.';
+    if (Math.abs(velocidade) > 0.09) { // ~19 km/h: para no ponto de verdade
+      statusEl.textContent = '🚌 Pare no ponto e aperte E (ou 🚪 Portas) para embarcar.';
       return false;
     }
     velocidade = 0; // segura no ponto durante o embarque
     embarcando = true;
+    if (typeof painelOnibus !== 'undefined') painelOnibus.portas = true;
     somPorta(true);
-    statusEl.textContent = '🚌 Embarcando passageiros…';
+    // desembarcantes saem pela porta e vão para a calçada do ponto
+    desembarcantes = [];
+    var fxD = -Math.sin(onibus.rotation.y), fzD = -Math.cos(onibus.rotation.y);
+    var rxD = -fzD, rzD = fxD;
+    var qtdDesVisual = Math.min(10, servicoPonto.desembarcam);
+    for (var di = 0; di < qtdDesVisual; di++) {
+      var pessoaDes = criarPessoa(coresRoupa[(di + 5) % coresRoupa.length]);
+      var portaDesX = onibus.position.x + rxD * 1.55 + fxD * (compOnibus * 0.18);
+      var portaDesZ = onibus.position.z + rzD * 1.55 + fzD * (compOnibus * 0.18);
+      pessoaDes.position.set(portaDesX, alturaTerreno(portaDesX, portaDesZ), portaDesZ);
+      desembarcantes.push({ grupo: pessoaDes, saiu: false, espera: di * 18 });
+    }
+    statusEl.textContent = '🚌 ' + servicoPonto.nome + ': desembarcam ' +
+      servicoPonto.desembarcam + ', embarcam ' + servicoPonto.embarcam +
+      ' pela porta' + (modeloOnibusAtual === 'rodoviario' ? '' : ' e roleta') + '…';
     return true;
   }
 
@@ -9187,24 +9469,31 @@
       }
     });
 
-    // passageiros caminham até a porta quando o embarque é liberado (E)
-    if (embarcando) {
+    // passageiros: desembarcam p/ a calçada e embarcam pela porta
+    // dianteira (e roleta nos urbanos); contagem anda junto do visual
+    if (embarcando && servicoPonto) {
       var fxB = -Math.sin(onibus.rotation.y), fzB = -Math.cos(onibus.rotation.y);
       var rxB = -fzB, rzB = fxB;
-      var portaX = onibus.position.x + rxB*2 + fxB*2.5;
-      var portaZ = onibus.position.z + rzB*2 + fzB*2.5;
+      var portaX = onibus.position.x + rxB * 1.55 + fxB * (compOnibus * 0.36);
+      var portaZ = onibus.position.z + rzB * 1.55 + fzB * (compOnibus * 0.36);
       var restam = 0;
+      var totalVisualEmb = Math.max(1, passageiros.length);
       passageiros.forEach(function(p, idx){
         if (p.embarcou) return;
         restam++;
         var dx = portaX-p.grupo.position.x, dz = portaZ-p.grupo.position.z;
         var dist = Math.hypot(dx,dz);
-        if (dist < 1.1) {
-          p.embarcou = true; p.grupo.visible = false; passageirosEmbarcados++;
-          bipSom(660 + passageirosEmbarcados * 35, 0, 0.11, 0.035);
-          statusEl.textContent = '🚌 Passageiro embarcou! Total: ' + passageirosEmbarcados + '.';
+        if (dist < 1.15) {
+          p.embarcou = true; p.grupo.visible = false;
+          var fatia = Math.ceil(servicoPonto.embarcam / totalVisualEmb);
+          passageirosEmbarcados = Math.min(capacidadeAtualOnibus(),
+            passageirosEmbarcados + fatia);
+          bipSom(660 + (passageirosEmbarcados % 12) * 35, 0, 0.11, 0.035); // roleta
+          atualizarIndicadorOcupacao(); atualizarPassageirosInternos();
+          statusEl.textContent = '🚌 Embarcando… ' + passageirosEmbarcados + '/' +
+            capacidadeAtualOnibus() + ' a bordo.';
         } else {
-          var passoP = Math.min(0.09*passo, dist);
+          var passoP = Math.min(0.085*passo, dist);
           p.grupo.position.x += dx/dist*passoP;
           p.grupo.position.z += dz/dist*passoP;
           p.grupo.position.y = alturaTerreno(p.grupo.position.x, p.grupo.position.z) +
@@ -9212,35 +9501,95 @@
           p.grupo.rotation.y = Math.atan2(-dx/dist, -dz/dist);
         }
       });
-      if (!restam) {
+      var restamDes = 0;
+      var totalVisualDes = Math.max(1, desembarcantes.length);
+      desembarcantes.forEach(function(p, idx){
+        if (p.saiu) return;
+        if (p.espera > 0) { p.espera -= passo; restamDes++; return; }
+        restamDes++;
+        var dx = ponto.position.x - p.grupo.position.x;
+        var dz = ponto.position.z - p.grupo.position.z;
+        var dist = Math.hypot(dx,dz);
+        if (dist < 1.4) {
+          p.saiu = true; p.grupo.visible = false;
+          var fatiaD = Math.ceil(servicoPonto.desembarcam / totalVisualDes);
+          passageirosEmbarcados = Math.max(0, passageirosEmbarcados - fatiaD);
+          atualizarIndicadorOcupacao(); atualizarPassageirosInternos();
+        } else {
+          var passoD = Math.min(0.085*passo, dist);
+          p.grupo.position.x += dx/dist*passoD;
+          p.grupo.position.z += dz/dist*passoD;
+          p.grupo.position.y = alturaTerreno(p.grupo.position.x, p.grupo.position.z) +
+            Math.abs(Math.sin(tempo*0.01 + idx + 2)) * 0.06;
+          p.grupo.rotation.y = Math.atan2(-dx/dist, -dz/dist);
+        }
+      });
+      if (!restam && !restamDes) {
         embarcando = false;
-        if (!(typeof painelOnibus !== 'undefined' && painelOnibus.portas))
-          somPorta(false);
+        passageirosEmbarcados = servicoPonto.alvo; // fecha na ocupação do trecho
+        atualizarIndicadorOcupacao(); atualizarPassageirosInternos(true);
+        if (typeof painelOnibus !== 'undefined' && painelOnibus.portas) {
+          painelOnibus.portas = false; somPorta(false);
+          if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+        }
         pontoEsgotadoEm = tempo;
-        statusEl.textContent = '✅ Todos embarcaram! Total: ' + passageirosEmbarcados +
-          '. Pode seguir viagem.';
+        ultimoPontoAtendidoDist = servicoPonto.progresso;
+        servicoPonto.feito = true;
+        if (typeof modoLinhaAtual !== 'undefined' && modoLinhaAtual &&
+            typeof paradasLinha !== 'undefined' && paradasLinha.length)
+          indiceParadaLinha++;
+        statusEl.textContent = '✅ Ponto atendido: ' + passageirosEmbarcados + '/' +
+          capacidadeAtualOnibus() + ' a bordo. Portas fechadas, pode seguir viagem.';
+        servicoPonto = null;
+        ponto.visible = false; pontoPosicionado = false;
       }
-    } else if (passageiros.some(function(p){ return !p.embarcou; }) && distanciaAoPonto() < 24) {
-      statusEl.textContent = '🚌 Ponto com ' +
-        passageiros.filter(function(p){ return !p.embarcou; }).length +
-        ' passageiros. Pare e aperte E para embarcar.';
+    } else if (servicoPonto && pontoPosicionado && distanciaAoPonto() < 30) {
+      statusEl.textContent = '🚌 ' + servicoPonto.nome + ': ' +
+        servicoPonto.embarcam + ' para embarcar, ' + servicoPonto.desembarcam +
+        ' para descer. Pare e aperte E.';
     }
 
-    // depois de esvaziar e você se afastar, um novo ponto surge adiante
-    if (!passageiros.some(function(p){ return !p.embarcou; }) &&
-        tempo - pontoEsgotadoEm > 6000 && distanciaAoPonto() > 90) {
-      if (modoLinhaAtual && paradasLinha.length &&
-          indiceParadaLinha + 1 < paradasLinha.length) {
-        indiceParadaLinha++;
-        posicionarPontoLinha(indiceParadaLinha);
-        renovarPassageiros();
-        statusEl.textContent = '🚌 Próximo ponto da linha: ' +
-          (paradasLinha[indiceParadaLinha].nome || 'ponto cadastrado') + '.';
-      } else if (!modoLinhaAtual) {
-        var fxP = -Math.sin(onibus.rotation.y), fzP = -Math.cos(onibus.rotation.y);
-        posicionarPontoPerto(onibus.position.x + fxP * 70, onibus.position.z + fzP * 70);
-        renovarPassageiros();
-        statusEl.textContent = '🚌 Novo ponto com passageiros adiante.';
+    // próximo ponto: linha usa os pontos cadastrados; rota livre/linha sem
+    // pontos usa ponto real do OSM sobre a rota escolhida (nunca inventa)
+    if (!embarcando && typeof rotaPontos !== 'undefined' && rotaPontos.length > 1 &&
+        tempo - ultimoBuscaPontoRota > 1800) {
+      ultimoBuscaPontoRota = tempo;
+      var progressoAtual = rotaProgressoAtual || 0;
+      if (modoLinhaAtual && paradasLinha.length) {
+        while (indiceParadaLinha < paradasLinha.length &&
+               paradasLinha[indiceParadaLinha].distRota < progressoAtual - 90)
+          indiceParadaLinha++;
+        if (indiceParadaLinha < paradasLinha.length &&
+            (!servicoPonto || servicoPonto.progresso !== paradasLinha[indiceParadaLinha].distRota)) {
+          var paradaL = paradasLinha[indiceParadaLinha];
+          if (posicionarPontoLinha(indiceParadaLinha))
+            prepararServicoPonto(paradaL.distRota, paradaL.nome || 'ponto da linha');
+        }
+      } else if (!servicoPonto && typeof distanciaRotaXZ === 'function') {
+        var melhorPontoReal = null;
+        for (var pr = 0; pr < pontosOnibusReais.length; pr++) {
+          var candP = pontosOnibusReais[pr];
+          var infoP = distanciaRotaXZ(candP.x, candP.z);
+          if (!infoP || infoP.dist > 38) continue;
+          if (infoP.progresso < progressoAtual + 130) continue;
+          if (infoP.progresso < ultimoPontoAtendidoDist + 260) continue;
+          var chaveP = Math.round(candP.x) + ',' + Math.round(candP.z);
+          if (pontosRotaAtendidos[chaveP]) continue;
+          if (!melhorPontoReal || infoP.progresso < melhorPontoReal.progresso)
+            melhorPontoReal = { x: candP.x, z: candP.z, nome: candP.nome,
+                                progresso: infoP.progresso, chave: chaveP };
+        }
+        if (melhorPontoReal) {
+          var trechoP = pontoNaRota(melhorPontoReal.progresso);
+          ponto.position.set(melhorPontoReal.x,
+            alturaTerreno(melhorPontoReal.x, melhorPontoReal.z), melhorPontoReal.z);
+          if (trechoP) ponto.rotation.y = Math.atan2(-trechoP.uz, trechoP.ux);
+          pontoLado = 1; banco.position.z = 0.8; teto.position.z = 0.55;
+          ponto.visible = true; pontoPosicionado = true;
+          pontosRotaAtendidos[melhorPontoReal.chave] = true;
+          prepararServicoPonto(melhorPontoReal.progresso,
+            melhorPontoReal.nome || 'ponto de ônibus da rota');
+        }
       }
     }
   }
@@ -9894,6 +10243,7 @@
 
         sequenciaRota++; recalculandoRota = false; modoLinhaAtual = null; paradasLinha = [];
         if (marcadoresLinha) { cena.remove(marcadoresLinha); marcadoresLinha = null; }
+        ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
         destinoRota = { lat: snapChegada.lat, lon: snapChegada.lon, nome: b.nome };
         if (setasRota) cena.remove(setasRota);
         setasRota = criarSetasRota(coords);
@@ -9975,13 +10325,16 @@
           rota.distance, snapSaida);
         ultimoSetas = 0;
         atualizarSetasRota(0);
+        iniciarOcupacaoViagem();
         statusEl.textContent = '🗺️ Rota processada: ' + km + ' km de ' + a.nome +
           ' para ' + b.nome + '. Ônibus desligado na rua da saída' +
           (snapSaida.rua ? ' (' + snapSaida.rua + ')' : '') +
           (snapSaida.dist > 3
             ? ', a ' + Math.round(snapSaida.dist) + ' m do ponto pesquisado (cone azul)'
             : ', no ponto pesquisado') +
-          '. Já pode apertar L: o mapa carrega em segundo plano, ruas primeiro.';
+          '. 👥 ' + passageirosEmbarcados + '/' + capacidadeAtualOnibus() +
+          ' a bordo pelo horário; pontos reais da rota aparecem no caminho.' +
+          ' Já pode apertar L: o mapa carrega em segundo plano, ruas primeiro.';
       })
       .catch(function (erro) {
         var mensagem = erro && erro.message ? erro.message : '';
@@ -10026,6 +10379,7 @@
     if (info && info.folga < 2.6) { px = alvo[0] + rx * 7; pz = alvo[1] + rz * 7; }
     ponto.position.set(px, alturaTerreno(px, pz), pz);
     ponto.rotation.y = Math.atan2(-fz, fx);
+    ponto.visible = true;
     pontoLado = 1;
     banco.position.z = 0.8; teto.position.z = 0.55;
     pontoPosicionado = true;
@@ -10057,10 +10411,16 @@
     marcadoresLinha = new THREE.Group();
     paradasLinha.forEach(function (parada) {
       var xz = paraXZ(parada.coords[1], parada.coords[0]);
+      var trechoM = pontoNaRota(parada.distRota);
+      var mx = xz[0], mz = xz[1];
+      if (trechoM) { mx += -trechoM.uz * 4.6; mz += trechoM.ux * 4.6; } // calçada direita
+      var yM = alturaTerreno(mx, mz);
       var posteM = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,3.4,8), materialCor(0x343a40));
-      posteM.position.set(xz[0], 1.7, xz[1]);
-      var placaM = new THREE.Mesh(new THREE.BoxGeometry(1.25,0.9,0.1), materialCor(0xff8c1a));
-      placaM.position.set(xz[0], 3.1, xz[1]);
+      posteM.position.set(mx, yM + 1.7, mz);
+      var placaM = new THREE.Mesh(new THREE.PlaneGeometry(1.55,1.16),
+        new THREE.MeshBasicMaterial({ map: texturaPontoOnibus().textura, side: THREE.DoubleSide }));
+      placaM.position.set(mx, yM + 3.05, mz);
+      if (trechoM) placaM.rotation.y = Math.atan2(-trechoM.uz, trechoM.ux);
       marcadoresLinha.add(posteM); marcadoresLinha.add(placaM);
     });
     cena.add(marcadoresLinha);
@@ -10085,22 +10445,40 @@
     desligarMotor();
     alturaOnibusSuave = null;
     carregarRegiao(coords[0][1], coords[0][0], 3, true);
+    if (typeof carregarCorredorRota === 'function') carregarCorredorRota(0, true);
+    // modelo conforme o tipo da linha guardada
+    var modeloLinha = linha.tipo === 'rodoviario' ? 'rodoviario' :
+      linha.tipo === 'metropolitano' ? 'metropolitano' : 'bhtrans';
+    if (modeloOnibusAtual !== modeloLinha) {
+      construirModeloOnibus(modeloLinha);
+      var seletorModeloLinha = document.getElementById('modeloOnibus');
+      if (seletorModeloLinha) seletorModeloLinha.value = modeloLinha;
+    }
+    iniciarOcupacaoViagem();
     indiceParadaLinha = paradasLinha.length > 1 ? 1 : 0;
     if (paradasLinha.length) {
-      posicionarPontoLinha(indiceParadaLinha);
-      renovarPassageiros();
+      if (posicionarPontoLinha(indiceParadaLinha))
+        prepararServicoPonto(paradasLinha[indiceParadaLinha].distRota,
+          paradasLinha[indiceParadaLinha].nome || 'ponto da linha');
+    } else {
+      ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
     }
+    document.getElementById('gps').classList.add('fechado');
     atualizarDestinoCabine(linha.nome);
-    desenharLetreiroOnibus(linha.nome.replace(/^\S+\s*-\s*/, ''));
+    desenharLetreiroOnibus(chave + ' ' + linha.nome.replace(/^\S+\s*-\s*/, ''));
+    var wrapEmpLinha = document.getElementById('empresaRodoviariaWrap');
+    if (wrapEmpLinha) wrapEmpLinha.style.display =
+      modeloOnibusAtual === 'rodoviario' ? '' : 'none';
     ultimoSetas = 0;
     atualizarSetasRota(0);
     var totalKm = rotaPontos.length ? rotaPontos[rotaPontos.length-1].dist/1000 : 0;
     statusEl.textContent = '🚌 Linha ' + linha.nome + ' • ' +
       totalKm.toFixed(1).replace('.', ',') + ' km • ' +
       (paradasLinha.length
-        ? paradasLinha.length + ' pontos cadastrados, passageiros no próximo ponto.'
-        : 'só trajeto cadastrado, sem pontos no arquivo.') +
-      ' Ônibus na saída, pronto: aperte L, automático a 90 km/h, siga as setas.';
+        ? paradasLinha.length + ' pontos cadastrados aparecendo na rota.'
+        : 'só trajeto no arquivo; pontos reais do OSM aparecem na rota, sem inventar.') +
+      ' 👥 ' + passageirosEmbarcados + '/' + capacidadeAtualOnibus() +
+      ' a bordo pelo horário. Ônibus na saída: aperte 🔑/L e siga a seta.';
   }
   (function montarSeletorLinhas() {
     var seletor = document.getElementById('seletorLinha');
@@ -10113,6 +10491,48 @@
       seletor.appendChild(opcao);
     });
     if (LINHAS_BH['303M']) seletor.value = '303M';
+    var busca = document.getElementById('buscaLinha');
+    var opcoes = document.getElementById('opcoesLinha');
+    var painel = document.getElementById('painelLinha');
+    function semAcento(t) { return String(t||'').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g,''); }
+    function mostrarPainelLinha(chave) {
+      var linha = LINHAS_BH[chave]; if (!linha || !painel) return;
+      var trajeto = linha.nome.replace(/^\S+\s*-\s*/, '');
+      painel.textContent = '🚌 Linha ' + chave + ' — ' + trajeto +
+        (linha.paradas && linha.paradas.length
+          ? ' • ' + linha.paradas.length + ' pontos' : ' • só trajeto');
+    }
+    mostrarPainelLinha(seletor.value);
+    seletor.addEventListener('change', function(){ mostrarPainelLinha(this.value); });
+    if (busca) busca.addEventListener('input', function () {
+      var termo = semAcento(this.value.trim());
+      opcoes.innerHTML = '';
+      if (!termo) { mostrarPainelLinha(seletor.value); return; }
+      Object.keys(LINHAS_BH).filter(function (chave) {
+        return semAcento(chave).indexOf(termo) >= 0 ||
+               semAcento(LINHAS_BH[chave].nome).indexOf(termo) >= 0;
+      }).slice(0, 8).forEach(function (chave) {
+        var linha = LINHAS_BH[chave];
+        var botao = document.createElement('button');
+        botao.type = 'button';
+        botao.textContent = '🚌 ' + linha.nome;
+        botao.addEventListener('click', function () {
+          seletor.value = chave;
+          busca.value = chave;
+          opcoes.innerHTML = '';
+          mostrarPainelLinha(chave);
+          statusEl.textContent = '🚌 Linha ' + linha.nome +
+            ' pronta no painel. Aperte Dirigir esta linha.';
+        });
+        opcoes.appendChild(botao);
+      });
+      var exata = Object.keys(LINHAS_BH).filter(function (chave) {
+        return semAcento(chave) === termo; })[0];
+      if (exata) { seletor.value = exata; mostrarPainelLinha(exata); }
+      else if (!opcoes.children.length)
+        painel.textContent = 'Nenhuma linha cadastrada com esse nome — sem inventar linha.';
+    });
     document.getElementById('dirigirLinha').addEventListener('click', function () {
       iniciarLinha(seletor.value);
       this.blur();
@@ -10206,8 +10626,7 @@
         if(atras>4 && atras<70 && lado<4.5) pertoTras=Math.min(pertoTras,atras); });
       espelhoEl.textContent = pertoTras<70 ? 'veículo atrás • '+Math.round(pertoTras)+' m' : 'atrás livre';
     }
-    passCabineEl.textContent = passageirosEmbarcados +
-      (passageirosEmbarcados === 1 ? ' passageiro' : ' passageiros');
+    atualizarIndicadorOcupacao();
   }
 
   // ===== partida e automático: viagem só começa depois da partida =====
