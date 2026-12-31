@@ -1314,7 +1314,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v corredores portas traseira governo</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v anúncio discreto portas certas</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -5559,12 +5559,12 @@
       }
       ret(0, 1, 0.94, 1, '#1b2430');
       (ladoDireito
-        ? [[0.035,0.145],[0.255,0.405],[0.425,0.475],[0.595,0.735],[0.745,0.815]]
+        ? [[0.145,0.205],[0.255,0.405],[0.425,0.475],[0.595,0.735],[0.745,0.815]]
         : [[0.035,0.145],[0.160,0.310],[0.325,0.475],[0.490,0.640],[0.655,0.805],[0.820,0.905]]
       ).forEach(function(w){ janela(w[0],w[1],0.17,0.50); });
       janela(0.925, 0.985, 0.18, 0.52); // janela do motorista/cobrador
       if (ladoDireito) {
-        porta(0.875, 'Entrada'); porta(0.535, 'Saída'); porta(0.205, 'Saída');
+        porta(0.875, 'Entrada'); porta(0.535, 'Saída'); porta(0.085, 'Saída');
         textoCanvas(ctx, 'PREFEITURA', X(0.365), 0.66 * H, 'bold 31px Arial', '#12351f');
         textoCanvas(ctx, 'BELO HORIZONTE', X(0.365), 0.735 * H, 'bold 22px Arial', '#12351f');
         textoCanvas(ctx, 'Elevador', X(0.665), 0.82 * H, 'bold 28px Arial', '#111820');
@@ -5590,7 +5590,7 @@
         ret(0.755, 0.855, 0.60, 0.65, '#0b3d91');
         textoCanvas(ctx, 'BHTRANS', X(0.805), 0.625 * H, 'bold 17px Arial', '#ffffff');
       }
-      textoCanvas(ctx, 'Consórcio', X(0.055), 0.72 * H, 'italic bold 22px Arial',
+      textoCanvas(ctx, 'Consórcio', X(0.175), 0.66 * H, 'italic bold 22px Arial',
                   ladoDireito ? '#ffffff' : '#111820');
     } else if (modelo === 'metropolitano') {
       // vermelho com varredura branca do Caio Apache VIP metropolitano (mesmo modelo do BHTrans)
@@ -5608,7 +5608,7 @@
       }
       ret(0, 1, 0.94, 1, '#20262c');
       (ladoDireito
-        ? [[0.035,0.115],[0.245,0.395],[0.415,0.475],[0.595,0.745],[0.755,0.815]]
+        ? [[0.145,0.205],[0.245,0.395],[0.415,0.475],[0.595,0.745],[0.755,0.815]]
         : [[0.035,0.145],[0.160,0.310],[0.325,0.475],[0.490,0.640],[0.655,0.805],[0.820,0.905]]
       ).forEach(function(w){ janela(w[0],w[1],0.18,0.51); });
       janela(0.925, 0.985, 0.19, 0.53);
@@ -5618,12 +5618,12 @@
       ctx.fillStyle = grad;
       ctx.fillRect(Math.min(X(0.30), X(0.68)), 0.60 * H, Math.abs(X(0.68) - X(0.30)), 0.27 * H);
       if (ladoDireito) {
-        porta(0.875, 'ENTRADA'); porta(0.535, 'SAÍDA'); porta(0.205, 'SAÍDA'); // mesmo Caio do BHTrans
-        textoCanvas(ctx, '30697', X(0.075), 0.68 * H, 'bold 30px Arial', '#111820');
+        porta(0.875, 'ENTRADA'); porta(0.535, 'SAÍDA'); porta(0.085, 'SAÍDA'); // mesmo Caio do BHTrans
+        textoCanvas(ctx, '30697', X(0.175), 0.68 * H, 'bold 30px Arial', '#111820');
         textoCanvas(ctx, 'ELEVADOR', X(0.64), 0.80 * H, 'bold 27px Arial', '#ffffff'); // porta do meio
         acessibilidade(0.635, 0.65);
         textoCanvas(ctx, 'Caio Apache VIP', X(0.795), 0.66 * H, 'italic bold 24px Arial', '#ffffff');
-        textoCanvas(ctx, 'Marcopolo', X(0.075), 0.88 * H, 'italic bold 20px Arial', '#333c42');
+        textoCanvas(ctx, 'Marcopolo', X(0.175), 0.88 * H, 'italic bold 20px Arial', '#333c42');
       } else {
         textoCanvas(ctx, 'ELEVADOR', X(0.22), 0.82 * H, 'bold 27px Arial', '#ffffff');
         textoCanvas(ctx, '30697', X(0.86), 0.70 * H, 'bold 30px Arial', '#111820');
@@ -5734,17 +5734,18 @@
     // vidro traseiro NÃO transparente: propaganda do Governo de Minas
     // Gerais sobre a plotagem, como nos ônibus reais
     var yAd = H * 0.13, hAd = H * (modelo === 'rodoviario' ? 0.34 : 0.30);
-    var gradAd = ctx.createLinearGradient(0, yAd, W, yAd + hAd);
-    gradAd.addColorStop(0, '#ffffff'); gradAd.addColorStop(1, '#f3e9e9');
-    ctx.fillStyle = gradAd; ctx.fillRect(W * 0.10, yAd, W * 0.80, hAd);
-    ctx.fillStyle = '#d90429'; // triângulo de Minas
-    ctx.beginPath(); ctx.moveTo(W * 0.20, yAd + hAd * 0.82);
-    ctx.lineTo(W * 0.30, yAd + hAd * 0.18); ctx.lineTo(W * 0.40, yAd + hAd * 0.82);
+    // vidro traseiro fumê opaco; anúncio pequeno e discreto no centro
+    ctx.fillStyle = '#18222c'; ctx.fillRect(W * 0.10, yAd, W * 0.80, hAd);
+    var xAd = W * 0.30, wAd = W * 0.40, yAd2 = yAd + hAd * 0.30, hAd2 = hAd * 0.40;
+    ctx.fillStyle = 'rgba(247,248,248,.92)'; ctx.fillRect(xAd, yAd2, wAd, hAd2);
+    ctx.fillStyle = '#b23a48'; // triângulo de Minas, discreto
+    ctx.beginPath(); ctx.moveTo(xAd + wAd * 0.08, yAd2 + hAd2 * 0.78);
+    ctx.lineTo(xAd + wAd * 0.17, yAd2 + hAd2 * 0.22); ctx.lineTo(xAd + wAd * 0.26, yAd2 + hAd2 * 0.78);
     ctx.closePath(); ctx.fill();
-    textoCanvas(ctx, 'GOVERNO DE', W * 0.66, yAd + hAd * 0.36,
-                'bold 44px Arial', '#1b2430', 'center', W * 0.48);
-    textoCanvas(ctx, 'MINAS GERAIS', W * 0.66, yAd + hAd * 0.68,
-                'bold 44px Arial', '#d90429', 'center', W * 0.48);
+    textoCanvas(ctx, 'GOVERNO DE', xAd + wAd * 0.62, yAd2 + hAd2 * 0.38,
+                'bold 24px Arial', '#3a4550', 'center', wAd * 0.62);
+    textoCanvas(ctx, 'MINAS GERAIS', xAd + wAd * 0.62, yAd2 + hAd2 * 0.70,
+                'bold 24px Arial', '#8c4a52', 'center', wAd * 0.62);
     ctx.strokeStyle = '#101820'; ctx.lineWidth = 8;
     ctx.strokeRect(W * 0.10, yAd, W * 0.80, hAd);
     if (modelo === 'metropolitano') {
@@ -5950,7 +5951,7 @@
     // faixas laterais segmentadas pelos pilares (portas têm vidro próprio)
     var trechosVidro = rodoviario
       ? [[-0.44,-0.345],[-0.325,-0.21],[-0.19,-0.075],[-0.055,0.06],[0.08,0.195],[0.215,0.33],[0.35,0.445]]
-      : [[-0.475,-0.375],[-0.355,-0.215],[-0.195,-0.05],[-0.03,0.115],[0.135,0.28],[0.30,0.445]];
+      : [[-0.475,-0.375],[-0.355,-0.215],[-0.195,-0.05],[-0.03,0.115],[0.135,0.28],[0.30,0.36]];
     trechosVidro.forEach(function(tr) {
       [-1, 1].forEach(function(ladoVidro) {
         vidro(new THREE.PlaneGeometry((tr[1]-tr[0]) * compOnibus, altVidro),
@@ -5965,7 +5966,7 @@
     });
     // sem vidro traseiro transparente: a propaganda fecha o vão
     peca(new THREE.BoxGeometry(largOnibus * 0.80, altVidro + 0.20, 0.05),
-      new THREE.MeshLambertMaterial({ color:0xf3e9e9 }),
+      new THREE.MeshLambertMaterial({ color:0x18222c }),
       0, yVidroLateral + 0.05, meioC - 0.08).name = 'propaganda-traseira-governo-mg';
     // brilho diagonal discreto no vidro (reflexo, sem tapar a vista)
     var matReflexo = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true,
@@ -6117,6 +6118,7 @@
     var geoApoio = new THREE.BoxGeometry(0.30, 0.20, 0.11);
     for (var zb = -meioC + (rodoviario ? 2.15 : 2.45); zb < meioC - 0.75; zb += passoBanco) {
       [-0.90, -0.44, 0.44, 0.90].forEach(function(xb) {
+        if (!rodoviario && xb > 0 && zb > meioC - 1.95) return; // vão da 3ª porta, atrás da roda
         pecaInt(geoAssento, matBanco, xb, piso + 0.58, zb);
         var enc = pecaInt(geoEncosto, matEncosto, xb, piso + 0.98, zb + 0.27);
         enc.rotation.x = rodoviario ? 0.16 : 0.07;
@@ -6201,10 +6203,10 @@
         matMetalInt, largOnibus * 0.28, piso + 0.62, -meioC + 2.35);
     }
     // banco traseiro inteiriço
-    pecaInt(new THREE.BoxGeometry(largOnibus - 0.78, 0.16, 0.50),
-      matBanco, 0, piso + 0.58, meioC - 0.95);
-    pecaInt(new THREE.BoxGeometry(largOnibus - 0.78, 0.66, 0.14),
-      matBanco, 0, piso + 1.0, meioC - 0.68);
+    pecaInt(new THREE.BoxGeometry(rodoviario ? largOnibus - 0.78 : largOnibus - 1.72, 0.16, 0.50),
+      matBanco, rodoviario ? 0 : -0.47, piso + 0.58, meioC - 0.95);
+    pecaInt(new THREE.BoxGeometry(rodoviario ? largOnibus - 0.78 : largOnibus - 1.72, 0.66, 0.14),
+      matBanco, rodoviario ? 0 : -0.47, piso + 1.0, meioC - 0.68);
     // balaústres amarelos dos urbanos
     if (!rodoviario) {
       var matBalaustre = new THREE.MeshLambertMaterial({ color:0xffd60a });
@@ -6293,7 +6295,7 @@
       var matAmareloInt=new THREE.MeshLambertMaterial({color:0xffd60a});
       var matAzulInt=new THREE.MeshLambertMaterial({color:0x1d4f9c});
       var matVermelhoInt=new THREE.MeshLambertMaterial({color:0xc8102e});
-      var matVidroInt=new THREE.MeshLambertMaterial({color:0xbfe3f2,transparent:true,opacity:0.14,depthWrite:false,side:THREE.DoubleSide});
+      var matVidroInt=new THREE.MeshLambertMaterial({color:0xbfe3f2,transparent:true,opacity:rodoviario?0.07:0.14,depthWrite:false,side:THREE.DoubleSide});
       function caixaInt(w,h,d,mat,x,y,z,rx,ry,rz){
         var m=pecaInt(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
         if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry; if(rz)m.rotation.z=rz; return m;
@@ -6388,6 +6390,7 @@
       var passoDet=rodoviario?0.98:0.82;
       for(var zb2=-meioC+(rodoviario?2.15:2.45);zb2<meioC-0.75;zb2+=passoDet){
         [-0.90,-0.44,0.44,0.90].forEach(function(xb2){
+          if(!rodoviario && xb2>0 && zb2>meioC-1.95) return; // vão da 3ª porta
           [-1,1].forEach(function(ladoBanco){
             caixaInt(0.08,0.16,0.44,matBanco,xb2+ladoBanco*0.195,piso+0.66,zb2);
             caixaInt(0.08,0.54,0.10,rodoviario?matBanco:matEncosto,
@@ -6502,12 +6505,17 @@
       caixaInt(0.30,0.34,0.06,new THREE.MeshBasicMaterial({color:0x12351f}),
         -largOnibus*0.13,piso+1.06,-meioC+0.80);
       // portas por dentro: folhas, borrachas, vidros, corrimãos e degraus
-      var portasInt=rodoviario?[0.90]:[0.875,0.535,0.205];
+      var portasInt=rodoviario?[0.90]:[0.875,0.535,0.085];
       portasInt.forEach(function(pPortaInt,idxPortaInt){
         var zPortaInt=meioC-pPortaInt*compOnibus;
         var largPortaInt=rodoviario?0.92:1.08;
-        caixaInt(0.055,alturaOnibus-piso-0.48,largPortaInt+0.10,matPretoInt,
-          largOnibus/2-0.16,(alturaOnibus+piso)/2-0.08,zPortaInt);
+        // só moldura nas bordas: nada sólido atrás do vidro da porta
+        caixaInt(0.055,0.10,largPortaInt+0.10,matPretoInt,
+          largOnibus/2-0.16,alturaOnibus-0.30,zPortaInt);
+        [-0.52,0.52].forEach(function(dzMoldInt){
+          caixaInt(0.055,alturaOnibus-piso-0.48,0.08,matPretoInt,
+            largOnibus/2-0.16,(alturaOnibus+piso)/2-0.08,zPortaInt+dzMoldInt*largPortaInt);
+        });
         [-0.25,0.25].forEach(function(deslInt){
           // rodoviário: folha só embaixo, vidro alto transparente livre
           // folha inferior na cor da plotagem + vidro transparente acima
@@ -6599,11 +6607,11 @@
     // portas conforme o modelo, em relevo no lado direito:
     // urbano/metropolitano Caio 3 portas; rodoviário 1 porta dianteira
     var matPortaVidro = new THREE.MeshLambertMaterial({ color:0x9fd4e8,
-      transparent:true, opacity:rodoviario ? 0.12 : 0.20, depthWrite:false, side:THREE.DoubleSide });
+      transparent:true, opacity:rodoviario ? 0.07 : 0.20, depthWrite:false, side:THREE.DoubleSide });
     var matPortaMoldura = new THREE.MeshLambertMaterial({
       color: modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
              modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xf7f8f8 });
-    (rodoviario ? [0.90] : [0.875, 0.535, 0.205]).forEach(function(pPorta, idxPorta){
+    (rodoviario ? [0.90] : [0.875, 0.535, 0.085]).forEach(function(pPorta, idxPorta){
       var zPorta = meioC - pPorta * compOnibus;
       var largPorta = rodoviario ? 0.92 : 1.08;
       if (rodoviario) {
@@ -6612,8 +6620,9 @@
         var matBorrachaPorta=new THREE.MeshLambertMaterial({color:0x11161d});
         var matBrancoPorta=new THREE.MeshLambertMaterial({color:0xf7f8f8});
         var pecasPortaRod = [];
-        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.055, alturaOnibus-piso-0.42, largPorta+0.10),
-          matBorrachaPorta, largOnibus/2+0.025,(alturaOnibus+piso)/2-0.08,zPorta));
+        // sem painel sólido atrás do vidro: só batente superior e laterais
+        pecasPortaRod.push(peca(new THREE.BoxGeometry(0.055, 0.10, largPorta+0.10),
+          matBorrachaPorta, largOnibus/2+0.025,alturaOnibus-0.28,zPorta));
         pecasPortaRod.push(peca(new THREE.BoxGeometry(0.065,1.58,largPorta-0.10),matPortaVidro,
           largOnibus/2+0.065,piso+1.98,zPorta)); // vidro alto transparente
         pecasPortaRod.push(peca(new THREE.BoxGeometry(0.07,0.10,largPorta-0.04),matBorrachaPorta,
