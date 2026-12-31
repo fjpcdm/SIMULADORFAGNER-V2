@@ -368,7 +368,7 @@
   <label for="chaveMapillary">📷 Mapillary — cole sua chave aqui (fica só neste aparelho)</label>
   <input id="chaveMapillary" type="password" placeholder="Chave Mapillary" autocomplete="off">
   <button id="botaoVisaoRua" type="button">📷 Visão rua: desligada</button>
-  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture Buildings/Places identificando construções, nomes e categorias da rota. Satélite opcional desligado.</div>
+  <div id="varreduraRota">🔎 Varredura do cenário: OSM + Overture Buildings/Places e, dentro de BH, BHMap/IDE-BHGEO (edificações, lotes, equipamentos e curvas de nível). Satélite opcional desligado.</div>
   <button id="baixar" type="button">⬇ Baixar este arquivo completo (.html)</button>
 </div>
 
@@ -639,7 +639,16 @@
       var vizinha = altitudeReal(x + o[0], z + o[1]);
       if (vizinha !== null) { soma += vizinha * o[2]; pesos += o[2]; }
     });
-    var altura = (soma / pesos - ALTITUDE_REFERENCIA) * ESCALA_RELEVO_JOGO;
+    var altitudeMedia = soma / pesos;
+    // Dentro de BH, curva de nível oficial PBH (BHMap) refina o SRTM:
+    // interpolação das cotas segmentadas, sem trocar a escala jogável.
+    if (typeof window !== 'undefined' && window.bhmapAltitudeOficial) {
+      var cotaPBH = window.bhmapAltitudeOficial(x, z);
+      if (cotaPBH !== null && isFinite(cotaPBH)) {
+        altitudeMedia = altitudeMedia * 0.35 + cotaPBH * 0.65;
+      }
+    }
+    var altura = (altitudeMedia - ALTITUDE_REFERENCIA) * ESCALA_RELEVO_JOGO;
     if (cacheAlturaTerreno.size > 30000) cacheAlturaTerreno.clear();
     cacheAlturaTerreno.set(chaveCache, altura);
     return altura;
@@ -1120,11 +1129,11 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v Overture Places</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v BHMap PBH</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
-      '<br><span class="creditos">Cidade © OpenStreetMap/Overture Buildings+Places • BHMap depois, se viável • Satélite opcional • Mapillary só foto • Rota OSRM • Relevo SRTM</span>';
+      '<br><span class="creditos">Cidade © OpenStreetMap/Overture Buildings+Places • BHMap/IDE-BHGEO PBH em BH • Satélite opcional • Mapillary só foto • Rota OSRM • Relevo SRTM + curvas PBH</span>';
   }
 
   function larguraDaRua(tipo, tags) {
@@ -3648,6 +3657,7 @@
             if (seq === sequenciaCorredor && typeof garantirOverture === 'function') {
               garantirOverture(lat, lon);
               if (typeof garantirPlaces === 'function') garantirPlaces(lat, lon);
+              if (typeof garantirBHMap === 'function') garantirBHMap(lat, lon);
             }
           }, atraso);
         })(coords[i][1], coords[i][0], indiceOverture * 1100, minhaSequencia);
@@ -3770,7 +3780,11 @@
     }).join(', ');
     var placesTxt = (typeof totalPlacesLidos !== 'undefined' && totalPlacesLidos)
       ? totalPlacesLidos + ' Places lidos, ' + totalPlacesEnfileirados + ' nomes/categorias na fila da pegada. ' : '';
-    el.textContent = '🔎 Varredura da rota: ' + totalPredios + ' construções reais (OSM/Overture), ' + placesTxt +
+    var bhmapTxt = (typeof totalBHMapEdificacoes !== 'undefined' && totalBHMapEdificacoes)
+      ? 'BHMap PBH: ' + totalBHMapEdificacoes + ' edificações, ' + totalBHMapLotes +
+        ' lotes, ' + totalBHMapEquipamentos + ' equipamentos, ' + totalBHMapCurvas +
+        ' curvas de nível. ' : '';
+    el.textContent = '🔎 Varredura da rota: ' + totalPredios + ' construções reais (OSM/Overture/BHMap), ' + placesTxt + bhmapTxt +
       poisLigados + ' identificadas na pegada' + (cats ? ' (' + cats + ')' : '') + ', ' +
       poisPendentes.length + ' aguardando pegada, ' + totalReferencias + ' placas. ' +
       (sateliteLigado ? sat + ' tiles de satélite ligados. ' : 'Satélite desligado. ') +
@@ -3779,7 +3793,8 @@
       referencias: totalReferencias, satelite: sat, overture: totalOverture,
       identificados: poisLigados, pendentes: poisPendentes.length, porCategoria: poisPorCategoria,
       placesLidos: (typeof totalPlacesLidos !== 'undefined' ? totalPlacesLidos : 0),
-      placesEnfileirados: (typeof totalPlacesEnfileirados !== 'undefined' ? totalPlacesEnfileirados : 0) };
+      placesEnfileirados: (typeof totalPlacesEnfileirados !== 'undefined' ? totalPlacesEnfileirados : 0),
+      bhmap: (typeof window !== 'undefined' && window.BHVivoBHMap) ? window.BHVivoBHMap : null };
   }
   setInterval(function () {
     var ll = paraLatLon(focoAtualX, focoAtualZ);
@@ -4261,8 +4276,7 @@
   // do Overture Places (PMTiles z14, sem chave, CORS liberado), ligados ao
   // footprint OSM/Overture Buildings já desenhado. Place é ponto: não cria
   // construção; sem pegada real perto, no máximo placa institucional.
-  // BHMap/PBH fica para depois: WFS oficial responde com CORS, mas a
-  // prioridade agora é Places em toda a rota (BH, Ibirité, Sarzedo, MG).
+  // BHMap/PBH entra logo abaixo, só dentro de Belo Horizonte.
   var placesTiles = {}, placesFila = [], placesBaixando = false;
   var placesCandidatos = [], placesVistos = {};
   var totalPlacesLidos = 0, totalPlacesEnfileirados = 0;
@@ -4448,13 +4462,309 @@
     var ll = paraLatLon(focoAtualX, focoAtualZ);
     garantirOverture(ll.lat, ll.lon);
     garantirPlaces(ll.lat, ll.lon);
+    garantirBHMap(ll.lat, ll.lon);
     placesProcessarPerto();
+    bhmapDesenharLote();
     overtureDesenharLote();
   }, 4000);
 
   carregarRegiao(centro.lat, centro.lon);
   garantirOverture(centro.lat, centro.lon);
   garantirPlaces(centro.lat, centro.lon);
+  garantirBHMap(centro.lat, centro.lon);
+
+  // ===== BHMap / IDE-BHGEO (PBH): lotes, equipamentos e curvas em BH =====
+  // WFS oficial da Prefeitura de Belo Horizonte, sem chave e com CORS.
+  // Só dentro do município: fora de BH valem OSM + Overture Places/Buildings.
+  // EDIFICACAO traz pegada + altura estimada oficial; LOTE_CTM é o lote;
+  // equipamentos públicos identificam a pegada real; curva segmentada 1 m
+  // refina o relevo e aparece como linha de cota a cada 5 m. Nada inventado:
+  // lote não vira prédio e equipamento sem pegada continua só placa.
+  var BHMAP_WFS = 'https://bhmap.pbh.gov.br/v2/api/idebhgeo/wfs';
+  var bhmapCelulas = {}, bhmapFila = [], bhmapBaixando = false;
+  var bhmapCandidatos = [], bhmapCotasGrade = {};
+  var totalBHMapEdificacoes = 0, totalBHMapLotes = 0;
+  var totalBHMapEquipamentos = 0, totalBHMapCurvas = 0, totalBHMapCelulas = 0;
+  window.BHVivoBHMap = { edificacoes:0, lotes:0, equipamentos:0, curvas:0,
+                         celulas:0, candidatos:0, fonte:'IDE-BHGEO/PBH WFS' };
+  function dentroDeBH(lat, lon) {
+    return lat >= -20.06 && lat <= -19.76 && lon >= -44.07 && lon <= -43.84;
+  }
+  // altitude oficial interpolada das curvas PBH perto do ponto (ou null)
+  window.bhmapAltitudeOficial = function (x, z) {
+    var gx = Math.floor(x / 60), gz = Math.floor(z / 60);
+    var soma = 0, pesos = 0, achou = 0;
+    for (var ix = gx - 2; ix <= gx + 2; ix++) {
+      for (var iz = gz - 2; iz <= gz + 2; iz++) {
+        var lista = bhmapCotasGrade[ix + ',' + iz];
+        if (!lista) continue;
+        for (var i = 0; i < lista.length; i++) {
+          var dx = lista[i][0] - x, dz = lista[i][1] - z;
+          var d2 = dx * dx + dz * dz;
+          if (d2 > 180 * 180) continue;
+          var peso = 1 / (d2 + 225);
+          soma += lista[i][2] * peso; pesos += peso; achou++;
+        }
+      }
+    }
+    return achou >= 4 && pesos > 0 ? soma / pesos : null;
+  };
+  function bhmapUrl(camada, bbox, count) {
+    return BHMAP_WFS + '?service=WFS&version=2.0.0&request=GetFeature' +
+      '&typeNames=' + encodeURIComponent('ide_bhgeo:' + camada) +
+      '&outputFormat=application/json&srsName=EPSG:4326&count=' + count +
+      '&bbox=' + encodeURIComponent(bbox);
+  }
+  function bhmapFetch(camada, bbox, count) {
+    var controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = controle ? setTimeout(function () { controle.abort(); }, 25000) : null;
+    return fetch(bhmapUrl(camada, bbox, count),
+      { cache: 'force-cache', signal: controle ? controle.signal : undefined })
+      .then(function (r) { if (!r.ok) throw new Error('BHMap ' + r.status); return r.json(); })
+      .then(function (j) { if (timer) clearTimeout(timer); return (j && j.features) || []; })
+      .catch(function () { if (timer) clearTimeout(timer); return []; });
+  }
+  function bhmapAneis(geometria) {
+    if (!geometria) return [];
+    var poligonos = geometria.type === 'Polygon' ? [geometria.coordinates] :
+      geometria.type === 'MultiPolygon' ? geometria.coordinates : [];
+    var saida = [];
+    poligonos.forEach(function (poligono) {
+      if (!poligono || !poligono.length) return;
+      var anel = poligono[0].map(function (c) { return paraXZ(c[1], c[0]); });
+      if (anel.length > 3 && Math.hypot(anel[0][0]-anel[anel.length-1][0],
+          anel[0][1]-anel[anel.length-1][1]) < 0.01) anel.pop();
+      if (anel.length >= 3) saida.push(anel);
+    });
+    return saida;
+  }
+  function bhmapDesenharEdificacao(cand) {
+    if (cand.desenhado || cand.rejeitado) return false;
+    if (!pistaMaisPerto(cand.centro.x, cand.centro.z)) return false;
+    if (typeof overtureDuplicado === 'function' && overtureDuplicado(cand)) {
+      cand.rejeitado = true; return false;
+    }
+    var planta = null, recuos = [0, 0.25, 0.55, 0.95];
+    for (var r = 0; r < recuos.length; r++) {
+      var tentativa = recuos[r] === 0 ? cand.planta :
+        encolherPoligono(cand.planta, cand.centro, recuos[r]);
+      if (!poligonoInvadePista(tentativa, cand.centro)) { planta = tentativa; break; }
+    }
+    if (!planta) { cand.rejeitado = true; return false; }
+    var altura = Math.max(3, Math.min(180, cand.altura || 7));
+    var forma = new THREE.Shape();
+    planta.forEach(function (c, idx) {
+      if (idx === 0) forma.moveTo(c[0], -c[1]); else forma.lineTo(c[0], -c[1]);
+    });
+    var semente = Math.abs(Math.round(cand.centro.x * 3 + cand.centro.z));
+    var corCorpo = coresPredio[semente % coresPredio.length];
+    var corTelhado = cand.centro.area < 260 ? 0xa8574a : 0x6b7280;
+    var predio = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(forma, { depth: altura, bevelEnabled: false }),
+      [materialCor(corTelhado), materialFachada(corCorpo)]);
+    predio.rotation.x = -Math.PI / 2;
+    cena.add(registrarMalhaRelevo(predio, 'predio', cand.centro));
+    var telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma), materialCor(corTelhado));
+    telhado.rotation.x = -Math.PI / 2; telhado.position.y = altura + 0.06;
+    cena.add(registrarMalhaRelevo(telhado, 'predio', cand.centro));
+    prediosNaCena.push({ malha: predio, telhado: telhado, planta: planta,
+      centro: cand.centro, altura: altura, fonteAltura: 'bhmap',
+      tags: cand.props, fonte: 'bhmap' });
+    cand.desenhado = true;
+    totalBHMapEdificacoes++; totalPredios++;
+    window.BHVivoBHMap.edificacoes = totalBHMapEdificacoes;
+    return true;
+  }
+  function bhmapDesenharLote() {
+    var feitos = 0;
+    bhmapCandidatos.sort(function (a, b) {
+      return Math.hypot(a.centro.x-focoAtualX, a.centro.z-focoAtualZ) -
+             Math.hypot(b.centro.x-focoAtualX, b.centro.z-focoAtualZ);
+    });
+    for (var i = 0; i < bhmapCandidatos.length && feitos < 90; i++) {
+      var cand = bhmapCandidatos[i];
+      if (cand.desenhado || cand.rejeitado) continue;
+      if (Math.hypot(cand.centro.x-focoAtualX, cand.centro.z-focoAtualZ) > 900) continue;
+      if (bhmapDesenharEdificacao(cand)) feitos++;
+    }
+    if (feitos && typeof tentarLigarPoisPendentes === 'function') tentarLigarPoisPendentes(false);
+    window.BHVivoBHMap.candidatos = bhmapCandidatos.length;
+    if (feitos && typeof atualizarVarreduraRota === 'function') atualizarVarreduraRota();
+  }
+  function bhmapLinhas(geometria, cor, opacidade) {
+    // contorno de lote/curva como linha no chão, acompanhando o relevo
+    var posicoes = [];
+    function trecho(coords) {
+      for (var i = 0; i + 1 < coords.length; i++) {
+        var a = paraXZ(coords[i][1], coords[i][0]);
+        var b = paraXZ(coords[i+1][1], coords[i+1][0]);
+        if (Math.hypot(b[0]-a[0], b[1]-a[1]) > 260) continue;
+        posicoes.push(a[0], 0.05, a[1], b[0], 0.05, b[1]);
+      }
+    }
+    if (!geometria) return 0;
+    if (geometria.type === 'LineString') trecho(geometria.coordinates);
+    else if (geometria.type === 'MultiLineString') geometria.coordinates.forEach(trecho);
+    else if (geometria.type === 'Polygon') geometria.coordinates.forEach(trecho);
+    else if (geometria.type === 'MultiPolygon') {
+      geometria.coordinates.forEach(function (p) { p.forEach(trecho); });
+    }
+    if (!posicoes.length) return 0;
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(posicoes, 3));
+    var linha = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({
+      color: cor, transparent: true, opacity: opacidade }));
+    linha.renderOrder = 2;
+    cena.add(registrarMalhaRelevo(linha, 'mundo'));
+    return 1;
+  }
+  var BHMAP_EQUIPAMENTOS = [
+    ['HOSPITAIS','Saúde'], ['CENTRO_SAUDE','Saúde'],
+    ['UNIDADE_PRONTO_ATENDIMENTO','Saúde'],
+    ['ESCOLAS_MUNICIPAIS_ENSINO_FUNDAMENTAL','Escola'],
+    ['ESCOLAS_MUNICIPAIS_EDUCACAO_INFANTIL','Escola'],
+    ['ESCOLAS_ESTADUAIS','Escola'], ['ESCOLAS_PARTICULARES','Escola'],
+    ['PREFEITURA_BELO_HORIZONTE','Prefeitura'],
+    ['ESTACAO_ONIBUS','Terminal'], ['ESTACAO_METRO','Terminal'],
+    ['EQUIPAMENTOS_CULTURAIS','Referência'], ['MERCADO_MUNICIPAL','Comércio']
+  ];
+  function bhmapProcessarCelula(celula) {
+    var bbox = celula.oeste + ',' + celula.sul + ',' + celula.leste + ',' +
+               celula.norte + ',EPSG:4326';
+    // sequencial e progressivo: uma camada por vez, sem flood no celular;
+    // cache HTTP do navegador reaproveita a célula ao voltar ao trecho
+    return bhmapFetch('EDIFICACAO', bbox, 900).then(function (features) {
+      features.forEach(function (f) {
+        bhmapAneis(f.geometry).forEach(function (anel) {
+          var centro = centroidePoligono(anel);
+          if (!centro || centro.area < 12) return;
+          var props = f.properties || {};
+          var altura = parseFloat(props.ALT_EST_MODAMDE_MINMDT) ||
+                       parseFloat(props.ALT_EST_MAXMDE_MINMDT);
+          if (!(altura > 2)) altura = centro.area < 180 ? 5.2 : 9;
+          bhmapCandidatos.push({ planta: anel, centro: centro, props: props,
+            altura: altura, desenhado: false, rejeitado: false });
+        });
+      });
+      bhmapDesenharLote();
+      return bhmapFetch('LOTE_CTM', bbox, 700);
+    }).then(function (features) {
+      features.forEach(function (f) {
+        if (bhmapLinhas(f.geometry, 0x8a7a5c, 0.34)) totalBHMapLotes++;
+      });
+      window.BHVivoBHMap.lotes = totalBHMapLotes;
+      return bhmapFetch('CURVA_NIVEL_SEGMENTADA_1M', bbox, 900);
+    }).then(function (features) {
+      var novasCotas = 0;
+      features.forEach(function (f) {
+        var cota = parseFloat((f.properties || {}).COTA_CURVA_NIVEL);
+        if (!isFinite(cota) || !f.geometry) return;
+        var linhas = f.geometry.type === 'LineString' ? [f.geometry.coordinates] :
+          f.geometry.type === 'MultiLineString' ? f.geometry.coordinates : [];
+        linhas.forEach(function (coords) {
+          var ultimo = null;
+          coords.forEach(function (c) {
+            var xz = paraXZ(c[1], c[0]);
+            if (!ultimo || Math.hypot(xz[0]-ultimo[0], xz[1]-ultimo[1]) >= 14) {
+              var chave = Math.floor(xz[0]/60) + ',' + Math.floor(xz[1]/60);
+              (bhmapCotasGrade[chave] = bhmapCotasGrade[chave] || []).push([xz[0], xz[1], cota]);
+              ultimo = xz; novasCotas++;
+            }
+          });
+        });
+        // linha visível só a cada 5 m: relevo legível sem poluir a rua
+        if (Math.round(cota) % 5 === 0 && bhmapLinhas(f.geometry, 0x7a5a34, 0.28)) {
+          totalBHMapCurvas++;
+        }
+      });
+      window.BHVivoBHMap.curvas = totalBHMapCurvas;
+      if (novasCotas) {
+        cacheAlturaTerreno.clear();
+        if (typeof aplicarRelevoCena === 'function') aplicarRelevoCena();
+      }
+      var cadeia = Promise.resolve();
+      BHMAP_EQUIPAMENTOS.forEach(function (item) {
+        cadeia = cadeia.then(function () {
+          return bhmapFetch(item[0], bbox, 120).then(function (features) {
+            features.forEach(function (f) {
+              var props = f.properties || {};
+              var nome = props.NOME || props.NOME_REFERENCIA_LOCALIZACAO ||
+                         props.NOME_UNIDADE_FPMZB || '';
+              if (!nome || !f.geometry) return;
+              if (f.geometry.type === 'Point') {
+                var xz = paraXZ(f.geometry.coordinates[1], f.geometry.coordinates[0]);
+                enfileirarPoi(xz[0], xz[1], { name: nome }, item[1], null, xz[0], xz[1]);
+                totalBHMapEquipamentos++;
+              } else {
+                bhmapAneis(f.geometry).forEach(function (anel) {
+                  var centro = centroidePoligono(anel);
+                  if (!centro) return;
+                  enfileirarPoi(centro.x, centro.z, { name: nome }, item[1], anel, null, null);
+                  totalBHMapEquipamentos++;
+                });
+              }
+            });
+          });
+        });
+      });
+      return cadeia;
+    }).then(function () {
+      // praça/parque oficial: área aberta reconhecível, sem prédio inventado
+      return bhmapFetch('PRACA', bbox, 80).then(function (features) {
+        features.forEach(function (f) {
+          var props = f.properties || {};
+          var nome = props.NOME_LOGRADOURO ? 'Praça ' + props.NOME_LOGRADOURO : 'Praça';
+          bhmapAneis(f.geometry).forEach(function (anel) {
+            volumeReferencia(anel, { name: nome }, 'Praça/Parque');
+            totalBHMapEquipamentos++;
+          });
+        });
+        return bhmapFetch('PARQUES_MUNICIPAIS', bbox, 40);
+      }).then(function (features) {
+        features.forEach(function (f) {
+          var props = f.properties || {};
+          bhmapAneis(f.geometry).forEach(function (anel) {
+            volumeReferencia(anel, { name: props.NOME_UNIDADE_FPMZB || 'Parque Municipal' },
+                             'Praça/Parque');
+            totalBHMapEquipamentos++;
+          });
+        });
+      });
+    }).then(function () {
+      totalBHMapCelulas++;
+      window.BHVivoBHMap.equipamentos = totalBHMapEquipamentos;
+      window.BHVivoBHMap.celulas = totalBHMapCelulas;
+      bhmapDesenharLote();
+      if (typeof atualizarVarreduraRota === 'function') atualizarVarreduraRota();
+    });
+  }
+  function bhmapProcessarFila() {
+    if (bhmapBaixando || !bhmapFila.length) return;
+    bhmapFila.sort(function (a, b) {
+      var ca = paraXZ((a.norte+a.sul)/2, (a.oeste+a.leste)/2);
+      var cb = paraXZ((b.norte+b.sul)/2, (b.oeste+b.leste)/2);
+      return Math.hypot(ca[0]-focoAtualX, ca[1]-focoAtualZ) -
+             Math.hypot(cb[0]-focoAtualX, cb[1]-focoAtualZ);
+    });
+    var celula = bhmapFila.shift();
+    bhmapBaixando = true;
+    bhmapProcessarCelula(celula).catch(function () {}).then(function () {
+      bhmapBaixando = false;
+      bhmapCelulas[celula.chave] = 'pronto';
+      setTimeout(bhmapProcessarFila, 200);
+    });
+  }
+  function garantirBHMap(lat, lon) {
+    if (!dentroDeBH(lat, lon)) return; // fora de BH: OSM + Overture mandam
+    var passo = 0.0035; // célula ~390 m, progressiva ao redor/na rota
+    var cx = Math.floor(lon / passo), cy = Math.floor(lat / passo);
+    var chave = cx + ',' + cy;
+    if (bhmapCelulas[chave]) { bhmapDesenharLote(); return; }
+    bhmapCelulas[chave] = 'fila';
+    bhmapFila.push({ chave: chave, oeste: cx * passo, leste: (cx + 1) * passo,
+                     sul: cy * passo, norte: (cy + 1) * passo });
+    bhmapProcessarFila();
+  }
 
   // ===== nosso ônibus protagonista, bem modelado visto de trás =====
   var onibus = new THREE.Group();
