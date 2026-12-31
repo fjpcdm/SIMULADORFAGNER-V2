@@ -1314,7 +1314,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v anúncio discreto portas certas</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v porta única frente colisão</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • V design • E embarcar') +
@@ -1351,6 +1351,7 @@
   var gradePista = {}, celulaPista = 40, consultaPista = 0;
   var prediosNaCena = []; // para remover se uma rua nova revelar invasão
   var gradePredios = {}; // busca de duplicado/vizinho sem varrer todos
+  var gradeColisaoPredios = {}; // pegadas por célula p/ ônibus não atravessar casa
 
   function registrarPista(seg) {
     // uma célula por amostra (antes: até 16 cópias por amostra = memória e
@@ -2727,6 +2728,25 @@
   }
   function registrarConstrucaoReal(item) {
     prediosNaCena.push(item);
+    if (item.planta && item.planta.length >= 3) {
+      var bx0=1e12,bx1=-1e12,bz0=1e12,bz1=-1e12;
+      item.planta.forEach(function(c){ bx0=Math.min(bx0,c[0]); bx1=Math.max(bx1,c[0]);
+        bz0=Math.min(bz0,c[1]); bz1=Math.max(bz1,c[1]); });
+      item.limitesColisao = { x0:bx0, x1:bx1, z0:bz0, z1:bz1 };
+      var cx0=Math.floor(bx0/40), cx1=Math.floor(bx1/40);
+      var cz0=Math.floor(bz0/40), cz1=Math.floor(bz1/40);
+      if ((cx1-cx0+1)*(cz1-cz0+1) <= 900) {
+        for (var gxC=cx0; gxC<=cx1; gxC++) for (var gzC=cz0; gzC<=cz1; gzC++) {
+          var chaveCol = gxC + ',' + gzC;
+          if (!gradeColisaoPredios[chaveCol]) gradeColisaoPredios[chaveCol] = [];
+          gradeColisaoPredios[chaveCol].push(item);
+        }
+      } else {
+        var chaveCentroCol = Math.floor(item.centro.x/40)+','+Math.floor(item.centro.z/40);
+        if (!gradeColisaoPredios[chaveCentroCol]) gradeColisaoPredios[chaveCentroCol]=[];
+        gradeColisaoPredios[chaveCentroCol].push(item);
+      }
+    }
     var chaveGradePredio = Math.floor(item.centro.x / 80) + ',' +
       Math.floor(item.centro.z / 80);
     if (!gradePredios[chaveGradePredio]) gradePredios[chaveGradePredio] = [];
@@ -5657,12 +5677,11 @@
       textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial', '#333c42');
       textoCanvas(ctx, 'Viaggio 1050', X(0.94), 0.24 * H, 'bold 19px Arial', '#ffffff');
       if (ladoDireito) {
-        // porta rodoviária à direita, logo atrás do posto do motorista
-        ret(0.885, 0.955, 0.22, 0.94, '#eef1f2');
-        janela(0.895, 0.945, 0.25, 0.55);
-        ctx.strokeStyle = '#7d878e'; ctx.lineWidth = 4;
-        ctx.strokeRect(Math.min(X(0.885), X(0.955)), 0.22 * H,
-                       Math.abs(X(0.955) - X(0.885)), 0.72 * H);
+        // UMA porta rodoviária: a lateral só recorta o vão do vidro
+        // transparente e pinta a parte de baixo; a folha 3D é a única porta
+        ctx.clearRect(Math.min(X(0.888), X(0.952)), 0.22 * H,
+                      Math.abs(X(0.952) - X(0.888)), 0.36 * H);
+        ret(0.888, 0.952, 0.58, 0.94, '#eef1f2');
       }
       [0.28,0.48,0.68].forEach(function(p) { ret(p, p + 0.018, 0.72, 0.76, '#ff9f1c'); });
       // respiros verticais traseiros do Viaggio, como na foto
@@ -5698,13 +5717,23 @@
     ctx.strokeRect(W * 0.07, H * yVidro, W * 0.86, H * hVidro);
     ctx.beginPath(); ctx.moveTo(W * 0.50, H * yVidro); ctx.lineTo(W * 0.50, H * (yVidro + hVidro)); ctx.stroke();
     if (modelo === 'rodoviario') {
-      textoCanvas(ctx, 'Marcopolo', W * 0.50, H * 0.53, 'italic bold 30px Arial', '#333c42');
-      textoCanvas(ctx, 'Viaggio 1050', W * 0.50, H * 0.60, 'bold 24px Arial', '#69737a');
-      // grade cromada e farois alongados do Viaggio G7
-      ctx.strokeStyle = '#8a939c'; ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.moveTo(W * 0.24, H * 0.78);
-      ctx.quadraticCurveTo(W * 0.50, H * 0.70, W * 0.76, H * 0.78); ctx.stroke();
-      ctx.fillStyle = '#20262c'; ctx.fillRect(W * 0.34, H * 0.80, W * 0.32, H * 0.045);
+      // frente do Viaggio G7 1050 da foto: testeira branca curva, faixa
+      // preta do para-brisa, logo central, grade em V e faróis alongados
+      ctx.fillStyle = '#111820'; ctx.fillRect(W * 0.035, H * 0.055, W * 0.93, H * 0.045);
+      ctx.strokeStyle = '#c7ced4'; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(W * 0.08, H * 0.50);
+      ctx.quadraticCurveTo(W * 0.50, H * 0.43, W * 0.92, H * 0.50); ctx.stroke();
+      textoCanvas(ctx, 'Marcopolo', W * 0.50, H * 0.535, 'italic bold 34px Arial', '#333c42');
+      textoCanvas(ctx, 'Viaggio 1050', W * 0.50, H * 0.605, 'bold 25px Arial', '#69737a');
+      ctx.strokeStyle = '#8a939c'; ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(W * 0.20, H * 0.76);
+      ctx.quadraticCurveTo(W * 0.50, H * 0.66, W * 0.80, H * 0.76); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(W * 0.27, H * 0.815);
+      ctx.quadraticCurveTo(W * 0.50, H * 0.735, W * 0.73, H * 0.815); ctx.stroke();
+      ctx.fillStyle = '#20262c'; ctx.fillRect(W * 0.35, H * 0.825, W * 0.30, H * 0.035);
+      ctx.fillStyle = '#d90429'; ctx.beginPath();
+      ctx.arc(W * 0.50, H * 0.675, W * 0.035, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#39434c'; ctx.lineWidth = 4; ctx.stroke();
     } else if (modelo === 'metropolitano') {
       // faixa vermelha inferior com ELEVADOR e prefixo, como na foto
       ctx.fillStyle = '#e30613'; ctx.fillRect(0, H * 0.62, W, H * 0.20);
@@ -5988,8 +6017,8 @@
     // Rodoviário: só na frente, canto superior direito do para-brisa
     // (visto de frente), sem letreiro lateral.
     if (rodoviario) {
-      var letreiroRod = peca(new THREE.PlaneGeometry(1.02, 0.27),
-        materialLetreiroOnibus, -largOnibus * 0.27, alturaOnibus - 0.42,
+      var letreiroRod = peca(new THREE.PlaneGeometry(1.52, 0.42),
+        materialLetreiroOnibus, -largOnibus * 0.235, alturaOnibus - 0.48,
         -meioC - 0.14);
       letreiroRod.rotation.y = Math.PI;
       letreiroRod.name = 'letreiro-frente-rodoviario';
@@ -6516,8 +6545,8 @@
           caixaInt(0.055,alturaOnibus-piso-0.48,0.08,matPretoInt,
             largOnibus/2-0.16,(alturaOnibus+piso)/2-0.08,zPortaInt+dzMoldInt*largPortaInt);
         });
-        [-0.25,0.25].forEach(function(deslInt){
-          // rodoviário: folha só embaixo, vidro alto transparente livre
+        (rodoviario ? [] : [-0.25,0.25]).forEach(function(deslInt){
+          // urbano: duas folhas; rodoviário sem folha interna duplicada
           // folha inferior na cor da plotagem + vidro transparente acima
           var matFolhaInt=rodoviario?matCinzaClaro:
             new THREE.MeshLambertMaterial({color:modeloOnibusAtual==='bhtrans'?0x071d4d:0xe30613});
@@ -7658,6 +7687,52 @@
   function caixaJogador(x, z, rotY) {
     return caixaOBB(x, z, -Math.sin(rotY), -Math.cos(rotY), compOnibus, largOnibus);
   }
+  function colisaoCaixaPoligono(caixa, planta) {
+    var eixos = [[caixa.fx,caixa.fz],[caixa.rx,caixa.rz]];
+    for (var i=0;i<planta.length;i++) {
+      var a=planta[i], b=planta[(i+1)%planta.length];
+      var ex=-(b[1]-a[1]), ez=b[0]-a[0], comp=Math.hypot(ex,ez);
+      if (comp>0.01) eixos.push([ex/comp,ez/comp]);
+    }
+    var menor=null;
+    for (var e=0;e<eixos.length;e++) {
+      var ax=eixos[e][0], az=eixos[e][1];
+      var minA=1e12,maxA=-1e12,minB=1e12,maxB=-1e12,j,proj;
+      for (j=0;j<4;j++){ proj=caixa.cantos[j].x*ax+caixa.cantos[j].z*az;
+        minA=Math.min(minA,proj); maxA=Math.max(maxA,proj); }
+      for (j=0;j<planta.length;j++){ proj=planta[j][0]*ax+planta[j][1]*az;
+        minB=Math.min(minB,proj); maxB=Math.max(maxB,proj); }
+      var sobre=Math.min(maxA,maxB)-Math.max(minA,minB);
+      if (sobre<=0) return null;
+      if (!menor || sobre<menor.prof) menor={prof:sobre,ex:ax,ez:az};
+    }
+    return menor;
+  }
+  function predioColidindo(x, z, rotY) {
+    var caixa=caixaJogador(x,z,rotY);
+    var cx=Math.floor(x/40), cz=Math.floor(z/40), vistos=[];
+    for (var gx=cx-1;gx<=cx+1;gx++) for (var gz=cz-1;gz<=cz+1;gz++) {
+      var lista=gradeColisaoPredios[gx+','+gz] || [];
+      for (var i=0;i<lista.length;i++) {
+        var item=lista[i];
+        if (!item || item.removido || vistos.indexOf(item)>=0) continue;
+        vistos.push(item);
+        var lim=item.limitesColisao;
+        if (lim && (x<lim.x0-8 || x>lim.x1+8 || z<lim.z0-8 || z>lim.z1+8)) continue;
+        var batida=colisaoCaixaPoligono(caixa,item.planta);
+        if (batida) {
+          if ((x-item.centro.x)*batida.ex+(z-item.centro.z)*batida.ez<0) {
+            batida.ex=-batida.ex; batida.ez=-batida.ez;
+          }
+          return { predio:item, batida:batida };
+        }
+      }
+    }
+    return null;
+  }
+  function obstaculoColidindo(x, z, rotY) {
+    return predioColidindo(x,z,rotY) || veiculoColidindo(x,z,rotY);
+  }
   function veiculoColidindo(x, z, rotY) {
     var caixa = caixaJogador(x, z, rotY);
     for (var i = 0; i < veiculos.length; i++) {
@@ -7683,10 +7758,10 @@
     return null;
   }
   function resolverColisaoJogador() {
-    var achado = veiculoColidindo(onibus.position.x, onibus.position.z,
+    var achado = obstaculoColidindo(onibus.position.x, onibus.position.z,
                                   onibus.rotation.y);
     if (!achado) return;
-    achado.veiculo.velAtual = 0;
+    if (achado.veiculo) achado.veiculo.velAtual = 0;
     onibus.position.x += achado.batida.ex * (achado.batida.prof + 0.06);
     onibus.position.z += achado.batida.ez * (achado.batida.prof + 0.06);
     if (Math.abs(velocidade) > 0.02) velocidade *= 0.25;
@@ -10095,7 +10170,7 @@
       }
       if (velMs > 0.15) onibus.rotation.y += giro;
       if (onibus.rotation.y !== rotAnterior &&
-          veiculoColidindo(onibus.position.x, onibus.position.z, onibus.rotation.y)) {
+          obstaculoColidindo(onibus.position.x, onibus.position.z, onibus.rotation.y)) {
         onibus.rotation.y = rotAnterior;
         anguloDirecaoSuave *= 0.45;
       }
@@ -10144,19 +10219,26 @@
           }
         }
       }
-      var novoX = onibus.position.x -
-        Math.sin(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
-      var novoZ = onibus.position.z -
-        Math.cos(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
-      if ((novoX !== onibus.position.x || novoZ !== onibus.position.z) &&
-          veiculoColidindo(novoX, novoZ, onibus.rotation.y)) {
+      var deslocX = -Math.sin(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
+      var deslocZ = -Math.cos(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
+      var deslocTotal = Math.hypot(deslocX, deslocZ);
+      var subPassos = Math.max(1, Math.ceil(deslocTotal / 0.45));
+      var bateuObstaculo = null;
+      for (var sp=1; sp<=subPassos; sp++) {
+        var testeX = onibus.position.x + deslocX * sp / subPassos;
+        var testeZ = onibus.position.z + deslocZ * sp / subPassos;
+        bateuObstaculo = obstaculoColidindo(testeX, testeZ, onibus.rotation.y);
+        if (bateuObstaculo) break;
+        distanciaViagemMetros += deslocTotal / subPassos;
+        onibus.position.x = testeX;
+        onibus.position.z = testeZ;
+      }
+      if (bateuObstaculo) {
         velocidade = 0;
-        if (statusEl.textContent !== '🚌 Veículo à frente: pare e espere abrir espaço.') statusEl.textContent = '🚌 Veículo à frente: pare e espere abrir espaço.';
-      } else {
-        distanciaViagemMetros += Math.hypot(novoX - onibus.position.x,
-                                            novoZ - onibus.position.z);
-        onibus.position.x = novoX;
-        onibus.position.z = novoZ;
+        var avisoBatida = bateuObstaculo.predio
+          ? '🚌 Construção à frente: pare, ré e desvie sem atravessar.'
+          : '🚌 Veículo à frente: pare e espere abrir espaço.';
+        if (statusEl.textContent !== avisoBatida) statusEl.textContent = avisoBatida;
       }
     }
 
