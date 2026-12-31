@@ -53,6 +53,30 @@
     font-weight:bold; font-size:16px; box-shadow:0 8px 22px rgba(0,0,0,.35);
   }
   #botaoPartida.ligado { background:#1b9e4b; }
+  #botaoPartida.carregandoMapa { background:#5b6770; cursor:wait; }
+  #preCarga {
+    position:fixed; left:50%; transform:translateX(-50%); z-index:14;
+    bottom:calc(112px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    width:min(540px,calc(100vw - 24px)); display:none; padding:14px 16px;
+    border-radius:18px; background:rgba(11,30,58,.94); color:#fff;
+    border:2px solid #ffd60a; box-shadow:0 14px 34px rgba(0,0,0,.42);
+    backdrop-filter:blur(7px); font-family:Arial, Helvetica, sans-serif;
+  }
+  #preCarga.pronto { border-color:#37d67a; pointer-events:none; }
+  #preCarga.pronto #preCargaTrocar { display:none; }
+  #preCargaTitulo { font-size:18px; font-weight:bold; line-height:1.25; }
+  #preCargaTexto { margin-top:5px; font-size:14px; line-height:1.4; color:#eaf2ff; }
+  #preCargaTrilho { height:14px; margin-top:11px; overflow:hidden; border-radius:99px;
+    background:rgba(255,255,255,.22); }
+  #preCargaBarra { width:0%; height:100%; border-radius:99px; background:#ffd60a;
+    transition:width .35s ease; }
+  #preCarga.pronto #preCargaBarra { background:#37d67a; }
+  #preCargaDetalhe { margin-top:7px; font-size:12.5px; font-weight:bold; color:#ffe89a; }
+  #preCargaTrocar { margin-top:10px; border:0; border-radius:10px; padding:9px 12px;
+    background:rgba(255,255,255,.14); color:#fff; font-weight:bold; cursor:pointer; }
+  @media (pointer:coarse) {
+    #preCarga { bottom:calc(214px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+  }
   @media (max-width:820px) {
     #botaoPartida { bottom:calc(158px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); font-size:15px; padding:10px 17px; }
   }
@@ -349,6 +373,13 @@
 <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
 <button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 Modo Livre / GPS</button>
 <button id="botaoPartida" type="button" aria-label="Dar partida ou desligar o ônibus">🔑 L • Dar partida</button>
+<div id="preCarga" role="status" aria-live="polite">
+  <div id="preCargaTitulo">🗺️ Carregando o mapa da rota…</div>
+  <div id="preCargaTexto">Processando os endereços e preparando ruas e edificações adiante. O ônibus fica desligado até terminar.</div>
+  <div id="preCargaTrilho"><div id="preCargaBarra"></div></div>
+  <div id="preCargaDetalhe">0% • preparando…</div>
+  <button id="preCargaTrocar" type="button">Trocar endereços</button>
+</div>
 
 <div id="gps">
   <h3>🧭 Modo Livre — onde você vai?</h3>
@@ -360,7 +391,7 @@
   <label for="chegada">Onde vou chegar?</label>
   <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
   <div class="opcoes" id="opcoesChegada"></div>
-  <button id="tracar" type="button">Traçar rota e dirigir</button>
+  <button id="tracar" type="button">Processar endereços e carregar mapa</button>
   <label for="seletorLinha" style="display:none">🚌 Modo Linha — linhas cadastradas</label>
   <select id="seletorLinha" style="display:none"></select>
   <button id="dirigirLinha" type="button" style="display:none">Dirigir esta linha</button>
@@ -556,37 +587,51 @@
   // sem paredão de chão cobrindo a cidade. Se falhar, continua plano.
   var ALTITUDE_REFERENCIA = 882;
   var ESCALA_RELEVO_JOGO = 0.20;
-  var tilesRelevo = {}, tilesRelevoCarregando = {};
+  var tilesRelevo = {}, tilesRelevoCarregando = {}, tilesRelevoPromessas = {};
   var relevoDisponivel = false, relevoAvisouFalha = false;
   var objetosRelevo = [], malhasRelevo = [], arvoresRelevo = [];
   var cacheAlturaTerreno = new Map(); // evita recalcular o relevo a cada vértice/quadro
 
   function carregarTileRelevo(tx, ty) {
     var chave = tx + ',' + ty;
-    if (tilesRelevo[chave] || tilesRelevoCarregando[chave]) return;
+    if (tilesRelevo[chave]) return Promise.resolve(true);
+    if (tilesRelevoPromessas[chave]) return tilesRelevoPromessas[chave];
     tilesRelevoCarregando[chave] = true;
     var img = new Image();
     img.crossOrigin = 'anonymous';
-    img.onload = function () {
-      try {
-        var tela = document.createElement('canvas');
-        tela.width = tela.height = 256;
-        var ctx = tela.getContext('2d');
-        ctx.drawImage(img, 0, 0);
-        tilesRelevo[chave] = ctx.getImageData(0, 0, 256, 256).data;
-        relevoDisponivel = true;
-        aplicarRelevoCena();
-      } catch (e) {
-        avisarFalhaRelevo();
+    tilesRelevoPromessas[chave] = new Promise(function (resolve) {
+      var terminou = false;
+      function concluir(ok) {
+        if (terminou) return;
+        terminou = true;
+        delete tilesRelevoCarregando[chave];
+        delete tilesRelevoPromessas[chave];
+        resolve(ok);
       }
-      delete tilesRelevoCarregando[chave];
-    };
-    img.onerror = function () {
-      delete tilesRelevoCarregando[chave];
-      avisarFalhaRelevo();
-    };
-    img.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/' +
-              tx + '/' + ty + '.png';
+      img.onload = function () {
+        try {
+          var tela = document.createElement('canvas');
+          tela.width = tela.height = 256;
+          var ctx = tela.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          tilesRelevo[chave] = ctx.getImageData(0, 0, 256, 256).data;
+          relevoDisponivel = true;
+          aplicarRelevoCena();
+          concluir(true);
+        } catch (e) {
+          avisarFalhaRelevo();
+          concluir(false);
+        }
+      };
+      img.onerror = function () {
+        avisarFalhaRelevo();
+        concluir(false);
+      };
+      setTimeout(function () { concluir(!!tilesRelevo[chave]); }, 12000);
+      img.src = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/13/' +
+                tx + '/' + ty + '.png';
+    });
+    return tilesRelevoPromessas[chave];
   }
   function avisarFalhaRelevo() {
     if (relevoDisponivel || relevoAvisouFalha) return;
@@ -1087,7 +1132,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa nítido</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v pré-carga da rota</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -3498,7 +3543,7 @@
     return etapas.reduce(function (cadeia, etapa) {
       return cadeia.then(function () {
         return new Promise(function (resolve) {
-          setTimeout(function () { etapa(); resolve(); }, aparelhoLeve ? 12 : 0);
+          setTimeout(function () { etapa(); resolve(); }, aparelhoLeve ? (typeof preCargaAtiva === 'function' && preCargaAtiva() ? 4 : 12) : 0);
         });
       });
     }, Promise.resolve());
@@ -3510,18 +3555,193 @@
   // depois em segundo plano, no máximo 2 pedidos e cache do navegador.
   var filaRegioes = [], regioesNaFila = {}, carregamentosAtivos = 0;
   var cadeiaDesenhoCidade = Promise.resolve(); // rede em paralelo, desenho um por vez
+  var regioesConcluidas = {}, regioesFalharam = {};
+  // Pré-carga da viagem: endereços -> rota -> mapa do corredor -> só então
+  // a ignição libera. Não reduz pixel, textura nem cenário aprovado; usa o
+  // tempo com o ônibus parado para buscar/desenhar em etapas curtas.
+  var preCargaRota = null, sequenciaPreCarga = 0, viagemLiberada = true;
+  function preCargaAtiva() {
+    return !!(preCargaRota && !preCargaRota.pronta && !preCargaRota.cancelada);
+  }
+  function qtdPendentesPreCarga(mapa) { return mapa ? Object.keys(mapa).length : 0; }
+  function percentualPreCarga() {
+    if (!preCargaRota) return 0;
+    if (preCargaRota.pronta) return 100;
+    function fracao(feitas, total) { return total ? Math.min(1, feitas / total) : 1; }
+    var pct = fracao(preCargaRota.feitasRegioes, preCargaRota.totalRegioes) * 62 +
+      fracao(preCargaRota.feitasOverture, preCargaRota.totalOverture) * 16 +
+      (preCargaRota.edificacoesProntas ? 17 :
+        preCargaRota.edificacoesRestantes === null ? 0 :
+        17 * preCargaRota.edificacoesFeitas /
+          Math.max(1, preCargaRota.edificacoesFeitas + preCargaRota.edificacoesRestantes)) +
+      fracao(preCargaRota.feitasRelevo, preCargaRota.totalRelevo) * 5;
+    return Math.max(0, Math.min(99, Math.floor(pct)));
+  }
+  function atualizarPreCargaUI() {
+    var el = document.getElementById('preCarga');
+    if (!el) return;
+    if (!preCargaRota || preCargaRota.cancelada) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    el.classList.toggle('pronto', !!preCargaRota.pronta);
+    var pct = percentualPreCarga();
+    document.getElementById('preCargaBarra').style.width = pct + '%';
+    var titulo = document.getElementById('preCargaTitulo');
+    var texto = document.getElementById('preCargaTexto');
+    var detalhe = document.getElementById('preCargaDetalhe');
+    if (preCargaRota.pronta) {
+      titulo.textContent = '✅ Mapa carregado. Pode ligar o ônibus.';
+      texto.textContent = preCargaRota.resumo + ' Aperte L ou o botão Dar partida para começar a viagem.';
+      detalhe.textContent = '100% • corredor adiante pronto' +
+        (preCargaRota.falhas ? ' • ' + preCargaRota.falhas + ' item(ns) de mapa seguem em segundo plano' : '');
+    } else {
+      titulo.textContent = '🗺️ Carregando o mapa da rota… ' + pct + '%';
+      texto.textContent = 'Processando ' + preCargaRota.resumo +
+        ' Ruas, edificações e relevo adiante entram antes da viagem; o ônibus fica desligado.';
+      var faltam = [];
+      var nReg = qtdPendentesPreCarga(preCargaRota.pendentesRegioes);
+      var nOv = qtdPendentesPreCarga(preCargaRota.pendentesOverture);
+      var nRel = qtdPendentesPreCarga(preCargaRota.pendentesRelevo);
+      if (nReg) faltam.push(nReg + ' trecho(s) de ruas');
+      if (nOv) faltam.push(nOv + ' área(s) de edificações');
+      if (!preCargaRota.edificacoesProntas) faltam.push('desenhando edificações');
+      if (nRel) faltam.push('relevo');
+      detalhe.textContent = pct + '% • faltam ' + (faltam.join(' • ') || 'conferindo o mapa') +
+        ' • alvo ' + (preCargaRota.alvoMetros >= 1000
+          ? (preCargaRota.alvoMetros / 1000).toFixed(1).replace('.', ',') + ' km adiante'
+          : Math.round(preCargaRota.alvoMetros) + ' m adiante');
+    }
+    if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
+  }
+  function registrarItemPreCarga(tipo, chave, jaPronto) {
+    if (!preCargaRota || !preCargaRota.coletando || preCargaRota.cancelada) return;
+    var id = tipo + ':' + chave;
+    if (preCargaRota.registrados[id]) return;
+    preCargaRota.registrados[id] = true;
+    if (tipo === 'regioes') {
+      preCargaRota.totalRegioes++;
+      if (jaPronto) preCargaRota.feitasRegioes++;
+      else preCargaRota.pendentesRegioes[chave] = true;
+    } else if (tipo === 'overture') {
+      preCargaRota.totalOverture++;
+      if (jaPronto) preCargaRota.feitasOverture++;
+      else preCargaRota.pendentesOverture[chave] = true;
+    } else if (tipo === 'relevo') {
+      preCargaRota.totalRelevo++;
+      if (jaPronto) preCargaRota.feitasRelevo++;
+      else preCargaRota.pendentesRelevo[chave] = true;
+    }
+  }
+  function concluirItemPreCarga(tipo, chave, ok) {
+    if (!preCargaAtiva()) return;
+    var mapa = tipo === 'regioes' ? preCargaRota.pendentesRegioes :
+      tipo === 'overture' ? preCargaRota.pendentesOverture : preCargaRota.pendentesRelevo;
+    if (!mapa[chave]) return;
+    delete mapa[chave];
+    if (tipo === 'regioes') preCargaRota.feitasRegioes++;
+    else if (tipo === 'overture') preCargaRota.feitasOverture++;
+    else preCargaRota.feitasRelevo++;
+    if (!ok) preCargaRota.falhas++;
+    atualizarPreCargaUI();
+    verificarPreCarga();
+  }
+  function atualizarEdificacoesPreCarga(restantes, feitos) {
+    if (!preCargaAtiva()) return;
+    if (qtdPendentesPreCarga(preCargaRota.pendentesRegioes) ||
+        qtdPendentesPreCarga(preCargaRota.pendentesOverture)) {
+      atualizarPreCargaUI();
+      return;
+    }
+    preCargaRota.edificacoesFeitas += feitos || 0;
+    preCargaRota.edificacoesRestantes = restantes;
+    if (!restantes || (typeof totalOverture !== 'undefined' &&
+        typeof OVERTURE_MAX !== 'undefined' && totalOverture >= OVERTURE_MAX)) {
+      preCargaRota.edificacoesProntas = true;
+    } else if (!feitos) {
+      // candidato sem rua correspondente não pode travar a viagem para sempre;
+      // ele continua tentando em segundo plano depois da liberação
+      if (++preCargaRota.tentativasEdificacoes >= 4) preCargaRota.edificacoesProntas = true;
+    } else {
+      preCargaRota.tentativasEdificacoes = 0;
+    }
+    atualizarPreCargaUI();
+    verificarPreCarga();
+  }
+  function verificarPreCarga() {
+    if (!preCargaAtiva() || preCargaRota.coletando) return;
+    if (qtdPendentesPreCarga(preCargaRota.pendentesRegioes) ||
+        qtdPendentesPreCarga(preCargaRota.pendentesOverture) ||
+        qtdPendentesPreCarga(preCargaRota.pendentesRelevo)) {
+      atualizarPreCargaUI();
+      return;
+    }
+    if (!preCargaRota.edificacoesProntas) {
+      atualizarPreCargaUI();
+      if (typeof overtureDesenharLote === 'function' &&
+          !preCargaRota.edificacoesAgendadas) {
+        preCargaRota.edificacoesAgendadas = true;
+        var sessaoEd = preCargaRota;
+        setTimeout(function () {
+          sessaoEd.edificacoesAgendadas = false;
+          if (preCargaRota === sessaoEd && preCargaAtiva()) overtureDesenharLote();
+        }, 60);
+      }
+      return;
+    }
+    finalizarPreCarga(false);
+  }
+  function finalizarPreCarga(tempoEsgotado) {
+    if (!preCargaAtiva()) return;
+    var sessao = preCargaRota;
+    sessao.pronta = true;
+    sessao.coletando = false;
+    if (sessao.timer) clearTimeout(sessao.timer);
+    viagemLiberada = true;
+    estadoCargaCidade = tempoEsgotado
+      ? '⚠️ Mapa principal pronto; trechos restantes seguem em segundo plano'
+      : '✅ Mapa da rota carregado • pode dar partida';
+    statusEl.textContent = tempoEsgotado
+      ? '⚠️ A rede demorou em parte do mapa. Liberei a partida para não travar a viagem; o restante continua carregando em segundo plano. Aperte L para começar.'
+      : '✅ Mapa carregado. Agora sim: aperte L ou Dar partida para começar a viagem a 90 km/h, seguindo a seta.';
+    atualizarPlaca();
+    atualizarPreCargaUI();
+    // continua o corredor além do alvo já com a viagem liberada, sem competir
+    // com a pré-carga que acabou de terminar
+    if (typeof carregarCorredorRota === 'function') {
+      ultimoCorredorRota = -99999;
+      carregarCorredorRota(0, true);
+    }
+    setTimeout(function () {
+      if (preCargaRota === sessao && sessao.pronta) {
+        var el = document.getElementById('preCarga');
+        if (el) el.style.display = 'none';
+      }
+    }, 2600);
+  }
+  function cancelarPreCarga(manterBloqueio) {
+    if (preCargaRota && preCargaRota.timer) clearTimeout(preCargaRota.timer);
+    sequenciaPreCarga++;
+    if (preCargaRota) preCargaRota.cancelada = true;
+    preCargaRota = null;
+    viagemLiberada = !manterBloqueio;
+    var el = document.getElementById('preCarga');
+    if (el) el.style.display = 'none';
+    if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
+  }
   var PASSO_REGIAO = aparelhoLeve ? 0.0036 : 0.004, MEIA_CAIXA_REGIAO = aparelhoLeve ? 0.00215 : 0.0026;
 
   var saidaPronta = false;
   function atualizarEstadoCarga() {
     var pendentes = filaRegioes.length + carregamentosAtivos;
-    estadoCargaCidade = pendentes
+    estadoCargaCidade = preCargaAtiva()
+      ? '⏳ Pré-carregando mapa da rota: ' + percentualPreCarga() + '% • ônibus desligado'
+      : pendentes
       ? (saidaPronta
-        ? '✅ Saída pronta: pode dar partida • cenário adiante carregando (' + pendentes + ')'
+        ? '✅ Mapa adiante carregando em segundo plano (' + pendentes + ')'
         : '⏳ Carregando o cenário da saída… (' + pendentes + ' trecho' +
           (pendentes > 1 ? 's' : '') + ')')
       : '✅ Cidade ao redor carregada';
     atualizarPlaca();
+    if (preCargaAtiva()) atualizarPreCargaUI();
   }
   function buscarTextoComCache(url) {
     var buscarRede = function () {
@@ -3559,6 +3779,7 @@
           (itemFila.corredor && distFila > 3400)) {
         delete regioesNaFila[itemFila.chave];
         filaRegioes.splice(i, 1);
+        concluirItemPreCarga('regioes', itemFila.chave, false);
       }
     }
     filaRegioes.sort(function (a, b) {
@@ -3567,7 +3788,7 @@
       return Math.hypot(pa[0]-focoAtualX, pa[1]-focoAtualZ) -
              Math.hypot(pb[0]-focoAtualX, pb[1]-focoAtualZ);
     });
-    var limiteCarga = aparelhoLeve ? 2 : 3; // busca em paralelo; desenho serializado abaixo
+    var limiteCarga = preCargaAtiva() ? 3 : (aparelhoLeve ? 2 : 3); // parado: busca mais; desenho serializado
     while (carregamentosAtivos < limiteCarga && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
@@ -3591,8 +3812,11 @@
             return cadeiaDesenhoCidade;
           })
           .then(function () {
+            regioesConcluidas[item.chave] = true;
+            delete regioesFalharam[item.chave];
+            concluirItemPreCarga('regioes', item.chave, true);
             if (item.prioridade >= 5) { saidaPronta = true; atualizarEstadoCarga(); }
-            if (item.expandir) {
+            if (item.expandir && !preCargaAtiva()) {
               // vizinhos em segundo plano, sem competir com a região atual
               [[PASSO_REGIAO,0],[-PASSO_REGIAO,0],[0,PASSO_REGIAO],[0,-PASSO_REGIAO]]
                 .forEach(function (desloc) {
@@ -3602,6 +3826,8 @@
           })
           .catch(function () {
             delete regioesCarregadas[item.chave]; // tenta de novo ao passar
+            regioesFalharam[item.chave] = true;
+            concluirItemPreCarga('regioes', item.chave, false);
             if (!totalRuas) {
               placa.innerHTML = '🚌 BH Vivo do Fagner<br>A cidade real não respondeu agora.<br>Recarrega a página e tenta de novo.';
             }
@@ -3610,7 +3836,7 @@
             carregamentosAtivos--;
             carregando = carregamentosAtivos > 0;
             atualizarEstadoCarga();
-            setTimeout(processarFilaRegioes, aparelhoLeve ? 70 : 40); // respiro curto: desenho já é serializado
+            setTimeout(processarFilaRegioes, preCargaAtiva() ? 25 : (aparelhoLeve ? 70 : 40)); // desenho serializado
           });
       })(filaRegioes.shift());
     }
@@ -3622,32 +3848,36 @@
     var latRegiao = Math.round(lat / PASSO_REGIAO) * PASSO_REGIAO;
     var lonRegiao = Math.round(lon / PASSO_REGIAO) * PASSO_REGIAO;
     var chave = latRegiao.toFixed(4) + ',' + lonRegiao.toFixed(4);
-    if (regioesCarregadas[chave]) return;
+    registrarItemPreCarga('regioes', chave, !!regioesConcluidas[chave]);
+    if (regioesCarregadas[chave]) return chave;
     var existente = regioesNaFila[chave];
     if (existente) {
       existente.prioridade = Math.max(existente.prioridade, prioridade);
       existente.expandir = existente.expandir || expandir;
       existente.corredor = existente.corredor || !!corredor;
       processarFilaRegioes();
-      return;
+      return chave;
     }
     var item = { lat: latRegiao, lon: lonRegiao, chave: chave,
                  prioridade: prioridade, expandir: expandir, corredor: !!corredor };
     regioesNaFila[chave] = item;
     filaRegioes.push(item);
     processarFilaRegioes();
+    return chave;
   }
 
   function carregarSaidaExata(lat, lon) {
     // trecho pequeno centrado no ponto dirigível da saída: rua e
     // edificações ao redor primeiro, sem esperar o corredor inteiro
     var chave = 'saida:' + lat.toFixed(4) + ',' + lon.toFixed(4);
-    if (regioesCarregadas[chave] || regioesNaFila[chave]) return;
+    registrarItemPreCarga('regioes', chave, !!regioesConcluidas[chave]);
+    if (regioesCarregadas[chave] || regioesNaFila[chave]) return chave;
     var item = { lat: lat, lon: lon, chave: chave, prioridade: 5,
                  expandir: false, meiaCaixa: 0.0017 };
     regioesNaFila[chave] = item;
     filaRegioes.push(item);
     processarFilaRegioes();
+    return chave;
   }
   function limparFilaLonge(lat, lon) {
     // rota nova: trecho antigo longe da saída sai da fila e não compete
@@ -3655,8 +3885,10 @@
     for (var i = filaRegioes.length - 1; i >= 0; i--) {
       var pos = paraXZ(filaRegioes[i].lat, filaRegioes[i].lon);
       if (Math.hypot(pos[0] - alvo[0], pos[1] - alvo[1]) > 1600) {
-        delete regioesNaFila[filaRegioes[i].chave];
+        var chaveRemovida = filaRegioes[i].chave;
+        delete regioesNaFila[chaveRemovida];
         filaRegioes.splice(i, 1);
+        concluirItemPreCarga('regioes', chaveRemovida, false);
       }
     }
   }
@@ -3719,6 +3951,80 @@
       }
       if (pt.dist >= pt.total) break;
     }
+  }
+
+  function iniciarPreCargaRota(resumo, totalRota, snapSaida) {
+    if (preCargaRota && preCargaRota.timer) clearTimeout(preCargaRota.timer);
+    var minhaSequencia = ++sequenciaPreCarga;
+    viagemLiberada = false;
+    velocidade = 0;
+    if (typeof desligarMotor === 'function') desligarMotor();
+    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 2400 : 3000);
+    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 1700 : 2200);
+    preCargaRota = {
+      id: minhaSequencia, coletando: true, pronta: false, cancelada: false,
+      inicio: Date.now(), resumo: resumo, totalRota: totalRota || 0,
+      alvoMetros: alvoMetros, alvoEdificacoes: alvoEdificacoes,
+      registrados: {}, pendentesRegioes: {}, pendentesOverture: {}, pendentesRelevo: {},
+      totalRegioes: 0, totalOverture: 0, totalRelevo: 0,
+      feitasRegioes: 0, feitasOverture: 0, feitasRelevo: 0,
+      falhas: 0, edificacoesProntas: false, tentativasEdificacoes: 0,
+      edificacoesFeitas: 0, edificacoesRestantes: null, edificacoesAgendadas: false, timer: null
+    };
+    saidaPronta = false;
+    limparFilaLonge(snapSaida.lat, snapSaida.lon);
+    carregarSaidaExata(snapSaida.lat, snapSaida.lon);
+    // alvo honesto e leve: corredor completo adiante (centro + lados perto),
+    // não a rota inteira de uma vez. A 90 km/h são ~96 s de mapa já pronto
+    // no celular; o restante continua entrando com folga durante a viagem.
+    var amostras = [];
+    for (var d = 0; d <= alvoMetros; d += 210) amostras.push(d);
+    if (!amostras.length || amostras[amostras.length - 1] < alvoMetros) amostras.push(alvoMetros);
+    amostras.forEach(function (distAmostra, indiceAmostra) {
+      var pt = pontoNaRota(distAmostra);
+      if (!pt) return;
+      var ll = paraLatLon(pt.x, pt.z);
+      var prioCentro = distAmostra < 800 ? 4 : distAmostra < 1700 ? 3 : 2;
+      carregarRegiao(ll.lat, ll.lon, prioCentro, false, true);
+      if (distAmostra <= 1600 && indiceAmostra % 2 === 0) {
+        var ladoX = -pt.uz, ladoZ = pt.ux;
+        [-420, 420].forEach(function (deslocLado) {
+          var llLado = paraLatLon(pt.x + ladoX * deslocLado,
+                                  pt.z + ladoZ * deslocLado);
+          carregarRegiao(llLado.lat, llLado.lon,
+            Math.max(1, prioCentro - 1), false, true);
+        });
+      }
+      if (distAmostra <= alvoEdificacoes && indiceAmostra % 2 === 0 &&
+          typeof garantirOverture === 'function') {
+        garantirOverture(ll.lat, ll.lon);
+      }
+      if (indiceAmostra % 3 === 0) {
+        var tileRel = tileDeLatLon(ll.lat, ll.lon);
+        var chaveRel = tileRel.tx + ',' + tileRel.ty;
+        registrarItemPreCarga('relevo', chaveRel, !!tilesRelevo[chaveRel]);
+        if (!tilesRelevo[chaveRel]) {
+          carregarTileRelevo(tileRel.tx, tileRel.ty).then(function (ok) {
+            if (preCargaRota && preCargaRota.id === minhaSequencia) {
+              concluirItemPreCarga('relevo', chaveRel, ok);
+            }
+          });
+        }
+      }
+    });
+    preCargaRota.coletando = false;
+    ultimoCorredorRota = 0; // não duplicar pedidos enquanto pré-carrega parado
+    estadoCargaCidade = '⏳ Pré-carregando mapa da rota: ' + percentualPreCarga() + '% • ônibus desligado';
+    atualizarPlaca();
+    atualizarPreCargaUI();
+    statusEl.textContent = '🗺️ Endereços processados. Carregando ruas, edificações e relevo adiante antes da viagem…';
+    preCargaRota.timer = setTimeout(function () {
+      if (preCargaRota && preCargaRota.id === minhaSequencia && preCargaAtiva()) {
+        finalizarPreCarga(true);
+      }
+    }, 75000);
+    if (typeof overtureDesenharLote === 'function') overtureDesenharLote();
+    verificarPreCarga();
   }
 
   // ===== Overture Maps: pegadas reais onde o OSM não entrega construção =====
@@ -3979,7 +4285,8 @@
     return false;
   }
   function overtureDesenharLote() {
-    if (overtureDesenhando || totalOverture >= OVERTURE_MAX) return;
+    if (totalOverture >= OVERTURE_MAX) { atualizarEdificacoesPreCarga(0, 0); return; }
+    if (overtureDesenhando) return;
     if (overtureCandidatos.length > 2600) {
       overtureCandidatos = overtureCandidatos.filter(function (c) {
         return !c.desenhado && !c.rejeitado;
@@ -3988,13 +4295,16 @@
     }
     // prioridade: edificação real perto e adiante na rota que ele dirige;
     // fora de rota, o redor do ônibus. Lote pequeno p/ não travar o celular
+    var preCarregandoOv = preCargaAtiva();
+    var limiteFocoOv = preCarregandoOv
+      ? Math.max(1250, preCargaRota.alvoEdificacoes + 650) : 1250;
     var perto = overtureCandidatos.filter(function (cand) {
       if (cand.desenhado || cand.rejeitado) return false;
       var dxFoco = cand.centro.x - focoAtualX, dzFoco = cand.centro.z - focoAtualZ;
       var dFoco2 = dxFoco * dxFoco + dzFoco * dzFoco;
-      if (dFoco2 > 1250 * 1250 && !lugaresNomeadosPendentes.length) return false;
+      if (dFoco2 > limiteFocoOv * limiteFocoOv && !lugaresNomeadosPendentes.length) return false;
       var dFoco = Math.sqrt(dFoco2);
-      var infoRota = dFoco <= 1250 ? distanciaRotaXZ(cand.centro.x, cand.centro.z) : null;
+      var infoRota = dFoco <= limiteFocoOv ? distanciaRotaXZ(cand.centro.x, cand.centro.z) : null;
       cand._scoreRota = dFoco + 500;
       // pegada que pode substituir placa pendente entra antes no lote
       for (var lp = 0; lp < lugaresNomeadosPendentes.length; lp++) {
@@ -4005,16 +4315,21 @@
       }
       if (infoRota && infoRota.dist <= 540 &&
           infoRota.progresso >= rotaProgressoAtual - 220 &&
-          infoRota.progresso <= rotaProgressoAtual + 2800) {
+          infoRota.progresso <= rotaProgressoAtual +
+            (preCarregandoOv ? preCargaRota.alvoEdificacoes : 2800)) {
         cand._scoreRota = infoRota.dist * 1.4 +
           Math.max(0, infoRota.progresso - rotaProgressoAtual) * 0.18;
         return true;
       }
-      return dFoco <= (aparelhoLeve ? 820 : 950) || cand._scoreRota < 0;
+      return dFoco <= (aparelhoLeve ? 820 : 950) || cand._scoreRota < 0 ||
+        (preCarregandoOv && infoRota && infoRota.dist <= 540 &&
+         infoRota.progresso <= preCargaRota.alvoEdificacoes);
     }).sort(function (a, b) { return a._scoreRota - b._scoreRota; });
-    if (!perto.length) return;
+    if (!perto.length) { atualizarEdificacoesPreCarga(0, 0); return; }
     overtureDesenhando = true;
-    var lote = perto.slice(0, aparelhoLeve ? 24 : 40), feitos = 0;
+    // ônibus parado na pré-carga: lote maior, ainda em etapas curtas
+    var lote = perto.slice(0, preCarregandoOv ? (aparelhoLeve ? 40 : 56)
+      : (aparelhoLeve ? 24 : 40)), feitos = 0;
     var colecoesOv = { portas:novaColecao(), garagens:novaColecao(),
                        varandas:novaColecao(), caminhos:novaColecao() };
     lote.forEach(function (cand) {
@@ -4096,16 +4411,23 @@
     criarMalhaColecao(colecoesOv.varandas,
       new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}), 3);
     overtureDesenhando = false;
+    atualizarEdificacoesPreCarga(Math.max(0, perto.length - feitos), feitos);
     if (perto.length > lote.length || feitos > 0) {
-      setTimeout(overtureDesenharLote, aparelhoLeve ? 110 : 70);
+      setTimeout(overtureDesenharLote,
+        preCargaAtiva() ? 45 : (aparelhoLeve ? 110 : 70));
     } else if (perto.length) {
-      setTimeout(overtureDesenharLote, 700); // rua ainda carregando: tenta de novo
+      setTimeout(overtureDesenharLote, preCargaAtiva() ? 350 : 700);
     }
   }
   function garantirOverture(lat, lon) {
     var tile = overtureTileXY(lat, lon);
     var chave = tile.z + '/' + tile.x + '/' + tile.y;
-    if (overtureTiles[chave]) { overtureDesenharLote(); return; }
+    registrarItemPreCarga('overture', chave, overtureTiles[chave] === 'pronto');
+    if (overtureTiles[chave]) {
+      if (overtureTiles[chave] === 'falhou') concluirItemPreCarga('overture', chave, false);
+      overtureDesenharLote();
+      return chave;
+    }
     overtureTiles[chave] = 'carregando';
     overturePreparar().then(function (cab) {
       var tileId = overtureTileId(tile.z, tile.x, tile.y);
@@ -4138,14 +4460,20 @@
       overtureCandidatos = overtureCandidatos.concat(novos);
       window.BHVivoOverture.candidatos = overtureCandidatos.length;
       overtureTiles[chave] = 'pronto';
+      concluirItemPreCarga('overture', chave, true);
       overtureDesenharLote();
     }).catch(function () {
       overtureTiles[chave] = 'falhou'; // OSM continua; tenta outro tile depois
+      concluirItemPreCarga('overture', chave, false);
+      atualizarEdificacoesPreCarga(0, 0);
     });
+    return chave;
   }
   setInterval(function () {
-    var ll = paraLatLon(focoAtualX, focoAtualZ);
-    garantirOverture(ll.lat, ll.lon);
+    if (!preCargaAtiva()) {
+      var ll = paraLatLon(focoAtualX, focoAtualZ);
+      garantirOverture(ll.lat, ll.lon);
+    }
     overtureDesenharLote();
   }, 4000);
 
@@ -5879,8 +6207,8 @@
     if (botao.disabled) return;
     botao.disabled = true;
     var textoOriginal = botao.textContent;
-    botao.textContent = 'Traçando rota…';
-    statusEl.textContent = 'Conferindo saída e chegada…';
+    botao.textContent = 'Processando endereços…';
+    statusEl.textContent = 'Conferindo saída, paradas e chegada…';
 
     resolverEndereco('saida', 'a saída')
       .then(function (a) {
@@ -5992,32 +6320,32 @@
         marcadoresParadas.add(coneSaida);
         cena.add(marcadoresParadas);
 
-        // cenário inicial prioritário e leve; o resto entra progressivo
-        // em segundo plano, sem bloquear a partida
-        limparFilaLonge(snapSaida.lat, snapSaida.lon);
-        carregarSaidaExata(snapSaida.lat, snapSaida.lon);
-        ultimoCorredorRota = -99999;
-        carregarCorredorRota(0, true);
-        ultimoSetas = 0;
-        atualizarSetasRota(0);
-
         var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
         atualizarDestinoCabine(b.nome || document.getElementById('chegada').value);
         document.getElementById('gps').classList.add('fechado');
-        statusEl.textContent = '✅ Rota pronta: ' + km + ' km de ' + a.nome + ' para ' + b.nome +
-          '. Ônibus parado na rua dirigível da saída' +
+        // fluxo pedido: endereços processados -> mapa do corredor carrega
+        // com progresso -> só depois ele liga o ônibus e a viagem começa.
+        // Inicia antes da guia p/ nenhum pedido do corredor ficar sem rastreio.
+        iniciarPreCargaRota(
+          km + ' km de ' + a.nome + ' para ' + b.nome +
+          (paradas.length ? ', com ' + paradas.length + ' parada(s)' : '') + '.',
+          rota.distance, snapSaida);
+        ultimoSetas = 0;
+        atualizarSetasRota(0);
+        statusEl.textContent = '🗺️ Rota processada: ' + km + ' km de ' + a.nome +
+          ' para ' + b.nome + '. Ônibus desligado na rua da saída' +
           (snapSaida.rua ? ' (' + snapSaida.rua + ')' : '') +
           (snapSaida.dist > 3
             ? ', a ' + Math.round(snapSaida.dist) + ' m do ponto pesquisado (cone azul)'
             : ', no ponto pesquisado') +
-          '. Pode dar partida já (L): o cenário adiante carrega em segundo plano. Automático a 90 km/h, siga a seta.';
+          '. Aguarde o mapa carregar; depois aperte L.';
       })
       .catch(function (erro) {
         var mensagem = erro && erro.message ? erro.message : '';
         if (mensagem === 'sem rota') {
           statusEl.textContent = 'Não achei caminho de carro entre esses endereços. Confira saída e chegada e tente de novo.';
         } else if (mensagem === 'rede OSRM') {
-          statusEl.textContent = 'O serviço de rotas não respondeu. Confira a internet e aperte “Traçar rota e dirigir” de novo.';
+          statusEl.textContent = 'O serviço de rotas não respondeu. Confira a internet e aperte “Processar endereços e carregar mapa” de novo.';
         } else {
           statusEl.textContent = mensagem || 'Não consegui traçar essa rota agora. Confira os endereços e tente de novo.';
         }
@@ -6110,6 +6438,7 @@
     garantirRelevoLatLon(coords[0][1], coords[0][0]);
     onibus.rotation.y = Math.atan2(-(proximo[0]-inicio[0]), -(proximo[1]-inicio[1]));
     velocidade = 0;
+    cancelarPreCarga(false);
     desligarMotor();
     alturaOnibusSuave = null;
     carregarRegiao(coords[0][1], coords[0][0], 3, true);
@@ -6164,7 +6493,10 @@
     if (botaoPartidaCopia) {
       botaoPartidaCopia.textContent = '🔑 L • Dar partida';
       botaoPartidaCopia.classList.remove('ligado');
+      botaoPartidaCopia.classList.remove('carregandoMapa');
     }
+    var preCargaCopia = copia.querySelector('#preCarga');
+    if (preCargaCopia) preCargaCopia.style.display = 'none';
     copia.querySelector('#botaoSom').textContent = '🔇 Som: desligado';
     copia.querySelector('#cabine').style.display = 'none';
     copia.querySelector('#cabineDestino').textContent = 'Escolha o destino no GPS';
@@ -6396,8 +6728,13 @@
   function atualizarBotaoPartida() {
     var botaoP = document.getElementById('botaoPartida');
     if (!botaoP) return;
-    botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 90 km/h' : '🔑 L • Dar partida';
+    var carregandoMapa = preCargaAtiva() && !viagemLiberada;
+    botaoP.textContent = motorLigado ? '🔑 L • Motor ligado • 90 km/h'
+      : carregandoMapa ? '⏳ Carregando mapa… ' + percentualPreCarga() + '%'
+      : '🔑 L • Dar partida';
     botaoP.classList.toggle('ligado', motorLigado);
+    botaoP.classList.toggle('carregandoMapa', carregandoMapa);
+    botaoP.setAttribute('aria-disabled', carregandoMapa ? 'true' : 'false');
   }
   function desligarMotor() {
     motorLigado = false;
@@ -6407,6 +6744,15 @@
   function alternarPartida() {
     if (cameraModo === 2) {
       statusEl.textContent = '🚌 Volte ao ônibus com C para dar a partida.';
+      return;
+    }
+    if (!motorLigado && !viagemLiberada) {
+      velocidade = 0;
+      statusEl.textContent = preCargaAtiva()
+        ? '⏳ Aguarde o mapa terminar de carregar (' + percentualPreCarga() +
+          '%). Quando aparecer “Mapa carregado”, aperte L.'
+        : '🧭 Processe os endereços e aguarde o mapa carregar para dar partida.';
+      atualizarPreCargaUI();
       return;
     }
     motorLigado = !motorLigado;
@@ -6496,6 +6842,14 @@
   if (ehToque || innerWidth <= 820) gpsEl.classList.add('fechado');
   document.getElementById('botaoGps').addEventListener('click', function () {
     gpsEl.classList.toggle('fechado');
+    this.blur();
+  });
+  document.getElementById('preCargaTrocar').addEventListener('click', function () {
+    cancelarPreCarga(true);
+    velocidade = 0;
+    desligarMotor();
+    gpsEl.classList.remove('fechado');
+    statusEl.textContent = 'Pré-carga cancelada. Troque os endereços e processe de novo para carregar o mapa.';
     this.blur();
   });
   // volante touch no lugar das setas: lado esquerdo/direito viram, centro,
@@ -6607,7 +6961,7 @@
     var passo = Math.max(0.2, Math.min(dtQuadro / 16.7, 8));
     tempoAnterior = tempo;
     mediaQuadro = mediaQuadro * 0.94 + Math.min(dtQuadro, 120) * 0.06;
-    if (++quadrosQualidade >= 90) {
+    if (!preCargaAtiva() && ++quadrosQualidade >= 90) { // pré-carga não derruba a nitidez aprovada
       quadrosQualidade = 0;
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
@@ -6635,12 +6989,16 @@
       pessoa.x -= Math.sin(pessoa.angulo) * andarPessoa;
       pessoa.z -= Math.cos(pessoa.angulo) * andarPessoa;
     } else {
-      if (!motorLigado) {
-        // sem partida não anda: parado no local, pronto para sair
+      if (!viagemLiberada || !motorLigado) {
+        // pré-carga/sem partida não anda: parado e desligado no local
         velocidade = 0;
         if ((teclas['w'] || teclas['arrowup']) && !animar.avisouPartida) {
           animar.avisouPartida = true;
-          statusEl.textContent = '🔑 Dê a partida primeiro: tecla L ou botão Dar partida.';
+          statusEl.textContent = !viagemLiberada
+            ? (preCargaAtiva()
+              ? '⏳ Aguarde o mapa carregar (' + percentualPreCarga() + '%); depois aperte L.'
+              : '🧭 Processe os endereços e aguarde o mapa carregar para dar partida.')
+            : '🔑 Dê a partida primeiro: tecla L ou botão Dar partida.';
           setTimeout(function () { animar.avisouPartida = false; }, 2500);
         }
       } else if (embarcando) {
@@ -6737,7 +7095,8 @@
     atualizarLOD(tempo, focoX, focoZ);
 
     // a cidade acompanha você: carrega a região nova ao redor
-    if (tempo - ultimoCheck > (aparelhoLeve ? 1500 : 900)) {
+    // (na pré-carga, nada compete com o corredor rastreado)
+    if (!preCargaAtiva() && tempo - ultimoCheck > (aparelhoLeve ? 1500 : 900)) {
       ultimoCheck = tempo;
       var aqui = paraLatLon(focoX, focoZ);
       carregarRegiao(aqui.lat, aqui.lon, 1, false);
@@ -6819,7 +7178,7 @@
         olharLongeZ);
     }
 
-    atualizarVida(passo, tempo);
+    if (!preCargaAtiva()) atualizarVida(passo, tempo); // trânsito espera o mapa, sem pesar a carga
     if (cameraModo !== 2) resolverColisaoJogador();
     atualizarSom(tempo);
     atualizarSetasRota(tempo);
