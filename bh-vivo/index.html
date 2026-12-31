@@ -483,14 +483,15 @@
   var velocimetro = document.getElementById('velocimetro');
 
   // ===== cena 3D (Three.js) =====
+  var celularLeve = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820;
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, 340, 1050); // fim de tarde com neblina suave, como a referência
+  cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 260 : 340, celularLeve ? 760 : 1050); // fim de tarde com neblina suave, como a referência
 
-  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 6000);
-  var render = new THREE.WebGLRenderer({ antialias: true });
+  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, celularLeve ? 1900 : 6000);
+  var render = new THREE.WebGLRenderer({ antialias: !celularLeve, powerPreference: 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  render.setPixelRatio(Math.min(devicePixelRatio || 1, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 1.15 : 1.5));
+  render.setPixelRatio(celularLeve ? 0.85 : Math.min(devicePixelRatio || 1, 1.5));
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
   document.body.appendChild(render.domElement);
@@ -555,7 +556,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(1900, 1900, 96, 96),
+    new THREE.PlaneGeometry(celularLeve ? 1500 : 1900, celularLeve ? 1500 : 1900, celularLeve ? 44 : 96, celularLeve ? 44 : 96),
     new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -1175,7 +1176,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v linha automática</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v leve rápido</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -1774,13 +1775,13 @@
   function gerarPostesViarios(trechos,prediosLocais,lista) {
     var tipos={primary:1,secondary:1,tertiary:1,residential:1,unclassified:1};
     trechos.forEach(function(trecho,indice){
-      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=470) return;
+      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=(celularLeve?180:470)) return;
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
       var inicio=16+hashPosicao(trecho.x1,trecho.z1)*14;
       var vez=0;
       for (var d=inicio; d<comp-7; d+=36, vez++) {
-        if (totalPostes+lista.length>=470) return;
+        if (totalPostes+lista.length>=(celularLeve?180:470)) return;
         var lado=((indice+vez)%2===0)?1:-1;
         var off=trecho.metade+2.35;
         var x=trecho.x1+ux*d+rx*lado*off;
@@ -1836,7 +1837,7 @@
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
-    if (nomesRuaPos.length >= 1600) return;
+    if (nomesRuaPos.length >= (celularLeve?500:1600)) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
     if (comp < 20) return;
@@ -1847,7 +1848,7 @@
     if (comp <= 85) posicoes.push(0.5);
     else for (var dNome = 34; dNome < comp - 14; dNome += 62) posicoes.push(dNome / comp);
     posicoes.forEach(function (fracao) {
-      if (nomesRuaPos.length >= 1600) return;
+      if (nomesRuaPos.length >= (celularLeve?500:1600)) return;
       var mx = x1 + dx * fracao, mz = z1 + dz * fracao;
       for (var i = 0; i < nomesRuaPos.length; i++) {
         var outro = nomesRuaPos[i];
@@ -2064,7 +2065,7 @@
   function placaVelocidade(tags, x1, z1, x2, z2, metade) {
     var valor = parseInt(tags.maxspeed, 10);
     if (!valor || valor < 10 || valor > 120) return;
-    if (placasVelocidadePos.length >= 190) return;
+    if (placasVelocidadePos.length >= (celularLeve?70:190)) return;
     var comp = Math.hypot(x2 - x1, z2 - z1);
     if (comp < 25) return;
     var ux = (x2 - x1) / comp, uz = (z2 - z1) / comp;
@@ -3280,7 +3281,7 @@
     criarMalhaColecao(colecoesRealismo.varandas,new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}),3);
     var listaPostes=[];
     nosPostes.forEach(function(item){
-      if (totalPostes+listaPostes.length>=360) return;
+      if (totalPostes+listaPostes.length>=(celularLeve?150:360)) return;
       var x=item.pos[0], z=item.pos[1];
       var info=pistaMaisPerto(x,z);
       var ux=1, uz=0;
@@ -3623,7 +3624,7 @@
               });
           })
           .then(function () {
-            if (item.expandir) {
+            if (item.expandir && !celularLeve) {
               // vizinhos em segundo plano, sem competir com a região atual
               [[PASSO_REGIAO,0],[-PASSO_REGIAO,0],[0,PASSO_REGIAO],[0,-PASSO_REGIAO]]
                 .forEach(function (desloc) {
@@ -3686,12 +3687,12 @@
         var b = paraXZ(coords[i][1], coords[i][0]);
         acumulado += Math.hypot(b[0]-a[0], b[1]-a[1]);
       }
-      if (acumulado > 6200) break;
+      if (acumulado > (celularLeve ? 2100 : 6200)) break;
       if (acumulado >= proximoOsm) {
         var prioridade = acumulado < 1300 ? 3 : acumulado < 3800 ? 2 : 1;
         carregarRegiao(coords[i][1], coords[i][0], prioridade, acumulado < 500, true);
         garantirRelevoLatLon(coords[i][1], coords[i][0]);
-        proximoOsm = acumulado + 520;
+        proximoOsm = acumulado + (celularLeve ? 780 : 520);
       }
       if (acumulado % 700 < 60 && typeof garantirSateliteAoRedor === 'function') {
         garantirSateliteAoRedor(coords[i][1], coords[i][0], 1);
@@ -3705,9 +3706,9 @@
               if (typeof garantirBHMap === 'function') garantirBHMap(lat, lon);
             }
           }, atraso);
-        })(coords[i][1], coords[i][0], indiceOverture * 1700, minhaSequencia);
+        })(coords[i][1], coords[i][0], indiceOverture * (celularLeve ? 4200 : 1700), minhaSequencia);
         indiceOverture++;
-        proximoOverture = acumulado + 1900;
+        proximoOverture = acumulado + (celularLeve ? 3400 : 1900);
       }
     }
   }
@@ -3938,7 +3939,7 @@
   // em cache, desenha em lotes perto do jogador e deduplica contra o OSM.
   var overtureTiles = {}, overtureCandidatos = [], overtureDesenhando = false;
   var overtureRelease = null, overtureCabecalho = null, overtureCabecalhos = {}, totalOverture = 0;
-  var OVERTURE_ZOOM = 14, OVERTURE_MAX = 2800;
+  var OVERTURE_ZOOM = 14, OVERTURE_MAX = celularLeve ? 900 : 2800;
   window.BHVivoOverture = { total: 0, candidatos: 0, release: null };
   function overtureTileXY(lat, lon) {
     var n = Math.pow(2, OVERTURE_ZOOM);
@@ -4202,7 +4203,7 @@
     });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 26 : 55), feitos = 0;
+    var lote = perto.slice(0, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 8 : 55), feitos = 0;
     lote.forEach(function (cand) {
       if (totalOverture >= OVERTURE_MAX) return;
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
@@ -4405,7 +4406,7 @@
     candidatos.sort(function (a, b) {
       return (b.institucional - a.institucional) || (b.confianca - a.confianca);
     });
-    return candidatos.slice(0, 2600);
+    return candidatos.slice(0, celularLeve ? 700 : 2600);
   }
   function placesProcessarPerto() {
     if (!placesCandidatos.length) return;
@@ -4423,7 +4424,7 @@
       return (b.institucional - a.institucional) ||
         (Math.hypot(a.x-focoAtualX,a.z-focoAtualZ) - Math.hypot(b.x-focoAtualX,b.z-focoAtualZ)) ||
         (b.confianca - a.confianca);
-    }).slice(0, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 42 : 90);
+    }).slice(0, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 12 : 90);
     var novos = 0;
     perto.forEach(function (cand) {
       cand.feito = true;
@@ -4501,6 +4502,7 @@
   }
   var turnoCenarioLeve = 0;
   setInterval(function () {
+    if (celularLeve && typeof velocidade !== 'undefined' && Math.abs(velocidade) > 0.03) return; // andando: fontes pesadas esperam
     // um trabalho pesado por vez: cenário progressivo sem congelar a tela
     var ll = paraLatLon(focoAtualX, focoAtualZ);
     turnoCenarioLeve = (turnoCenarioLeve + 1) % 4;
@@ -4508,11 +4510,11 @@
     else if (turnoCenarioLeve === 1) { garantirPlaces(ll.lat, ll.lon); placesProcessarPerto(); }
     else if (turnoCenarioLeve === 2) { garantirBHMap(ll.lat, ll.lon); bhmapDesenharLote(); }
     else overtureDesenharLote();
-  }, 2600);
+  }, celularLeve ? 4200 : 2600);
 
   carregarRegiao(centro.lat, centro.lon);
   garantirOverture(centro.lat, centro.lon);
-  garantirPlaces(centro.lat, centro.lon);
+  if (!celularLeve) garantirPlaces(centro.lat, centro.lon); // celular: Places entra parado, pelo ciclo leve
   // BHMap inicial é chamado depois das variáveis dele, mais abaixo.
 
   // ===== BHMap / IDE-BHGEO (PBH): lotes, equipamentos e curvas em BH =====
@@ -4623,7 +4625,7 @@
       return Math.hypot(a.centro.x-focoAtualX, a.centro.z-focoAtualZ) -
              Math.hypot(b.centro.x-focoAtualX, b.centro.z-focoAtualZ);
     });
-    for (var i = 0; i < bhmapCandidatos.length && feitos < (((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 22 : 45); i++) {
+    for (var i = 0; i < bhmapCandidatos.length && feitos < (((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 8 : 45); i++) {
       var cand = bhmapCandidatos[i];
       if (cand.desenhado || cand.rejeitado) continue;
       if (Math.hypot(cand.centro.x-focoAtualX, cand.centro.z-focoAtualZ) > 900) continue;
@@ -4808,7 +4810,7 @@
                      sul: cy * passo, norte: (cy + 1) * passo });
     bhmapProcessarFila();
   }
-  try { garantirBHMap(centro.lat, centro.lon); } catch (e) {}
+  try { if (!celularLeve) garantirBHMap(centro.lat, centro.lon); } catch (e) {}
 
   // ===== nosso ônibus protagonista, bem modelado visto de trás =====
   var onibus = new THREE.Group();
@@ -5298,11 +5300,11 @@
 
   // trânsito mais cheio: carros, ônibus, caminhões e carretas
   var frota = [];
-  for (var fc = 0; fc < 24; fc++) frota.push('carro');
-  for (var fm = 0; fm < 6; fm++) frota.push('moto');
-  for (var fo = 0; fo < 6; fo++) frota.push('onibus');
-  for (var fk = 0; fk < 3; fk++) frota.push('caminhao');
-  for (var fr = 0; fr < 3; fr++) frota.push('carreta');
+  for (var fc = 0; fc < (celularLeve?10:24); fc++) frota.push('carro');
+  for (var fm = 0; fm < (celularLeve?3:6); fm++) frota.push('moto');
+  for (var fo = 0; fo < (celularLeve?3:6); fo++) frota.push('onibus');
+  for (var fk = 0; fk < (celularLeve?1:3); fk++) frota.push('caminhao');
+  for (var fr = 0; fr < (celularLeve?1:3); fr++) frota.push('carreta');
   frota.forEach(function (tipoV, vi) {
     var modeloV = tipoV === 'carro' ? modelosCarro[vi % modelosCarro.length] : null;
     var grupoV = criarVeiculo(tipoV, coresVeiculo[vi % coresVeiculo.length], modeloV);
@@ -5318,7 +5320,7 @@
     });
     veiculos[vi].grupo.visible = false;
   });
-  for (var mi = 0; mi < 38; mi++) {
+  for (var mi = 0; mi < (celularLeve?16:38); mi++) {
     moradores.push({
       grupo: criarPessoa(coresRoupa[mi % coresRoupa.length]),
       seg:null, dir:1, t:0, lado:6.4, fx:0, fz:-1,
@@ -5334,7 +5336,7 @@
   // de circulação, com colisão (ônibus não passa por cima nem através)
   var carrosEstacionados = [];
   var coresEstacionado = [0xe63946,0xf8f9fa,0x4361ee,0xffd60a,0x2a9d8f,0xf4a261,0x6c757d,0x22223b,0x9d4edd,0x90caf9];
-  for (var ce = 0; ce < 42; ce++) {
+  for (var ce = 0; ce < (celularLeve?14:42); ce++) {
     var modeloE = modelosCarro[ce % modelosCarro.length];
     var grupoE = criarVeiculo('carro', coresEstacionado[ce % coresEstacionado.length], modeloE);
     grupoE.visible = false;
@@ -5768,7 +5770,7 @@
   // trânsito denso. Bairro: casas e ritmo calmo. Vale p/ toda linha
   // intermunicipal (Ibirité/Sarzedo/BH) e p/ o modo livre, conforme a
   // rua real e a densidade de construções/comércios ao redor do ônibus.
-  var contextoCenario = { tipo:'bairro', alvoVeiculos:30, alvoMoradores:24 };
+  var contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?14:30, alvoMoradores:celularLeve?10:24 };
   var ultimoContexto = 0;
   function atualizarContextoCenario(tempo) {
     if (tempo - ultimoContexto < 3500) return;
@@ -5794,9 +5796,9 @@
     var centro = !rodovia && (altosPerto >= 5 || comerciosPerto >= 9 ||
       prediosPerto >= 85 ||
       ((tipoVia==='primary'||tipoVia==='secondary') && prediosPerto >= 42));
-    if (rodovia) contextoCenario = { tipo:'rodovia', alvoVeiculos:26, alvoMoradores:4 };
-    else if (centro) contextoCenario = { tipo:'centro', alvoVeiculos:42, alvoMoradores:38 };
-    else contextoCenario = { tipo:'bairro', alvoVeiculos:31, alvoMoradores:24 };
+    if (rodovia) contextoCenario = { tipo:'rodovia', alvoVeiculos:celularLeve?16:26, alvoMoradores:celularLeve?2:4 };
+    else if (centro) contextoCenario = { tipo:'centro', alvoVeiculos:celularLeve?18:42, alvoMoradores:celularLeve?14:38 };
+    else contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?14:31, alvoMoradores:celularLeve?10:24 };
     window.BHVivoContexto = contextoCenario;
   }
   var ultimoNascimento = 0;
@@ -6854,7 +6856,7 @@
     if (periodoDia === 1) {
       cena.background.set(0xecc9a3);
       cena.fog.color.set(0xe6c39c);
-      cena.fog.near = 340; cena.fog.far = 1050;
+      cena.fog.near = celularLeve?260:340; cena.fog.far = celularLeve?760:1050;
       luz.intensity = 0.82; luz.color.set(0xffb36b);
       luz.position.set(-420, 190, 150);
       luzAmbiente.intensity = 0.62; luzAmbiente.color.set(0xffe0bd);
@@ -6864,7 +6866,7 @@
     } else if (noite) {
       cena.background.set(0x0b1026);
       cena.fog.color.set(0x0b1026);
-      cena.fog.near = 520; cena.fog.far = 1450;
+      cena.fog.near = celularLeve?320:520; cena.fog.far = celularLeve?900:1450;
       luz.intensity = 0.18; luz.color.set(0x9db8ff);
       luz.position.set(300, 500, 200);
       luzAmbiente.intensity = 0.22; luzAmbiente.color.set(0xffffff);
@@ -6874,7 +6876,7 @@
     } else {
       cena.background.set(0x9fc7e8);
       cena.fog.color.set(0xbcd3e2);
-      cena.fog.near = 760; cena.fog.far = 1950;
+      cena.fog.near = celularLeve?420:760; cena.fog.far = celularLeve?1050:1950;
       luz.intensity = 0.96; luz.color.set(0xfff2df);
       luz.position.set(300, 500, 200);
       luzAmbiente.intensity = 0.55; luzAmbiente.color.set(0xffffff);
@@ -6900,7 +6902,7 @@
   var miniCtx = minimapa.getContext('2d');
   var ultimoMinimapa = 0;
   function desenharMinimapa(tempo) {
-    if (tempo - ultimoMinimapa < 650) return;
+    if (tempo - ultimoMinimapa < (celularLeve?1300:650)) return;
     ultimoMinimapa = tempo;
     var W = minimapa.width, H = minimapa.height, cx = W / 2, cy = H / 2;
     var fx = cameraModo === 2 ? pessoa.x : onibus.position.x;
@@ -7193,30 +7195,30 @@
     ultimoLOD = tempo;
     // LOD em fatias: nunca varre a cidade inteira num quadro só
     var inicioLOD = atualizarLOD.cursor || 0;
-    var fimLOD = Math.min(objetosRelevo.length, inicioLOD + 450);
+    var fimLOD = Math.min(objetosRelevo.length, inicioLOD + (celularLeve?180:450));
     for (var li = inicioLOD; li < fimLOD; li++) {
       var entrada = objetosRelevo[li];
       if (!entrada.obj.parent) continue;
-      var limite = entrada.obj.userData.distanciaVisivel || 720;
+      var limite = Math.min(entrada.obj.userData.distanciaVisivel || 720, celularLeve?500:9999);
       entrada.obj.visible = Math.hypot(entrada.obj.position.x - focoX,
                                        entrada.obj.position.z - focoZ) <= limite;
     }
     atualizarLOD.cursor = fimLOD >= objetosRelevo.length ? 0 : fimLOD;
     prediosNaCena.forEach(function (item) {
-      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= 1150;
+      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= (celularLeve?680:1150);
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
     });
     postesRelevo.forEach(function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeiroPoste = entrada.posicoes[0];
-      var pertoPostes = Math.hypot(primeiroPoste.x - focoX, primeiroPoste.z - focoZ) <= 1250;
+      var pertoPostes = Math.hypot(primeiroPoste.x - focoX, primeiroPoste.z - focoZ) <= (celularLeve?680:1250);
       entrada.partes.forEach(function(parte){ parte.malha.visible = pertoPostes; });
     });
     arvoresRelevo.forEach(function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeira = entrada.posicoes[0];
-      var pertoArvores = Math.hypot(primeira[0] - focoX, primeira[1] - focoZ) <= 1250;
+      var pertoArvores = Math.hypot(primeira[0] - focoX, primeira[1] - focoZ) <= (celularLeve?680:1250);
       entrada.troncos.visible = pertoArvores;
       entrada.copas.visible = pertoArvores;
       if (entrada.copas2) entrada.copas2.visible = pertoArvores;
@@ -7224,7 +7226,7 @@
   }
   function animar(tempo) {
     requestAnimationFrame(animar);
-    var passo = Math.min((tempo - tempoAnterior) / 16.7, 3) || 1; // 1 = quadro de 60 fps
+    var passo = tempoAnterior ? Math.min((tempo - tempoAnterior) / 16.7, 12) : 1; // tempo real: 60 km/h mesmo se o quadro cair
     tempoAnterior = tempo;
 
     var andarPessoa = 0;
@@ -7385,7 +7387,7 @@
     atualizarLOD(tempo, focoX, focoZ);
 
     // a cidade acompanha você: carrega a região nova ao redor
-    if (tempo - ultimoCheck > 800) {
+    if (tempo - ultimoCheck > (celularLeve?1800:800)) {
       ultimoCheck = tempo;
       var aqui = paraLatLon(focoX, focoZ);
       carregarRegiao(aqui.lat, aqui.lon);
@@ -7466,8 +7468,8 @@
     }
 
     passoVidaAcumulado += passo;
-    if (tempo - ultimaVida >= 33) {
-      atualizarVida(Math.min(passoVidaAcumulado, 4), tempo);
+    if (tempo - ultimaVida >= (celularLeve?66:33)) {
+      atualizarVida(Math.min(passoVidaAcumulado, celularLeve?8:4), tempo);
       passoVidaAcumulado = 0; ultimaVida = tempo;
     }
     if (cameraModo !== 2) resolverColisaoJogador();
@@ -7504,7 +7506,7 @@
     var textoAltitude = altAqui === null ? '' :
       ' • alt ' + Math.round(altAqui) + ' m';
     atualizarCabine(passo, altAqui);
-    if (!animar.ultimoHudRua || tempo - animar.ultimoHudRua > 450) {
+    if (!animar.ultimoHudRua || tempo - animar.ultimoHudRua > (celularLeve?900:450)) {
       animar.ultimoHudRua = tempo;
       var infoRua = pistaMaisPerto(focoX, focoZ);
       var nomeRuaHud = infoRua && infoRua.seg && infoRua.seg.nome &&
