@@ -486,14 +486,14 @@
   var celularLeve = (window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820;
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 260 : 340, celularLeve ? 760 : 1050); // fim de tarde com neblina suave, como a referência
+  cena.fog = new THREE.Fog(0xe6c39c, celularLeve ? 165 : 340, celularLeve ? 520 : 1050); // modo leve: distância curta e estável // fim de tarde com neblina suave, como a referência
 
-  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, celularLeve ? 1900 : 6000);
+  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.5, celularLeve ? 950 : 6000);
   var render = new THREE.WebGLRenderer({ antialias: !celularLeve, powerPreference: 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  render.setPixelRatio(celularLeve ? 0.85 : Math.min(devicePixelRatio || 1, 1.5));
+  render.setPixelRatio(celularLeve ? 0.72 : Math.min(devicePixelRatio || 1, 1.5)); render.shadowMap.enabled = false; // sem sombras dinâmicas
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
-  if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
+  if (!celularLeve && THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.08; }
   document.body.appendChild(render.domElement);
 
   var luz = new THREE.DirectionalLight(0xffb36b, 0.9);
@@ -508,8 +508,8 @@
   cena.add(farol.target);
   var geoEstrelas = new THREE.BufferGeometry();
   var posEstrelas = [];
-  for (var ei = 0; ei < 500; ei++) {
-    var angE = Math.random() * Math.PI * 2, raioE = 700 + Math.random() * 900;
+  for (var ei = 0; ei < (celularLeve ? 160 : 500); ei++) {
+    var angE = Math.random() * Math.PI * 2, raioE = celularLeve ? 430 + Math.random() * 260 : 700 + Math.random() * 900;
     posEstrelas.push(Math.cos(angE) * raioE, 260 + Math.random() * 500, Math.sin(angE) * raioE);
   }
   geoEstrelas.setAttribute('position', new THREE.Float32BufferAttribute(posEstrelas, 3));
@@ -531,12 +531,12 @@
     texturaCeu('#7f9fc4', '#e8b98a', '#f7d9ae'),   // fim de tarde
     texturaCeu('#05081c', '#0b1026', '#1c2748')    // noite
   ];
-  var ceu = new THREE.Mesh(new THREE.SphereGeometry(2800, 24, 14),
+  var ceu = new THREE.Mesh(new THREE.SphereGeometry(celularLeve ? 850 : 2800, celularLeve ? 16 : 24, celularLeve ? 10 : 14),
     new THREE.MeshBasicMaterial({ map: ceusPeriodo[1], side: THREE.BackSide, fog: false, depthWrite: false }));
   ceu.renderOrder = -10;
   cena.add(ceu);
   // chuva opcional (tecla R): gotas ao redor do ônibus
-  var chuvaLigada = false, totalGotas = 900, posGotas = new Float32Array(totalGotas * 3);
+  var chuvaLigada = false, totalGotas = celularLeve ? 320 : 900, posGotas = new Float32Array(totalGotas * 3);
   for (var gi = 0; gi < totalGotas; gi++) {
     posGotas[gi*3] = (Math.random()-0.5)*160; posGotas[gi*3+1] = Math.random()*55; posGotas[gi*3+2] = (Math.random()-0.5)*160;
   }
@@ -547,7 +547,7 @@
   chuva.visible = false; chuva.frustumCulled = false;
   cena.add(chuva);
   // cone de luz do farol (tarde/noite/chuva)
-  var coneFarol = new THREE.Mesh(new THREE.ConeGeometry(8.5, 58, 20, 1, true),
+  var coneFarol = new THREE.Mesh(new THREE.ConeGeometry(8.5, 58, celularLeve ? 12 : 20, 1, true),
     new THREE.MeshBasicMaterial({ color:0xffe9a8, transparent:true, opacity:0.10,
       blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false }));
   coneFarol.visible = false;
@@ -556,7 +556,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(celularLeve ? 1500 : 1900, celularLeve ? 1500 : 1900, celularLeve ? 44 : 96, celularLeve ? 44 : 96),
+    new THREE.PlaneGeometry(celularLeve ? 1150 : 1900, celularLeve ? 1150 : 1900, celularLeve ? 28 : 96, celularLeve ? 28 : 96),
     new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -697,7 +697,7 @@
     }
     var altura = (altitudeMedia - ALTITUDE_REFERENCIA) * ESCALA_RELEVO_JOGO;
     if (cacheAlturaTerreno.size > 30000) cacheAlturaTerreno.clear();
-    cacheAlturaTerreno.set(chaveCache, altura);
+    if (cacheAlturaTerreno.size > 24000) cacheAlturaTerreno.clear(); cacheAlturaTerreno.set(chaveCache, altura);
     return altura;
   }
   // interpolação bilinear entre pontos da grade: altura contínua, sem o
@@ -755,7 +755,7 @@
       }
     }
     pos.needsUpdate = true;
-    entrada.mesh.geometry.computeVertexNormals();
+    if (!celularLeve) entrada.mesh.geometry.computeVertexNormals(); // celular: normal aproximada, sem congelar
   }
   function registrarArvoresRelevo(troncos, copas, copas2, posicoes, variacoes) {
     var entrada = { troncos: troncos, copas: copas, copas2: copas2,
@@ -814,7 +814,7 @@
     objetosRelevo.forEach(function (entrada) {
       if (!entrada.obj.parent) return;
       if (Math.hypot(entrada.obj.position.x - focoRelevoX,
-                     entrada.obj.position.z - focoRelevoZ) > 1250) return;
+                     entrada.obj.position.z - focoRelevoZ) > (celularLeve ? 560 : 1250)) return;
       entrada.obj.position.y = entrada.baseY +
         alturaTerreno(entrada.obj.position.x, entrada.obj.position.z);
     });
@@ -828,13 +828,13 @@
           : { x: esfera.center.x, z: esfera.center.z, raio: esfera.radius };
       }
       if (Math.hypot(entrada.centro.x - focoRelevoX,
-                     entrada.centro.z - focoRelevoZ) > 1250 + entrada.centro.raio) return;
+                     entrada.centro.z - focoRelevoZ) > (celularLeve ? 560 : 1250) + entrada.centro.raio) return;
       aplicarMalhaRelevo(entrada);
     });
-    arvoresRelevo.forEach(aplicarArvoresRelevo);
-    if (typeof postesRelevo !== 'undefined') postesRelevo.forEach(aplicarPostesRelevo);
+    arvoresRelevo.forEach(function (entrada) { if (!celularLeve || !entrada.posicoes.length || Math.hypot(entrada.posicoes[0][0]-focoRelevoX, entrada.posicoes[0][1]-focoRelevoZ) <= 620) aplicarArvoresRelevo(entrada); });
+    if (typeof postesRelevo !== 'undefined') postesRelevo.forEach(function (entrada) { if (!celularLeve || !entrada.posicoes.length || Math.hypot(entrada.posicoes[0].x-focoRelevoX, entrada.posicoes[0].z-focoRelevoZ) <= 620) aplicarPostesRelevo(entrada); });
     if (typeof nomesRelevo !== 'undefined') nomesRelevo.forEach(function (item) {
-      if (Math.hypot(item.mx - focoRelevoX, item.mz - focoRelevoZ) <= 900) aplicarNomeRelevo(item);
+      if (Math.hypot(item.mx - focoRelevoX, item.mz - focoRelevoZ) <= (celularLeve ? 520 : 900)) aplicarNomeRelevo(item);
     });
     if (typeof ponto !== 'undefined' && ponto) {
       ponto.position.y = alturaTerreno(ponto.position.x, ponto.position.z);
@@ -863,12 +863,12 @@
   // texturas procedurais próprias (sem asset copiado): asfalto, calçada,
   // grama e portão de garagem desenhados em canvas e reaproveitados
   function texturaProcedural(tipo) {
-    var tela = document.createElement('canvas'); tela.width = tela.height = 256;
-    var ctx = tela.getContext('2d');
+    var tela = document.createElement('canvas'); tela.width = tela.height = celularLeve ? 128 : 256;
+    var ctx = tela.getContext('2d'); if (celularLeve) ctx.scale(0.5, 0.5);
     var semente = 1234567;
     function aleatorio() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
     if (tipo === 'asfalto') {
-      tela.width = tela.height = 512;
+      tela.width = tela.height = celularLeve ? 256 : 512; if (celularLeve) ctx.scale(0.5, 0.5);
       // cor original do asfalto, rua bem pavimentada em qualquer região:
       // cinza neutro uniforme, agregado fino, sem remendo/poça/mancha
       ctx.fillStyle = '#36393d'; ctx.fillRect(0,0,512,512);
@@ -939,13 +939,16 @@
     }
     var textura = new THREE.CanvasTexture(tela);
     textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
-    textura.anisotropy = 8;
+    textura.anisotropy = celularLeve ? 1 : 8;
     return textura;
   }
   var texturaAsfalto = texturaProcedural('asfalto');
-  var matRua = new THREE.MeshPhongMaterial({ color: 0xffffff, map: texturaAsfalto,
-    bumpMap: texturaAsfalto, bumpScale: 0.018, shininess: 5, specular: 0x1c1f22,
-    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  var matRua = celularLeve
+    ? new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaAsfalto,
+        side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
+    : new THREE.MeshPhongMaterial({ color: 0xffffff, map: texturaAsfalto,
+        bumpMap: texturaAsfalto, bumpScale: 0.018, shininess: 5, specular: 0x1c1f22,
+        side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   var matCalcada = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('calcada'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMeioFio = new THREE.MeshLambertMaterial({ color: 0xd6d3cb, side: THREE.DoubleSide,
@@ -956,8 +959,11 @@
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMata = new THREE.MeshLambertMaterial({ color: 0x9fc493, map: texturaProcedural('mata'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matAgua = new THREE.MeshPhongMaterial({ color: 0x1f7fc1, specular:0xbfe6ff, shininess:95, transparent:true, opacity:0.94,
-    side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+  var matAgua = celularLeve
+    ? new THREE.MeshLambertMaterial({ color: 0x1f7fc1, transparent:true, opacity:0.94,
+        side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })
+    : new THREE.MeshPhongMaterial({ color: 0x1f7fc1, specular:0xbfe6ff, shininess:95, transparent:true, opacity:0.94,
+        side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x8fb573, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matCanteiro = new THREE.MeshLambertMaterial({ color: 0xa9c78f, map: texturaProcedural('grama'),
@@ -1176,7 +1182,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v leve rápido</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v modo leve</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 60 km/h • volante p/ virar' :
         'L partida • automático 60 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar');
@@ -1209,16 +1215,16 @@
 
   // ===== pista livre: nada de prédio/árvore/coisa no meio da rua =====
   // grade espacial com todos os trechos de pista de veículos já carregados
-  var gradePista = {}, celulaPista = 40, consultaPista = 0;
+  var gradePista = {}, celulaPista = celularLeve ? 60 : 40, consultaPista = 0;
   var prediosNaCena = []; // para remover se uma rua nova revelar invasão
 
   function registrarPista(seg) {
-    var passos = Math.max(1, Math.ceil(seg.comp / 10));
+    var passos = Math.max(1, Math.ceil(seg.comp / (celularLeve ? 24 : 10)));
     for (var i = 0; i <= passos; i++) {
       var x = seg.x1 + (seg.x2 - seg.x1) * i / passos;
       var z = seg.z1 + (seg.z2 - seg.z1) * i / passos;
-      var cx0 = Math.floor((x - 24) / celulaPista), cx1 = Math.floor((x + 24) / celulaPista);
-      var cz0 = Math.floor((z - 24) / celulaPista), cz1 = Math.floor((z + 24) / celulaPista);
+      var cx0 = Math.floor((x - (celularLeve ? 14 : 24)) / celulaPista), cx1 = Math.floor((x + (celularLeve ? 14 : 24)) / celulaPista);
+      var cz0 = Math.floor((z - (celularLeve ? 14 : 24)) / celulaPista), cz1 = Math.floor((z + (celularLeve ? 14 : 24)) / celulaPista);
       for (var cx = cx0; cx <= cx1; cx++) {
         for (var cz = cz0; cz <= cz1; cz++) {
           var chave = cx + ',' + cz;
@@ -1241,23 +1247,23 @@
   function pistaMaisPerto(x, z) {
     // consulta a célula do ponto e as 8 vizinhas: nenhuma pista escapa
     var ccx = Math.floor(x / celulaPista), ccz = Math.floor(z / celulaPista);
-    var candidatos = [];
+    consultaPista++;
+    var melhor = null;
     for (var gx = ccx - 1; gx <= ccx + 1; gx++) {
       for (var gz = ccz - 1; gz <= ccz + 1; gz++) {
         var lista = gradePista[gx + ',' + gz];
-        if (lista) candidatos = candidatos.concat(lista);
-      }
-    }
-    consultaPista++;
-    var melhor = null;
-    for (var i = 0; i < candidatos.length; i++) {
-      var seg = candidatos[i];
-      if (seg._consulta === consultaPista) continue;
-      seg._consulta = consultaPista;
-      var d = distanciaAoTrecho(x, z, seg);
-      var folga = d.dist - seg.metade;
-      if (!melhor || folga < melhor.folga) {
-        melhor = { folga: folga, dist: d.dist, x: d.x, z: d.z, seg: seg };
+        if (!lista) continue;
+        for (var i = 0; i < lista.length; i++) {
+          var seg = lista[i];
+          if (seg._consulta === consultaPista) continue;
+          seg._consulta = consultaPista;
+          var d = distanciaAoTrecho(x, z, seg);
+          var folga = d.dist - seg.metade;
+          if (!melhor || folga < melhor.folga) {
+            melhor = { folga: folga, dist: d.dist, x: d.x, z: d.z, seg: seg };
+            if (folga < -seg.metade) return melhor; // bem dentro da pista: já decidiu
+          }
+        }
       }
     }
     return melhor;
@@ -1314,7 +1320,7 @@
       minX = Math.min(minX, a[0]); maxX = Math.max(maxX, a[0]);
       minZ = Math.min(minZ, a[1]); maxZ = Math.max(maxZ, a[1]);
       var comp = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      var amostras = Math.max(1, Math.ceil(comp / 1.5));
+      var amostras = Math.max(1, Math.ceil(comp / (celularLeve ? 4.5 : 1.5)));
       for (var j = 0; j < amostras; j++) {
         var x = a[0] + (b[0] - a[0]) * j / amostras;
         var z = a[1] + (b[1] - a[1]) * j / amostras;
@@ -1323,8 +1329,8 @@
       }
     }
     // interior inteiro: grade de 3 em 3 m dentro da planta
-    for (var gx = minX + 1.5; gx < maxX; gx += 3) {
-      for (var gz = minZ + 1.5; gz < maxZ; gz += 3) {
+    for (var gx = minX + 1.5; gx < maxX; gx += (celularLeve ? 9 : 3)) {
+      for (var gz = minZ + 1.5; gz < maxZ; gz += (celularLeve ? 9 : 3)) {
         if (!pontoNoPoligono(gx, gz, coords)) continue;
         var infoI = pistaMaisPerto(gx, gz);
         if (infoI && infoI.folga < margem) return true;
@@ -1365,8 +1371,8 @@
   var texturaFachadaCache = null, matsFachada = {};
   function texturaFachada() {
     if (texturaFachadaCache) return texturaFachadaCache;
-    var tela = document.createElement('canvas'); tela.width = 256; tela.height = 256;
-    var ctx = tela.getContext('2d');
+    var tela = document.createElement('canvas'); tela.width = tela.height = celularLeve ? 128 : 256;
+    var ctx = tela.getContext('2d'); if (celularLeve) ctx.scale(0.5, 0.5);
     ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0,0,256,256);
     ctx.fillStyle = 'rgba(90,70,50,0.16)'; ctx.fillRect(0,244,256,12);
     // um andar por repetição: janela proporcional ao pé-direito real
@@ -1385,7 +1391,7 @@
     texturaFachadaCache = new THREE.CanvasTexture(tela);
     texturaFachadaCache.wrapS = texturaFachadaCache.wrapT = THREE.RepeatWrapping;
     texturaFachadaCache.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m
-    texturaFachadaCache.anisotropy = 8;
+    texturaFachadaCache.anisotropy = celularLeve ? 1 : 8;
     return texturaFachadaCache;
   }
   function materialFachada(cor) {
@@ -1526,14 +1532,14 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillText(texto, tela.width / 2, tela.height / 2 - 4, tela.width - 36);
     var textura = new THREE.CanvasTexture(tela);
-    textura.anisotropy = 8;
+    textura.anisotropy = celularLeve ? 1 : 8;
     texturasLetreiro[texto] = { textura: textura, aspecto: tela.width / tela.height };
     return texturasLetreiro[texto];
   }
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
   function fachadaComercio(planta, centro, tags) {
-    if (letreirosPos.length >= 900) return;
+    if (letreirosPos.length >= (celularLeve ? 130 : 900)) return;
     var melhor = null;
     for (var i = 0; i < planta.length; i++) {
       var a = planta[i], b = planta[(i + 1) % planta.length];
@@ -1572,7 +1578,7 @@
     vidroLoja.position.set(melhor.mx + nx * 0.13, 1.35, melhor.mz + nz * 0.13);
     vidroLoja.rotation.y = angulo;
     cena.add(registrarObjetoRelevo(vidroLoja));
-    for (var montante=-2; montante<=2; montante++) {
+    for (var montante=(celularLeve ? 99 : -2); montante<=2; montante++) { // celular: vitrine simples, sem perfis
       var perfil = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.2, 0.1), materialCor(0xe8ecef));
       perfil.position.set(melhor.mx + dx * montante * largura / 5 + nx * 0.18, 1.35,
                           melhor.mz + dz * montante * largura / 5 + nz * 0.18);
@@ -1601,7 +1607,7 @@
   // casa real do OSM ganha porta, garagem e varanda simples na frente que
   // olha para a rua; nada é criado onde o mapa não entregou o corpo da casa
   function detalheCasa(planta, centro, colecoes) {
-    if (casasDetalhePos.length >= 430) return;
+    if (casasDetalhePos.length >= (celularLeve ? 70 : 430)) return;
     var melhor=null;
     for (var i=0;i<planta.length;i++) {
       var a=planta[i], b=planta[(i+1)%planta.length];
@@ -1657,6 +1663,7 @@
         adicionarQuadVertical(colecoes.portas,muroX+dx*ladoPilar*Math.min(1.65,melhor.comp*0.16),muroZ+dz*ladoPilar*Math.min(1.65,melhor.comp*0.16),dx,dz,0.34,1.72,0.0,0xf5efe2);
       });
     }
+    if (celularLeve) { casasDetalhePos.push({x:melhor.mx,z:melhor.mz}); totalCasasDetalhe++; return; } // celular: porta/garagem/muro bastam
     // riqueza da fachada: janelas com moldura/cortina, beiral de telha,
     // pilares do portão, floreira e degrau — só na casa real do OSM
     var janelasCasa = melhor.comp >= 10 ? [-0.38,-0.13,0.38] :
@@ -1714,7 +1721,7 @@
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
       var larguraCalcada=(trecho.tipo==='primary'||trecho.tipo==='secondary')?4.1:3.35;
-      var pedacos=Math.max(1,Math.ceil(comp/4)); // pedaços curtos p/ recuar no cruzamento
+      var pedacos=Math.max(1,Math.ceil(comp/(celularLeve ? 11 : 4))); // celular: pedaços maiores, menos consultas
       for (var i=0;i<pedacos;i++) {
         var ax=trecho.x1+dx*i/pedacos, az=trecho.z1+dz*i/pedacos;
         var bx=trecho.x1+dx*(i+1)/pedacos, bz=trecho.z1+dz*(i+1)/pedacos;
@@ -1775,13 +1782,13 @@
   function gerarPostesViarios(trechos,prediosLocais,lista) {
     var tipos={primary:1,secondary:1,tertiary:1,residential:1,unclassified:1};
     trechos.forEach(function(trecho,indice){
-      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=(celularLeve?180:470)) return;
+      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=(celularLeve?55:470)) return;
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
       var inicio=16+hashPosicao(trecho.x1,trecho.z1)*14;
       var vez=0;
       for (var d=inicio; d<comp-7; d+=36, vez++) {
-        if (totalPostes+lista.length>=(celularLeve?180:470)) return;
+        if (totalPostes+lista.length>=(celularLeve?55:470)) return;
         var lado=((indice+vez)%2===0)?1:-1;
         var off=trecho.metade+2.35;
         var x=trecho.x1+ux*d+rx*lado*off;
@@ -1831,13 +1838,13 @@
     ctx.fillStyle = '#ffffff';
     ctx.fillText(nome, tela.width / 2, tela.height / 2 + 2);
     var textura = new THREE.CanvasTexture(tela);
-    textura.anisotropy = 8;
+    textura.anisotropy = celularLeve ? 1 : 8;
     texturasNomeRua[nome] = { textura: textura, aspecto: tela.width / tela.height };
     return texturasNomeRua[nome];
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
-    if (nomesRuaPos.length >= (celularLeve?500:1600)) return;
+    if (nomesRuaPos.length >= (celularLeve?110:1600)) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
     if (comp < 20) return;
@@ -1846,14 +1853,14 @@
     // nome a todo momento: repete ao longo do trecho a cada ~62 m
     var posicoes = [];
     if (comp <= 85) posicoes.push(0.5);
-    else for (var dNome = 34; dNome < comp - 14; dNome += 62) posicoes.push(dNome / comp);
+    else for (var dNome = 34; dNome < comp - 14; dNome += (celularLeve ? 125 : 62)) posicoes.push(dNome / comp);
     posicoes.forEach(function (fracao) {
-      if (nomesRuaPos.length >= (celularLeve?500:1600)) return;
+      if (nomesRuaPos.length >= (celularLeve?110:1600)) return;
       var mx = x1 + dx * fracao, mz = z1 + dz * fracao;
       for (var i = 0; i < nomesRuaPos.length; i++) {
         var outro = nomesRuaPos[i];
         var dist = Math.hypot(outro.x - mx, outro.z - mz);
-        if (outro.nome === nome && dist < 54) return;
+        if (outro.nome === nome && dist < (celularLeve ? 105 : 54)) return;
         if (dist < 21) return;
       }
       var info = texturaNomeRua(nome);
@@ -1865,7 +1872,7 @@
         altura = largura / info.aspecto;
         if (altura < 1.7) return;
       }
-      var geoNome = new THREE.PlaneGeometry(largura, altura, 10, 1);
+      var geoNome = new THREE.PlaneGeometry(largura, altura, celularLeve ? 4 : 10, 1);
       geoNome.rotateX(-Math.PI / 2);
       var rotulo = new THREE.Mesh(geoNome,
         new THREE.MeshBasicMaterial({
@@ -1877,7 +1884,7 @@
       rotulo.rotation.y = Math.atan2(-oz, ox);
       rotulo.position.set(mx, 0.26, mz);
       rotulo.renderOrder = 6;
-      rotulo.userData.distanciaVisivel = 680;
+      rotulo.userData.distanciaVisivel = celularLeve ? 330 : 680;
       var itemNome = { mesh: rotulo, mx: mx, mz: mz, ox: ox, oz: oz };
       nomesRelevo.push(itemNome); aplicarNomeRelevo(itemNome);
       cena.add(registrarObjetoRelevo(rotulo));
@@ -2065,7 +2072,7 @@
   function placaVelocidade(tags, x1, z1, x2, z2, metade) {
     var valor = parseInt(tags.maxspeed, 10);
     if (!valor || valor < 10 || valor > 120) return;
-    if (placasVelocidadePos.length >= (celularLeve?70:190)) return;
+    if (placasVelocidadePos.length >= (celularLeve?22:190)) return;
     var comp = Math.hypot(x2 - x1, z2 - z1);
     if (comp < 25) return;
     var ux = (x2 - x1) / comp, uz = (z2 - z1) / comp;
@@ -2134,7 +2141,7 @@
   }
   var placasSinalPos = [];
   function placaSinal(tipo, cx, cz, ux, uz, metade) {
-    if (placasSinalPos.length >= 260) return;
+    if (placasSinalPos.length >= (celularLeve ? 65 : 260)) return;
     var rx = -uz, rz = ux;
     var px = cx + rx * (metade + 1.55), pz = cz + rz * (metade + 1.55);
     var infoP = pistaMaisPerto(px, pz);
@@ -2179,7 +2186,7 @@
   function atualizarSemaforos(tempo) {
     for (var i = 0; i < semaforos.length; i++) {
       var sinal = semaforos[i];
-      if (Math.hypot(sinal.x - onibus.position.x, sinal.z - onibus.position.z) > 1000) continue;
+      if (Math.hypot(sinal.x - onibus.position.x, sinal.z - onibus.position.z) > (celularLeve ? 520 : 1000)) continue;
       var estado = estadoSemaforo(sinal, tempo);
       sinal.estado = estado;
       sinal.lampadas[0].color.setHex(estado === 'vermelho' ? 0xff2a2a : 0x4a1518);
@@ -2233,7 +2240,7 @@
     return null;
   }
   function placaReferencia(x, z, tags, categoria) {
-    if (referenciasPos.length >= 220) return false;
+    if (referenciasPos.length >= (celularLeve ? 70 : 220)) return false;
     var nome = String(tags.name).trim();
     if (!nome) return false;
     var chave = nome.toLowerCase() + '|' + Math.round(x / 45) + ',' + Math.round(z / 45);
@@ -2323,7 +2330,7 @@
       var cand = prediosNaCena[i];
       if (!cand.planta || !cand.centro) continue;
       var dCentro = Math.hypot(cand.centro.x - poi.x, cand.centro.z - poi.z);
-      if (dCentro > 240) continue;
+      if (dCentro > (celularLeve ? 150 : 240)) continue;
       var dBorda = distanciaPontoPoligono(poi.x, poi.z, cand.planta);
       var dentroTerreno = poi.poligono &&
         pontoNoPoligono(cand.centro.x, cand.centro.z, poi.poligono);
@@ -2418,7 +2425,7 @@
       if (placaX != null) placaReferencia(placaX, placaZ, tags, categoria);
       return;
     }
-    poisPendentes.push(poi);
+    if (!celularLeve || poisPendentes.length < 90) poisPendentes.push(poi);
     window.BHVivoIdentificacao.pendentes = poisPendentes.length;
   }
   function tentarLigarPoisPendentes(forcarPlaca) {
@@ -2443,7 +2450,7 @@
     window.BHVivoIdentificacao.pendentes = poisPendentes.length;
     if (typeof atualizarVarreduraRota === 'function') atualizarVarreduraRota();
   }
-  setInterval(function () { tentarLigarPoisPendentes(false); }, 3500);
+  setInterval(function () { tentarLigarPoisPendentes(false); }, celularLeve ? 9000 : 3500);
   function volumeReferencia(coords, tags, categoria) {
     // footprint/área do mapa vira volume reconhecível por tipo; praça/parque
     // continua aberto (canteiro, bancos, árvores) em vez de prédio inventado
@@ -2620,7 +2627,7 @@
   function criarFiosPostes(lista) {
     // fiação brasileira: fios pretos em catenária entre postes vizinhos do
     // mesmo lado, sem cruzar a pista (só liga postes de direção parecida)
-    if (!lista || lista.length < 2) return;
+    if (celularLeve || !lista || lista.length < 2) return; // celular: sem fiação, poste simples basta
     var pontosFio = [], usados = {};
     lista.forEach(function(a, ia){
       var melhor = null, melhorDist = 1e9;
@@ -2667,11 +2674,11 @@
     var tipos = {residential:1,unclassified:1,tertiary:1,secondary:1,living_street:1};
     var criadas = 0;
     trechos.forEach(function(trecho){
-      if (!tipos[trecho.tipo] || trecho.comp < 34 || criadas >= 110) return;
+      if (!tipos[trecho.tipo] || trecho.comp < 34 || criadas >= (celularLeve ? 32 : 110)) return;
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
       var inicio = 12 + hashPosicao(trecho.x1,trecho.z1)*10, vez = 0;
-      for (var d=inicio; d<comp-6 && criadas<110; d+=25, vez++) {
+      for (var d=inicio; d<comp-6 && criadas<(celularLeve ? 32 : 110); d+=(celularLeve ? 46 : 25), vez++) {
         var lado = ((vez + Math.floor(hashPosicao(trecho.z1,trecho.x1)*2)) % 2 === 0) ? 1 : -1;
         var off = trecho.metade + 2.75;
         var x = trecho.x1 + ux*d + rx*lado*off;
@@ -2693,7 +2700,7 @@
   function gerarArvoresAreaVerde(candidatas, prediosLocais, destino) {
     var criadas = 0;
     candidatas.forEach(function(cand){
-      if (criadas >= 190) return;
+      if (criadas >= (celularLeve ? 55 : 190)) return;
       var tags = cand.tags || {};
       var mata = tags.landuse==='forest'||tags.natural==='wood'||tags.natural==='scrub'||
                  tags.leisure==='nature_reserve'||tags.landuse==='orchard';
@@ -2708,11 +2715,11 @@
       var xs=coords.map(function(c){return c[0];}), zs=coords.map(function(c){return c[1];});
       var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs);
       var z0=Math.min.apply(null,zs), z1=Math.max.apply(null,zs);
-      var passo = mata ? 13 : 19;
+      var passo = celularLeve ? (mata ? 24 : 34) : (mata ? 13 : 19);
       var teto = Math.min(mata?150:55, Math.floor(centro.area/(mata?190:420)));
       var feitasAqui = 0;
-      for (var gx=x0+passo/2; gx<x1 && criadas<190 && feitasAqui<teto; gx+=passo) {
-        for (var gz=z0+passo/2; gz<z1 && criadas<190 && feitasAqui<teto; gz+=passo) {
+      for (var gx=x0+passo/2; gx<x1 && criadas<(celularLeve ? 55 : 190) && feitasAqui<teto; gx+=passo) {
+        for (var gz=z0+passo/2; gz<z1 && criadas<(celularLeve ? 55 : 190) && feitasAqui<teto; gz+=passo) {
           var jx=gx+(hashPosicao(gx,gz)-0.5)*passo*0.72;
           var jz=gz+(hashPosicao(gz,gx)-0.5)*passo*0.72;
           if (hashPosicao(jx*1.7,jz*1.3) > (mata?0.82:0.55)) continue;
@@ -3144,6 +3151,13 @@
     // segunda passada: só entra prédio fora da pista, com a planta encolhida;
     // se ainda invadir, tenta encolher mais antes de desistir (recupera a
     // casa/comércio da frente sem deixar paredão dentro da rua)
+    if (celularLeve) { // construções simples e perto primeiro; longe não entra p/ não pesar
+      prediosCandidatos.sort(function (a, b) {
+        var ca = centroidePoligono(a.coords), cb = centroidePoligono(b.coords);
+        return Math.hypot(ca.x-focoAtualX, ca.z-focoAtualZ) - Math.hypot(cb.x-focoAtualX, cb.z-focoAtualZ);
+      });
+      prediosCandidatos = prediosCandidatos.slice(0, 380);
+    }
     prediosCandidatos.forEach(function (cand) {
       var coords = cand.coords.slice();
       var primeiro = coords[0], ultimo = coords[coords.length - 1];
@@ -3197,11 +3211,13 @@
         [materialCor(corTelhado), materialFachada(corCorpo)]);
       predio.rotation.x = -Math.PI / 2;
       cena.add(registrarMalhaRelevo(predio, 'predio', centro));
-      var telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma),
-        materialCor(corTelhado));
-      telhado.rotation.x = -Math.PI / 2;
-      telhado.position.y = altura + 0.06;
-      cena.add(registrarMalhaRelevo(telhado, 'predio', centro));
+      var telhado = null;
+      if (!celularLeve) { // celular: tampa do volume já é o telhado, sem malha duplicada
+        telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma), materialCor(corTelhado));
+        telhado.rotation.x = -Math.PI / 2;
+        telhado.position.y = altura + 0.06;
+        cena.add(registrarMalhaRelevo(telhado, 'predio', centro));
+      }
       if (tipo === 'comercio' && !tags.name) fachadaComercio(planta, centro, tags);
       if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
@@ -3324,13 +3340,14 @@
       cena.add(registrarMalhaRelevo(new THREE.Mesh(geoRuas, matRua), 'mundo'));
     }
 
+    if (celularLeve && posicoesArvores.length > 70) posicoesArvores = posicoesArvores.slice(0, 70);
     if (posicoesArvores.length) {
       var troncos = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(0.18, 0.34, 3.2, 7), matTronco, posicoesArvores.length);
+        new THREE.CylinderGeometry(0.18, 0.34, 3.2, celularLeve ? 5 : 7), matTronco, posicoesArvores.length);
       var copas = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(2.05, 14, 11), matCopa, posicoesArvores.length);
+        new THREE.SphereGeometry(2.05, celularLeve ? 8 : 14, celularLeve ? 6 : 11), matCopa, posicoesArvores.length);
       var copas2 = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(1.4, 12, 10), matCopa2, posicoesArvores.length);
+        new THREE.SphereGeometry(1.4, celularLeve ? 7 : 12, celularLeve ? 5 : 10), matCopa2, posicoesArvores.length);
       var variacoesArvores = posicoesArvores.map(function(pos,idx){
         var h1=hashPosicao(pos[0],pos[1]), h2=hashPosicao(pos[1],pos[0]);
         var cor = pos[2] ? new THREE.Color().setHSL(0.34+h1*0.045,0.58,0.15+h2*0.075)
@@ -3456,7 +3473,7 @@
     // comércio/serviço em nó do OSM: liga o nome real à pegada OSM/Overture;
     // sem pegada depois da espera, só placa na calçada, sem loja inventada
     nosComercio.forEach(function (item) {
-      if (letreirosPos.length >= 900) return;
+      if (letreirosPos.length >= (celularLeve ? 130 : 900)) return;
       var info = pistaMaisPerto(item.pos[0], item.pos[1]);
       if (!info || !info.seg || info.folga > 30) return;
       var seg = info.seg;
@@ -3476,7 +3493,7 @@
     // pontos de ônibus reais do OSM: abrigo, placa, banco e passageiros
     // na calçada do lado certo; sem cadastro no mapa, não inventa ponto
     nosPontoOnibus.forEach(function (item) {
-      if (pontosOnibusReais.length >= 260) return;
+      if (pontosOnibusReais.length >= (celularLeve ? 65 : 260)) return;
       var info = pistaMaisPerto(item.pos[0], item.pos[1]);
       if (!info || !info.seg || info.folga > 34) return;
       var seg = info.seg;
@@ -3520,7 +3537,7 @@
       grupoPonto.position.set(px,0,pz);
       grupoPonto.rotation.y = Math.atan2(-uz,ux);
       cena.add(registrarObjetoRelevo(grupoPonto));
-      var qtdPass = 2 + Math.floor(hashPosicao(px,pz)*3);
+      var qtdPass = celularLeve ? 1 : 2 + Math.floor(hashPosicao(px,pz)*3);
       for (var pp=0; pp<qtdPass; pp++) {
         var pessoaPonto = criarPessoa(coresRoupa[(pp+totalPontosReais)%coresRoupa.length]);
         var aoLongo = -1.35 + pp*0.85;
@@ -3552,7 +3569,7 @@
   // Agora: quadrados menores (~0,58 km), região atual primeiro, vizinhos
   // depois em segundo plano, no máximo 2 pedidos e cache do navegador.
   var filaRegioes = [], regioesNaFila = {}, carregamentosAtivos = 0;
-  var PASSO_REGIAO = 0.004, MEIA_CAIXA_REGIAO = 0.0026;
+  var PASSO_REGIAO = celularLeve ? 0.0032 : 0.004, MEIA_CAIXA_REGIAO = celularLeve ? 0.0019 : 0.0026; // celular: caixa menor
 
   function atualizarEstadoCarga() {
     var pendentes = filaRegioes.length + carregamentosAtivos;
@@ -3591,8 +3608,8 @@
       var itemFila = filaRegioes[i];
       var posFila = paraXZ(itemFila.lat, itemFila.lon);
       var distFila = Math.hypot(posFila[0] - focoAtualX, posFila[1] - focoAtualZ);
-      if ((itemFila.prioridade < 2 && !itemFila.corredor && distFila > 1300) ||
-          (itemFila.corredor && distFila > 9800)) {
+      if ((itemFila.prioridade < 2 && !itemFila.corredor && distFila > (celularLeve ? 850 : 1300)) ||
+          (itemFila.corredor && distFila > (celularLeve ? 2600 : 9800))) {
         delete regioesNaFila[itemFila.chave];
         filaRegioes.splice(i, 1);
       }
@@ -3687,12 +3704,12 @@
         var b = paraXZ(coords[i][1], coords[i][0]);
         acumulado += Math.hypot(b[0]-a[0], b[1]-a[1]);
       }
-      if (acumulado > (celularLeve ? 2100 : 6200)) break;
+      if (acumulado > (celularLeve ? 1450 : 6200)) break;
       if (acumulado >= proximoOsm) {
         var prioridade = acumulado < 1300 ? 3 : acumulado < 3800 ? 2 : 1;
         carregarRegiao(coords[i][1], coords[i][0], prioridade, acumulado < 500, true);
         garantirRelevoLatLon(coords[i][1], coords[i][0]);
-        proximoOsm = acumulado + (celularLeve ? 780 : 520);
+        proximoOsm = acumulado + (celularLeve ? 640 : 520);
       }
       if (acumulado % 700 < 60 && typeof garantirSateliteAoRedor === 'function') {
         garantirSateliteAoRedor(coords[i][1], coords[i][0], 1);
@@ -3702,13 +3719,13 @@
           setTimeout(function(){
             if (seq === sequenciaCorredor && typeof garantirOverture === 'function') {
               garantirOverture(lat, lon);
-              if (typeof garantirPlaces === 'function') garantirPlaces(lat, lon);
-              if (typeof garantirBHMap === 'function') garantirBHMap(lat, lon);
+              if (!celularLeve && typeof garantirPlaces === 'function') garantirPlaces(lat, lon); // celular: fonte pesada pausada
+              if (!celularLeve && typeof garantirBHMap === 'function') garantirBHMap(lat, lon);
             }
           }, atraso);
         })(coords[i][1], coords[i][0], indiceOverture * (celularLeve ? 4200 : 1700), minhaSequencia);
         indiceOverture++;
-        proximoOverture = acumulado + (celularLeve ? 3400 : 1900);
+        proximoOverture = acumulado + (celularLeve ? 5200 : 1900);
       }
     }
   }
@@ -3792,6 +3809,7 @@
     processarFilaSatelite();
   }
   function garantirSateliteAoRedor(lat, lon, raioTiles) {
+    if (!sateliteLigado) return; // desligado não baixa tile nem pesa a memória
     var centroTile = sateliteTileXY(lat, lon), r = raioTiles || 2;
     for (var dy = -r; dy <= r; dy++) for (var dx = -r; dx <= r; dx++) {
       garantirSateliteTile({ x: centroTile.x + dx, y: centroTile.y + dy },
@@ -3839,10 +3857,9 @@
       bhmap: (typeof window !== 'undefined' && window.BHVivoBHMap) ? window.BHVivoBHMap : null };
   }
   setInterval(function () {
-    var ll = paraLatLon(focoAtualX, focoAtualZ);
-    garantirSateliteAoRedor(ll.lat, ll.lon, 2);
+    if (sateliteLigado) { var ll = paraLatLon(focoAtualX, focoAtualZ); garantirSateliteAoRedor(ll.lat, ll.lon, celularLeve ? 1 : 2); }
     atualizarVarreduraRota();
-  }, 3000);
+  }, celularLeve ? 6000 : 3000);
   // satélite não carrega na abertura; só se Fagner ligar o botão opcional
   document.getElementById('botaoSatelite').addEventListener('click', function () {
     sateliteLigado = !sateliteLigado;
@@ -3939,7 +3956,7 @@
   // em cache, desenha em lotes perto do jogador e deduplica contra o OSM.
   var overtureTiles = {}, overtureCandidatos = [], overtureDesenhando = false;
   var overtureRelease = null, overtureCabecalho = null, overtureCabecalhos = {}, totalOverture = 0;
-  var OVERTURE_ZOOM = 14, OVERTURE_MAX = celularLeve ? 900 : 2800;
+  var OVERTURE_ZOOM = 14, OVERTURE_MAX = celularLeve ? 300 : 2800;
   window.BHVivoOverture = { total: 0, candidatos: 0, release: null };
   function overtureTileXY(lat, lon) {
     var n = Math.pow(2, OVERTURE_ZOOM);
@@ -4186,7 +4203,7 @@
     if (overtureDesenhando || totalOverture >= OVERTURE_MAX) return;
     var perto = overtureCandidatos.filter(function (cand) {
       return !cand.desenhado && !cand.rejeitado &&
-        Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= 780;
+        Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= (celularLeve ? 460 : 780);
     }).sort(function (a, b) {
       function notaCorredor(cand) {
         var dFoco = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
@@ -4203,7 +4220,7 @@
     });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, ((window.matchMedia && matchMedia('(pointer:coarse)').matches) || innerWidth <= 820) ? 8 : 55), feitos = 0;
+    var lote = perto.slice(0, celularLeve ? 4 : 55), feitos = 0;
     lote.forEach(function (cand) {
       if (totalOverture >= OVERTURE_MAX) return;
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
@@ -4246,10 +4263,13 @@
         [materialCor(corTelhado), materialFachada(corCorpo)]);
       predio.rotation.x = -Math.PI / 2;
       cena.add(registrarMalhaRelevo(predio, 'predio', cand.centro));
-      var telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma), materialCor(corTelhado));
-      telhado.rotation.x = -Math.PI / 2;
-      telhado.position.y = altura + 0.06;
-      cena.add(registrarMalhaRelevo(telhado, 'predio', cand.centro));
+      var telhado = null;
+      if (!celularLeve) {
+        telhado = new THREE.Mesh(new THREE.ShapeGeometry(forma), materialCor(corTelhado));
+        telhado.rotation.x = -Math.PI / 2;
+        telhado.position.y = altura + 0.06;
+        cena.add(registrarMalhaRelevo(telhado, 'predio', cand.centro));
+      }
       var itemOverture = { malha: predio, telhado: telhado, planta: planta,
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
         tags: props, fonte: 'overture' };
@@ -4273,7 +4293,7 @@
     overtureDesenhando = false;
     if (feitos > 0) tentarLigarPoisPendentes(false);
     if (feitos > 0) {
-      setTimeout(overtureDesenharLote, 520);
+      setTimeout(overtureDesenharLote, celularLeve ? 1400 : 520);
     }
   }
   function garantirOverture(lat, lon) {
@@ -4406,7 +4426,7 @@
     candidatos.sort(function (a, b) {
       return (b.institucional - a.institucional) || (b.confianca - a.confianca);
     });
-    return candidatos.slice(0, celularLeve ? 700 : 2600);
+    return candidatos.slice(0, celularLeve ? 160 : 2600);
   }
   function placesProcessarPerto() {
     if (!placesCandidatos.length) return;
@@ -4505,15 +4525,21 @@
     if (celularLeve && typeof velocidade !== 'undefined' && Math.abs(velocidade) > 0.03) return; // andando: fontes pesadas esperam
     // um trabalho pesado por vez: cenário progressivo sem congelar a tela
     var ll = paraLatLon(focoAtualX, focoAtualZ);
+    if (celularLeve) { // celular: só Overture Buildings espaçado; Places/BHMap pausados p/ estabilidade
+      turnoCenarioLeve = (turnoCenarioLeve + 1) % 2;
+      if (turnoCenarioLeve === 0) garantirOverture(ll.lat, ll.lon);
+      else overtureDesenharLote();
+      return;
+    }
     turnoCenarioLeve = (turnoCenarioLeve + 1) % 4;
     if (turnoCenarioLeve === 0) garantirOverture(ll.lat, ll.lon);
     else if (turnoCenarioLeve === 1) { garantirPlaces(ll.lat, ll.lon); placesProcessarPerto(); }
     else if (turnoCenarioLeve === 2) { garantirBHMap(ll.lat, ll.lon); bhmapDesenharLote(); }
     else overtureDesenharLote();
-  }, celularLeve ? 4200 : 2600);
+  }, celularLeve ? 9000 : 2600);
 
   carregarRegiao(centro.lat, centro.lon);
-  garantirOverture(centro.lat, centro.lon);
+  if (!celularLeve) garantirOverture(centro.lat, centro.lon); // celular: Overture entra depois, parado
   if (!celularLeve) garantirPlaces(centro.lat, centro.lon); // celular: Places entra parado, pelo ciclo leve
   // BHMap inicial é chamado depois das variáveis dele, mais abaixo.
 
@@ -5123,7 +5149,7 @@
 
   function segmentoPerto(x, z, raioMax) {
     var candidatos = [];
-    for (var i = 0; i < segmentosRua.length; i++) {
+    for (var i = 0; i < segmentosRua.length; i += (celularLeve && segmentosRua.length > 2200 ? 3 : 1)) {
       var seg = segmentosRua[i];
       var mx = (seg.x1+seg.x2)/2, mz = (seg.z1+seg.z2)/2;
       var dist = Math.hypot(mx-x, mz-z);
@@ -5300,11 +5326,11 @@
 
   // trânsito mais cheio: carros, ônibus, caminhões e carretas
   var frota = [];
-  for (var fc = 0; fc < (celularLeve?10:24); fc++) frota.push('carro');
-  for (var fm = 0; fm < (celularLeve?3:6); fm++) frota.push('moto');
-  for (var fo = 0; fo < (celularLeve?3:6); fo++) frota.push('onibus');
-  for (var fk = 0; fk < (celularLeve?1:3); fk++) frota.push('caminhao');
-  for (var fr = 0; fr < (celularLeve?1:3); fr++) frota.push('carreta');
+  for (var fc = 0; fc < (celularLeve?4:24); fc++) frota.push('carro');
+  for (var fm = 0; fm < (celularLeve?1:6); fm++) frota.push('moto');
+  for (var fo = 0; fo < (celularLeve?1:6); fo++) frota.push('onibus');
+  for (var fk = 0; fk < (celularLeve?0:3); fk++) frota.push('caminhao');
+  for (var fr = 0; fr < (celularLeve?0:3); fr++) frota.push('carreta');
   frota.forEach(function (tipoV, vi) {
     var modeloV = tipoV === 'carro' ? modelosCarro[vi % modelosCarro.length] : null;
     var grupoV = criarVeiculo(tipoV, coresVeiculo[vi % coresVeiculo.length], modeloV);
@@ -5320,7 +5346,7 @@
     });
     veiculos[vi].grupo.visible = false;
   });
-  for (var mi = 0; mi < (celularLeve?16:38); mi++) {
+  for (var mi = 0; mi < (celularLeve?6:38); mi++) {
     moradores.push({
       grupo: criarPessoa(coresRoupa[mi % coresRoupa.length]),
       seg:null, dir:1, t:0, lado:6.4, fx:0, fz:-1,
@@ -5336,7 +5362,7 @@
   // de circulação, com colisão (ônibus não passa por cima nem através)
   var carrosEstacionados = [];
   var coresEstacionado = [0xe63946,0xf8f9fa,0x4361ee,0xffd60a,0x2a9d8f,0xf4a261,0x6c757d,0x22223b,0x9d4edd,0x90caf9];
-  for (var ce = 0; ce < (celularLeve?14:42); ce++) {
+  for (var ce = 0; ce < (celularLeve?4:42); ce++) {
     var modeloE = modelosCarro[ce % modelosCarro.length];
     var grupoE = criarVeiculo('carro', coresEstacionado[ce % coresEstacionado.length], modeloE);
     grupoE.visible = false;
@@ -5770,10 +5796,10 @@
   // trânsito denso. Bairro: casas e ritmo calmo. Vale p/ toda linha
   // intermunicipal (Ibirité/Sarzedo/BH) e p/ o modo livre, conforme a
   // rua real e a densidade de construções/comércios ao redor do ônibus.
-  var contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?14:30, alvoMoradores:celularLeve?10:24 };
+  var contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?5:30, alvoMoradores:celularLeve?4:24 };
   var ultimoContexto = 0;
   function atualizarContextoCenario(tempo) {
-    if (tempo - ultimoContexto < 3500) return;
+    if (tempo - ultimoContexto < (celularLeve ? 8000 : 3500)) return;
     ultimoContexto = tempo;
     var seg = typeof segmentoPerto === 'function'
       ? segmentoPerto(onibus.position.x, onibus.position.z, 260) : null;
@@ -5796,9 +5822,9 @@
     var centro = !rodovia && (altosPerto >= 5 || comerciosPerto >= 9 ||
       prediosPerto >= 85 ||
       ((tipoVia==='primary'||tipoVia==='secondary') && prediosPerto >= 42));
-    if (rodovia) contextoCenario = { tipo:'rodovia', alvoVeiculos:celularLeve?16:26, alvoMoradores:celularLeve?2:4 };
-    else if (centro) contextoCenario = { tipo:'centro', alvoVeiculos:celularLeve?18:42, alvoMoradores:celularLeve?14:38 };
-    else contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?14:31, alvoMoradores:celularLeve?10:24 };
+    if (rodovia) contextoCenario = { tipo:'rodovia', alvoVeiculos:celularLeve?6:26, alvoMoradores:celularLeve?1:4 };
+    else if (centro) contextoCenario = { tipo:'centro', alvoVeiculos:celularLeve?6:42, alvoMoradores:celularLeve?6:38 };
+    else contextoCenario = { tipo:'bairro', alvoVeiculos:celularLeve?5:31, alvoMoradores:celularLeve?4:24 };
     window.BHVivoContexto = contextoCenario;
   }
   var ultimoNascimento = 0;
@@ -5806,19 +5832,19 @@
     atualizarContextoCenario(tempo);
     atualizarSemaforos(tempo);
     // nasce trânsito/moradores quando a cidade real já carregou ruas próximas
-    if (tempo - ultimoNascimento > 750 && segmentosRua.length) {
+    if (tempo - ultimoNascimento > (celularLeve ? 1800 : 750) && segmentosRua.length) {
       ultimoNascimento = tempo;
       var reciclados = 0;
       var veiculosAtivos = veiculos.filter(function(v){ return !!v.seg; }).length;
       veiculos.forEach(function(v){
-        if (reciclados >= 3) return;
+        if (reciclados >= (celularLeve ? 1 : 3)) return;
         if (!v.seg && veiculosAtivos >= contextoCenario.alvoVeiculos) return;
         var distReciclar = Math.hypot(v.grupo.position.x-focoAtualX,
                                       v.grupo.position.z-focoAtualZ);
         // reaproveita sem teleporte visível: só some/nasce longe da vista
-        if (!v.seg || distReciclar > 1350) {
+        if (!v.seg || distReciclar > (celularLeve ? 620 : 1350)) {
           if (nascerVeiculo(v)) { reciclados++; if (!v.seg) veiculosAtivos++; }
-          else if (distReciclar > 1350) { v.seg = null; v.grupo.visible = false; }
+          else if (distReciclar > (celularLeve ? 620 : 1350)) { v.seg = null; v.grupo.visible = false; }
         }
       });
       posicionarEstacionados();
@@ -5827,7 +5853,7 @@
       moradores.forEach(function(m){
         if (!m.seg && moradoresAtivos >= contextoCenario.alvoMoradores) return;
         if (!m.seg || Math.hypot(m.grupo.position.x-onibus.position.x,
-                                 m.grupo.position.z-onibus.position.z) > 700) {
+                                 m.grupo.position.z-onibus.position.z) > (celularLeve ? 520 : 700)) {
           var tinhaSeg = !!m.seg;
           nascerMorador(m);
           if (!tinhaSeg && m.seg) moradoresAtivos++;
@@ -6856,7 +6882,7 @@
     if (periodoDia === 1) {
       cena.background.set(0xecc9a3);
       cena.fog.color.set(0xe6c39c);
-      cena.fog.near = celularLeve?260:340; cena.fog.far = celularLeve?760:1050;
+      cena.fog.near = celularLeve?165:340; cena.fog.far = celularLeve?520:1050;
       luz.intensity = 0.82; luz.color.set(0xffb36b);
       luz.position.set(-420, 190, 150);
       luzAmbiente.intensity = 0.62; luzAmbiente.color.set(0xffe0bd);
@@ -6866,7 +6892,7 @@
     } else if (noite) {
       cena.background.set(0x0b1026);
       cena.fog.color.set(0x0b1026);
-      cena.fog.near = celularLeve?320:520; cena.fog.far = celularLeve?900:1450;
+      cena.fog.near = celularLeve?190:520; cena.fog.far = celularLeve?560:1450;
       luz.intensity = 0.18; luz.color.set(0x9db8ff);
       luz.position.set(300, 500, 200);
       luzAmbiente.intensity = 0.22; luzAmbiente.color.set(0xffffff);
@@ -6876,7 +6902,7 @@
     } else {
       cena.background.set(0x9fc7e8);
       cena.fog.color.set(0xbcd3e2);
-      cena.fog.near = celularLeve?420:760; cena.fog.far = celularLeve?1050:1950;
+      cena.fog.near = celularLeve?220:760; cena.fog.far = celularLeve?620:1950;
       luz.intensity = 0.96; luz.color.set(0xfff2df);
       luz.position.set(300, 500, 200);
       luzAmbiente.intensity = 0.55; luzAmbiente.color.set(0xffffff);
@@ -6902,20 +6928,20 @@
   var miniCtx = minimapa.getContext('2d');
   var ultimoMinimapa = 0;
   function desenharMinimapa(tempo) {
-    if (tempo - ultimoMinimapa < (celularLeve?1300:650)) return;
+    if (tempo - ultimoMinimapa < (celularLeve?2000:650)) return;
     ultimoMinimapa = tempo;
     var W = minimapa.width, H = minimapa.height, cx = W / 2, cy = H / 2;
     var fx = cameraModo === 2 ? pessoa.x : onibus.position.x;
     var fz = cameraModo === 2 ? pessoa.z : onibus.position.z;
     // com rota traçada, o minimapa abre o zoom p/ mostrar a rota inteira
-    var alcance = 650; // metros do centro até a borda
+    var alcance = celularLeve ? 520 : 650; // metros do centro até a borda
     if (rotaMinimapa.length > 1) {
       var maisLonge = 0;
       for (var rp = 0; rp < rotaMinimapa.length; rp++) {
         maisLonge = Math.max(maisLonge,
           Math.hypot(rotaMinimapa[rp][0] - fx, rotaMinimapa[rp][1] - fz));
       }
-      alcance = Math.max(650, Math.min(12000, maisLonge * 1.08));
+      alcance = Math.max(celularLeve ? 520 : 650, Math.min(12000, maisLonge * 1.08));
     }
     var esc = cx / alcance;
     miniCtx.save(); miniCtx.beginPath(); miniCtx.arc(cx, cy, cx - 3, 0, Math.PI * 2); miniCtx.clip();
@@ -7191,34 +7217,58 @@
   // objetos pequenos longe somem da renderização (não da cidade): placa,
   // nome de rua, letreiro e prédio muito longe não pesam nem viram vulto
   function atualizarLOD(tempo, focoX, focoZ) {
-    if (tempo - ultimoLOD < 750) return;
+    if (tempo - ultimoLOD < (celularLeve ? 900 : 750)) return;
     ultimoLOD = tempo;
     // LOD em fatias: nunca varre a cidade inteira num quadro só
     var inicioLOD = atualizarLOD.cursor || 0;
-    var fimLOD = Math.min(objetosRelevo.length, inicioLOD + (celularLeve?180:450));
+    var fimLOD = Math.min(objetosRelevo.length, inicioLOD + (celularLeve?260:450));
     for (var li = inicioLOD; li < fimLOD; li++) {
       var entrada = objetosRelevo[li];
       if (!entrada.obj.parent) continue;
-      var limite = Math.min(entrada.obj.userData.distanciaVisivel || 720, celularLeve?500:9999);
+      var limite = Math.min(entrada.obj.userData.distanciaVisivel || 720, celularLeve?360:9999);
       entrada.obj.visible = Math.hypot(entrada.obj.position.x - focoX,
                                        entrada.obj.position.z - focoZ) <= limite;
     }
     atualizarLOD.cursor = fimLOD >= objetosRelevo.length ? 0 : fimLOD;
-    prediosNaCena.forEach(function (item) {
-      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= (celularLeve?680:1150);
+    var iniPredio = atualizarLOD.cursorPredio || 0;
+    var fimPredio = Math.min(prediosNaCena.length, iniPredio + (celularLeve ? 420 : 100000));
+    for (var pi2 = iniPredio; pi2 < fimPredio; pi2++) {
+      var item = prediosNaCena[pi2];
+      var perto = Math.hypot(item.centro.x - focoX, item.centro.z - focoZ) <= (celularLeve?460:1150);
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
-    });
+    }
+    atualizarLOD.cursorPredio = fimPredio >= prediosNaCena.length ? 0 : fimPredio;
+    // malhas do mundo (rua/calçada/pintura) longe também saem do desenho
+    var iniMalha = atualizarLOD.cursorMalha || 0;
+    var fimMalha = Math.min(malhasRelevo.length, iniMalha + (celularLeve ? 160 : 100000));
+    for (var mi2 = iniMalha; mi2 < fimMalha; mi2++) {
+      var entM = malhasRelevo[mi2];
+      if (!entM.mesh.parent) continue;
+      if (!entM.centro) {
+        if (entM.centroFixo) entM.centro = { x: entM.centroFixo.x, z: entM.centroFixo.z, raio: 35 };
+        else {
+          entM.mesh.geometry.computeBoundingSphere();
+          var esf = entM.mesh.geometry.boundingSphere;
+          entM.centro = entM.modo === 'planta'
+            ? { x: esf.center.x, z: -esf.center.y, raio: esf.radius }
+            : { x: esf.center.x, z: esf.center.z, raio: esf.radius };
+        }
+      }
+      entM.mesh.visible = Math.hypot(entM.centro.x - focoX, entM.centro.z - focoZ) <=
+        (celularLeve ? 560 : 1500) + entM.centro.raio;
+    }
+    atualizarLOD.cursorMalha = fimMalha >= malhasRelevo.length ? 0 : fimMalha;
     postesRelevo.forEach(function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeiroPoste = entrada.posicoes[0];
-      var pertoPostes = Math.hypot(primeiroPoste.x - focoX, primeiroPoste.z - focoZ) <= (celularLeve?680:1250);
+      var pertoPostes = Math.hypot(primeiroPoste.x - focoX, primeiroPoste.z - focoZ) <= (celularLeve?500:1250);
       entrada.partes.forEach(function(parte){ parte.malha.visible = pertoPostes; });
     });
     arvoresRelevo.forEach(function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeira = entrada.posicoes[0];
-      var pertoArvores = Math.hypot(primeira[0] - focoX, primeira[1] - focoZ) <= (celularLeve?680:1250);
+      var pertoArvores = Math.hypot(primeira[0] - focoX, primeira[1] - focoZ) <= (celularLeve?500:1250);
       entrada.troncos.visible = pertoArvores;
       entrada.copas.visible = pertoArvores;
       if (entrada.copas2) entrada.copas2.visible = pertoArvores;
@@ -7226,6 +7276,7 @@
   }
   function animar(tempo) {
     requestAnimationFrame(animar);
+    if (celularLeve && tempoAnterior && tempo - tempoAnterior < 31) return; // modo leve: ~30 quadros/s estáveis
     var passo = tempoAnterior ? Math.min((tempo - tempoAnterior) / 16.7, 12) : 1; // tempo real: 60 km/h mesmo se o quadro cair
     tempoAnterior = tempo;
 
@@ -7387,7 +7438,7 @@
     atualizarLOD(tempo, focoX, focoZ);
 
     // a cidade acompanha você: carrega a região nova ao redor
-    if (tempo - ultimoCheck > (celularLeve?1800:800)) {
+    if (tempo - ultimoCheck > (celularLeve?2600:800)) {
       ultimoCheck = tempo;
       var aqui = paraLatLon(focoX, focoZ);
       carregarRegiao(aqui.lat, aqui.lon);
@@ -7468,7 +7519,7 @@
     }
 
     passoVidaAcumulado += passo;
-    if (tempo - ultimaVida >= (celularLeve?66:33)) {
+    if (tempo - ultimaVida >= (celularLeve?100:33)) {
       atualizarVida(Math.min(passoVidaAcumulado, celularLeve?8:4), tempo);
       passoVidaAcumulado = 0; ultimaVida = tempo;
     }
@@ -7506,7 +7557,7 @@
     var textoAltitude = altAqui === null ? '' :
       ' • alt ' + Math.round(altAqui) + ' m';
     atualizarCabine(passo, altAqui);
-    if (!animar.ultimoHudRua || tempo - animar.ultimoHudRua > (celularLeve?900:450)) {
+    if (!animar.ultimoHudRua || tempo - animar.ultimoHudRua > (celularLeve?1400:450)) {
       animar.ultimoHudRua = tempo;
       var infoRua = pistaMaisPerto(focoX, focoZ);
       var nomeRuaHud = infoRua && infoRua.seg && infoRua.seg.nome &&
@@ -7540,6 +7591,7 @@
   addEventListener('resize', function () {
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    render.setPixelRatio(celularLeve ? 0.72 : Math.min(devicePixelRatio || 1, 1.5));
     render.setSize(innerWidth, innerHeight);
   });
 </script>
