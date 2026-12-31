@@ -439,8 +439,8 @@
     Math.min(innerWidth, innerHeight) < 700;
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 300 : 340,
-    aparelhoLeve ? 920 : 1050); // fim de tarde com neblina suave, como a referência
+  cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 360 : 400,
+    aparelhoLeve ? 1180 : 1350); // fim de tarde com neblina suave, como a referência
 
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, 2200);
   var render = new THREE.WebGLRenderer({ antialias: !aparelhoLeve, alpha: false,
@@ -513,7 +513,7 @@
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var chao = new THREE.Mesh(
-    new THREE.PlaneGeometry(1500, 1500, 40, 40),
+    new THREE.PlaneGeometry(2400, 2400, 48, 48),
     new THREE.MeshLambertMaterial({ color: 0xb7b0a2,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
@@ -660,7 +660,7 @@
   }
   // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
   function registrarObjetoRelevo(obj) {
-    if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = aparelhoLeve ? 560 : 720;
+    if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = aparelhoLeve ? 700 : 820;
     var entrada = { obj: obj, baseY: obj.position.y };
     objetosRelevo.push(entrada);
     obj.position.y = entrada.baseY + alturaTerreno(obj.position.x, obj.position.z);
@@ -1077,7 +1077,7 @@
   function atualizarPlaca() {
     var toqueTela = window.matchMedia && matchMedia('(pointer:coarse)').matches;
     placa.innerHTML =
-      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v desempenho radical</span><br>' +
+      '🚌 <b>BH Vivo do Fagner</b> <span style="color:#ffb703">v mapa contínuo</span><br>' +
       estadoCargaCidade + '<br>' +
       (toqueTela ? '🔑 partida • automático 90 km/h • volante p/ virar' :
         'L partida • automático 90 km/h • W acelera • S freia • A/D virar • C câmera • E embarcar') +
@@ -3501,6 +3501,7 @@
   // Agora: quadrados menores (~0,58 km), região atual primeiro, vizinhos
   // depois em segundo plano, no máximo 2 pedidos e cache do navegador.
   var filaRegioes = [], regioesNaFila = {}, carregamentosAtivos = 0;
+  var cadeiaDesenhoCidade = Promise.resolve(); // rede em paralelo, desenho um por vez
   var PASSO_REGIAO = aparelhoLeve ? 0.0036 : 0.004, MEIA_CAIXA_REGIAO = aparelhoLeve ? 0.00215 : 0.0026;
 
   var saidaPronta = false;
@@ -3542,8 +3543,12 @@
     for (var i = filaRegioes.length - 1; i >= 0; i--) {
       var itemFila = filaRegioes[i];
       var posFila = paraXZ(itemFila.lat, itemFila.lon);
-      if (itemFila.prioridade < 2 &&
-          Math.hypot(posFila[0] - focoAtualX, posFila[1] - focoAtualZ) > (aparelhoLeve ? 1050 : 1300)) {
+      var distFila = Math.hypot(posFila[0] - focoAtualX, posFila[1] - focoAtualZ);
+      // corredor da rota NUNCA é descartado por estar adiante: descartar o
+      // pré-carregamento era o que deixava o mapa só em trechos
+      if ((!itemFila.corredor && itemFila.prioridade < 2 &&
+          distFila > (aparelhoLeve ? 1050 : 1300)) ||
+          (itemFila.corredor && distFila > 3400)) {
         delete regioesNaFila[itemFila.chave];
         filaRegioes.splice(i, 1);
       }
@@ -3554,7 +3559,7 @@
       return Math.hypot(pa[0]-focoAtualX, pa[1]-focoAtualZ) -
              Math.hypot(pb[0]-focoAtualX, pb[1]-focoAtualZ);
     });
-    var limiteCarga = 1; // uma região por vez: desenhar cidade é o trecho pesado
+    var limiteCarga = aparelhoLeve ? 2 : 3; // busca em paralelo; desenho serializado abaixo
     while (carregamentosAtivos < limiteCarga && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
@@ -3569,13 +3574,13 @@
         buscarTextoComCache('https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa)
           .then(function (texto) {
             // respira um quadro p/ a placa de carregando aparecer sem travar
-            return new Promise(function (resolve) { setTimeout(resolve, 0); })
-              .then(function () {
-                return desenharCidade(new DOMParser().parseFromString(texto, 'text/xml'))
-                  .then(function () {
-                    if (typeof overtureDesenharLote === 'function') overtureDesenharLote();
-                  });
+            var xmlCidade = new DOMParser().parseFromString(texto, 'text/xml');
+            cadeiaDesenhoCidade = cadeiaDesenhoCidade.then(function () {
+              return desenharCidade(xmlCidade).then(function () {
+                if (typeof overtureDesenharLote === 'function') overtureDesenharLote();
               });
+            }).catch(function () {});
+            return cadeiaDesenhoCidade;
           })
           .then(function () {
             if (item.prioridade >= 5) { saidaPronta = true; atualizarEstadoCarga(); }
@@ -3597,13 +3602,13 @@
             carregamentosAtivos--;
             carregando = carregamentosAtivos > 0;
             atualizarEstadoCarga();
-            setTimeout(processarFilaRegioes, aparelhoLeve ? 220 : 90); // respiro p/ dirigir
+            setTimeout(processarFilaRegioes, aparelhoLeve ? 70 : 40); // respiro curto: desenho já é serializado
           });
       })(filaRegioes.shift());
     }
     atualizarEstadoCarga();
   }
-  function carregarRegiao(lat, lon, prioridade, expandir) {
+  function carregarRegiao(lat, lon, prioridade, expandir, corredor) {
     if (prioridade === undefined) prioridade = 2;
     if (expandir === undefined) expandir = prioridade >= 2;
     var latRegiao = Math.round(lat / PASSO_REGIAO) * PASSO_REGIAO;
@@ -3614,11 +3619,12 @@
     if (existente) {
       existente.prioridade = Math.max(existente.prioridade, prioridade);
       existente.expandir = existente.expandir || expandir;
+      existente.corredor = existente.corredor || !!corredor;
       processarFilaRegioes();
       return;
     }
     var item = { lat: latRegiao, lon: lonRegiao, chave: chave,
-                 prioridade: prioridade, expandir: expandir };
+                 prioridade: prioridade, expandir: expandir, corredor: !!corredor };
     regioesNaFila[chave] = item;
     filaRegioes.push(item);
     processarFilaRegioes();
@@ -3678,17 +3684,29 @@
   }
   function carregarCorredorRota(progresso, forcar) {
     if (typeof rotaPontos === 'undefined' || rotaPontos.length < 2) return;
-    if (!forcar && progresso - ultimoCorredorRota < (aparelhoLeve ? 380 : 220)) return;
+    if (!forcar && progresso - ultimoCorredorRota < (aparelhoLeve ? 160 : 160)) return;
     ultimoCorredorRota = progresso;
-    // ruas, edificações, mata e água reais dos próximos ~2,6 km do trajeto,
-    // em fila leve (2 por vez), sem inventar nada fora do mapa
-    for (var d = Math.max(0, progresso - 150); d < progresso + (aparelhoLeve ? 2000 : 3000); d += (aparelhoLeve ? 420 : 340)) {
+    // ruas, edificações, mata e água reais dos próximos ~2,6 km do trajeto
+    // e dos dois lados dele, em fila por prioridade/distância, sem inventar
+    // nada fora do mapa. Amostra curta (210 m) p/ não pular célula do mapa
+    // em curva/diagonal — era o buraco entre trechos.
+    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 2600 : 3400); d += (aparelhoLeve ? 210 : 260)) {
       var pt = pontoNaRota(d); if (!pt) break;
       var ll = paraLatLon(pt.x, pt.z);
       var adiante = d - progresso;
-      carregarRegiao(ll.lat, ll.lon,
-        adiante < 700 ? 4 : adiante < 1400 ? 2 : 0, false);
-      if (adiante < (aparelhoLeve ? 1150 : 1600) && typeof garantirOverture === 'function') {
+      var prioCentro = adiante < 800 ? 4 : adiante < 1700 ? 3 : 2;
+      carregarRegiao(ll.lat, ll.lon, prioCentro, false, true);
+      if (adiante < 1900) {
+        // lados da rota: célula vizinha perpendicular, prioridade menor
+        var ladoX = -pt.uz, ladoZ = pt.ux;
+        [-420, 420].forEach(function (deslocLado) {
+          var llLado = paraLatLon(pt.x + ladoX * deslocLado,
+                                  pt.z + ladoZ * deslocLado);
+          carregarRegiao(llLado.lat, llLado.lon,
+            Math.max(1, prioCentro - 1), false, true);
+        });
+      }
+      if (adiante < (aparelhoLeve ? 1500 : 2000) && typeof garantirOverture === 'function') {
         garantirOverture(ll.lat, ll.lon);
       }
       if (pt.dist >= pt.total) break;
@@ -3977,7 +3995,7 @@
         var noTerreno = !!(lugarP.terreno && pontoNoPoligono(cand.centro.x, cand.centro.z, lugarP.terreno));
         if (noTerreno || dLugar <= 95) cand._scoreRota = Math.min(cand._scoreRota, dLugar - 900);
       }
-      if (infoRota && infoRota.dist <= 340 &&
+      if (infoRota && infoRota.dist <= 540 &&
           infoRota.progresso >= rotaProgressoAtual - 220 &&
           infoRota.progresso <= rotaProgressoAtual + 2800) {
         cand._scoreRota = infoRota.dist * 1.4 +
@@ -3988,7 +4006,7 @@
     }).sort(function (a, b) { return a._scoreRota - b._scoreRota; });
     if (!perto.length) return;
     overtureDesenhando = true;
-    var lote = perto.slice(0, aparelhoLeve ? 16 : 36), feitos = 0;
+    var lote = perto.slice(0, aparelhoLeve ? 24 : 40), feitos = 0;
     var colecoesOv = { portas:novaColecao(), garagens:novaColecao(),
                        varandas:novaColecao(), caminhos:novaColecao() };
     lote.forEach(function (cand) {
@@ -4071,7 +4089,7 @@
       new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}), 3);
     overtureDesenhando = false;
     if (perto.length > lote.length || feitos > 0) {
-      setTimeout(overtureDesenharLote, aparelhoLeve ? 160 : 80);
+      setTimeout(overtureDesenharLote, aparelhoLeve ? 110 : 70);
     } else if (perto.length) {
       setTimeout(overtureDesenharLote, 700); // rua ainda carregando: tenta de novo
     }
@@ -6167,7 +6185,7 @@
     if (periodoDia === 1) {
       cena.background.set(0xecc9a3);
       cena.fog.color.set(0xe6c39c);
-      cena.fog.near = aparelhoLeve ? 300 : 340; cena.fog.far = aparelhoLeve ? 920 : 1050;
+      cena.fog.near = aparelhoLeve ? 360 : 400; cena.fog.far = aparelhoLeve ? 1180 : 1350;
       luz.intensity = 0.82; luz.color.set(0xffb36b);
       luz.position.set(-420, 190, 150);
       luzAmbiente.intensity = 0.62; luzAmbiente.color.set(0xffe0bd);
@@ -6541,7 +6559,7 @@
       }
       entrada.obj.visible = pertoO;
     });
-    var limitePredio = aparelhoLeve ? 980 : 1450;
+    var limitePredio = aparelhoLeve ? 1180 : 1500;
     fatia(prediosNaCena, 'predios', aparelhoLeve ? 900 : 2200, function (item) {
       var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
       var perto = dxP * dxP + dzP * dzP <= limitePredio * limitePredio;
@@ -6555,7 +6573,7 @@
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
     });
-    var limiteVerde = aparelhoLeve ? 850 : 1250;
+    var limiteVerde = aparelhoLeve ? 980 : 1300;
     fatia(postesRelevo, 'postes', 90, function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeiroPoste = entrada.posicoes[0];
