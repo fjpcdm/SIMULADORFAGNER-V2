@@ -674,7 +674,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus sem icones rua limpa</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus nomes placas semaforos 3D</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1342,14 +1342,14 @@ return maplibregl$1;
   var mapaVetorialLigado = true, ultimoSyncVetorial = 0;
   var corFundoCena = 0x9fc7e8;
   try { mapaVetorialLigado =
-    localStorage.getItem('fagner-bus-mapa-vetorial') !== '0'; } catch (e) {}
+    localStorage.getItem('fagner-bus-mapa-vetorial-v110') !== '0'; } catch (e) {}
   function definirFundoCena(hex) {
     corFundoCena = hex;
     cena.background = mapaVetorialAtivo ? null : new THREE.Color(hex);
   }
   function aplicarModoVetorial() {
     var caixa = document.getElementById('mapaVetorial');
-    if (caixa) caixa.style.display = mapaVetorialAtivo ? 'block' : 'none';
+    if (caixa) { caixa.style.display = 'block'; caixa.style.visibility = mapaVetorialAtivo ? 'visible' : 'hidden'; } // nunca nasce com tamanho zero: era isso que fazia o mapa nao aparecer na cena 3D
     chao.visible = !mapaVetorialAtivo;
     ceu.visible = !mapaVetorialAtivo;
     // pista unica: com vetor ativo a rua e a do bloco vetorial (nitida e
@@ -1446,8 +1446,9 @@ return maplibregl$1;
     mapaVetorial.on('load', function () {
       clearTimeout(prazo);
       try {
-        // Pista limpa, so a rua: fora toda informacao pintada no chao
-        // (nome de rua, numero, icone de taxi/onibus/semaforo, placa de
+        // Mapa sem icone gigante: fora numero/icone/placa pintados do vetor;
+        // nome da rua, placas e semaforos sao os do nosso 3D, sobre o mapa.
+        // (numero, icone de taxi/onibus/semaforo, placa de
         // rodovia, lugar). Cenario colorido e nitido: verde vivo, agua
         // azul, quadra quente, asfalto cinza com calcada clara na borda
         // e predio 3D do bloco na pegada/altura exatas do OSM, colorido
@@ -1514,6 +1515,12 @@ return maplibregl$1;
       mapaVetorialAtivo = mapaVetorialLigado;
       aplicarModoVetorial();
       ultimoSyncVetorial = 0;
+      try { mapaVetorial.resize(); } catch (e) {}
+      requestAnimationFrame(function () {
+        try { mapaVetorial.resize(); } catch (e) {}
+        ultimoSyncVetorial = 0;
+        sincronizarMapaVetorial(performance.now() + 100);
+      });
     });
     mapaVetorial.on('error', function () { /* bloco falho nao para o jogo */ });
   }
@@ -1562,11 +1569,11 @@ return maplibregl$1;
     .addEventListener('pointerdown', function (e) {
       e.preventDefault(); this.blur();
       mapaVetorialLigado = !mapaVetorialLigado;
-      try { localStorage.setItem('fagner-bus-mapa-vetorial',
+      try { localStorage.setItem('fagner-bus-mapa-vetorial-v110',
         mapaVetorialLigado ? '1' : '0'); } catch (err) {}
       if (mapaVetorialLigado) {
         if (mapaVetorial) { mapaVetorialAtivo = true; aplicarModoVetorial();
-          ultimoSyncVetorial = 0; }
+          try { mapaVetorial.resize(); } catch (err) {} ultimoSyncVetorial = 0; }
         else iniciarMapaVetorial();
         statusEl.textContent = '🗺️ Mapa vetorial 3D ligado: rua e prédio prontos no bloco.';
       } else {
@@ -2781,7 +2788,8 @@ return maplibregl$1;
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
-    return; // pista limpa: sem nome/informacao pintada, so a rua
+    // nome da rua de volta, desenhado no nosso 3D ao longo da via:
+    // legivel na resolucao 3D, sem icone/numero gigante do mapa vetorial
     if (nomesRuaPos.length >= (aparelhoLeve ? 950 : 3600)) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
@@ -3054,7 +3062,7 @@ return maplibregl$1;
           side: THREE.DoubleSide }));
       placa.position.set(px, 3.05, pz);
       placa.rotation.y = Math.atan2(-ux, -uz);
-      placa.renderOrder = 7;
+      placa.renderOrder = 7; placa.userData.distanciaVisivel = aparelhoLeve ? 650 : 1000;
       cena.add(registrarObjetoRelevo(placa));
       placasVelocidadePos.push({ x: px, z: pz, valor: valor, ux: ux, uz: uz });
     });
@@ -3176,7 +3184,7 @@ return maplibregl$1;
         transparent: true, side: THREE.DoubleSide }));
     placaS.position.set(px, 3.05, pz);
     placaS.rotation.y = Math.atan2(-ux, -uz);
-    placaS.renderOrder = 7;
+    placaS.renderOrder = 7; placaS.userData.distanciaVisivel = aparelhoLeve ? 650 : 1000;
     cena.add(registrarObjetoRelevo(placaS));
     placasSinalPos.push({ x: px, z: pz, tipo: tipo, ux: ux, uz: uz });
   }
@@ -4953,12 +4961,13 @@ return maplibregl$1;
             materialCor(0x212529));
           caixaS.position.set(fxS, 4.05, fzS);
           caixaS.rotation.y = Math.atan2(-fux, -fuz);
+          caixaS.userData.distanciaVisivel = aparelhoLeve ? 700 : 1100;
           cena.add(registrarObjetoRelevo(caixaS));
           [4.52, 4.05, 3.58].forEach(function (alturaLuz) {
             var matLuz = new THREE.MeshBasicMaterial({ color: 0x222222 });
             var lampada = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), matLuz);
             lampada.position.set(fxS - fux * 0.25, alturaLuz, fzS - fuz * 0.25);
-            lampada.renderOrder = 7;
+            lampada.renderOrder = 7; lampada.userData.distanciaVisivel = aparelhoLeve ? 700 : 1100;
             cena.add(registrarObjetoRelevo(lampada));
             lampadas.push(matLuz);
           });
