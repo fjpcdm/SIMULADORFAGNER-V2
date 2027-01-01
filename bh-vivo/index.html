@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <link rel="preconnect" href="https://overpass-api.de">
+<link rel="preconnect" href="https://tile.openstreetmap.org">
 <link rel="preconnect" href="https://router.project-osrm.org">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="data:,">
@@ -667,7 +668,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus livre pista 40 pedal</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa blocos prontos</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1205,6 +1206,74 @@
     }
     atualizarChaoRelevo();
     atualizarPlaca();
+  }
+
+  // ===== base leve em blocos prontos (tiles OSM z16) =====
+  // Rua/quadra/nome ja vem cortado do CDN: nao depende do Overpass
+  // para a pista existir depois de 1 km. Predio/detalhe 3D do OSM e
+  // Overture entram por cima, so perto do onibus.
+  var tilesBase = {}, tilesBaseUltima = '', tilesBaseQuando = 0;
+  var carregadorTileBase = new THREE.TextureLoader();
+  carregadorTileBase.setCrossOrigin('anonymous');
+  function latLonParaTileBase(lat, lon, z) {
+    var n = Math.pow(2, z), rad = lat * Math.PI / 180;
+    return { x: Math.floor((lon + 180) / 360 * n),
+             y: Math.floor((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2 * n) };
+  }
+  function cantoTileBase(x, y, z) {
+    var n = Math.pow(2, z);
+    return { lon: x / n * 360 - 180,
+             lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI };
+  }
+  function atualizarTilesBase(focoX, focoZ) {
+    var agora = performance.now();
+    var ll = paraLatLon(focoX, focoZ), z = 16;
+    var centroTile = latLonParaTileBase(ll.lat, ll.lon, z);
+    var chaveCentro = centroTile.x + ',' + centroTile.y;
+    if (chaveCentro === tilesBaseUltima && agora - tilesBaseQuando < 4000) return;
+    tilesBaseUltima = chaveCentro; tilesBaseQuando = agora;
+    var raio = aparelhoLeve ? 2 : 2, desejados = {};
+    for (var dy = -raio; dy <= raio; dy++) for (var dx = -raio; dx <= raio; dx++) {
+      var tx = centroTile.x + dx, ty = centroTile.y + dy, chave = tx + ',' + ty;
+      desejados[chave] = true;
+      if (tilesBase[chave]) continue;
+      var no = cantoTileBase(tx, ty, z), se = cantoTileBase(tx + 1, ty + 1, z);
+      var cantoNO = paraXZ(no.lat, no.lon), cantoSE = paraXZ(se.lat, se.lon);
+      var largura = Math.abs(cantoSE[0] - cantoNO[0]);
+      var altura = Math.abs(cantoSE[1] - cantoNO[1]);
+      var centroX = (cantoNO[0] + cantoSE[0]) / 2;
+      var centroZ = (cantoNO[1] + cantoSE[1]) / 2;
+      var geo = new THREE.PlaneGeometry(largura, altura, 6, 6);
+      var pos = geo.getAttribute('position');
+      for (var i = 0; i < pos.count; i++) {
+        var mundoX = centroX + pos.getX(i), mundoZ = centroZ - pos.getY(i);
+        pos.setZ(i, alturaTerreno(mundoX, mundoZ) - 0.30);
+      }
+      var material = new THREE.MeshBasicMaterial({ color: 0xdfe6da,
+        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+      var malha = new THREE.Mesh(geo, material);
+      malha.rotation.x = -Math.PI / 2;
+      malha.position.set(centroX, 0, centroZ);
+      malha.renderOrder = -1;
+      malha.frustumCulled = false;
+      cena.add(malha);
+      tilesBase[chave] = malha;
+      (function (mat, chaveTile) {
+        carregadorTileBase.load('https://tile.openstreetmap.org/16/' +
+          chaveTile.replace(',', '/') + '.png', function (tex) {
+          tex.anisotropy = 4; tex.encoding = THREE.sRGBEncoding;
+          mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true;
+        }, undefined, function () { /* chao de reserva continua */ });
+      })(material, chave);
+    }
+    Object.keys(tilesBase).forEach(function (chave) {
+      if (desejados[chave]) return;
+      var malha = tilesBase[chave];
+      cena.remove(malha);
+      if (malha.material.map) malha.material.map.dispose();
+      malha.material.dispose(); malha.geometry.dispose();
+      delete tilesBase[chave];
+    });
   }
   garantirRelevoLatLon(centro.lat, centro.lon);
 
@@ -11608,7 +11677,7 @@
     // pista continua manda: ruas ate ~1,6 km adiante (a 50 km/h sao
     // ~115 s de rua pronta); regiao completa/edificacao so perto, sem
     // duplicar download completo em 760 m competindo com a frente
-    [380, 760, 1180, 1600].forEach(function (adiante, indice) {
+    [380, 760].forEach(function (adiante, indice) {
       var llFrente = paraLatLon(onibus.position.x + fx * adiante,
                                 onibus.position.z + fz * adiante);
       carregarRegiao(llFrente.lat, llFrente.lon, indice === 0 ? 4 : 3,
@@ -11627,7 +11696,7 @@
         });
       }
     });
-    [-420, 420].forEach(function (lado) {
+    [-420, 420].forEach(function (lado) { if (aparelhoLeve) return;
       var llLado = paraLatLon(onibus.position.x - fz * lado,
                               onibus.position.z + fx * lado);
       carregarRegiao(llLado.lat, llLado.lon, 1, false);
@@ -12895,6 +12964,7 @@
       chao.position.z = chaoZ;
       atualizarChaoRelevo();
     }
+    atualizarTilesBase(focoX, focoZ);
 
     onibus.visible = cameraModo !== 1;
     if (!animar.interiorCache || animar.interiorCache.parent !== onibus)
@@ -13046,5 +13116,6 @@ if('serviceWorker' in navigator){window.addEventListener('load',function(){navig
 window.addEventListener('offline',function(){var e=document.getElementById('status');if(e)e.textContent='📴 Offline: usando locais salvos e mapa já carregado neste aparelho.';});
 window.addEventListener('online',function(){var e=document.getElementById('status');if(e)e.textContent='📶 Internet voltou: mapa e busca atualizando.';});
 </script>
+<div style="position:fixed;left:4px;bottom:2px;font:10px sans-serif;color:#333;opacity:.65;pointer-events:none;z-index:5">© OpenStreetMap</div>
 </body>
 </html>
