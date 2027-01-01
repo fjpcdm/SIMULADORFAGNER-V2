@@ -640,7 +640,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus streaming continuo mapa</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus sair livre painel</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -655,20 +655,12 @@
   <label id="rotuloIdentificacao" for="numeroIdentificacao">🔢 Número da linha</label>
   <input id="numeroIdentificacao" placeholder="Ex.: 303M" autocomplete="off" maxlength="12">
   <div id="painelIdentificacao" style="background:#10243a;color:#fff;border-radius:10px;padding:9px 11px;margin:6px 0;font-weight:bold"></div>
-  <label for="saida">De onde vou sair?</label>
+  <label for="saida">📍 De onde vamos sair?</label>
   <input id="saida" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
   <div class="opcoes" id="opcoesSaida"></div>
-  <div id="paradasLivres"></div>
-  <button id="adicionarParada" type="button">➕ Adicionar parada intermediária</button>
-  <label for="chegada">Onde vou chegar?</label>
-  <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
-  <div class="opcoes" id="opcoesChegada"></div>
-  <div id="missaoOpcao">
-    <label for="missaoAtiva"><input id="missaoAtiva" type="checkbox" checked>
-      <span>🎯 Missão de passageiros</span></label>
-    <p>Leve os passageiros da saída até a chegada no horário, atendendo os pontos reais da rota. No fim você recebe a avaliação. Sem combustível.</p>
-  </div>
-  <button id="tracar" type="button">Traçar rota e abrir direto</button>
+  <label for="painelOrigemDestino">🪧 Origem x destino do painel</label>
+  <input id="painelOrigemDestino" placeholder="Ex.: BH x Ouro Preto" autocomplete="off" maxlength="60">
+  <button id="sairLivre" type="button">Sair daqui e dirigir livre</button>
   <div id="informacoesViagem" aria-label="Informações da viagem">
     <strong class="tituloInfo">ℹ️ Informações da viagem</strong>
     <div class="linhaInfo">
@@ -676,10 +668,10 @@
       <div id="contadorDistancia">📏 0 m</div>
       <div id="ocupacaoOnibus" title="Passageiros a bordo">👥 0/75</div>
     </div>
-    <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
+    <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">🚌</div><div><div class="textoGuia" id="textoGuia">Dirigir livre, sem GPS</div><div class="distGuia" id="distGuia">as ruas aparecem conforme você anda</div></div></div>
     <div id="missaoHud" role="status" aria-live="polite"></div>
   </div>
-  <div id="status">Digite e escolha nas opções que aparecerem.</div>
+  <div id="status">Digite o local de saída e escolha nas opções que aparecerem.</div>
   <button id="sairJogo" type="button">🚪 Sair do jogo</button>
 </div>
 
@@ -8028,11 +8020,8 @@
       if (document.activeElement !== campo && campo.value !== valor) campo.value = valor;
     }
     if (painel) {
-      var de = document.getElementById('saida'), para = document.getElementById('chegada');
-      var cidadeDe = (typeof itinerarioLetreiro !== 'undefined' && itinerarioLetreiro.de) ||
-        (de && de.value.trim() ? nomeCurtoLetreiro(de.value.trim()) : 'Saída');
-      var cidadePara = (typeof itinerarioLetreiro !== 'undefined' && itinerarioLetreiro.para) ||
-        (para && para.value.trim() ? nomeCurtoLetreiro(para.value.trim()) : 'Chegada');
+      var cidadeDe = (typeof itinerarioLetreiro !== 'undefined' && itinerarioLetreiro.de) || 'Origem';
+      var cidadePara = (typeof itinerarioLetreiro !== 'undefined' && itinerarioLetreiro.para) || 'Destino';
       var trajeto = 'De: ' + cidadeDe + ', Para: ' + cidadePara;
       painel.textContent = rod
         ? '🚌 ' + empresaAtual().nome + (prefixoRodoviarioAtual ? ' • Prefixo ' + prefixoRodoviarioAtual : ' • Digite o prefixo') + ' — ' + trajeto
@@ -10803,51 +10792,10 @@
   }
   function preAquecerAoEscolher() {
     if (!escolhidos.saida) return;
+    // sem GPS: aquece só o local de saída; o resto carrega ao redor
+    // e à frente conforme ele anda, bem mais leve que corredor de rota
     aquecerPontoMapa(escolhidos.saida, 5);
-    if (!escolhidos.chegada) return;
-    var paradas = [];
-    for (var i = 0; i < chavesParadas.length; i++) {
-      var chaveParada = chavesParadas[i];
-      var campoParada = document.getElementById(chaveParada);
-      if (campoParada && campoParada.value.trim() && !escolhidos[chaveParada]) return;
-      if (escolhidos[chaveParada]) paradas.push(escolhidos[chaveParada]);
-    }
-    var pontos = [escolhidos.saida].concat(paradas).concat([escolhidos.chegada]);
-    var chave = chavePontosRota(pontos);
-    if (preAquecimentoRota.chave === chave && preAquecimentoRota.promessa) return;
-    clearTimeout(preAquecimentoRota.timer);
-    preAquecimentoRota.timer = setTimeout(function () {
-      buscarRotaOSRM(pontos).then(function (resultado) {
-        if (preAquecimentoRota.chave !== chave) return;
-        var coords = resultado.rota.geometry.coordinates;
-        var acumulado = 0, proximaAmostra = 0;
-        for (var ci = 1; ci < coords.length && acumulado <= 3600; ci++) {
-          var anterior = paraXZ(coords[ci - 1][1], coords[ci - 1][0]);
-          var atual = paraXZ(coords[ci][1], coords[ci][0]);
-          acumulado += Math.hypot(atual[0] - anterior[0], atual[1] - anterior[1]);
-          if (acumulado < proximaAmostra) continue;
-          proximaAmostra = acumulado + 300;
-          var ll = { lat: coords[ci][1], lon: coords[ci][0] };
-          carregarRegiao(ll.lat, ll.lon, acumulado < 800 ? 4 : 3,
-                         false, true, acumulado, true);
-          if (acumulado <= 2000) {
-            var dx = atual[0] - anterior[0], dz = atual[1] - anterior[1];
-            var comp = Math.max(0.001, Math.hypot(dx, dz));
-            [-420, 420].forEach(function (desloc) {
-              var lado = paraLatLon(atual[0] - dz / comp * desloc,
-                                    atual[1] + dx / comp * desloc);
-              carregarRegiao(lado.lat, lado.lon, 2, false, true, acumulado + 450);
-            });
-          }
-          if (Math.round(acumulado) % 900 < 300 &&
-              typeof garantirOverture === 'function') {
-            garantirOverture(ll.lat, ll.lon);
-          }
-          garantirRelevoLatLon(ll.lat, ll.lon);
-        }
-        statusEl.textContent = '🗺️ Saída e chegada escolhidas. Mapa do começo da rota já pré-carregando em segundo plano; aperte “Traçar rota e abrir direto”.';
-      }).catch(function () { /* botão Processar tenta de novo, sem travar a escolha */ });
-    }, 700);
+    carregarSaidaExata(escolhidos.saida.lat, escolhidos.saida.lon);
   }
 
   function registrarEscolha(chave, item) {
@@ -10862,8 +10810,8 @@
       nome: nome,
       cidade: cidade
     };
-    if (chave === 'saida') atualizarLetreiroItinerario(cidade || nome, null);
-    if (chave === 'chegada') atualizarLetreiroItinerario(null, cidade || nome);
+    // a busca da saída não mexe no painel: origem x destino é o que
+    // o Fagner digita no campo logo abaixo
     if (typeof atualizarIdentificacaoOnibus === 'function') atualizarIdentificacaoOnibus();
     preAquecerAoEscolher();
     return escolhidos[chave];
@@ -10894,10 +10842,8 @@
                 e.preventDefault();
                 var escolhido = registrarEscolha(chave, item);
                 caixaOpcoes.innerHTML = '';
-                statusEl.textContent = escolhidos.saida && escolhidos.chegada
-                  ? 'Saída e chegada escolhidas. Aperte “Traçar rota e dirigir”.'
-                  : 'Escolhido: ' + escolhido.nome + '. Agora escolha ' +
-                    (chave === 'saida' ? 'a chegada.' : 'a saída.');
+                statusEl.textContent = 'Saída escolhida: ' + escolhido.nome +
+                  '. Digite origem x destino do painel e aperte “Sair daqui e dirigir livre”.';
               });
               caixaOpcoes.appendChild(div);
             });
@@ -10914,7 +10860,7 @@
     campo.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        document.getElementById('tracar').click();
+        document.getElementById('sairLivre').click();
       }
     });
   }
@@ -10932,7 +10878,7 @@
         throw new Error('Não encontrei ' + rotulo + ' “' + texto + '”. Confira o nome ou escolha uma opção da lista.');
       }
       var escolhido = registrarEscolha(chave, lista[0]);
-      document.getElementById(chave === 'saida' ? 'opcoesSaida' : 'opcoesChegada').innerHTML = '';
+      document.getElementById('opcoesSaida').innerHTML = '';
       return escolhido;
     }, function () {
       throw new Error('A busca de endereço falhou. Confira a internet e tente traçar de novo.');
@@ -10940,31 +10886,6 @@
   }
 
   ligarBusca('saida', 'opcoesSaida', 'saida');
-  ligarBusca('chegada', 'opcoesChegada', 'chegada');
-  document.getElementById('adicionarParada').addEventListener('click', function () {
-    if (chavesParadas.length >= 5) { statusEl.textContent = 'Máximo de 5 paradas intermediárias.'; return; }
-    var n = chavesParadas.length + 1, chave = 'parada' + n;
-    chavesParadas.push(chave); escolhidos[chave] = null;
-    var caixa = document.createElement('div');
-    caixa.innerHTML = '<label>Parada intermediária ' + n + ' (opcional)</label>' +
-      '<input id="' + chave + '" placeholder="Ex.: Praça Sete" autocomplete="off">' +
-      '<div class="opcoes" id="opcoesParada' + n + '"></div>';
-    document.getElementById('paradasLivres').appendChild(caixa);
-    ligarBusca(chave, 'opcoesParada' + n, chave);
-    document.getElementById(chave).focus();
-  });
-  function resolverParadas() {
-    var promessa = Promise.resolve([]);
-    chavesParadas.forEach(function (chave) {
-      promessa = promessa.then(function (lista) {
-        var campo = document.getElementById(chave);
-        if (!campo || !campo.value.trim()) return lista;
-        return resolverEndereco(chave, 'a parada intermediária').then(function (p) { lista.push(p); return lista; });
-      });
-    });
-    return promessa;
-  }
-
   // setas de indicação no asfalto ao longo da rota (sem linha amarela,
   // p/ não esconder o nome da rua): aparecem adiante, somem ao aproximar
   function criarSetasRota(coords) {
@@ -11313,88 +11234,127 @@
     });
   }
 
-  document.getElementById('tracar').onclick = function () {
-    var botao = document.getElementById('tracar');
+  // ===== dirigir livre sem GPS: só o local de saída =====
+  // Sem rota OSRM, sem corredor longo, sem seta-guia e sem recálculo:
+  // o mapa carrega ao redor e à frente conforme ele anda (ver animar).
+  var modoLivreSemGps = false, alinhamentoSaidaPendente = null;
+  function aplicarPainelDigitado(saidaEscolhida) {
+    var campoPainel = document.getElementById('painelOrigemDestino');
+    var textoPainel = campoPainel ? campoPainel.value.trim() : '';
+    var partesPainel = textoPainel.split(/\s+(?:x|×|para|->|→)\s+/i)
+      .map(function (p) { return p.trim(); }).filter(function (p) { return p; });
+    if (partesPainel.length >= 2) {
+      atualizarLetreiroItinerario(partesPainel[0], partesPainel.slice(1).join(' '));
+    } else if (partesPainel.length === 1) {
+      atualizarLetreiroItinerario(partesPainel[0], 'Destino');
+    } else if (saidaEscolhida) {
+      atualizarLetreiroItinerario(saidaEscolhida.cidade || saidaEscolhida.nome, 'Destino');
+    }
+    try { localStorage.setItem('fagner-bus-painel-origem-destino', textoPainel); } catch (e) {}
+    if (typeof atualizarIdentificacaoOnibus === 'function') atualizarIdentificacaoOnibus();
+  }
+  (function ligarPainelDigitado() {
+    var campoPainel = document.getElementById('painelOrigemDestino');
+    if (!campoPainel) return;
+    try {
+      var salvoPainel = localStorage.getItem('fagner-bus-painel-origem-destino');
+      if (salvoPainel) campoPainel.value = salvoPainel;
+    } catch (e) {}
+    campoPainel.addEventListener('input', function () { aplicarPainelDigitado(null); });
+    campoPainel.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        document.getElementById('sairLivre').click();
+      }
+    });
+    if (campoPainel.value.trim()) aplicarPainelDigitado(null);
+  })();
+  function alinharOnibusNaRuaSaida(xAlvo, zAlvo) {
+    var info = pistaMaisPerto(xAlvo, zAlvo);
+    if (!info || !info.seg || info.dist > 90) return false;
+    var seg = info.seg;
+    var ux = (seg.x2 - seg.x1) / seg.comp, uz = (seg.z2 - seg.z1) / seg.comp;
+    // sentido da via quando o mapa marca mão única; senão mantém o rumo atual
+    var fxAtual = -Math.sin(onibus.rotation.y), fzAtual = -Math.cos(onibus.rotation.y);
+    if (seg.sentido) { ux *= seg.sentido; uz *= seg.sentido; }
+    else if (ux * fxAtual + uz * fzAtual < 0) { ux = -ux; uz = -uz; }
+    var posX = info.x - uz * Math.min(1.4, seg.metade * 0.35);
+    var posZ = info.z + ux * Math.min(1.4, seg.metade * 0.35);
+    onibus.position.set(posX, alturaTerreno(posX, posZ), posZ);
+    onibus.rotation.y = Math.atan2(-ux, -uz);
+    focoAtualX = posX; focoAtualZ = posZ;
+    return true;
+  }
+  function carregarMapaAoRedorLivre() {
+    // ruas primeiro ao redor e à frente do rumo; detalhe só perto.
+    // É o carregamento por trecho, sem o corredor de quilômetros do GPS.
+    var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
+    var aquiLivre = paraLatLon(onibus.position.x, onibus.position.z);
+    carregarRegiao(aquiLivre.lat, aquiLivre.lon, 4, false);
+    [380, 760, 1180].forEach(function (adiante, indice) {
+      var llFrente = paraLatLon(onibus.position.x + fx * adiante,
+                                onibus.position.z + fz * adiante);
+      carregarRegiao(llFrente.lat, llFrente.lon, indice === 0 ? 3 : 2,
+                     false, false, undefined, false, true);
+      if (adiante <= 760) {
+        carregarRegiao(llFrente.lat, llFrente.lon, indice === 0 ? 3 : 2, false);
+      }
+    });
+    [-420, 420].forEach(function (lado) {
+      var llLado = paraLatLon(onibus.position.x - fz * lado,
+                              onibus.position.z + fx * lado);
+      carregarRegiao(llLado.lat, llLado.lon, 2, false);
+    });
+    garantirRelevoLatLon(aquiLivre.lat, aquiLivre.lon);
+    if (typeof garantirOverture === 'function') garantirOverture(aquiLivre.lat, aquiLivre.lon);
+  }
+  document.getElementById('sairLivre').onclick = function () {
+    var botao = document.getElementById('sairLivre');
     if (botao.disabled) return;
     botao.disabled = true;
     var textoOriginal = botao.textContent;
-    botao.textContent = 'Processando endereços…';
-    statusEl.textContent = 'Conferindo saída, paradas e chegada…';
-
-    resolverEndereco('saida', 'a saída')
+    botao.textContent = 'Procurando o local de saída…';
+    statusEl.textContent = 'Conferindo o local de saída…';
+    resolverEndereco('saida', 'o local de saída')
       .then(function (a) {
-        return resolverParadas().then(function (paradas) {
-          return resolverEndereco('chegada', 'a chegada').then(function (b) {
-            return { a: a, b: b, paradas: paradas };
-          });
-        });
-      })
-      .then(function (pontos) {
-        var a = pontos.a, b = pontos.b, paradas = pontos.paradas || [];
-        statusEl.textContent = 'Traçando rota de ' + a.nome + ' para ' + b.nome + '…';
-        var todos = [a].concat(paradas).concat([b]);
-        return buscarRotaOSRM(todos).then(function (resultado) {
-          return { a: a, b: b, paradas: paradas, rota: resultado.rota,
-                   waypoints: resultado.waypoints || [] };
-        });
-      })
-      .then(function (resultado) {
-        var a = resultado.a, b = resultado.b, rota = resultado.rota, paradas = resultado.paradas || [];
-        var coords = rota.geometry.coordinates;
-        var waypoints = resultado.waypoints || [];
-        // ponto dirigível exato de cada escolha: o snap do OSRM na rua,
-        // não o centroide do lugar pesquisado
-        function snapDe(indice, reserva) {
-          var wp = waypoints[indice];
-          if (wp && wp.location) {
-            return { lat: wp.location[1], lon: wp.location[0],
-                     dist: wp.distance || 0, rua: wp.name || '' };
-          }
-          return { lat: reserva.lat, lon: reserva.lon, dist: 0, rua: '' };
-        }
-        var snapSaida = snapDe(0, a);
-        var snapChegada = snapDe(waypoints.length - 1, b);
-        var snapParadas = paradas.map(function (p, i) { return snapDe(i + 1, p); });
-
+        aplicarPainelDigitado(a);
+        // limpa qualquer GPS anterior: dirigir livre, sem rota/seta/recálculo
         sequenciaRota++; recalculandoRota = false;
-        ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
-        destinoRota = { lat: snapChegada.lat, lon: snapChegada.lon, nome: b.nome };
-        if (setasRota) cena.remove(setasRota);
-        setasRota = criarSetasRota(coords);
-        paradasRotaPendentes = paradas.map(function (p, i) {
-          var alvoP = paraXZ(snapParadas[i].lat, snapParadas[i].lon);
-          var melhorDP = 1e18, distP = 0;
-          rotaPontos.forEach(function (rp) {
-            var d = Math.hypot(rp.x - alvoP[0], rp.z - alvoP[1]);
-            if (d < melhorDP) { melhorDP = d; distP = rp.dist; }
-          });
-          return { lat: snapParadas[i].lat, lon: snapParadas[i].lon,
-                   nome: p.nome, distRota: distP };
-        });
-        cena.add(setasRota);
-        rotaMinimapa = coords.map(function (c) { return paraXZ(c[1], c[0]); });
-
-        // ônibus nasce parado no ponto dirigível exato da saída escolhida,
-        // na faixa da direita e alinhado ao primeiro trecho da rota
-        var inicio = paraXZ(snapSaida.lat, snapSaida.lon);
-        var proximo = inicio;
-        for (var i = 1; i < coords.length; i++) {
-          proximo = paraXZ(coords[i][1], coords[i][0]);
-          if (Math.hypot(proximo[0] - inicio[0], proximo[1] - inicio[1]) > 6) break;
+        destinoRota = null; rotaPontos = []; rotaAmostra = [];
+        manobrasRota = []; paradasRotaPendentes = []; rotaMinimapa = [];
+        rotaProgressoAtual = 0;
+        if (typeof reconstruirGradeRota === 'function') reconstruirGradeRota();
+        if (setasRota) { cena.remove(setasRota); setasRota = null; }
+        if (setaGuiaVia) setaGuiaVia.visible = false;
+        if (marcadorChegada) { cena.remove(marcadorChegada); marcadorChegada = null; }
+        if (marcadoresParadas) { cena.remove(marcadoresParadas); marcadoresParadas = null; }
+        if (asfaltoRotaImediato) {
+          cena.remove(asfaltoRotaImediato);
+          if (entradaAsfaltoRota) {
+            var idxMalhaLivre = malhasRelevo.indexOf(entradaAsfaltoRota);
+            if (idxMalhaLivre >= 0) malhasRelevo.splice(idxMalhaLivre, 1);
+          }
+          asfaltoRotaImediato.geometry.dispose();
+          asfaltoRotaImediato = null; entradaAsfaltoRota = null;
         }
-        var compIni = Math.max(0.001,
-          Math.hypot(proximo[0] - inicio[0], proximo[1] - inicio[1]));
-        var uxIni = (proximo[0] - inicio[0]) / compIni;
-        var uzIni = (proximo[1] - inicio[1]) / compIni;
-        var posX = inicio[0] - uzIni * 1.4, posZ = inicio[1] + uxIni * 1.4;
-        onibus.position.set(posX, alturaTerreno(posX, posZ), posZ);
-        focoAtualX = posX; focoAtualZ = posZ;
-        garantirRelevoLatLon(snapSaida.lat, snapSaida.lon);
-        onibus.rotation.y = Math.atan2(-uxIni, -uzIni);
-        velocidade = 0;
+        if (typeof missaoAtual !== 'undefined') missaoAtual = null;
+        if (typeof atualizarHudMissao === 'function') atualizarHudMissao();
+        var guiaLivre = document.getElementById('guiaGps');
+        if (guiaLivre) guiaLivre.style.display = 'flex';
+        var textoGuiaLivre = document.getElementById('textoGuia');
+        if (textoGuiaLivre) textoGuiaLivre.textContent = 'Dirigir livre, sem GPS';
+        var distGuiaLivre = document.getElementById('distGuia');
+        if (distGuiaLivre) distGuiaLivre.textContent = 'as ruas aparecem conforme você anda';
+        var setaGuiaLivre = document.getElementById('setaGuia');
+        if (setaGuiaLivre) setaGuiaLivre.textContent = '🚌';
+        cancelarPreCarga();
+        modoLivreSemGps = true;
+        ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
+        var inicio = paraXZ(a.lat, a.lon);
+        onibus.position.set(inicio[0], alturaTerreno(inicio[0], inicio[1]), inicio[1]);
+        focoAtualX = inicio[0]; focoAtualZ = inicio[1];
+        velocidade = 0; distanciaViagemMetros = 0; setaConversao = 0;
         desligarMotor();
-        // viagem nova começa limpa: freio de mão (inclusive o automático
-        // da câmera/Design), portas e travas antigas não seguram a saída
         if (typeof painelOnibus !== 'undefined') {
           painelOnibus.freioMao = false;
           painelOnibus.freioMaoAutomatico = false;
@@ -11403,78 +11363,25 @@
         }
         paradoPorFreio = false; freioParadoDesde = 0;
         teclas['w'] = teclas['s'] = teclas['arrowup'] = teclas['arrowdown'] = false;
-        alturaOnibusSuave = null;
-        saidaPronta = false;
-
-        if (marcadorChegada) cena.remove(marcadorChegada);
-        var destino = paraXZ(snapChegada.lat, snapChegada.lon);
-        marcadorChegada = new THREE.Mesh(
-          new THREE.ConeGeometry(2.2, 7, 16),
-          new THREE.MeshLambertMaterial({ color: 0xe63946 })
-        );
-        marcadorChegada.rotation.x = Math.PI;
-        marcadorChegada.position.set(destino[0], 6 + alturaTerreno(destino[0], destino[1]), destino[1]);
-        cena.add(marcadorChegada);
-        if (marcadoresParadas) cena.remove(marcadoresParadas);
-        marcadoresParadas = new THREE.Group();
-        snapParadas.forEach(function (p) {
-          var pos = paraXZ(p.lat, p.lon);
-          var cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 7, 16),
-            new THREE.MeshLambertMaterial({ color: 0x2a9d3a }));
-          cone.rotation.x = Math.PI;
-          cone.position.set(pos[0], 6 + alturaTerreno(pos[0], pos[1]), pos[1]);
-          marcadoresParadas.add(cone);
-        });
-        // cone azul no ponto exato pesquisado, p/ ele conferir a saída
-        var pontoBusca = paraXZ(a.lat, a.lon);
-        var coneSaida = new THREE.Mesh(new THREE.ConeGeometry(1.6, 5.5, 16),
-          new THREE.MeshLambertMaterial({ color: 0x1d6fe0 }));
-        coneSaida.rotation.x = Math.PI;
-        coneSaida.position.set(pontoBusca[0],
-          5 + alturaTerreno(pontoBusca[0], pontoBusca[1]), pontoBusca[1]);
-        marcadoresParadas.add(coneSaida);
-        cena.add(marcadoresParadas);
-
-        var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
-        atualizarLetreiroItinerario(a.cidade || a.nome,
-          b.cidade || b.nome || document.getElementById('chegada').value);
-        document.getElementById('gps').classList.add('fechado');
-        if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // foco sai do endereço: L vira partida
-        // fluxo direto pedido: endereços processados -> abre na hora com o
-        // ônibus na saída e L liberado; mapa do corredor carrega no fundo,
-        // ruas primeiro. Inicia antes da guia p/ rastrear os pedidos.
-        iniciarPreCargaRota(
-          km + ' km de ' + a.nome + ' para ' + b.nome +
-          (paradas.length ? ', com ' + paradas.length + ' parada(s)' : '') + '.',
-          rota.distance, snapSaida);
-        ultimoSetas = 0;
-        atualizarSetasRota(0);
+        alturaOnibusSuave = null; saidaPronta = false;
+        limparFilaLonge(a.lat, a.lon);
+        carregarSaidaExata(a.lat, a.lon);
+        carregarMapaAoRedorLivre();
+        // alinha na rua real assim que o trecho dela desenhar; se a rua
+        // já estiver carregada, alinha na hora
+        alinhamentoSaidaPendente = alinharOnibusNaRuaSaida(inicio[0], inicio[1])
+          ? null : { x: inicio[0], z: inicio[1], tentativas: 0 };
         iniciarOcupacaoViagem();
-        var missaoIniciada = iniciarMissaoPassageiros(a.cidade || a.nome, b.cidade || b.nome,
-          rota.distance, paradas.length);
-        statusEl.textContent = '🗺️ Rota processada: ' + km + ' km de ' + a.nome +
-          ' para ' + b.nome + '. Ônibus desligado na rua da saída' +
-          (snapSaida.rua ? ' (' + snapSaida.rua + ')' : '') +
-          (snapSaida.dist > 3
-            ? ', a ' + Math.round(snapSaida.dist) + ' m do ponto pesquisado (cone azul)'
-            : ', no ponto pesquisado') +
-          '. 👥 ' + passageirosEmbarcados + '/' + capacidadeAtualOnibus() +
-          ' a bordo pelo horário; pontos reais da rota aparecem no caminho.' +
-          (missaoIniciada
-            ? ' 🎯 Missão: entregar os passageiros até ' +
-              missaoHoraTexto(new Date(missaoIniciada.prazo)) + '.'
-            : '') +
-          ' Já pode apertar L: o mapa carrega em segundo plano, ruas primeiro.';
+        document.getElementById('gps').classList.add('fechado');
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        statusEl.textContent = '🚌 Saída em ' + a.nome + '. Dirigir livre, sem GPS: ' +
+          'aperte L ou 🔑 Ligar e vá para onde quiser; as ruas e edificações ' +
+          'aparecem conforme você anda. 👥 ' + passageirosEmbarcados + '/' +
+          capacidadeAtualOnibus() + ' a bordo pelo horário.';
       })
       .catch(function (erro) {
-        var mensagem = erro && erro.message ? erro.message : '';
-        if (mensagem === 'sem rota') {
-          statusEl.textContent = 'Não achei caminho de carro entre esses endereços. Confira saída e chegada e tente de novo.';
-        } else if (mensagem === 'rede OSRM') {
-          statusEl.textContent = 'O serviço de rotas não respondeu. Confira a internet e aperte “Traçar rota e abrir direto” de novo.';
-        } else {
-          statusEl.textContent = mensagem || 'Não consegui traçar essa rota agora. Confira os endereços e tente de novo.';
-        }
+        statusEl.textContent = (erro && erro.message) ||
+          'Não consegui achar esse local de saída agora. Confira o nome e tente de novo.';
       })
       .then(function () {
         botao.disabled = false;
@@ -12595,11 +12502,24 @@
 
     // a cidade acompanha você: carrega a região nova ao redor
     // (na pré-carga, nada compete com o corredor rastreado)
-    if (!preCargaAtiva() && tempo - ultimoCheck > (aparelhoLeve ? 1500 : 900)) {
+    if (!preCargaAtiva() && tempo - ultimoCheck >
+        (typeof modoLivreSemGps !== 'undefined' && modoLivreSemGps
+          ? 650 : (aparelhoLeve ? 1500 : 900))) {
       ultimoCheck = tempo;
-      var aqui = paraLatLon(focoX, focoZ);
-      carregarRegiao(aqui.lat, aqui.lon, 1, false);
-      garantirRelevoLatLon(aqui.lat, aqui.lon);
+      if (typeof modoLivreSemGps !== 'undefined' && modoLivreSemGps &&
+          typeof carregarMapaAoRedorLivre === 'function') {
+        carregarMapaAoRedorLivre();
+        if (alinhamentoSaidaPendente && Math.abs(velocidade) < 0.001 &&
+            ++alinhamentoSaidaPendente.tentativas <= 40 &&
+            alinharOnibusNaRuaSaida(alinhamentoSaidaPendente.x,
+                                    alinhamentoSaidaPendente.z)) {
+          alinhamentoSaidaPendente = null;
+        }
+      } else {
+        var aqui = paraLatLon(focoX, focoZ);
+        carregarRegiao(aqui.lat, aqui.lon, 1, false);
+        garantirRelevoLatLon(aqui.lat, aqui.lon);
+      }
     }
 
     // ônibus e pessoa sobre o relevo real, com inclinação da ladeira
