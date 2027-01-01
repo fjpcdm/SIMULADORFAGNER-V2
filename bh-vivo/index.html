@@ -668,7 +668,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus grafico simples cenario perto</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus cenario sensacional perto</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -809,22 +809,22 @@
   var aparelhoLeve = (window.matchMedia && matchMedia('(pointer:coarse)').matches) ||
     Math.min(innerWidth, innerHeight) < 700;
   var cena = new THREE.Scene();
-  cena.background = new THREE.Color(0xecc9a3);
-  cena.fog = new THREE.Fog(0xe6c39c, aparelhoLeve ? 430 : 560,
-    aparelhoLeve ? 1080 : 1500); // grafico simples: neblina fecha antes do longe // neblina mais longe: mapa legível sem pesar // fim de tarde com neblina suave, como a referência
+  cena.background = new THREE.Color(0x9fc7e8);
+  cena.fog = new THREE.Fog(0xbcd3e2, aparelhoLeve ? 620 : 760,
+    aparelhoLeve ? 1380 : 1950); // sensacao antiga: ceu de dia, neblina longe, cidade legivel
 
-  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, aparelhoLeve ? 1180 : 2200);
-  var render = new THREE.WebGLRenderer({ antialias: !aparelhoLeve, alpha: false, // grafico simples no celular: sobra forca p/ cenario
+  var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, aparelhoLeve ? 1500 : 2200);
+  var render = new THREE.WebGLRenderer({ antialias: true, alpha: false, // borda limpa da visao aprovada; pixel adaptativo protege o quadro
     stencil: false, powerPreference: aparelhoLeve ? 'default' : 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  var qualidadePixel = aparelhoLeve ? 1.0 : Math.min(devicePixelRatio || 1, 1.6); // celular leve desde a abertura; adaptativo alivia sob carga
+  var qualidadePixel = aparelhoLeve ? 1.18 : Math.min(devicePixelRatio || 1, 1.6); // nitidez da visao antiga; adaptativo alivia sob carga
   render.setPixelRatio(qualidadePixel);
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
-  if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12; }
+  if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.18; }
   document.body.appendChild(render.domElement);
   // nitidez das texturas no asfalto/fachadas sem custo de geometria:
   // filtro anisotrópico alto (limitado pelo aparelho) + cor sRGB
-  var anisotropiaMax = Math.min(aparelhoLeve ? 2 : 8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
+  var anisotropiaMax = Math.min(aparelhoLeve ? 4 : 8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
   function nitidezTextura(textura) {
     textura.anisotropy = anisotropiaMax;
     if (THREE.sRGBEncoding) textura.encoding = THREE.sRGBEncoding;
@@ -834,10 +834,10 @@
     return textura;
   }
 
-  var luz = new THREE.DirectionalLight(0xffb36b, 0.9);
-  luz.position.set(-420, 190, 150);
+  var luz = new THREE.DirectionalLight(0xfff2df, 0.98);
+  luz.position.set(300, 500, 200);
   cena.add(luz);
-  var luzAmbiente = new THREE.HemisphereLight(0xffe0bd, 0x6b6257, 0.62);
+  var luzAmbiente = new THREE.HemisphereLight(0xffffff, 0x7a8a6a, 0.58);
   cena.add(luzAmbiente);
 
   // farol do ônibus (acende à noite) e estrelas
@@ -874,7 +874,7 @@
     texturaCeu('#05081c', '#0b1026', '#1c2748')    // noite
   ];
   var ceu = new THREE.Mesh(new THREE.SphereGeometry(1500, aparelhoLeve ? 14 : 18, aparelhoLeve ? 8 : 10),
-    new THREE.MeshBasicMaterial({ map: ceusPeriodo[1], side: THREE.BackSide, fog: false, depthWrite: false }));
+    new THREE.MeshBasicMaterial({ map: ceusPeriodo[0], side: THREE.BackSide, fog: false, depthWrite: false }));
   ceu.renderOrder = -10;
   cena.add(ceu);
   // chuva opcional (tecla R): gotas ao redor do ônibus
@@ -1267,7 +1267,7 @@
       var geo = new THREE.PlaneGeometry(largura + 1.5, altura + 1.5, segTile, segTile);
       // invisivel ate a imagem chegar: se o bloco falhar/atrasar, o chao
       // e a pista 3D continuam aparecendo em vez de uma folha bege
-      var material = new THREE.MeshBasicMaterial({ color: 0xffffff,
+      var material = new THREE.MeshBasicMaterial({ color: 0xe9e4d8, // bloco pronto discreto: quem manda perto e o cenario 3D
         transparent: true, opacity: 0, depthWrite: false, fog: false,
         toneMapped: false,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
@@ -1288,7 +1288,7 @@
           tex.magFilter = THREE.LinearFilter;
           tex.minFilter = THREE.LinearMipmapLinearFilter;
           tex.generateMipmaps = true;
-          mat.map = tex; mat.opacity = 1; mat.depthWrite = true;
+          mat.map = tex; mat.opacity = 0.82; mat.depthWrite = false;
           mat.needsUpdate = true;
         }, undefined, function () { /* bloco invisivel; chao/pista continuam */ });
       })(material, chave);
@@ -1310,7 +1310,7 @@
   // grama e portão de garagem desenhados em canvas e reaproveitados
   function texturaProcedural(tipo) {
     var tela = document.createElement('canvas');
-    tela.width = tela.height = tipo === 'asfalto' ? (aparelhoLeve ? 256 : 512) : 256; // gráfico simples: textura menor fora do asfalto
+    tela.width = tela.height = tipo === 'asfalto' ? 512 : 256; // asfalto nitido perto; resto leve
     var ctx = tela.getContext('2d');
     var semente = 1234567;
     function aleatorio() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
@@ -1323,7 +1323,7 @@
         ctx.fillStyle = faixaTom % 256 ? 'rgba(255,255,255,0.018)' : 'rgba(0,0,0,0.018)';
         ctx.fillRect(0,faixaTom,512,128);
       }
-      for (var i=0;i<(aparelhoLeve ? 16000 : 52000);i++) {
+      for (var i=0;i<42000;i++) {
         var tom = 42 + Math.floor(aleatorio()*46);
         ctx.fillStyle = 'rgba(' + tom + ',' + (tom+2) + ',' + (tom+5) + ',' +
           (0.28+aleatorio()*0.42) + ')';
@@ -1386,13 +1386,13 @@
   var matPortaCasa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   var matPoste = new THREE.MeshLambertMaterial({ color: 0x8a8f94 }); // poste de concreto
   var matLampadaPoste = new THREE.MeshBasicMaterial({ color: 0x9aa3a8 });
-  var coresPredio = [0xd9c7a7, 0xb8c4ce, 0xe8b4b8, 0xa7c7e7, 0xf2e2b6, 0xcbb7d9];
+  var coresPredio = [0xe8dcc8, 0xd9c7a7, 0xb8c4ce, 0xe6cfc0, 0xcfe0d8, 0xf2e2b6, 0xd8bfa8, 0xc4d2de];
   var matsPredio = coresPredio.map(function (c) {
     return new THREE.MeshLambertMaterial({ color: c });
   });
   var matTronco = new THREE.MeshLambertMaterial({ color: 0x5d4630 });
-  var matCopa = new THREE.MeshLambertMaterial({ color: 0x237a3c, flatShading: true });
-  var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x35a04e, flatShading: true });
+  var matCopa = new THREE.MeshLambertMaterial({ color: 0x1e6b34, flatShading: true });
+  var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x2e8f47, flatShading: true });
   matAreaVerde.map.repeat.set(0.14,0.14); matMata.map.repeat.set(0.14,0.14);
   // base do mapa leve: cor neutra sem textura repetida; ruas, calcadas,
   // mata, agua e edificacoes reais desenham por cima com a mesma nitidez
@@ -1873,35 +1873,111 @@
     if (!matsPorCor[cor]) matsPorCor[cor] = new THREE.MeshLambertMaterial({ color: cor });
     return matsPorCor[cor];
   }
-  var texturaFachadaCache = null, matsFachada = {};
-  function texturaFachada() {
-    if (texturaFachadaCache) return texturaFachadaCache;
+  var texturasFachadaCache = {}, matsFachada = {};
+  function texturaFachada(variante) {
+    variante = Math.abs(variante || 0) % 3;
+    if (texturasFachadaCache[variante]) return texturasFachadaCache[variante];
     var tela = document.createElement('canvas'); tela.width = 512; tela.height = 512;
-    var ctx = tela.getContext('2d'); ctx.scale(2, 2); // mesma fachada, o dobro de nitidez
+    var ctx = tela.getContext('2d'); ctx.scale(2, 2);
     ctx.fillStyle = '#f7f3ea'; ctx.fillRect(0,0,256,256);
-    ctx.fillStyle = 'rgba(90,70,50,0.16)'; ctx.fillRect(0,244,256,12);
-    // um andar por repetição: janela proporcional ao pé-direito real
+    // textura de parede discreta, sem virar ruido
+    var sementeF = 987654 + variante * 131;
+    for (var nF=0;nF<2600;nF++) { sementeF=(sementeF*1103515245+12345)%2147483648;
+      var tomF=225+Math.floor((sementeF%1000)/1000*26);
+      ctx.fillStyle='rgba('+tomF+','+(tomF-8)+','+(tomF-24)+',0.35)';
+      ctx.fillRect((sementeF%256),((sementeF>>8)%256),2,2); }
+    ctx.fillStyle = 'rgba(90,70,50,0.20)'; ctx.fillRect(0,238,256,18); // base do andar
     for (var col=0; col<4; col++) {
-      var x=18+col*62, y=42;
-      ctx.fillStyle='#263645'; ctx.fillRect(x,y,38,150);
-      ctx.fillStyle='rgba(190,225,245,0.72)'; ctx.fillRect(x+4,y+8,13,134);
-      ctx.strokeStyle='rgba(255,255,255,0.85)'; ctx.lineWidth=3; ctx.strokeRect(x,y,38,150);
-      ctx.beginPath(); ctx.moveTo(x+19,y); ctx.lineTo(x+19,y+150); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(x,y+75); ctx.lineTo(x+38,y+75); ctx.stroke();
+      var x=20+col*62, y=34, largJ=variante===1?34:38, altJ=variante===2?118:132;
+      // moldura e vidro com reflexo diagonal
+      ctx.fillStyle='rgba(255,255,255,0.92)'; ctx.fillRect(x-3,y-3,largJ+6,altJ+6);
+      ctx.fillStyle=variante===2?'#1f3448':'#263645'; ctx.fillRect(x,y,largJ,altJ);
+      ctx.fillStyle='rgba(170,215,240,0.55)'; ctx.fillRect(x+3,y+6,11,altJ-12);
       ctx.fillStyle='rgba(255,255,255,0.20)';
-      ctx.beginPath(); ctx.moveTo(x+4,y+146); ctx.lineTo(x+24,y+8); ctx.lineTo(x+34,y+8); ctx.lineTo(x+14,y+146); ctx.fill();
-      if (col%2) { ctx.fillStyle='rgba(242,226,182,0.88)'; ctx.fillRect(x+3,y+4,32,58); }
+      ctx.beginPath(); ctx.moveTo(x+4,y+altJ-4); ctx.lineTo(x+22,y+6);
+      ctx.lineTo(x+31,y+6); ctx.lineTo(x+13,y+altJ-4); ctx.fill();
+      ctx.strokeStyle='rgba(240,244,246,0.9)'; ctx.lineWidth=2.5;
+      ctx.beginPath(); ctx.moveTo(x+largJ/2,y); ctx.lineTo(x+largJ/2,y+altJ); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x,y+altJ*0.52); ctx.lineTo(x+largJ,y+altJ*0.52); ctx.stroke();
+      if ((col+variante)%2) { ctx.fillStyle='rgba(242,226,182,0.85)';
+        ctx.fillRect(x+3,y+4,largJ-6,altJ*0.36); } // cortina
+      if (variante!==1) { // sacada com grade, so desenhada: zero objeto
+        ctx.fillStyle='rgba(70,76,82,0.9)'; ctx.fillRect(x-5,y+altJ+2,largJ+10,5);
+        ctx.strokeStyle='rgba(52,58,64,0.85)'; ctx.lineWidth=2;
+        for (var gF=0;gF<=6;gF++){ ctx.beginPath();
+          ctx.moveTo(x-4+gF*(largJ+8)/6,y+altJ-26);
+          ctx.lineTo(x-4+gF*(largJ+8)/6,y+altJ+2); ctx.stroke(); }
+        ctx.beginPath(); ctx.moveTo(x-5,y+altJ-26); ctx.lineTo(x+largJ+5,y+altJ-26); ctx.stroke();
+      } else { // veneziana lateral
+        ctx.fillStyle='rgba(120,96,70,0.75)'; ctx.fillRect(x+largJ+4,y,9,altJ);
+        ctx.fillStyle='rgba(70,54,38,0.55)';
+        for (var vF=6;vF<altJ;vF+=10) ctx.fillRect(x+largJ+4,y+vF,9,2);
+      }
+      if ((col*2+variante)%3===0) { // ar-condicionado desenhado
+        ctx.fillStyle='#d8dde0'; ctx.fillRect(x+6,y+altJ+12,24,15);
+        ctx.strokeStyle='rgba(90,100,108,0.8)'; ctx.lineWidth=1.6;
+        ctx.strokeRect(x+6,y+altJ+12,24,15);
+        ctx.beginPath(); ctx.arc(x+18,y+altJ+19.5,5,0,6.29); ctx.stroke();
+      }
     }
-    ctx.fillStyle='rgba(90,70,50,0.28)'; ctx.fillRect(0,248,256,8); // laje entre andares
-    texturaFachadaCache = new THREE.CanvasTexture(tela);
-    texturaFachadaCache.wrapS = texturaFachadaCache.wrapT = THREE.RepeatWrapping;
-    texturaFachadaCache.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m
-    nitidezTextura(texturaFachadaCache);
-    return texturaFachadaCache;
+    ctx.fillStyle='rgba(90,70,50,0.34)'; ctx.fillRect(0,246,256,10); // laje entre andares
+    ctx.fillStyle='rgba(255,255,255,0.35)'; ctx.fillRect(0,0,256,5);
+    var textura = new THREE.CanvasTexture(tela);
+    textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
+    textura.repeat.set(1/12, 1/3.1); // janela/3 m, andar/3,1 m
+    nitidezTextura(textura);
+    texturasFachadaCache[variante] = textura;
+    return textura;
   }
-  function materialFachada(cor) {
-    if (!matsFachada[cor]) matsFachada[cor] = new THREE.MeshLambertMaterial({ color: cor, map: texturaFachada() });
-    return matsFachada[cor];
+  function materialFachada(cor, variante) {
+    var chaveF = cor + ':' + (Math.abs(variante || 0) % 3);
+    if (!matsFachada[chaveF]) matsFachada[chaveF] =
+      new THREE.MeshLambertMaterial({ color: cor, map: texturaFachada(variante) });
+    return matsFachada[chaveF];
+  }
+  // telhado com textura: telha cerâmica na casa, laje/gravel no prédio.
+  // UV da tampa da extrusão vem em metros, então a escala é real.
+  var texturasTelhadoCache = {}, matsTelhado = {};
+  function texturaTelhado(casa) {
+    var chaveT = casa ? 'casa' : 'laje';
+    if (texturasTelhadoCache[chaveT]) return texturasTelhadoCache[chaveT];
+    var tela = document.createElement('canvas'); tela.width = tela.height = 256;
+    var ctx = tela.getContext('2d');
+    if (casa) {
+      ctx.fillStyle = '#b8a898'; ctx.fillRect(0,0,256,256);
+      for (var linha=0; linha<256; linha+=32) {
+        for (var colT=0; colT<256; colT+=32) {
+          var desloc = (linha/32)%2 ? 16 : 0;
+          ctx.fillStyle = 'rgba(90,50,35,0.28)';
+          ctx.fillRect(colT+desloc-14, linha+24, 30, 8);
+          ctx.fillStyle = 'rgba(255,235,215,0.20)';
+          ctx.fillRect(colT+desloc-14, linha+2, 30, 5);
+          ctx.strokeStyle = 'rgba(80,45,30,0.45)'; ctx.lineWidth = 2;
+          ctx.strokeRect(colT+desloc-14, linha, 30, 32);
+        }
+      }
+    } else {
+      ctx.fillStyle = '#c9c4ba'; ctx.fillRect(0,0,256,256);
+      var sementeT = 24680;
+      for (var nT=0;nT<5200;nT++) { sementeT=(sementeT*1103515245+12345)%2147483648;
+        var tomT=150+Math.floor((sementeT%1000)/1000*70);
+        ctx.fillStyle='rgba('+tomT+','+(tomT-4)+','+(tomT-12)+',0.6)';
+        ctx.fillRect((sementeT%256),((sementeT>>8)%256),2,2); }
+      ctx.strokeStyle='rgba(90,86,78,0.5)'; ctx.lineWidth=3;
+      ctx.strokeRect(2,2,252,252);
+    }
+    var textura = new THREE.CanvasTexture(tela);
+    textura.wrapS = textura.wrapT = THREE.RepeatWrapping;
+    textura.repeat.set(1/7, 1/7);
+    nitidezTextura(textura);
+    texturasTelhadoCache[chaveT] = textura;
+    return textura;
+  }
+  function materialTelhado(cor, casa) {
+    var chaveM = cor + ':' + (casa ? 1 : 0);
+    if (!matsTelhado[chaveM]) matsTelhado[chaveM] =
+      new THREE.MeshLambertMaterial({ color: cor, map: texturaTelhado(casa) });
+    return matsTelhado[chaveM];
   }
   function corDaTag(valor) {
     if (!valor) return null;
@@ -2015,8 +2091,8 @@
     var daTag = corDaTag(tags['building:colour'] || tags['building:color']);
     if (daTag) return daTag;
     var paletas = {
-      casa: [0xf2e2b6,0xe8b4b8,0xf6c6a5,0xf5f0e1,0xd9a37e,0xf4a261,0xe76f51,0xfff3b0,0xe9c46a,0xf1fa8c],
-      comercio: [0xf7d154,0xf4a261,0xe76f51,0x90caf9,0xf5f0e1],
+      casa: [0xf2e2b6,0xe8c8b8,0xf6d6b5,0xf5f0e1,0xd9b48e,0xe8b48a,0xd98a6a,0xfff3d0,0xe9d49a,0xdfe8d8],
+      comercio: [0xf2c14e,0xe8a87c,0xd97a5a,0x8fb8d8,0xf5f0e1,0xa8c8a8],
       posto: [0xf5f0e1,0xd9e6f2,0xf2c14e], supermercado: [0xf5f0e1,0xbfe3dd,0xf7d154],
       apartamento: [0xd9c7a7,0xb8c4ce,0xe8dcc8,0xcbb7d9],
       galpao: [0xb0b7bd,0x9fb4c7,0xc9c2b4],
@@ -2117,7 +2193,7 @@
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
   function fachadaComercio(planta, centro, tags) {
-    if (letreirosPos.length >= (aparelhoLeve ? 220 : 900)) return;
+    if (letreirosPos.length >= (aparelhoLeve ? 320 : 900)) return;
     var melhor = null;
     for (var i = 0; i < planta.length; i++) {
       var a = planta[i], b = planta[(i + 1) % planta.length];
@@ -2150,7 +2226,7 @@
       largura, 2.5, 0.14, angulo);
     // vitrine de loja do centro: vidro dividido, porta e faixa da fachada,
     // tudo na mesma malha mesclada (riqueza perto da rota, sem objeto miúdo)
-    var detalheFachada = !aparelhoLeve || melhor.folga <= 13;
+    var detalheFachada = !aparelhoLeve || melhor.folga <= 20;
     if (detalheFachada) {
       adicionarCaixaFachadaLeve(colecoesFachadaLeve.vidros,
         melhor.mx + nx * 0.13, 1.35, melhor.mz + nz * 0.13,
@@ -2198,7 +2274,7 @@
   // casa real do OSM ganha porta, garagem e varanda simples na frente que
   // olha para a rua; nada é criado onde o mapa não entregou o corpo da casa
   function detalheCasa(planta, centro, colecoes) {
-    if (casasDetalhePos.length >= (aparelhoLeve ? 140 : 430)) return;
+    if (casasDetalhePos.length >= (aparelhoLeve ? 240 : 430)) return;
     var melhor=null;
     for (var i=0;i<planta.length;i++) {
       var a=planta[i], b=planta[(i+1)%planta.length];
@@ -3504,7 +3580,7 @@
     var forma = new THREE.Shape();
     limpos.forEach(function(c,i){ if(i===0) forma.moveTo(c[0],-c[1]); else forma.lineTo(c[0],-c[1]); });
     var corpo = new THREE.Mesh(new THREE.ExtrudeGeometry(forma,{depth:altura,bevelEnabled:false}),
-      [materialCor(categoria==='Igreja'?0x9a4a3a:0x707a84), materialFachada(cores[categoria]||0xe6dcc8)]);
+      [materialTelhado(categoria==='Igreja'?0x9a4a3a:0x707a84, categoria==='Igreja'), materialFachada(cores[categoria]||0xe6dcc8, 1)]);
     corpo.rotation.x = -Math.PI/2;
     cena.add(registrarMalhaRelevo(corpo,'planta'));
     prediosChaves[chavePredio] = true; totalVolumesReferencia++;
@@ -3816,11 +3892,11 @@
     var tipos = {residential:1,unclassified:1,tertiary:1,secondary:1,living_street:1};
     var criadas = 0;
     trechos.forEach(function(trecho){
-      if (!tipos[trecho.tipo] || trecho.comp < 34 || criadas >= (aparelhoLeve ? 45 : 110)) return;
+      if (!tipos[trecho.tipo] || trecho.comp < 34 || criadas >= (aparelhoLeve ? 80 : 110)) return;
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
       var inicio = 12 + hashPosicao(trecho.x1,trecho.z1)*10, vez = 0;
-      for (var d=inicio; d<comp-6 && criadas<(aparelhoLeve ? 45 : 110); d+=(aparelhoLeve ? 34 : 25), vez++) {
+      for (var d=inicio; d<comp-6 && criadas<(aparelhoLeve ? 80 : 110); d+=(aparelhoLeve ? 27 : 25), vez++) {
         var lado = ((vez + Math.floor(hashPosicao(trecho.z1,trecho.x1)*2)) % 2 === 0) ? 1 : -1;
         var off = trecho.metade + 2.75;
         var x = trecho.x1 + ux*d + rx*lado*off;
@@ -4359,14 +4435,14 @@
         { depth: Math.max(2.4, altura - basePredio), bevelEnabled: false });
       if (basePredio > 0) geoPredio.translate(0, 0, basePredio);
       var predio = new THREE.Mesh(geoPredio,
-        [materialCor(corTelhado), materialFachada(corCorpo)]);
+        [materialTelhado(corTelhado, tipo === 'casa'), materialFachada(corCorpo, totalPredios)]);
       predio.rotation.x = -Math.PI / 2;
       cena.add(registrarMalhaRelevo(predio, 'planta'));
       // sem telhado duplicado: a tampa da extrusão já é o telhado na cor
       // certa; era um objeto a mais por edificação, sem ganho visual
       var telhado = null;
       var infoRotaDetalhe = (typeof distanciaRotaXZ === 'function' && rotaAmostra.length) ? distanciaRotaXZ(centro.x, centro.z) : null;
-      var pertoDetalhe = Math.hypot(centro.x - focoAtualX, centro.z - focoAtualZ) <= (aparelhoLeve ? 320 : 1600) ||
+      var pertoDetalhe = Math.hypot(centro.x - focoAtualX, centro.z - focoAtualZ) <= (aparelhoLeve ? 520 : 1600) ||
         !!(infoRotaDetalhe && infoRotaDetalhe.dist <= 140); // frente da rota mantem detalhe mesmo desenhada adiante; fundo longe fica so volume
       if (pertoDetalhe && (tipo === 'comercio' || tipo === 'posto' || tipo === 'supermercado' || ((tipo === 'escola' || tipo === 'igreja' || tipo === 'saude' || tipo === 'publico') && (tags.name || categoriaReferencia(tags))))) fachadaComercio(planta, centro, tags);
       if (pertoDetalhe && tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
@@ -4426,7 +4502,7 @@
       !(typeof preCargaAtiva === 'function' && preCargaAtiva()) &&
       itemRegiao.ordemRota - (typeof rotaProgressoAtual !== 'undefined' ? rotaProgressoAtual : 0) > 1500) ||
       !!(aparelhoLeve && posRegiaoDetalhe &&
-      Math.hypot(posRegiaoDetalhe[0] - focoAtualX, posRegiaoDetalhe[1] - focoAtualZ) > 520);
+      Math.hypot(posRegiaoDetalhe[0] - focoAtualX, posRegiaoDetalhe[1] - focoAtualZ) > 760);
     areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
     aguasCandidatas.forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
     montanhasCandidatas.forEach(function(cand){ desenharMontanha(cand.coords,cand.tags); });
@@ -4454,7 +4530,7 @@
     var detalheLonge = detalheLongeRegiao;
     var listaPostes=[];
     if (!detalheLonge) nosPostes.forEach(function(item){
-      if (totalPostes+listaPostes.length>=(aparelhoLeve ? 130 : 360)) return;
+      if (totalPostes+listaPostes.length>=(aparelhoLeve ? 200 : 360)) return;
       var x=item.pos[0], z=item.pos[1];
       var info=pistaMaisPerto(x,z);
       var ux=1, uz=0;
@@ -4497,9 +4573,9 @@
       var troncos = new THREE.InstancedMesh(
         new THREE.CylinderGeometry(0.18, 0.34, 3.2, aparelhoLeve ? 6 : 7), matTronco, posicoesArvores.length);
       var copas = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(2.05, aparelhoLeve ? 7 : 14, aparelhoLeve ? 5 : 11), matCopa, posicoesArvores.length);
+        new THREE.SphereGeometry(2.3, aparelhoLeve ? 10 : 14, aparelhoLeve ? 7 : 11), matCopa, posicoesArvores.length);
       var copas2 = new THREE.InstancedMesh(
-        new THREE.SphereGeometry(1.4, aparelhoLeve ? 6 : 12, aparelhoLeve ? 5 : 10), matCopa2, posicoesArvores.length);
+        new THREE.SphereGeometry(1.55, aparelhoLeve ? 9 : 12, aparelhoLeve ? 7 : 10), matCopa2, posicoesArvores.length);
       var variacoesArvores = posicoesArvores.map(function(pos,idx){
         var h1=hashPosicao(pos[0],pos[1]), h2=hashPosicao(pos[1],pos[0]);
         var cor = h1 < 0.13 ? new THREE.Color().setHSL(0.93,0.55,0.62+h2*0.10) : h1 < 0.23 ? new THREE.Color().setHSL(0.13,0.85,0.55+h2*0.08) : new THREE.Color().setHSL(0.31+h1*0.05,0.52,0.24+h2*0.08); // ipê rosa/amarelo
@@ -6092,7 +6168,7 @@
         { depth: Math.max(2.6, altura - baseOv), bevelEnabled: false });
       if (baseOv > 0) geoOv.translate(0, 0, baseOv);
       var predio = new THREE.Mesh(geoOv,
-        [materialCor(corTelhado), materialFachada(corCorpo)]);
+        [materialTelhado(corTelhado, tipoOv === 'casa'), materialFachada(corCorpo, sementeCor)]);
       predio.rotation.x = -Math.PI / 2;
       cena.add(registrarMalhaRelevo(predio, 'planta'));
       var telhado = null; // tampa da extrusão já é o telhado (sem duplicar objeto)
@@ -6100,7 +6176,7 @@
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
         tipo: tipoOv, nome: props.name || '', tags: props, fonte: 'overture',
         progressoRota: cand._infoRota ? cand._infoRota.progresso : NaN });
-      var pertoDetalheOv = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= (aparelhoLeve ? 320 : 1600) ||
+      var pertoDetalheOv = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= (aparelhoLeve ? 520 : 1600) ||
         !!(cand._infoRota && cand._infoRota.dist <= 140);
       if (pertoDetalheOv && (tipoOv === 'comercio' || tipoOv === 'posto' || tipoOv === 'supermercado' ||
           ((tipoOv === 'escola' || tipoOv === 'igreja' || tipoOv === 'saude' ||
@@ -11862,7 +11938,7 @@
 
 
   // ===== dia, fim de tarde e noite (tecla N) =====
-  var noite = false, periodoDia = 1; // abre no fim de tarde da referência; N alterna noite/dia/tarde
+  var noite = false, periodoDia = 0; // abre de dia, na sensacao aprovada; N alterna tarde/noite/dia
   function alternarNoite() {
     periodoDia = (periodoDia + 1) % 3;
     ceu.material.map = ceusPeriodo[periodoDia]; ceu.material.needsUpdate = true;
@@ -11871,7 +11947,7 @@
     if (periodoDia === 1) {
       cena.background.set(0xecc9a3);
       cena.fog.color.set(0xe6c39c);
-      cena.fog.near = aparelhoLeve ? 380 : 400; cena.fog.far = aparelhoLeve ? 1120 : 1350;
+      cena.fog.near = aparelhoLeve ? 520 : 560; cena.fog.far = aparelhoLeve ? 1300 : 1500;
       luz.intensity = 0.82; luz.color.set(0xffb36b);
       luz.position.set(-420, 190, 150);
       luzAmbiente.intensity = 0.62; luzAmbiente.color.set(0xffe0bd);
@@ -11891,7 +11967,7 @@
     } else {
       cena.background.set(0x9fc7e8);
       cena.fog.color.set(0xbcd3e2);
-      cena.fog.near = aparelhoLeve ? 480 : 760; cena.fog.far = aparelhoLeve ? 1120 : 1950;
+      cena.fog.near = aparelhoLeve ? 620 : 760; cena.fog.far = aparelhoLeve ? 1380 : 1950;
       luz.intensity = 0.96; luz.color.set(0xfff2df);
       luz.position.set(300, 500, 200);
       luzAmbiente.intensity = 0.55; luzAmbiente.color.set(0xffffff);
@@ -12642,7 +12718,7 @@
         cena.add(entrada.mesh); entrada.foraCenaLOD = false;
       }
     });
-    var limitePredio = aparelhoLeve ? 760 : 1500; // alem disso a neblina ja cobre; perto o realismo fica inteiro
+    var limitePredio = aparelhoLeve ? 950 : 1500; // alem disso a neblina ja cobre; perto o realismo fica inteiro
     fatia(prediosNaCena, 'predios', aparelhoLeve ? 100000 : 2200, function (item) {
       var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
       var perto = dxP * dxP + dzP * dzP <= limitePredio * limitePredio;
@@ -12656,7 +12732,7 @@
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
     });
-    var limiteVerde = aparelhoLeve ? 600 : 1300;
+    var limiteVerde = aparelhoLeve ? 760 : 1300;
     fatia(postesRelevo, 'postes', aparelhoLeve ? 100000 : 90, function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeiroPoste = entrada.posicoes[0];
@@ -12688,7 +12764,7 @@
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 19 ? 1.0 : 1.1) // teto simples: nao rouba o cenario
+        ? (mediaQuadro > 24 ? 1.0 : mediaQuadro > 19 ? 1.12 : 1.28) // nitidez antiga com freio sob carga
         : (mediaQuadro > 34 ? 1.15 : mediaQuadro > 25 ? 1.35 :
            Math.min(devicePixelRatio || 1, 1.6)); // piso nítido: nunca borra a 1,0
       var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
