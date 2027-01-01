@@ -677,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus sem elevacao morro descida suave</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa carrega andando</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -5628,7 +5628,7 @@ return maplibregl$1;
           if (typeof caches !== 'undefined' && opcoes && opcoes.chaveCache) {
             textoPromessa.then(function (texto) {
               if (!texto || texto.indexOf('<way') < 0) return; // vazio/timeout nunca vira cache
-              caches.open('bh-vivo-osm-v8').then(function (cache) {
+              caches.open('bh-vivo-osm-v9').then(function (cache) {
                 cache.put(opcoes.chaveCache, new Response(texto,
                   { headers: { 'Content-Type': 'text/xml' } }));
               }).catch(function () {});
@@ -5638,7 +5638,7 @@ return maplibregl$1;
         });
     };
     if (typeof caches === 'undefined' || !opcoes || !opcoes.chaveCache) return buscarRede();
-    return caches.open('bh-vivo-osm-v8')
+    return caches.open('bh-vivo-osm-v9')
       .then(function (cache) { return cache.match(opcoes.chaveCache); })
       .then(function (resposta) { return resposta ? resposta.text() : buscarRede(); })
       .catch(buscarRede);
@@ -5650,9 +5650,11 @@ return maplibregl$1;
     var d = item.meiaCaixa || MEIA_CAIXA_REGIAO;
     var sul = item.lat - d, norte = item.lat + d;
     var oeste = item.lon - d, leste = item.lon + d;
+    // chave unica por regiao: comentario colado comia o item.chave e
+    // toda regiao lia o XML da primeira do cache (mapa parava ao andar)
     var chaveCache = 'https://bh-vivo.local/' +
-      (item.somenteRuas ? 'osm-ruas/' : 'osm-cenario-perto-v104/') // cache novo: cenario da v103 nao volta vazio + item.chave +
-      '/' + d.toFixed(5);
+      (item.somenteRuas ? 'osm-ruas-v119/' : 'osm-cenario-v119/') +
+      item.chave + '/' + d.toFixed(5);
     var controlesBusca = [];
     var leve = buscarTextoComCache('https://overpass-api.de/api/interpreter', {
       corpo: item.somenteRuas ? consultaOsmSomenteRuas(sul, oeste, norte, leste)
