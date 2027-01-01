@@ -667,7 +667,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa digitar locais offline</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus streaming continuo 50</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -4745,7 +4745,11 @@
       return Math.max(0, rel) + (item.centroRota ? 0 : 2600);
     }
     var pos = paraXZ(item.lat, item.lon);
-    return 200000 + Math.hypot(pos[0] - focoAtualX, pos[1] - focoAtualZ);
+    // livre sem GPS: rua adiante desenha antes de regiao completa/detalhe
+    // perto; era o detalhe acumulando e a pista parando depois de ~1 km
+    return (item.somenteRuas ? 100000 : 200000) +
+      Math.hypot(pos[0] - focoAtualX, pos[1] - focoAtualZ) -
+      (item.prioridade || 0) * 40;
   }
   function executarEtapasCidade(etapas) {
     return etapas.reduce(function (cadeia, etapa) {
@@ -4820,6 +4824,17 @@
       }
     }
     if (!desenhandoDetalhe && filaDesenhoDetalhe.length) {
+      // secundario (calcada/poste/arvore) que ficou longe nao fica
+      // acumulando na fila competindo com a rua da frente
+      for (var iVelho = filaDesenhoDetalhe.length - 1; iVelho >= 0; iVelho--) {
+        var tarefaVelha = filaDesenhoDetalhe[iVelho];
+        if (!tarefaVelha.secundaria || tarefaVelha.item.corredor) continue;
+        var posVelha = paraXZ(tarefaVelha.item.lat, tarefaVelha.item.lon);
+        if (Math.hypot(posVelha[0] - focoAtualX, posVelha[1] - focoAtualZ) > 1200) {
+          filaDesenhoDetalhe.splice(iVelho, 1)[0].resolve();
+        }
+      }
+      if (!filaDesenhoDetalhe.length) return;
       filaDesenhoDetalhe.sort(function (a, b) {
         // edificacao essencial da frente antes do detalhe secundario:
         // calcada/poste/arvore nao seguram predio nem conclusao do trecho
@@ -4913,7 +4928,7 @@
     }
     processarFilaRegioes(); processarDesenhoCidade();
   }, 1200);
-  var regioesConcluidas = {}, regioesFalharam = {};
+  var regioesConcluidas = {}, regioesFalharam = {}, regioesFalhaEm = {};
   // Pré-carga da viagem: endereços -> rota -> mapa do corredor -> só então
   // a ignição libera. Não reduz pixel, textura nem cenário aprovado; usa o
   // tempo com o ônibus parado para buscar/desenhar em etapas curtas.
@@ -5062,7 +5077,7 @@
     if (!(typeof motorLigado !== 'undefined' && motorLigado)) {
       statusEl.textContent = tempoEsgotado
         ? '⚠️ Parte do mapa segue em segundo plano. Aperte L para começar a viagem.'
-        : '✅ Mapa do corredor carregado. Aperte L ou Dar partida para começar a 90 km/h, seguindo a seta.';
+        : '✅ Mapa do corredor carregado. Aperte L ou Dar partida para começar a 50 km/h, seguindo a seta.';
     }
     atualizarPlaca();
     atualizarPreCargaUI();
@@ -5223,6 +5238,11 @@
       // pré-carregamento era o que deixava o mapa só em trechos
       if ((!itemFila.corredor && itemFila.prioridade < 2 &&
           distFila > (aparelhoLeve ? 1050 : 1300)) ||
+          // livre: regiao completa que ficou para tras nao segura a frente
+          (!itemFila.corredor && !itemFila.somenteRuas &&
+           typeof modoLivreSemGps !== 'undefined' && modoLivreSemGps &&
+           distFila > 1350) ||
+          (!itemFila.corredor && itemFila.somenteRuas && distFila > 2800) ||
           (itemFila.corredor && distFila > 13500)) {
         delete regioesNaFila[itemFila.chave];
         filaRegioes.splice(i, 1);
@@ -5243,7 +5263,11 @@
           return Math.max(0, relOrdem) + (item.centroRota ? 0 : 2600);
         }
         var p = paraXZ(item.lat, item.lon);
-        return 100000 + Math.hypot(p[0]-focoAtualX, p[1]-focoAtualZ);
+        // livre: pista (somenteRuas) baixa antes de qualquer regiao
+        // completa/detalhe, mesmo que o detalhe esteja mais perto
+        return (item.somenteRuas ? 50000 : 100000) +
+          Math.hypot(p[0]-focoAtualX, p[1]-focoAtualZ) -
+          (item.prioridade || 0) * 60;
       }
       return ordem(a) - ordem(b);
     });
@@ -5271,7 +5295,7 @@
           })
           .then(function () {
             if (!item.somenteRuas) regioesConcluidas[item.chave] = true;
-            delete regioesFalharam[item.chave];
+            delete regioesFalharam[item.chave]; delete regioesFalhaEm[item.chave];
             if (!item.somenteRuas) concluirItemPreCarga('regioes', item.chave, true);
             if (item.prioridade >= 5) { saidaPronta = true; atualizarEstadoCarga(); }
             if (item.expandir && !preCargaAtiva()) {
@@ -5284,7 +5308,7 @@
           })
           .catch(function () {
             delete regioesCarregadas[item.chave]; // tenta de novo ao passar
-            regioesFalharam[item.chave] = true;
+            regioesFalharam[item.chave] = true; regioesFalhaEm[item.chave] = Date.now();
             item.tentativas = (item.tentativas || 0) + 1;
             if (item.corredor && item.tentativas < (item.somenteRuas ? 10 : 6)) {
               // corredor da pre-carga nao pode ficar com buraco: tenta de
@@ -5329,6 +5353,10 @@
       ordemRuasConcluidas[chaveBase] = ordemRota;
     }
     if (regioesCarregadas[chave]) return chave;
+    if (!corredor && prioridade < 5 && regioesFalhaEm[chave] &&
+        Date.now() - regioesFalhaEm[chave] < (somenteRuas ? 6000 : 10000)) {
+      return chave; // respiro apos falha; o vigia tenta de novo depois
+    }
     var existente = regioesNaFila[chave];
     if (existente) {
       existente.prioridade = Math.max(existente.prioridade, prioridade);
@@ -11657,19 +11685,32 @@
     var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
     var aquiLivre = paraLatLon(onibus.position.x, onibus.position.z);
     carregarRegiao(aquiLivre.lat, aquiLivre.lon, 4, false);
-    [380, 760, 1180].forEach(function (adiante, indice) {
+    // pista continua manda: ruas ate ~1,6 km adiante (a 50 km/h sao
+    // ~115 s de rua pronta); regiao completa/edificacao so perto, sem
+    // duplicar download completo em 760 m competindo com a frente
+    [380, 760, 1180, 1600].forEach(function (adiante, indice) {
       var llFrente = paraLatLon(onibus.position.x + fx * adiante,
                                 onibus.position.z + fz * adiante);
-      carregarRegiao(llFrente.lat, llFrente.lon, indice === 0 ? 3 : 2,
+      carregarRegiao(llFrente.lat, llFrente.lon, indice === 0 ? 4 : 3,
                      false, false, undefined, false, true);
-      if (adiante <= 760) {
-        carregarRegiao(llFrente.lat, llFrente.lon, indice === 0 ? 3 : 2, false);
+      if (adiante === 380) {
+        carregarRegiao(llFrente.lat, llFrente.lon, 3, false);
+      }
+      if (adiante === 760) {
+        // diagonais de rua p/ virada nao cair em trecho sem pista
+        [-420, 420].forEach(function (ladoDiag) {
+          var llDiag = paraLatLon(
+            onibus.position.x + fx * adiante - fz * ladoDiag,
+            onibus.position.z + fz * adiante + fx * ladoDiag);
+          carregarRegiao(llDiag.lat, llDiag.lon, 2,
+                         false, false, undefined, false, true);
+        });
       }
     });
     [-420, 420].forEach(function (lado) {
       var llLado = paraLatLon(onibus.position.x - fz * lado,
                               onibus.position.z + fx * lado);
-      carregarRegiao(llLado.lat, llLado.lon, 2, false);
+      carregarRegiao(llLado.lat, llLado.lon, 1, false);
     });
     garantirRelevoLatLon(aquiLivre.lat, aquiLivre.lon);
     if (typeof garantirOverture === 'function') garantirOverture(aquiLivre.lat, aquiLivre.lon);
@@ -11852,35 +11893,12 @@
   var distanciaViagemMetros = 0;
   var velocidadeViaKmh = 50, viaCacheX = 1e12, viaCacheZ = 1e12;
   function velocidadeDaViaKmh() {
-    // padrão conforme a via onde o ônibus está: BR/rodovia anda mais
-    // rápido; perímetro urbano moderado, nem lento nem corrida.
-    // maxspeed do mapa manda quando cadastrado (com teto de ônibus).
-    if (typeof onibus === 'undefined' || typeof pistaMaisPerto !== 'function')
-      return velocidadeViaKmh;
-    var dx = onibus.position.x - viaCacheX, dz = onibus.position.z - viaCacheZ;
-    if (dx * dx + dz * dz < 30 * 30) return velocidadeViaKmh;
-    viaCacheX = onibus.position.x; viaCacheZ = onibus.position.z;
-    var info = pistaMaisPerto(onibus.position.x, onibus.position.z);
-    if (!info || !info.seg) return velocidadeViaKmh;
-    var seg = info.seg;
-    var rotulo = ((seg.ref || '') + ' ' + (seg.nome || '')).toUpperCase();
-    var ehBR = /(^|[^A-Z])BR[- ]?\d/.test(rotulo) || rotulo.indexOf('RODOVIA') >= 0;
-    var kmh;
-    if (seg.maxspeed >= 20 && seg.maxspeed <= 120) kmh = Math.min(seg.maxspeed, 100);
-    else if (seg.tipo === 'motorway' || seg.tipo === 'motorway_link') kmh = 100;
-    else if (seg.tipo === 'trunk' || seg.tipo === 'trunk_link') kmh = ehBR ? 100 : 90;
-    else if (seg.tipo === 'primary' || seg.tipo === 'primary_link') kmh = ehBR ? 90 : 60;
-    else if (seg.tipo === 'secondary' || seg.tipo === 'secondary_link') kmh = 50;
-    else if (seg.tipo === 'tertiary' || seg.tipo === 'tertiary_link') kmh = 45;
-    else if (seg.tipo === 'residential' || seg.tipo === 'unclassified' ||
-             seg.tipo === 'living_street') kmh = 40;
-    else if (seg.tipo === 'service') kmh = 30;
-    else kmh = ehBR ? 90 : 50;
-    velocidadeViaKmh = kmh;
-    return kmh;
+    // velocidade padrao pedida: 50 km/h em qualquer via
+    velocidadeViaKmh = 50;
+    return 50;
   }
   function velocidadePadraoAtual() {
-    // primeiro km: sai baixo e atinge o padrão da via progressivamente,
+    // primeiro km: sai baixo e atinge o padrão de 50 km/h progressivamente,
     // sem salto, ao completar 1 km. Parar no meio não reinicia a rampa.
     var alvo = velocidadeDaViaKmh();
     var d = distanciaViagemMetros;
@@ -11891,7 +11909,7 @@
     return (inicio + (alvo - inicio) * suave) / 216;
   }
   function velocidadeMaximaAtual() {
-    // acelerando manual passa um pouco do padrão da via, sem virar corrida
+    // acelerando manual passa um pouco do padrão de 50 km/h, sem virar corrida
     return Math.min(120, velocidadeDaViaKmh() + 20) / 216;
   }
   function desenharMinimapaRota() {
@@ -12028,7 +12046,7 @@
       statusEl.textContent = '🔑 Partida dada! Feche as portas no 🚪 para o ônibus andar.';
     } else {
       statusEl.textContent = motorLigado
-        ? '🔑 Partida dada! Ônibus parado: acelere para sair. A velocidade padrão segue a via (BR mais rápido, urbano moderado).'
+        ? '🔑 Partida dada! Ônibus parado: acelere para sair. A velocidade padrão é 50 km/h.'
         : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
     }
   }
@@ -12677,7 +12695,7 @@
         paradoPorFreio = false;
         freioParadoDesde = 0;
         if (velocidade < 0) velocidade = 0;
-        // acelerar manual aumenta além dos 90 km/h automáticos
+        // acelerar manual aumenta além dos 50 km/h automáticos
         velocidade = Math.min(velocidade + 0.016 * passo, velocidadeMaximaAtual());
       } else if (paradoPorFreio || velocidade < 0) {
         // soltou o freio: cancela espera e ré, ônibus fica parado
@@ -12685,7 +12703,7 @@
         paradoPorFreio = true;
         freioParadoDesde = 0;
       } else if (velocidade < velocidadePadraoAtual()) {
-        // automático (após acelerar): sobe suave até o padrão da via e mantém
+        // automático (após acelerar): sobe suave até o padrão de 50 km/h e mantém
         velocidade = Math.min(velocidadePadraoAtual(),
           velocidade + 0.009 * passo);
       } else {
