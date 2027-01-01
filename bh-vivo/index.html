@@ -3,7 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <link rel="preconnect" href="https://overpass-api.de">
-<link rel="preconnect" href="https://tile.openstreetmap.org">
 <link rel="preconnect" href="https://tiles.openfreemap.org">
 <link rel="preconnect" href="https://router.project-osrm.org">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -675,7 +674,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus cenario colorido rua limpa</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus sem icones rua limpa</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1319,57 +1318,11 @@ return maplibregl$1;
     });
   }
   function atualizarTilesBase(focoX, focoZ) {
-    var agora = performance.now();
-    var ll = paraLatLon(focoX, focoZ), z = 17;
-    var centroTile = latLonParaTileBase(ll.lat, ll.lon, z);
-    var chaveCentro = centroTile.x + ',' + centroTile.y;
-    if (chaveCentro === tilesBaseUltima && agora - tilesBaseQuando < 4000) return;
-    tilesBaseUltima = chaveCentro; tilesBaseQuando = agora;
-    var raio = aparelhoLeve ? 2 : 2, desejados = {};
-    for (var dy = -raio; dy <= raio; dy++) for (var dx = -raio; dx <= raio; dx++) {
-      var tx = centroTile.x + dx, ty = centroTile.y + dy, chave = tx + ',' + ty;
-      desejados[chave] = true;
-      if (tilesBase[chave]) continue;
-      var no = cantoTileBase(tx, ty, z), se = cantoTileBase(tx + 1, ty + 1, z);
-      var cantoNO = paraXZ(no.lat, no.lon), cantoSE = paraXZ(se.lat, se.lon);
-      var largura = Math.abs(cantoSE[0] - cantoNO[0]);
-      var altura = Math.abs(cantoSE[1] - cantoNO[1]);
-      var centroX = (cantoNO[0] + cantoSE[0]) / 2;
-      var centroZ = (cantoNO[1] + cantoSE[1]) / 2;
-      // 1,5 m de sobra fecha a emenda entre blocos sem deslocar a rua
-      var segTile = aparelhoLeve ? 6 : 10;
-      var geo = new THREE.PlaneGeometry(largura + 1.5, altura + 1.5, segTile, segTile);
-      // invisivel ate a imagem chegar: se o bloco falhar/atrasar, o chao
-      // e a pista 3D continuam aparecendo em vez de uma folha bege
-      var material = new THREE.MeshBasicMaterial({ color: 0xe9e4d8, // bloco pronto discreto: quem manda perto e o cenario 3D
-        transparent: true, opacity: 0, depthWrite: false, fog: false,
-        toneMapped: false,
-        polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-      var malha = new THREE.Mesh(geo, material);
-      malha.rotation.x = -Math.PI / 2;
-      malha.position.set(centroX, 0, centroZ);
-      malha.userData.centroX = centroX;
-      malha.userData.centroZ = centroZ;
-      aplicarAlturaTileBase(malha);
-      malha.renderOrder = -2;
-      malha.frustumCulled = false;
-      cena.add(malha);
-      tilesBase[chave] = malha;
-      (function (mat, chaveTile) {
-        carregadorTileBase.load('https://tile.openstreetmap.org/17/' +
-          chaveTile.replace(',', '/') + '.png', function (tex) {
-          tex.anisotropy = anisotropiaMax; tex.encoding = THREE.sRGBEncoding;
-          tex.magFilter = THREE.LinearFilter;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          tex.generateMipmaps = true;
-          mat.map = tex; mat.opacity = 0.82; mat.depthWrite = false;
-          mat.needsUpdate = true;
-        }, undefined, function () { /* bloco invisivel; chao/pista continuam */ });
-      })(material, chave);
-    }
-    atualizarAlturasTilesBase();
+    // Base em imagem removida de vez: era ela que pintava icone de taxi/
+    // onibus/semaforo, numero de endereco e mapa borrado por baixo da
+    // cena (foto do Fagner). Sem ela, enquanto o vetor carrega quem
+    // aparece e a nossa rua/cenario 3D coloridos, sem informacao no chao.
     Object.keys(tilesBase).forEach(function (chave) {
-      if (desejados[chave]) return;
       var malha = tilesBase[chave];
       cena.remove(malha);
       if (malha.material.map) malha.material.map.dispose();
@@ -1408,13 +1361,77 @@ return maplibregl$1;
     var botao = document.getElementById('painelMapaVetorial');
     if (botao) botao.classList.toggle('ativo', mapaVetorialLigado);
   }
+  var mapaVetorialCarregando = false;
+  function estiloVetorialLimpo(estilo) {
+    // Simbolo nao entra nem por um quadro: nome, numero, icone e placa
+    // sao cortados do estilo ANTES de o mapa nascer. Sobram rua limpa,
+    // quadra colorida, verde, agua e predio 3D na pegada exata.
+    delete estilo.sprite; delete estilo.glyphs;
+    var cores = { background:'#f0e0bc', park:'#74c95c',
+      landcover_wood:'#2f9e4f', landcover_grass:'#8ed95e',
+      landuse_residential:'#f6dfae', landuse_pitch:'#4fbf63',
+      landuse_track:'#4fbf63', landuse_cemetery:'#79bd5f',
+      landuse_hospital:'#ffc7d6', landuse_school:'#ffe58a',
+      landcover_sand:'#f7df8e', water:'#0f97dd', building:'#f0c48f' };
+    estilo.layers = (estilo.layers || []).filter(function (camada) {
+      return camada.type !== 'symbol' && camada.id !== 'natural_earth' &&
+        camada.id.indexOf('boundary') !== 0 &&
+        camada.id !== 'road_area_pattern';
+    });
+    estilo.layers.forEach(function (camada) {
+      camada.paint = camada.paint || {};
+      if (cores[camada.id]) {
+        if (camada.type === 'background')
+          camada.paint['background-color'] = cores[camada.id];
+        else if (camada.type === 'fill')
+          camada.paint['fill-color'] = cores[camada.id];
+      }
+      if (camada.type === 'line' && camada.id.indexOf('casing') >= 0)
+        camada.paint['line-color'] = '#f4efe2';
+      else if (camada.type === 'line' &&
+               /^(road|bridge|tunnel)_/.test(camada.id)) {
+        camada.paint['line-color'] =
+          camada.id.indexOf('rail') >= 0 ? '#7d838c' :
+          camada.id.indexOf('path_pedestrian') >= 0 ? '#e3d3ab' :
+          camada.id.indexOf('motorway') >= 0 ? '#333943' :
+          (camada.id.indexOf('trunk_primary') >= 0 ||
+           camada.id.indexOf('link') >= 0) ? '#3a4049' :
+          camada.id.indexOf('secondary_tertiary') >= 0 ? '#424852' :
+          '#4a5059';
+      }
+      if (camada.id === 'building-3d') {
+        camada.layout = camada.layout || {};
+        camada.layout.visibility = 'visible';
+        camada.paint['fill-extrusion-color'] =
+          ['interpolate', ['linear'], ['get', 'render_height'],
+           0, '#f6d7a8', 6, '#efb27d', 15, '#e58e6f',
+           30, '#c9d8e8', 60, '#9fc3e8'];
+        camada.paint['fill-extrusion-opacity'] = 0.96;
+      }
+    });
+    return estilo;
+  }
   function iniciarMapaVetorial() {
-    if (!mapaVetorialLigado || mapaVetorial) return;
+    if (!mapaVetorialLigado || mapaVetorial || mapaVetorialCarregando) return;
     if (!window.maplibregl) { aplicarModoVetorial(); return; }
+    mapaVetorialCarregando = true;
+    fetch('https://tiles.openfreemap.org/styles/liberty')
+      .then(function (r) { if (!r.ok) throw new Error('estilo'); return r.json(); })
+      .then(function (estilo) {
+        mapaVetorialCarregando = false;
+        if (!mapaVetorialLigado || mapaVetorial) return;
+        criarMapaVetorial(estiloVetorialLimpo(estilo));
+      })
+      .catch(function () {
+        mapaVetorialCarregando = false;
+        mapaVetorialAtivo = false; aplicarModoVetorial();
+      });
+  }
+  function criarMapaVetorial(estiloLimpo) {
     try {
       mapaVetorial = new maplibregl.Map({
         container: 'mapaVetorial',
-        style: 'https://tiles.openfreemap.org/styles/liberty',
+        style: estiloLimpo,
         center: [centro.lon, centro.lat], zoom: 17, pitch: 62, bearing: 0,
         interactive: false, maxPitch: 82, fadeDuration: 0, antialias: true,
         attributionControl: { compact: true },
@@ -1443,7 +1460,7 @@ return maplibregl$1;
           var id = camada.id;
           if (camada.type === 'symbol' || id === 'natural_earth' ||
               id.indexOf('boundary') === 0 || id === 'road_area_pattern') {
-            try { mapaVetorial.setLayoutProperty(id, 'visibility', 'none'); }
+            try { mapaVetorial.removeLayer(id); }
             catch (e2) {}
             return;
           }
@@ -1554,7 +1571,7 @@ return maplibregl$1;
         statusEl.textContent = '🗺️ Mapa vetorial 3D ligado: rua e prédio prontos no bloco.';
       } else {
         mapaVetorialAtivo = false; aplicarModoVetorial();
-        statusEl.textContent = '🗺️ Mapa vetorial desligado: base antiga em blocos de imagem.';
+        statusEl.textContent = '🗺️ Mapa vetorial desligado: rua e cenário 3D nossos, sem ícones.';
       }
     });
   aplicarModoVetorial();
@@ -13524,7 +13541,7 @@ return maplibregl$1;
   });
 </script>
 <script>
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=98').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=109').catch(function(){});});}
 window.addEventListener('offline',function(){var e=document.getElementById('status');if(e)e.textContent='📴 Offline: usando locais salvos e mapa já carregado neste aparelho.';});
 window.addEventListener('online',function(){var e=document.getElementById('status');if(e)e.textContent='📶 Internet voltou: mapa e busca atualizando.';});
 </script>
