@@ -1,9 +1,9 @@
 // Fagner Bus offline: pagina e dados no aparelho; mapa ja baixado
 // continua no Cache Storage do jogo. Area nova precisa de internet.
-var CACHE='fagner-bus-v105';
+var CACHE='fagner-bus-v106';
 var ARQUIVOS=['./','./index.html','./locais.json','./manifest.webmanifest'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ARQUIVOS)}).then(function(){return self.skipWaiting()}))});
-self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('fagner-bus-')===0&&k!==CACHE}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
+self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('fagner-bus-')===0&&k!==CACHE&&k!=='fagner-bus-api'}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
 self.addEventListener('fetch',function(e){
   var req=e.request; if(req.method!=='GET')return;
   var url=new URL(req.url);
@@ -16,5 +16,5 @@ self.addEventListener('fetch',function(e){
     return;
   }
   // APIs GET (busca, relevo, pegadas): rede primeiro, cache offline
-  e.respondWith(fetch(req).then(function(r){if(r.ok){var copia=r.clone();caches.open(CACHE+'-api').then(function(c){c.put(req,copia)});}return r}).catch(function(){return caches.match(req)}));
+  e.respondWith(fetch(req).then(function(r){if(r.ok){var copia=r.clone();caches.open('fagner-bus-api').then(function(c){c.put(req,copia)});}return r}).catch(function(){return caches.match(req)}));
 });
