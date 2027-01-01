@@ -640,7 +640,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus mapa bem leve realismo perto</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus dirigir leve trecho longo</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1036,7 +1036,7 @@
   }
   // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
   function registrarObjetoRelevo(obj) {
-    if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = aparelhoLeve ? 520 : 820;
+    if (!obj.userData.distanciaVisivel) obj.userData.distanciaVisivel = aparelhoLeve ? 460 : 820;
     var entrada = { obj: obj, baseY: obj.position.y };
     objetosRelevo.push(entrada);
     obj.position.y = entrada.baseY + alturaTerreno(obj.position.x, obj.position.z);
@@ -2026,7 +2026,7 @@
         new THREE.MeshBasicMaterial({ map: infoT.textura, side: THREE.DoubleSide }));
       letreiro.position.set(melhor.mx + nx * 0.22, 3.85, melhor.mz + nz * 0.22); letreiro.renderOrder = 8;
       letreiro.rotation.y = Math.atan2(nx, nz);
-      letreiro.userData.distanciaVisivel = aparelhoLeve ? 560 : 820;
+      letreiro.userData.distanciaVisivel = aparelhoLeve ? 500 : 820;
       cena.add(registrarObjetoRelevo(letreiro));
     }
     letreirosPos.push({ x: melhor.mx, z: melhor.mz });
@@ -2231,6 +2231,7 @@
 
   // ===== nome da rua escrito no chão, ao longo da via (tag name do OSM) =====
   var nomesRuaPos = [];      // onde já tem nome, p/ não poluir
+  var gradeNomesRua = {};    // vizinhos sem varrer todos os nomes
   var nomesRelevo = [];
   function aplicarNomeRelevo(item) {
     var pos = item.mesh.geometry.getAttribute('position');
@@ -2282,11 +2283,17 @@
     posicoes.forEach(function (fracao) {
       if (nomesRuaPos.length >= (aparelhoLeve ? 950 : 3600)) return;
       var mx = x1 + dx * fracao, mz = z1 + dz * fracao;
-      for (var i = 0; i < nomesRuaPos.length; i++) {
-        var outro = nomesRuaPos[i];
-        var dist = Math.hypot(outro.x - mx, outro.z - mz);
-        if (outro.nome === nome && dist < 28) return;
-        if (dist < 11) return;
+      var celNomeX = Math.floor(mx / 32), celNomeZ = Math.floor(mz / 32);
+      for (var gxN = celNomeX - 1; gxN <= celNomeX + 1; gxN++)
+      for (var gzN = celNomeZ - 1; gzN <= celNomeZ + 1; gzN++) {
+        var celulaNome = gradeNomesRua[gxN + ',' + gzN];
+        if (!celulaNome) continue;
+        for (var i = 0; i < celulaNome.length; i++) {
+          var outro = celulaNome[i];
+          var dist = Math.hypot(outro.x - mx, outro.z - mz);
+          if (outro.nome === nome && dist < 28) return;
+          if (dist < 11) return;
+        }
       }
       var info = texturaNomeRua(nome);
       var altura = (tipo === 'residential' || tipo === 'living_street') ? 3.9 : 4.9;
@@ -2309,11 +2316,15 @@
       rotulo.rotation.y = Math.atan2(-oz, ox);
       rotulo.position.set(mx, 0.26, mz);
       rotulo.renderOrder = 6;
-      rotulo.userData.distanciaVisivel = aparelhoLeve ? 760 : 1200;
+      rotulo.userData.distanciaVisivel = aparelhoLeve ? 520 : 1200;
       var itemNome = { mesh: rotulo, mx: mx, mz: mz, ox: ox, oz: oz };
       nomesRelevo.push(itemNome); aplicarNomeRelevo(itemNome);
       cena.add(registrarObjetoRelevo(rotulo));
-      nomesRuaPos.push({ nome: nome, x: mx, z: mz });
+      var entradaNome = { nome: nome, x: mx, z: mz };
+      nomesRuaPos.push(entradaNome);
+      var chaveNome = Math.floor(mx / 32) + ',' + Math.floor(mz / 32);
+      if (!gradeNomesRua[chaveNome]) gradeNomesRua[chaveNome] = [];
+      gradeNomesRua[chaveNome].push(entradaNome);
     });
   }
 
@@ -2792,6 +2803,7 @@
   var referenciasPos = [];
   var referenciasChaves = {};
   var lugaresNomeadosPendentes = [], lugaresNomeadosChaves = {};
+  var gradeLugaresPendentes = {}; // pendentes perto da pegada nova, sem varrer todos
   var totalLugaresEmConstrucao = 0;
   var CICLO_SEMAFORO = 16000;
   var fasesSemaforoCruzamento = {};
@@ -2950,8 +2962,22 @@
     var esperado = tipoEsperadoLugar(lugar.tags, lugar.categoria);
     var nomeNorm = normalizarNomeLugar((lugar.tags || {}).name);
     var melhor = null, melhorNota = 1e12;
-    for (var i = 0; i < prediosNaCena.length; i++) {
-      var predio = prediosNaCena[i];
+    // candidatos pela grade de predios (celula 80 m): varrer milhares de
+    // construcoes por lugar pendente era uma travada periodica no trajeto
+    var candidatosLugar = null;
+    if (!lugar.terreno) {
+      candidatosLugar = [];
+      var celLX = Math.floor(lugar.x / 80), celLZ = Math.floor(lugar.z / 80);
+      for (var gxL = celLX - 3; gxL <= celLX + 3; gxL++)
+      for (var gzL = celLZ - 3; gzL <= celLZ + 3; gzL++) {
+        var celulaL = gradePredios[gxL + ',' + gzL];
+        if (celulaL) for (var ciL = 0; ciL < celulaL.length; ciL++)
+          candidatosLugar.push(celulaL[ciL]);
+      }
+    }
+    var listaLugar = candidatosLugar || prediosNaCena;
+    for (var i = 0; i < listaLugar.length; i++) {
+      var predio = listaLugar[i];
       if (!predio.planta || !predio.centro) continue;
       var distCentro = Math.hypot(predio.centro.x - lugar.x, predio.centro.z - lugar.z);
       var raio = Math.sqrt(Math.max(20, predio.centro.area || 80) / Math.PI);
@@ -3051,6 +3077,9 @@
     if (lugaresNomeadosPendentes.length >= 520) return false;
     lugaresNomeadosChaves[chave] = true;
     lugaresNomeadosPendentes.push(lugar);
+    var chaveGradeLugar = Math.floor(x / 200) + ',' + Math.floor(z / 200);
+    if (!gradeLugaresPendentes[chaveGradeLugar]) gradeLugaresPendentes[chaveGradeLugar] = [];
+    gradeLugaresPendentes[chaveGradeLugar].push(lugar);
     return true;
   }
   function registrarConstrucaoReal(item) {
@@ -3078,12 +3107,24 @@
       Math.floor(item.centro.z / 80);
     if (!gradePredios[chaveGradePredio]) gradePredios[chaveGradePredio] = [];
     gradePredios[chaveGradePredio].push(item);
-    // pegada nova pode ser a construção de uma placa pendente
-    for (var i = lugaresNomeadosPendentes.length - 1; i >= 0; i--) {
-      var lugar = lugaresNomeadosPendentes[i];
-      if (Math.hypot(lugar.x - item.centro.x, lugar.z - item.centro.z) > 220 &&
-          !lugar.terreno) continue;
-      if (resolverLugarNomeado(lugar, false)) lugaresNomeadosPendentes.splice(i, 1);
+    // pegada nova pode ser a construção de uma placa pendente (so os
+    // pendentes da vizinhanca, pela grade; terreno grande segue no ciclo)
+    var celPX = Math.floor(item.centro.x / 200), celPZ = Math.floor(item.centro.z / 200);
+    for (var gxP = celPX - 1; gxP <= celPX + 1; gxP++)
+    for (var gzP = celPZ - 1; gzP <= celPZ + 1; gzP++) {
+      var celulaP = gradeLugaresPendentes[gxP + ',' + gzP];
+      if (!celulaP) continue;
+      for (var i = celulaP.length - 1; i >= 0; i--) {
+        var lugar = celulaP[i];
+        if (lugar.resolvido) { celulaP.splice(i, 1); continue; }
+        if (Math.hypot(lugar.x - item.centro.x, lugar.z - item.centro.z) > 220 &&
+            !lugar.terreno) continue;
+        if (resolverLugarNomeado(lugar, false)) {
+          celulaP.splice(i, 1);
+          var idxPend = lugaresNomeadosPendentes.indexOf(lugar);
+          if (idxPend >= 0) lugaresNomeadosPendentes.splice(idxPend, 1);
+        }
+      }
     }
     return item;
   }
@@ -3702,8 +3743,8 @@
     return new Promise(function (resolveNos) {
     function loteNos() {
       var inicioLoteNos = performance.now(), feitosNos = 0;
-      while (indiceNo < nos.length && feitosNos < (somenteRuasRegiao ? 800 : 420) &&
-             (feitosNos < 70 || performance.now() - inicioLoteNos < (somenteRuasRegiao ? 8 : 6))) {
+      while (indiceNo < nos.length && feitosNos < (somenteRuasRegiao ? (aparelhoLeve ? 420 : 800) : (aparelhoLeve ? 240 : 420)) &&
+             (feitosNos < (aparelhoLeve ? 24 : 70) || performance.now() - inicioLoteNos < (somenteRuasRegiao ? (aparelhoLeve ? 5 : 8) : (aparelhoLeve ? 3.5 : 6)))) {
       var n = indiceNo++; feitosNos++;
       var no = nos[n];
       var id = no.getAttribute('id');
@@ -3905,8 +3946,8 @@
     }
     function loteVias() {
       var inicioLoteVias = performance.now(), feitasVias = 0;
-      while (indiceVia < vias.length && feitasVias < (somenteRuasRegiao ? 180 : 110) &&
-             (feitasVias < 20 || performance.now() - inicioLoteVias < (somenteRuasRegiao ? 8 : 6))) {
+      while (indiceVia < vias.length && feitasVias < (somenteRuasRegiao ? (aparelhoLeve ? 90 : 180) : (aparelhoLeve ? 55 : 110)) &&
+             (feitasVias < (aparelhoLeve ? 6 : 20) || performance.now() - inicioLoteVias < (somenteRuasRegiao ? (aparelhoLeve ? 5 : 8) : (aparelhoLeve ? 3.5 : 6)))) {
         processarVia(indiceVia++); feitasVias++;
       }
       if (indiceVia < vias.length) setTimeout(loteVias, 0);
@@ -4170,18 +4211,18 @@
         // orcamento de tempo por lote: edificação da frente entra rápido
         // sem segurar o quadro nem a rua seguinte
         var preCarregandoPredios = typeof preCargaAtiva === 'function' && preCargaAtiva();
-        var limiteMsPredios = aparelhoLeve ? (preCarregandoPredios ? 6 : 4) : (preCarregandoPredios ? 8 : 5);
-        var tetoLotePredios = aparelhoLeve ? (preCarregandoPredios ? 30 : 18) : (preCarregandoPredios ? 42 : 26);
+        var limiteMsPredios = aparelhoLeve ? (preCarregandoPredios ? 5 : 3) : (preCarregandoPredios ? 8 : 5);
+        var tetoLotePredios = aparelhoLeve ? (preCarregandoPredios ? 22 : 10) : (preCarregandoPredios ? 42 : 26);
         var inicioLotePredios = performance.now(), feitosLotePredios = 0;
         while (indicePredio < prediosCandidatos.length &&
                feitosLotePredios < tetoLotePredios &&
-               (feitosLotePredios < 6 ||
+               (feitosLotePredios < (aparelhoLeve ? 2 : 6) ||
                 performance.now() - inicioLotePredios < limiteMsPredios)) {
           processarCandidatoPredio(prediosCandidatos[indicePredio]);
           indicePredio++; feitosLotePredios++;
         }
         if (indicePredio < prediosCandidatos.length) {
-          setTimeout(lotePredios, preCarregandoPredios ? 0 : 8);
+          setTimeout(lotePredios, preCarregandoPredios ? 0 : (aparelhoLeve ? 16 : 8));
         } else { reverPrediosAntigos(); resolveLotes(); }
       }
       lotePredios();
@@ -4613,8 +4654,12 @@
         var ruaAguardando = filaDesenhoRuas.length > 0;
         var coberturaBaixa = coberturaRuasAdiante() < (aparelhoLeve ? 1700 : 2400) &&
           (filaRegioes.length || carregamentosAtivos);
+        var quadroPesado = aparelhoLeve &&
+          typeof mediaQuadro !== 'undefined' && mediaQuadro > 27 &&
+          !(typeof preCargaAtiva === 'function' && preCargaAtiva());
         var detalhePodeEntrar = !ruaAguardando &&
-          (!coberturaBaixa || (!candDetalhe.secundaria && relCand <= 1500));
+          (!coberturaBaixa || (!candDetalhe.secundaria && relCand <= 1500)) &&
+          (!quadroPesado || relCand <= 380);
         if (detalhePodeEntrar && (preCargaAtiva() || relCand <= limiteCand ||
             !(filaRegioes.length || carregamentosAtivos || filaDesenhoRuas.length))) {
           indiceDetalhe = idet; break;
@@ -5160,7 +5205,10 @@
     if (typeof rotaPontos === 'undefined' || rotaPontos.length < 2) return null;
     var total = rotaPontos[rotaPontos.length - 1].dist;
     var alvo = Math.max(0, Math.min(total, distAlvo));
-    for (var i = 1; i < rotaPontos.length; i++) {
+    var loP = 1, hiP = rotaPontos.length - 1;
+    while (loP < hiP) { var midP = (loP + hiP) >> 1;
+      if (rotaPontos[midP].dist < alvo) loP = midP + 1; else hiP = midP; }
+    for (var i = loP; i < rotaPontos.length; i++) {
       var a = rotaPontos[i - 1], b = rotaPontos[i];
       if (alvo <= b.dist || i === rotaPontos.length - 1) {
         var comp = Math.max(0.001, b.dist - a.dist), t = (alvo - a.dist) / comp;
@@ -5692,8 +5740,8 @@
                        varandas:novaColecao(), caminhos:novaColecao() };
     lote.forEach(function (cand) {
       if (totalOverture >= OVERTURE_MAX) return;
-      if (feitos >= 8 && performance.now() - inicioLoteOv >
-          (preCarregandoOv ? 8 : 5)) return; // resto volta no proximo lote
+      if (feitos >= (aparelhoLeve ? 3 : 8) && performance.now() - inicioLoteOv >
+          (preCarregandoOv ? (aparelhoLeve ? 5 : 8) : (aparelhoLeve ? 3 : 5))) return; // resto volta no proximo lote
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
       if (!info) return; // rua ainda não carregou: tenta no próximo lote
       if (overtureDuplicado(cand)) { cand.rejeitado = true; return; }
@@ -10073,6 +10121,11 @@
         }
       });
       posicionarEstacionados();
+      if (aparelhoLeve) carrosEstacionados.forEach(function (carroEst) {
+        var dxEst = carroEst.grupo.position.x - focoAtualX;
+        var dzEst = carroEst.grupo.position.z - focoAtualZ;
+        carroEst.grupo.visible = dxEst * dxEst + dzEst * dzEst < 620 * 620;
+      });
       posicionarQuebrado(tempo);
       moradores.forEach(function(m){
         if (!m.seg || Math.hypot(m.grupo.position.x-onibus.position.x,
@@ -10099,7 +10152,7 @@
       var desejada = Math.min(v.velMax, limiteVia);
       var motivoParada = null;
       var px = v.grupo.position.x, pz = v.grupo.position.z;
-      var longeV = (px-focoAtualX)*(px-focoAtualX) + (pz-focoAtualZ)*(pz-focoAtualZ) > 750*750;
+      var longeV = (px-focoAtualX)*(px-focoAtualX) + (pz-focoAtualZ)*(pz-focoAtualZ) > (aparelhoLeve ? 480 : 750)*(aparelhoLeve ? 480 : 750);
       // veículo à frente só conta na mesma faixa e mesmo sentido:
       // carro na faixa ao lado ou na contramão não trava o fluxo
       if (!longeV) veiculos.forEach(function(outro){
@@ -10380,7 +10433,8 @@
     moradores.forEach(function(m){
       if (!m.seg) return;
       if ((m.grupo.position.x-focoAtualX)*(m.grupo.position.x-focoAtualX) +
-          (m.grupo.position.z-focoAtualZ)*(m.grupo.position.z-focoAtualZ) > 650*650) return;
+          (m.grupo.position.z-focoAtualZ)*(m.grupo.position.z-focoAtualZ) >
+          (aparelhoLeve ? 460 : 650)*(aparelhoLeve ? 460 : 650)) return;
       function moverPessoaAte(alvoX, alvoZ, velocidadePessoa) {
         var dx = alvoX - m.grupo.position.x, dz = alvoZ - m.grupo.position.z;
         var dist = Math.hypot(dx, dz);
@@ -11157,10 +11211,16 @@
   var ultimoSetas = 0;
   function atualizarSetasRota(tempo) {
     if (!setasRota || rotaPontos.length < 2) return;
-    if (tempo && tempo - ultimoSetas < 80) return;
+    if (tempo && tempo - ultimoSetas < (aparelhoLeve ? 120 : 80)) return;
     ultimoSetas = tempo || 0;
     var melhorDist = 1e12, progresso = 0;
-    for (var i = 1; i < rotaPontos.length; i++) {
+    // janela ao redor do ultimo trecho: varrer a rota inteira a cada
+    // 80 ms pesava mais quanto mais longa a viagem
+    var idxIni = Math.max(1, (atualizarSetasRota.idx || 1) - 90);
+    var idxFim = Math.min(rotaPontos.length - 1, (atualizarSetasRota.idx || 1) + 240);
+    var varrerTudo = rotaPontos.length < 500;
+    if (varrerTudo) { idxIni = 1; idxFim = rotaPontos.length - 1; }
+    for (var i = idxIni; i <= idxFim; i++) {
       var aR = rotaPontos[i - 1], bR = rotaPontos[i];
       var dxR = bR.x - aR.x, dzR = bR.z - aR.z;
       var comp2R = dxR * dxR + dzR * dzR;
@@ -11172,6 +11232,28 @@
       if (d < melhorDist) {
         melhorDist = d;
         progresso = aR.dist + (bR.dist - aR.dist) * tR;
+        atualizarSetasRota.idx = i;
+      }
+    }
+    if (!varrerTudo && (melhorDist > 60 ||
+        atualizarSetasRota.idx <= idxIni + 2 ||
+        atualizarSetasRota.idx >= idxFim - 2)) {
+      // saiu da janela (desvio/teleporte): uma varredura completa recoloca
+      melhorDist = 1e12;
+      for (var iT = 1; iT < rotaPontos.length; iT++) {
+        var aT = rotaPontos[iT - 1], bT = rotaPontos[iT];
+        var dxT = bT.x - aT.x, dzT = bT.z - aT.z;
+        var comp2T = dxT * dxT + dzT * dzT;
+        var tT = comp2T > 0 ? ((onibus.position.x - aT.x) * dxT +
+          (onibus.position.z - aT.z) * dzT) / comp2T : 0;
+        tT = Math.max(0, Math.min(1, tT));
+        var dT = Math.hypot(aT.x + dxT * tT - onibus.position.x,
+                            aT.z + dzT * tT - onibus.position.z);
+        if (dT < melhorDist) {
+          melhorDist = dT;
+          progresso = aT.dist + (bT.dist - aT.dist) * tT;
+          atualizarSetasRota.idx = iT;
+        }
       }
     }
     // saiu da rota (mais de 26 m do caminho): recalcula imediatamente,
@@ -11500,14 +11582,20 @@
       var segsRegiao = segmentosPertoDe(cx, cz, raioRegiao + 120);
       // ruas menores primeiro, avenidas por cima
       var ordemTipo = { motorway:5, trunk:5, primary:4, secondary:3, tertiary:2 };
-      segsRegiao.sort(function(a,b){ return (ordemTipo[a.tipo]||1)-(ordemTipo[b.tipo]||1); });
       ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      segsRegiao.forEach(function(seg) {
-        var nivel = ordemTipo[seg.tipo] || 1;
-        ctx.strokeStyle = nivel >= 4 ? '#f2c14e' : nivel >= 2 ? '#ffffff' : 'rgba(255,255,255,.82)';
-        ctx.lineWidth = nivel >= 4 ? 5 : nivel >= 2 ? 3.4 : 2;
-        ctx.beginPath(); ctx.moveTo(mx(seg.x1), mz(seg.z1));
-        ctx.lineTo(mx(seg.x2), mz(seg.z2)); ctx.stroke();
+      // um traco por nivel (antes um stroke por rua, a cada redesenho)
+      [1, 2, 4].forEach(function (nivelAlvo) {
+        ctx.strokeStyle = nivelAlvo >= 4 ? '#f2c14e' : nivelAlvo >= 2 ? '#ffffff' : 'rgba(255,255,255,.82)';
+        ctx.lineWidth = nivelAlvo >= 4 ? 5 : nivelAlvo >= 2 ? 3.4 : 2;
+        ctx.beginPath();
+        segsRegiao.forEach(function(seg) {
+          var nivel = ordemTipo[seg.tipo] || 1;
+          var faixa = nivel >= 4 ? 4 : nivel >= 2 ? 2 : 1;
+          if (faixa !== nivelAlvo) return;
+          ctx.moveTo(mx(seg.x1), mz(seg.z1));
+          ctx.lineTo(mx(seg.x2), mz(seg.z2));
+        });
+        ctx.stroke();
       });
     }
     var pts = (typeof rotaPontos !== 'undefined' && rotaPontos.length > 1) ? rotaPontos : [];
@@ -11695,6 +11783,12 @@
       Math.min(0.035 * passo, alvoM - aberturaMaleiro));
     if (aberturaPortas < 0.001 && alvoP === 0) aberturaPortas = 0;
     if (aberturaMaleiro < 0.001 && alvoM === 0) aberturaMaleiro = 0;
+    if (aberturaPortas === alvoP && aberturaMaleiro === alvoM &&
+        atualizarPortasMaleiro.ultimoOnibus === onibus &&
+        atualizarPortasMaleiro.aplicado) return; // parado: nao varre o onibus
+    atualizarPortasMaleiro.ultimoOnibus = onibus;
+    atualizarPortasMaleiro.aplicado = aberturaPortas === alvoP &&
+      aberturaMaleiro === alvoM;
     onibus.children.forEach(function(m){
       if (m.name === 'porta-ext-folha') {
         m.position.z = m.userData.z0 + m.userData.desl * 2.0 * aberturaPortas;
@@ -11706,7 +11800,10 @@
         m.rotation.z = m.userData.lado * 1.85 * aberturaMaleiro;
       }
     });
-    var interiorAtual = onibus.getObjectByName('interiorDesign');
+    if (!atualizarPortasMaleiro.interiorCache ||
+        atualizarPortasMaleiro.interiorCache.parent !== onibus)
+      atualizarPortasMaleiro.interiorCache = onibus.getObjectByName('interiorDesign');
+    var interiorAtual = atualizarPortasMaleiro.interiorCache;
     if (interiorAtual) interiorAtual.children.forEach(function(m){
       if (m.name !== 'porta-int-folha') return;
       if (m.userData.rod) {
@@ -12114,7 +12211,7 @@
   var cursorLOD = { objetos: 0, predios: 0, postes: 0, arvores: 0, malhas: 0 };
   function atualizarLOD(tempo, focoX, focoZ) {
     // em fatias: nunca varre a cidade inteira num quadro só (era a travada)
-    if (tempo - ultimoLOD < (aparelhoLeve ? 180 : 900)) return;
+    if (tempo - ultimoLOD < (aparelhoLeve ? 240 : 900)) return;
     ultimoLOD = tempo;
     function fatia(lista, chave, limiteItens, tratar) {
       if (!lista.length) return;
@@ -12123,7 +12220,7 @@
       for (var i = inicio; i < fim; i++) tratar(lista[i]);
       cursorLOD[chave] = fim >= lista.length ? 0 : fim;
     }
-    fatia(objetosRelevo, 'objetos', aparelhoLeve ? 260 : 2200, function (entrada) {
+    fatia(objetosRelevo, 'objetos', aparelhoLeve ? 100000 : 2200, function (entrada) {
       var limite = entrada.obj.userData.distanciaVisivel || 560;
       var dxO = entrada.obj.position.x - focoX, dzO = entrada.obj.position.z - focoZ;
       var pertoO = dxO * dxO + dzO * dzO <= limite * limite;
@@ -12135,7 +12232,7 @@
     });
     // malhas de rua/pintura/água longe saem da cena (não da cidade):
     // acumular quilômetros desenhados pesava e atrasava o trecho novo
-    fatia(malhasRelevo, 'malhas', aparelhoLeve ? 180 : 900, function (entrada) {
+    fatia(malhasRelevo, 'malhas', aparelhoLeve ? 100000 : 900, function (entrada) {
       if (entrada.modo !== 'mundo') return;
       if (!entrada.centro) {
         entrada.mesh.geometry.computeBoundingSphere();
@@ -12144,15 +12241,15 @@
       }
       var distMalha = Math.hypot(entrada.centro.x - focoX, entrada.centro.z - focoZ) -
         entrada.centro.raio;
-      var limiteMalha = aparelhoLeve ? 1300 : 2100;
+      var limiteMalha = aparelhoLeve ? 950 : 2100;
       if (distMalha > limiteMalha && entrada.mesh.parent === cena) {
         cena.remove(entrada.mesh); entrada.foraCenaLOD = true;
       } else if (distMalha <= limiteMalha - 250 && entrada.foraCenaLOD) {
         cena.add(entrada.mesh); entrada.foraCenaLOD = false;
       }
     });
-    var limitePredio = aparelhoLeve ? 780 : 1500; // alem disso a neblina ja cobre; perto o realismo fica inteiro
-    fatia(prediosNaCena, 'predios', aparelhoLeve ? 320 : 2200, function (item) {
+    var limitePredio = aparelhoLeve ? 620 : 1500; // alem disso a neblina ja cobre; perto o realismo fica inteiro
+    fatia(prediosNaCena, 'predios', aparelhoLeve ? 100000 : 2200, function (item) {
       var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
       var perto = dxP * dxP + dzP * dzP <= limitePredio * limitePredio;
       if (perto && item.foraCenaLOD) {
@@ -12165,15 +12262,15 @@
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
     });
-    var limiteVerde = aparelhoLeve ? 720 : 1300;
-    fatia(postesRelevo, 'postes', 90, function (entrada) {
+    var limiteVerde = aparelhoLeve ? 600 : 1300;
+    fatia(postesRelevo, 'postes', aparelhoLeve ? 100000 : 90, function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeiroPoste = entrada.posicoes[0];
       var dx = primeiroPoste.x - focoX, dz = primeiroPoste.z - focoZ;
       var pertoPostes = dx * dx + dz * dz <= limiteVerde * limiteVerde;
       entrada.partes.forEach(function (parte) { parte.malha.visible = pertoPostes; });
     });
-    fatia(arvoresRelevo, 'arvores', 90, function (entrada) {
+    fatia(arvoresRelevo, 'arvores', aparelhoLeve ? 100000 : 90, function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeira = entrada.posicoes[0];
       var dx = primeira[0] - focoX, dz = primeira[1] - focoZ;
@@ -12192,13 +12289,13 @@
     var passo = Math.max(0.2, Math.min(dtQuadro / 16.7, 8));
     tempoAnterior = tempo;
     mediaQuadro = mediaQuadro * 0.94 + Math.min(dtQuadro, 120) * 0.06;
-    if (++quadrosQualidade >= (aparelhoLeve ? 45 : 90)) { // alivia também com mapa carregando no fundo (era a travada)
+    if (++quadrosQualidade >= (aparelhoLeve ? 30 : 90)) { // alivia também com mapa carregando no fundo (era a travada)
       quadrosQualidade = 0;
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 28 ? 1.0 : mediaQuadro > 22 ? 1.12 :
-           mediaQuadro > 18 ? 1.2 : Math.min(devicePixelRatio || 1, 1.35))
+        ? (mediaQuadro > 24 ? 1.0 : mediaQuadro > 20 ? 1.1 :
+           mediaQuadro > 17 ? 1.2 : Math.min(devicePixelRatio || 1, 1.3))
         : (mediaQuadro > 34 ? 1.15 : mediaQuadro > 25 ? 1.35 :
            Math.min(devicePixelRatio || 1, 1.6)); // piso nítido: nunca borra a 1,0
       var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
@@ -12511,8 +12608,9 @@
     }
 
     onibus.visible = cameraModo !== 1;
-    var interiorDesignAtual = onibus.getObjectByName('interiorDesign');
-    if (interiorDesignAtual) interiorDesignAtual.visible = true;
+    if (!animar.interiorCache || animar.interiorCache.parent !== onibus)
+      animar.interiorCache = onibus.getObjectByName('interiorDesign');
+    if (animar.interiorCache) animar.interiorCache.visible = true;
     var pertoCamera = cameraModo === 5 ? 0.08 : 0.4;
     if (camera.near !== pertoCamera) { camera.near = pertoCamera; camera.updateProjectionMatrix(); }
     if (cameraModo !== 1 && cameraModo !== 5 && camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
@@ -12627,7 +12725,7 @@
     var textoAltitude = altAqui === null ? '' :
       ' • alt ' + Math.round(altAqui) + ' m';
     atualizarCabine(passo, altAqui, tempo);
-    if (!animar.ultimoVelocimetro || tempo - animar.ultimoVelocimetro > (aparelhoLeve ? 500 : 110)) {
+    if (!animar.ultimoVelocimetro || tempo - animar.ultimoVelocimetro > (aparelhoLeve ? 800 : 110)) {
       animar.ultimoVelocimetro = tempo;
       var textoVelocimetro = cameraModo === 2
         ? '🚶 a pé'
