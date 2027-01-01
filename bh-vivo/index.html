@@ -666,29 +666,19 @@
     background:linear-gradient(180deg,#2b2f36,#111318);
     clip-path:polygon(38% 0,62% 0,100% 100%,0 100%); }
   #capaInicial.saiu { opacity:0; pointer-events:none; }
-  #capaCartao { position:relative; z-index:2; text-align:center; max-width:min(560px,94vw);
-    padding:26px 28px 24px; border-radius:26px; color:#10243a;
+  #capaCartao { position:relative; z-index:2; text-align:center; width:min(480px,94vw);
+    padding:30px 28px; border-radius:26px; color:#10243a;
     background:rgba(255,255,255,.90); box-shadow:0 22px 55px rgba(11,30,58,.38);
     border:3px solid rgba(255,183,3,.85); backdrop-filter:blur(5px); }
-  #capaOnibus { font-size:64px; line-height:1; }
-  #capaCartao h1 { margin:6px 0 2px; font-size:clamp(38px,10vw,58px); letter-spacing:1px;
+  #capaCartao h1 { margin:0; font-size:clamp(42px,11vw,64px); letter-spacing:1px;
     color:#0b2a4a; text-shadow:0 2px 0 #ffd60a; }
-  #capaCartao .capaSub { font-size:clamp(16px,4.4vw,20px); font-weight:bold; color:#24507e; }
-  #capaCartao p { margin:12px 0 4px; font-size:15.5px; line-height:1.45; color:#33475e; }
-  #capaCartao .capaSelos { margin:14px 0 4px; display:flex; gap:8px; flex-wrap:wrap;
-    justify-content:center; font-size:13.5px; font-weight:bold; }
-  #capaCartao .capaSelos span { background:#e8f3ff; border:1.5px solid #bcd8f5;
-    border-radius:999px; padding:5px 11px; }
-  #entrarCapa { margin-top:18px; width:100%; padding:16px 18px; border:0; border-radius:16px;
+  #entrarCapa { margin-top:24px; width:100%; padding:16px 18px; border:0; border-radius:16px;
     background:linear-gradient(180deg,#ffc61a,#f5a800); color:#1c1602; cursor:pointer;
     font-size:21px; font-weight:bold; box-shadow:0 10px 24px rgba(245,168,0,.45); }
   #entrarCapa:active { transform:translateY(1px); }
-  #capaVersao { margin-top:12px; font-size:12px; font-weight:bold; color:#8a6a00; }
   @media (max-height:560px) {
-    #capaOnibus { font-size:40px; }
-    #capaCartao { padding:16px 20px 14px; }
-    #capaCartao p { display:none; }
-    #entrarCapa { margin-top:12px; padding:13px; }
+    #capaCartao { padding:20px; }
+    #entrarCapa { margin-top:16px; padding:13px; }
   }
 
 </style>
@@ -706,13 +696,8 @@
 <body>
 <div id="capaInicial" role="dialog" aria-modal="true" aria-labelledby="capaTitulo">
   <div id="capaCartao">
-    <div id="capaOnibus" aria-hidden="true">🚌</div>
     <h1 id="capaTitulo">FAGNER BUS</h1>
-    <div class="capaSub">Simulador de ônibus</div>
-    <p>Dirija livre pela cidade real: escolha de onde sair, ligue o ônibus e acelere. As ruas, edificações e o trânsito aparecem conforme você anda.</p>
-    <div class="capaSelos"><span>🗺️ Mapa real</span><span>🚦 Semáforos</span><span>👥 Passageiros</span><span>📴 Offline</span></div>
-    <button id="entrarCapa" type="button">▶ Entrar no simulador</button>
-    <div id="capaVersao">v Fagner Bus capa semaforo mapa BR</div>
+    <button id="entrarCapa" type="button">▶ Entrar</button>
   </div>
 </div>
 <div id="mapaVetorial" aria-hidden="true"></div>
@@ -733,7 +718,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus capa semaforo mapa BR</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus capa nome entrar</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
