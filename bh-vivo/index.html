@@ -666,7 +666,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus origem salva velocidade via</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus virar livre trânsito placas</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1697,13 +1697,13 @@
           if (seg._consulta === consultaPista) continue;
           seg._consulta = consultaPista;
           var ux = (seg.x2 - seg.x1) / seg.comp, uz = (seg.z2 - seg.z1) / seg.comp;
-          if (Math.abs(ux * fx + uz * fz) < 0.62) continue;
+          if (Math.abs(ux * fx + uz * fz) < 0.35) continue; // esquina: rumo já virando p/ a rua de destino
           var d = distanciaAoTrecho(x, z, seg);
           var folga = d.dist - seg.metade;
           if (folga < melhorFolga) { melhorFolga = folga; melhor = seg; }
         }
       }
-    return melhorFolga <= 2.4 ? melhor : null;
+    return melhorFolga <= 4.2 ? melhor : null; // folga da esquina, sem liberar sair da pista em trecho comum
   }
   function limitarForaDaPista(x, z, atualX, atualZ) {
     if (zonaParadaPermitida(x, z)) return { x: x, z: z, limitou: false };
@@ -2646,37 +2646,46 @@
   }
   // placa de velocidade só onde a via tem maxspeed cadastrado
   function placaVelocidade(tags, x1, z1, x2, z2, metade) {
-    // placa virada para quem vem no sentido permitido do fluxo OSM
-    if (tags.oneway === '-1') {
-      var trocaX = x1, trocaZ = z1; x1 = x2; z1 = z2; x2 = trocaX; z2 = trocaZ;
-    }
-    var valor = parseInt(tags.maxspeed || tags['maxspeed:forward'] ||
-      tags['maxspeed:backward'], 10);
-    if (!valor || valor < 10 || valor > 120) return;
-    if (placasVelocidadePos.length >= (aparelhoLeve ? 100 : 190)) return;
     var comp = Math.hypot(x2 - x1, z2 - z1);
     if (comp < 25) return;
-    var ux = (x2 - x1) / comp, uz = (z2 - z1) / comp;
-    var rx = -uz, rz = ux; // lado direito do sentido desenhado
-    var px = x1 + ux * 8 + rx * (metade + 1.6);
-    var pz = z1 + uz * 8 + rz * (metade + 1.6);
-    for (var i = 0; i < placasVelocidadePos.length; i++) {
-      var outra = placasVelocidadePos[i];
-      if (outra.valor === valor &&
-          Math.hypot(outra.x - px, outra.z - pz) < 165) return;
-    }
-    var infoP = pistaMaisPerto(px, pz);
-    if (infoP && infoP.folga < 1.45) return;
-    var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
-      materialCor(0x495057));
-    poste.position.set(px, 1.3, pz); cena.add(registrarObjetoRelevo(poste));
-    var placa = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
-      new THREE.MeshBasicMaterial({ map: texturaPlacaVelocidade(valor).textura,
-        side: THREE.DoubleSide }));
-    placa.position.set(px, 3.05, pz);
-    placa.rotation.y = Math.atan2(-ux, -uz);
-    cena.add(registrarObjetoRelevo(placa));
-    placasVelocidadePos.push({ x: px, z: pz, valor: valor });
+    // sentido conforme a via: mão única só no sentido permitido;
+    // mão dupla recebe a placa dos dois lados, cada uma p/ seu fluxo
+    var sentidos = (tags.oneway === 'yes' || tags.oneway === 'true' ||
+      tags.oneway === '1') ? [1] : tags.oneway === '-1' ? [-1] : [1, -1];
+    sentidos.forEach(function (sentidoPlaca) {
+      var valor = parseInt(tags.maxspeed ||
+        (sentidoPlaca > 0 ? tags['maxspeed:forward'] : tags['maxspeed:backward']) ||
+        tags['maxspeed:forward'] || tags['maxspeed:backward'], 10);
+      if (!valor || valor < 10 || valor > 120) return;
+      if (placasVelocidadePos.length >= (aparelhoLeve ? 100 : 190)) return;
+      var ux = (x2 - x1) / comp * sentidoPlaca;
+      var uz = (z2 - z1) / comp * sentidoPlaca;
+      var rx = -uz, rz = ux; // lado direito de quem vem neste sentido
+      var iniX = sentidoPlaca > 0 ? x1 : x2, iniZ = sentidoPlaca > 0 ? z1 : z2;
+      var px = iniX + ux * 8 + rx * (metade + 1.6);
+      var pz = iniZ + uz * 8 + rz * (metade + 1.6);
+      for (var i = 0; i < placasVelocidadePos.length; i++) {
+        var outra = placasVelocidadePos[i];
+        if (outra.valor === valor &&
+            (outra.ux || 0) * ux + (outra.uz || 0) * uz > 0.65 &&
+            Math.hypot(outra.x - px, outra.z - pz) < 165) return;
+      }
+      var infoP = pistaMaisPerto(px, pz);
+      if (infoP && infoP.folga < 1.45) return; // fora da pista, sem tapar a visão
+      // mastro atrás da placa (lado oposto ao motorista), nunca na frente
+      var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8),
+        materialCor(0x495057));
+      poste.position.set(px + ux * 0.18, 1.3, pz + uz * 0.18);
+      cena.add(registrarObjetoRelevo(poste));
+      var placa = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5),
+        new THREE.MeshBasicMaterial({ map: texturaPlacaVelocidade(valor).textura,
+          side: THREE.DoubleSide }));
+      placa.position.set(px, 3.05, pz);
+      placa.rotation.y = Math.atan2(-ux, -uz);
+      placa.renderOrder = 7;
+      cena.add(registrarObjetoRelevo(placa));
+      placasVelocidadePos.push({ x: px, z: pz, valor: valor, ux: ux, uz: uz });
+    });
   }
 
 
@@ -2764,12 +2773,20 @@
   var placasSinalPos = [];
   function placaSinal(tipo, cx, cz, ux, uz, metade) {
     if (placasSinalPos.length >= (aparelhoLeve ? 190 : 340)) return;
-    var rx = -uz, rz = ux;
-    var px = cx + rx * (metade + 1.55), pz = cz + rz * (metade + 1.55);
-    var infoP = pistaMaisPerto(px, pz);
-    if (infoP && infoP.folga < 1.2) {
+    var rx = -uz, rz = ux; // direita de quem vem no sentido da placa
+    // procura lugar livre na calçada da direita, afastando da pista;
+    // só usa o outro lado se a direita estiver ocupada por outra via
+    var px = 0, pz = 0, achouLugar = false;
+    [1.55, 2.35, 3.15].forEach(function (recuoPlaca) {
+      if (achouLugar) return;
+      var tx = cx + rx * (metade + recuoPlaca);
+      var tz = cz + rz * (metade + recuoPlaca);
+      var infoT = pistaMaisPerto(tx, tz);
+      if (!infoT || infoT.folga >= 1.2) { px = tx; pz = tz; achouLugar = true; }
+    });
+    if (!achouLugar) {
       px = cx - rx * (metade + 1.55); pz = cz - rz * (metade + 1.55);
-      infoP = pistaMaisPerto(px, pz);
+      var infoP = pistaMaisPerto(px, pz);
       if (infoP && infoP.folga < 0.65) return;
     }
     for (var i = 0; i < placasSinalPos.length; i++) {
@@ -2779,7 +2796,9 @@
     }
     var poste = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.7, 8),
       materialCor(0x495057));
-    poste.position.set(px, 1.35, pz); cena.add(registrarObjetoRelevo(poste));
+    // mastro atrás da placa, fora da frente do motorista
+    poste.position.set(px + ux * 0.18, 1.35, pz + uz * 0.18);
+    cena.add(registrarObjetoRelevo(poste));
     var placaS = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25),
       new THREE.MeshBasicMaterial({ map: texturaPlacaSinal(tipo).textura,
         transparent: true, side: THREE.DoubleSide }));
@@ -2952,13 +2971,13 @@
     // eixos do mesmo cruzamento compartilham o sorteio e alternam
     var chave = Math.round(sinal.x / 45) + ',' + Math.round(sinal.z / 45);
     if (!fasesSemaforoCruzamento[chave]) {
-      // sorteio por cruzamento, com parada de cerca de 5 s no vermelho:
-      // verde aleatório + amarelo curto + vermelho de 5 a 6,5 s. Os dois
-      // eixos alternam; ninguém avança no vermelho só porque deu 5 s.
-      var verde = 4600 + Math.random() * 900;         // 4,6 a 5,5 s
-      var amarelo = 1200;
-      var vermelho = 5000 + Math.random() * 1500;     // para ~5 s e segue no verde
-      var ciclo = verde + amarelo + vermelho;
+      // abre/fecha aleatório por cruzamento, mas o vermelho é de 5 s:
+      // verde+amarelo de um eixo somam os mesmos 5 s do vermelho do
+      // outro, então os eixos alternam sem abrir os dois juntos.
+      var verde = 3600 + Math.random() * 400;         // 3,6 a 4,0 s
+      var amarelo = 5000 - verde;                     // fecha o ciclo de 5 s
+      var vermelho = 5000;                            // para 5 s no vermelho
+      var ciclo = verde + amarelo + vermelho;         // 10 s, defasagem sorteada
       fasesSemaforoCruzamento[chave] = {
         ciclo: ciclo, verde: verde, amarelo: amarelo,
         defasagem: Math.random() * ciclo
@@ -2981,9 +3000,12 @@
       var sinal = perto[i];
       var estado = estadoSemaforo(sinal, tempo);
       sinal.estado = estado;
-      sinal.lampadas[0].color.setHex(estado === 'vermelho' ? 0xff2a2a : 0x4a1518);
-      sinal.lampadas[1].color.setHex(estado === 'amarelo' ? 0xffc400 : 0x4a3a10);
-      sinal.lampadas[2].color.setHex(estado === 'verde' ? 0x00e676 : 0x123d2a);
+      // todas as faces do semáforo (ida e volta) mostram o mesmo estado
+      for (var li = 0; li + 2 < sinal.lampadas.length; li += 3) {
+        sinal.lampadas[li].color.setHex(estado === 'vermelho' ? 0xff2a2a : 0x4a1518);
+        sinal.lampadas[li + 1].color.setHex(estado === 'amarelo' ? 0xffc400 : 0x4a3a10);
+        sinal.lampadas[li + 2].color.setHex(estado === 'verde' ? 0x00e676 : 0x123d2a);
+      }
     }
   }
   // categoria de referência só pelo que o mapa entrega; sem nome, sem placa
@@ -4501,6 +4523,7 @@
             cz + uz * recuoR + rz * seg.metade, 0.62, 0.2);
         });
         placaSinal('pedestre', cx - ux * 5, cz - uz * 5, ux, uz, seg.metade);
+        placaSinal('pedestre', cx + ux * 5, cz + uz * 5, -ux, -uz, seg.metade);
       } else if (item.tags.highway === 'stop' || item.tags.highway === 'give_way' ||
                  item.tags.traffic_sign) {
         var tipoPlaca = classificarPlacaOsm(item.tags);
@@ -4534,21 +4557,34 @@
           infoS = pistaMaisPerto(sx, sz);
           if (infoS && infoS.folga < 0.7) return;
         }
-        var posteS = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.1, 8),
-          materialCor(0x343a40));
-        posteS.position.set(sx, 2.05, sz); cena.add(registrarObjetoRelevo(posteS));
-        var caixaS = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.45, 0.38),
-          materialCor(0x212529));
-        caixaS.position.set(sx, 4.05, sz);
-        caixaS.rotation.y = Math.atan2(-ux, -uz);
-        cena.add(registrarObjetoRelevo(caixaS));
         var lampadas = [];
-        [4.52, 4.05, 3.58].forEach(function (alturaLuz) {
-          var matLuz = new THREE.MeshBasicMaterial({ color: 0x222222 });
-          var lampada = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), matLuz);
-          lampada.position.set(sx - ux * 0.25, alturaLuz, sz - uz * 0.25); lampada.renderOrder = 7;
-          cena.add(registrarObjetoRelevo(lampada));
-          lampadas.push(matLuz);
+        // uma face para cada sentido da via, na calçada, fora da pista:
+        // quem vem de um lado ou do outro vê o seu semáforo de frente
+        [[sx, sz, ux, uz], [cx - rx * (seg.metade + 1.7),
+          cz - rz * (seg.metade + 1.7), -ux, -uz]].forEach(function (faceS, idxFace) {
+          var fxS = faceS[0], fzS = faceS[1], fux = faceS[2], fuz = faceS[3];
+          if (idxFace > 0) {
+            var infoFace = pistaMaisPerto(fxS, fzS);
+            if (infoFace && infoFace.folga < 0.7) return; // sem lugar: não põe na pista
+          }
+          var posteS = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.1, 8),
+            materialCor(0x343a40));
+          // mastro atrás da caixa de luzes, sem tapar as lâmpadas
+          posteS.position.set(fxS + fux * 0.22, 2.05, fzS + fuz * 0.22);
+          cena.add(registrarObjetoRelevo(posteS));
+          var caixaS = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.45, 0.38),
+            materialCor(0x212529));
+          caixaS.position.set(fxS, 4.05, fzS);
+          caixaS.rotation.y = Math.atan2(-fux, -fuz);
+          cena.add(registrarObjetoRelevo(caixaS));
+          [4.52, 4.05, 3.58].forEach(function (alturaLuz) {
+            var matLuz = new THREE.MeshBasicMaterial({ color: 0x222222 });
+            var lampada = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), matLuz);
+            lampada.position.set(fxS - fux * 0.25, alturaLuz, fzS - fuz * 0.25);
+            lampada.renderOrder = 7;
+            cena.add(registrarObjetoRelevo(lampada));
+            lampadas.push(matLuz);
+          });
         });
         // eixo da via manda na fase: ruas cruzadas alternam, sem inventar sinal
         var grupoSinal = Math.atan2(Math.abs(uz), Math.abs(ux)) < Math.PI / 4 ? 0 : 1;
@@ -10172,6 +10208,38 @@
   function caixaJogador(x, z, rotY) {
     return caixaOBB(x, z, -Math.sin(rotY), -Math.cos(rotY), compOnibus, largOnibus);
   }
+  // profundidade de sobreposição de um veículo do trânsito com o ônibus
+  // do jogador, outro veículo ou carro estacionado (0 = sem colisão)
+  function profundidadeColisaoTransito(v, x, z, fx, fz) {
+    var caixa = caixaOBB(x, z, fx, fz, v.comp || 4.4, v.larg || 1.9);
+    var maior = 0;
+    if (Math.hypot(onibus.position.x - x, onibus.position.z - z) <
+        compOnibus / 2 + (v.comp || 4.4) / 2 + 1) {
+      var batJ = colisaoOBB(caixa, caixaJogador(onibus.position.x,
+        onibus.position.z, onibus.rotation.y));
+      if (batJ) maior = Math.max(maior, batJ.prof);
+    }
+    for (var i = 0; i < veiculos.length; i++) {
+      var outro = veiculos[i];
+      if (outro === v || (!outro.seg && !outro.foraRota)) continue;
+      if (Math.hypot(outro.grupo.position.x - x, outro.grupo.position.z - z) >
+          (v.comp || 4.4) / 2 + (outro.comp || 4.4) / 2 + 1) continue;
+      var batO = colisaoOBB(caixa, caixaOBB(outro.grupo.position.x,
+        outro.grupo.position.z, outro.fx, outro.fz,
+        outro.comp || 4.4, outro.larg || 1.9));
+      if (batO) maior = Math.max(maior, batO.prof);
+    }
+    for (var e = 0; e < carrosEstacionados.length; e++) {
+      var est = carrosEstacionados[e];
+      if (!est.grupo.visible) continue;
+      if (Math.hypot(est.grupo.position.x - x, est.grupo.position.z - z) >
+          (v.comp || 4.4) / 2 + est.comp / 2 + 1) continue;
+      var batE = colisaoOBB(caixa, caixaOBB(est.grupo.position.x,
+        est.grupo.position.z, est.fx, est.fz, est.comp, est.larg));
+      if (batE) maior = Math.max(maior, batE.prof);
+    }
+    return maior;
+  }
   function colisaoCaixaPoligono(caixa, planta) {
     var eixos = [[caixa.fx,caixa.fz],[caixa.rx,caixa.rz]];
     for (var i=0;i<planta.length;i++) {
@@ -10342,7 +10410,27 @@
           desejada = Math.min(desejada, Math.max(0, alvo));
         }
       });
-      // semáforo OSM da própria via/sentido: para poucos segundos no
+      // contramão em via estreita: sem espaço p/ os dois, um espera
+      // (desempate pelo id, p/ não pararem os dois para sempre)
+      if (!longeV) veiculos.forEach(function(outro){
+        if (outro === v || !outro.seg) return;
+        if (outro.fx*v.fx + outro.fz*v.fz > -0.72) return; // não é contramão
+        var dxC = outro.grupo.position.x-px, dzC = outro.grupo.position.z-pz;
+        var adianteC = dxC*v.fx + dzC*v.fz;
+        var lateralC = Math.abs(-dzC*v.fx + dxC*v.fz);
+        if (adianteC <= 0 || adianteC > 44) return;
+        if (lateralC > (v.larg + (outro.larg||1.9))/2 + 0.65) return; // cabe os dois
+        var folgaC = adianteC - (v.comp + (outro.comp||4.4))/2;
+        if ((v.idTransito || 0) > (outro.idTransito || 0)) {
+          if (folgaC < 16) {
+            desejada = Math.min(desejada, Math.max(0, (folgaC - 2.2) * 0.012));
+            if (folgaC < 2.6) { desejada = 0; motivoParada = 'contramao estreita'; }
+          }
+        } else {
+          desejada = Math.min(desejada, 26 / 216); // passa devagar, sem encostar
+        }
+      });
+      // semáforo OSM da própria via/sentido: para 5 s no
       // vermelho e avança no verde; sinal da rua cruzada não segura
       var sinalMaisPerto = null;
       var sinaisVeiculo = longeV ? [] : semaforosPertoDe(px, pz, 100);
@@ -10352,8 +10440,8 @@
         var adianteS = sdx * v.fx + sdz * v.fz;
         if (adianteS < 0 || adianteS > 70) continue;
         var lateralS = Math.abs(-sdz * v.fx + sdx * v.fz);
-        if (lateralS > 3.4) continue; // sinal de outra rua/faixa
-        if (sinal.ux * v.fx + sinal.uz * v.fz < 0.72) continue; // outro sentido/cruzada
+        if (lateralS > (sinal.metade || 4.5) + 1.2) continue; // sinal de outra rua
+        if (Math.abs(sinal.ux * v.fx + sinal.uz * v.fz) < 0.72) continue; // rua cruzada; os dois sentidos da via param
         if (!sinalMaisPerto || adianteS < sinalMaisPerto.adiante) {
           sinalMaisPerto = { sinal:sinal, adiante:adianteS };
         }
@@ -10535,8 +10623,19 @@
         if (!v.paradoDesde) v.paradoDesde = tempo;
         else if (tempo - v.paradoDesde > 2500) desejada = 0.075;
       } else if (v.velAtual > 0.03) v.paradoDesde = 0;
+      if (v.bloqueioColisaoAte && tempo < v.bloqueioColisaoAte) {
+        desejada = 0; motivoParada = 'colisao evitada';
+      }
       v.motivoParada = motivoParada;
       v.velAtual += Math.max(-0.035*passo, Math.min(0.016*passo, desejada-v.velAtual));
+      var estadoAntesTransito = null, profAntesTransito = 0;
+      if (!longeV) {
+        estadoAntesTransito = { seg: v.seg, dir: v.dir, t: v.t,
+          foraRota: v.foraRota, deslocExtraSuave: v.deslocExtraSuave || 0,
+          x: px, y: v.grupo.position.y, z: pz, fx: v.fx, fz: v.fz,
+          rotY: v.grupo.rotation.y, rotX: v.grupo.rotation.x };
+        profAntesTransito = profundidadeColisaoTransito(v, px, pz, v.fx, v.fz);
+      }
       if (v.foraRota > 0) {
         // rua acabou sem continuação cadastrada: continua reto e só é
         // reaproveitado quando já estiver longe ou atrás da vista
@@ -10579,6 +10678,27 @@
         }
         if (v.seg && v.foraRota === 0) {
           posicionarNaRua(v, deslocamentoVeiculo(v) + (v.deslocExtraSuave || 0));
+        }
+      }
+      // guarda final: passo que sobreporia outro carro/ônibus/estacionado
+      // é desfeito e o veículo espera — ninguém atravessa ninguém, nem
+      // na virada de cruzamento, na ultrapassagem ou voltando p/ a faixa
+      if (estadoAntesTransito && v.seg) {
+        var profDepoisTransito = profundidadeColisaoTransito(v,
+          v.grupo.position.x, v.grupo.position.z, v.fx, v.fz);
+        if (profDepoisTransito > 0.02 &&
+            profDepoisTransito > profAntesTransito + 0.02) {
+          v.seg = estadoAntesTransito.seg; v.dir = estadoAntesTransito.dir;
+          v.t = estadoAntesTransito.t; v.foraRota = estadoAntesTransito.foraRota;
+          v.deslocExtraSuave = estadoAntesTransito.deslocExtraSuave;
+          v.fx = estadoAntesTransito.fx; v.fz = estadoAntesTransito.fz;
+          v.grupo.position.set(estadoAntesTransito.x, estadoAntesTransito.y,
+            estadoAntesTransito.z);
+          v.grupo.rotation.y = estadoAntesTransito.rotY;
+          v.grupo.rotation.x = estadoAntesTransito.rotX;
+          v.velAtual = 0; v.motivoParada = 'colisao evitada';
+          v.bloqueioColisaoAte = tempo + 650;
+          v.ultrapassando = false;
         }
       }
       // rodas giram com a velocidade, dianteiras acompanham a curva e
@@ -12595,8 +12715,8 @@
       if (Math.abs(entradaDirecao) < 0.08) entradaDirecao = 0; // reta firme: tremida leve não vira direção
       var sinalEntrada = entradaDirecao > 0 ? 1 : entradaDirecao < 0 ? -1 : 0;
       if (sinalEntrada && ultimoSinalDirecao && sinalEntrada !== ultimoSinalDirecao &&
-          tempo - ultimaInversaoDirecao < 520 && Math.abs(entradaDirecao) < 0.70) {
-        entradaDirecao *= 0.10; ultimaInversaoDirecao = tempo; // alternância rápida = zigue-zague filtrado
+          tempo - ultimaInversaoDirecao < 380 && Math.abs(entradaDirecao) < 0.45) {
+        entradaDirecao *= 0.10; ultimaInversaoDirecao = tempo; // só tremida leve alternada; virada clara é livre
       } else if (sinalEntrada && sinalEntrada !== ultimoSinalDirecao) {
         ultimaInversaoDirecao = tempo;
       }
@@ -12649,7 +12769,7 @@
       // reta sem zigue-zague também no livre sem GPS: com toque leve ou
       // sem toque, alinha de leve ao rumo da pista real e à faixa da
       // direita; toque firme/conversão sempre mandam, sem brigar.
-      if (Math.abs(entradaDirecao) < 0.18 && !setaConversao && velMs > 3 &&
+      if (Math.abs(entradaDirecao) < 0.12 && !setaConversao && velMs > 3 &&
           typeof pistaMaisPerto === 'function') {
         if (!animar.pistaAssist || tempo - animar.pistaAssistTempo > 140) {
           animar.pistaAssist = pistaMaisPerto(onibus.position.x, onibus.position.z);
