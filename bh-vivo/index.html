@@ -101,6 +101,16 @@
     background:#ffb703; color:#231900; font-weight:bold; font-size:16px; cursor:pointer;
   }
   #gps button:active { background:#f5a800; }
+  #empresasRodoviarias { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin:5px 0 4px; }
+  #gps #empresasRodoviarias button {
+    width:auto; min-height:46px; margin:0; padding:8px 7px; border:2px solid #cbd5e1;
+    border-left:7px solid #64748b; border-radius:10px; background:#fff; color:#0b1e3a;
+    font-size:13px; line-height:1.15; touch-action:manipulation; -webkit-tap-highlight-color:transparent;
+  }
+  #gps #empresasRodoviarias button.selecionada {
+    background:#0b1e3a; color:#fff; border-color:#ffb703; box-shadow:0 0 0 2px rgba(255,183,3,.45);
+  }
+  #empresaRodoviariaAjuda { font-size:11.5px; color:#526173; margin:2px 0 4px; }
   #baixar { background:#0b1e3a !important; color:#fff !important; font-size:14px !important; }
   #sairJogo { background:#b42318 !important; color:#fff !important; }
   .opcoes { max-height:150px; overflow:auto; }
@@ -558,7 +568,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus sem modo linha</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus empresas painel D Para</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -566,8 +576,9 @@
     <option value="rodoviario">Rodoviário — Marcopolo Viaggio G7 1050</option>
   </select>
   <div id="empresaRodoviariaWrap" style="display:none">
-    <label for="empresaRodoviaria">🏢 Empresa da viagem rodoviária</label>
-    <select id="empresaRodoviaria" aria-label="Escolher empresa rodoviária"></select>
+    <label id="rotuloEmpresaRodoviaria">🏢 Empresa da viagem rodoviária</label>
+    <div id="empresaRodoviariaAjuda">Toque numa empresa para trocar a plotagem:</div>
+    <div id="empresasRodoviarias" role="group" aria-labelledby="rotuloEmpresaRodoviaria"></div>
   </div>
   <label id="rotuloIdentificacao" for="numeroIdentificacao">🔢 Número da linha</label>
   <input id="numeroIdentificacao" placeholder="Ex.: 303M" autocomplete="off" maxlength="12">
@@ -5780,7 +5791,7 @@
     var ctxL = telaLetreiroOnibus.getContext('2d');
     fundoLetreiro(ctxL);
     var de = 'D: ' + animacaoLetreiro.de;
-    var para = 'P: ' + animacaoLetreiro.para;
+    var para = 'Para: ' + animacaoLetreiro.para;
     var numero = animacaoLetreiro.numero ? animacaoLetreiro.numero + '  ' : '';
     if (animacaoLetreiro.fase === 1) {
       // destaque do destino final, grande e nítido
@@ -5789,14 +5800,14 @@
       ctxL.font = 'bold 25px Arial';
       ctxL.fillText('DESTINO FINAL', 512, 148);
     } else if (animacaoLetreiro.fase === 2) {
-      textoLetreiroAjustado(ctxL, de, 255, 90, 450, 68, '#ffb703');
+      textoLetreiroAjustado(ctxL, de, 218, 90, 396, 66, '#ffb703');
       ctxL.shadowBlur = 0;
       ctxL.fillStyle = 'rgba(255,183,3,.20)';
-      ctxL.fillRect(512, 18, 492, 140);
+      ctxL.fillRect(430, 18, 574, 140);
       ctxL.strokeStyle = '#ffe45e'; ctxL.lineWidth = 5;
-      ctxL.strokeRect(512, 18, 492, 140);
+      ctxL.strokeRect(430, 18, 574, 140);
       ctxL.shadowColor = 'rgba(255,228,94,.95)'; ctxL.shadowBlur = 16;
-      textoLetreiroAjustado(ctxL, para, 758, 90, 452, 78, '#ffe45e');
+      textoLetreiroAjustado(ctxL, para, 717, 90, 540, 74, '#ffe45e');
     } else {
       textoLetreiroAjustado(ctxL, numero + de + '   ' + para, 512, 90, 960, 82, '#ffb703');
     }
@@ -5829,10 +5840,10 @@
     if (para) itinerarioLetreiro.para = nomeCurtoLetreiro(para);
     var origem = itinerarioLetreiro.de, destino = itinerarioLetreiro.para;
     if (!origem && !destino) { desenharLetreiroOnibus('FAGNER BUS'); return; }
-    // painel frontal em toda a extensão: "D: BH   P: Ouro Preto",
+    // painel frontal em toda a extensão: "D: BH   Para: Uberlândia",
     // piscando em fases simples e destacando o destino final
     var numero = modeloOnibusAtual === 'rodoviario' ? '' : numeroLinhaAtual;
-    var texto = (numero ? numero + '  ' : '') + 'D: ' + (origem || 'BH') + '   P: ' + (destino || 'Destino');
+    var texto = (numero ? numero + '  ' : '') + 'D: ' + (origem || 'BH') + '   Para: ' + (destino || 'Destino');
     textoLetreiroAtual = texto;
     animacaoLetreiro.numero = numero;
     animacaoLetreiro.de = origem || 'BH';
@@ -7604,31 +7615,44 @@
     atualizarIdentificacaoOnibus();
   })();
   (function montarEmpresasRodoviarias() {
-    var sel = document.getElementById('empresaRodoviaria');
+    var lista = document.getElementById('empresasRodoviarias');
     var wrap = document.getElementById('empresaRodoviariaWrap');
-    if (!sel) return;
-    Object.keys(EMPRESAS_RODOVIARIAS).forEach(function (chave) {
-      var op = document.createElement('option');
-      op.value = chave; op.textContent = EMPRESAS_RODOVIARIAS[chave].nome;
-      sel.appendChild(op);
-    });
-    sel.value = empresaRodoviariaAtual;
-    if (wrap) wrap.style.display = modeloOnibusAtual === 'rodoviario' ? '' : 'none';
-    sel.addEventListener('change', function () {
-      empresaRodoviariaAtual = this.value;
+    if (!lista) return;
+    function refletirEmpresaSelecionada() {
+      Array.prototype.forEach.call(lista.querySelectorAll('button[data-empresa]'), function (botao) {
+        var selecionada = botao.getAttribute('data-empresa') === empresaRodoviariaAtual;
+        botao.classList.toggle('selecionada', selecionada);
+        botao.setAttribute('aria-pressed', selecionada ? 'true' : 'false');
+      });
+    }
+    function selecionarEmpresa(chave) {
+      if (!EMPRESAS_RODOVIARIAS[chave]) return;
+      empresaRodoviariaAtual = chave;
       try { localStorage.setItem('bh-vivo-empresa-rodoviaria', empresaRodoviariaAtual); } catch(e) {}
-      if (modeloOnibusAtual !== 'rodoviario') {
-        construirModeloOnibus('rodoviario');
-        if (seletorModeloOnibus) seletorModeloOnibus.value = 'rodoviario';
-        if (wrap) wrap.style.display = '';
-      } else construirModeloOnibus('rodoviario');
+      if (seletorModeloOnibus) seletorModeloOnibus.value = 'rodoviario';
+      construirModeloOnibus('rodoviario');
+      if (wrap) wrap.style.display = '';
       if (typeof atualizarPassageirosInternos === 'function') atualizarPassageirosInternos(true);
       atualizarLetreiroItinerario();
       atualizarIdentificacaoOnibus();
+      refletirEmpresaSelecionada();
       statusEl.textContent = '🏢 Empresa escolhida: ' + empresaAtual().nome +
-        ' — plotagem verdadeira redesenhada. Coloque a rota e abra direto.';
-      this.blur();
+        ' — plotagem trocada. Coloque a rota e abra direto.';
+    }
+    Object.keys(EMPRESAS_RODOVIARIAS).forEach(function (chave) {
+      var empresa = EMPRESAS_RODOVIARIAS[chave];
+      var botao = document.createElement('button');
+      botao.type = 'button';
+      botao.textContent = empresa.nome;
+      botao.title = 'Usar plotagem da ' + empresa.nome;
+      botao.setAttribute('data-empresa', chave);
+      botao.setAttribute('aria-label', 'Escolher ' + empresa.nome);
+      botao.style.borderLeftColor = empresa.c1 || empresa.base;
+      botao.addEventListener('click', function () { selecionarEmpresa(chave); });
+      lista.appendChild(botao);
     });
+    refletirEmpresaSelecionada();
+    if (wrap) wrap.style.display = modeloOnibusAtual === 'rodoviario' ? '' : 'none';
   })();
   onibus.position.set(0, 0, 30);
   cena.add(onibus);
