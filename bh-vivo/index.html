@@ -611,7 +611,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus frente plotagem missões</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus painel De Para anda</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -5851,7 +5851,7 @@
   function desenharFaseLetreiro() {
     var ctxL = telaLetreiroOnibus.getContext('2d');
     fundoLetreiro(ctxL);
-    var de = 'D: ' + animacaoLetreiro.de;
+    var de = 'De: ' + animacaoLetreiro.de;
     var para = 'Para: ' + animacaoLetreiro.para;
     var numero = animacaoLetreiro.numero ? animacaoLetreiro.numero + '  ' : '';
     if (animacaoLetreiro.fase === 1) {
@@ -5870,7 +5870,7 @@
       ctxL.shadowColor = 'rgba(255,228,94,.95)'; ctxL.shadowBlur = 16;
       textoLetreiroAjustado(ctxL, para, 717, 90, 540, 74, '#ffe45e');
     } else {
-      textoLetreiroAjustado(ctxL, numero + de + '   ' + para, 512, 90, 960, 82, '#ffb703');
+      textoLetreiroAjustado(ctxL, numero + de + ', ' + para, 512, 90, 960, 82, '#ffb703');
     }
     texturaLetreiroOnibus.needsUpdate = true;
   }
@@ -5901,10 +5901,10 @@
     if (para) itinerarioLetreiro.para = nomeCurtoLetreiro(para);
     var origem = itinerarioLetreiro.de, destino = itinerarioLetreiro.para;
     if (!origem && !destino) { desenharLetreiroOnibus('FAGNER BUS'); return; }
-    // painel frontal em toda a extensão: "D: BH   Para: Uberlândia",
+    // painel frontal em toda a extensão: "De: BH, Para: Ouro Preto",
     // piscando em fases simples e destacando o destino final
     var numero = modeloOnibusAtual === 'rodoviario' ? '' : numeroLinhaAtual;
-    var texto = (numero ? numero + '  ' : '') + 'D: ' + (origem || 'BH') + '   Para: ' + (destino || 'Destino');
+    var texto = (numero ? numero + '  ' : '') + 'De: ' + (origem || 'BH') + ', Para: ' + (destino || 'Destino');
     textoLetreiroAtual = texto;
     animacaoLetreiro.numero = numero;
     animacaoLetreiro.de = origem || 'BH';
@@ -7941,7 +7941,7 @@
 
   // ===== cidade viva: trânsito, moradores e ponto com passageiros =====
   var veiculos = [], moradores = [], passageiros = [];
-  var passageirosEmbarcados = 0, embarcando = false, pontoEsgotadoEm = 0;
+  var passageirosEmbarcados = 0, embarcando = false, embarcandoDesde = 0, pontoEsgotadoEm = 0;
   var desembarcantes = [], servicoPonto = null, ultimoBuscaPontoRota = 0;
   var pontosRotaAtendidos = {}, ultimoPontoAtendidoDist = -99999;
   var coresVeiculo = [0xe63946,0xf4a261,0x2a9d8f,0x4361ee,0xf8f9fa,0x6c757d,0xffd60a,0x7209b7];
@@ -8905,7 +8905,7 @@
     var restante = total > 0 ? Math.max(0, total - progresso) : 9999;
     // Entrega feita parando no destino (não só passando por ele).
     if (restante <= 38 && distFora <= 45 && kmhMissao <= 6 &&
-        tempo - missaoAtual.inicio > 8000) {
+        tempo - missaoAtual.inicio > 8000 && progresso > 80) {
       concluirMissaoPassageiros();
     } else if (restante <= 55 && distFora <= 45 && kmhMissao > 6) {
       statusEl.textContent = '🎯 Chegando: pare no destino para entregar os passageiros e fechar a missão.';
@@ -9808,7 +9808,7 @@
       return false;
     }
     velocidade = 0; // segura no ponto durante o embarque
-    embarcando = true;
+    embarcando = true; embarcandoDesde = performance.now();
     if (typeof painelOnibus !== 'undefined') painelOnibus.portas = true;
     somPorta(true);
     // desembarcantes saem pela porta e vão para a calçada do ponto
@@ -11187,6 +11187,16 @@
         onibus.rotation.y = Math.atan2(-uxIni, -uzIni);
         velocidade = 0;
         desligarMotor();
+        // viagem nova começa limpa: freio de mão (inclusive o automático
+        // da câmera/Design), portas e travas antigas não seguram a saída
+        if (typeof painelOnibus !== 'undefined') {
+          painelOnibus.freioMao = false;
+          painelOnibus.freioMaoAutomatico = false;
+          painelOnibus.portas = false;
+          if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+        }
+        paradoPorFreio = false; freioParadoDesde = 0;
+        teclas['w'] = teclas['s'] = teclas['arrowup'] = teclas['arrowdown'] = false;
         alturaOnibusSuave = null;
         saidaPronta = false;
 
@@ -11467,6 +11477,14 @@
     paradoPorFreio = false;
     freioParadoDesde = 0;
     if (velocidade < 0) velocidade = 0;
+    // freio de mão puxado sozinho ao trocar de câmera/Design não pode
+    // segurar a viagem: dar a partida solta esse freio automático.
+    // O freio de mão puxado à mão pelo 🅿️ continua valendo.
+    if (typeof painelOnibus !== 'undefined' && painelOnibus.freioMaoAutomatico) {
+      painelOnibus.freioMao = false;
+      painelOnibus.freioMaoAutomatico = false;
+      if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+    }
   }
   function alternarPartida() {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -11480,14 +11498,20 @@
     if (motorLigado && !somLigado && !somDesligadoManual) ligarSom(true);
     if (!motorLigado) velocidade = 0;
     atualizarBotaoPartida();
-    statusEl.textContent = motorLigado
-      ? '🔑 Partida dada! Ônibus automático a 90 km/h. Acelere para aumentar, S para frear.'
-      : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
+    if (motorLigado && typeof painelOnibus !== 'undefined' && painelOnibus.portas) {
+      statusEl.textContent = '🔑 Partida dada! Feche as portas no 🚪 para o ônibus andar.';
+    } else if (motorLigado && typeof painelOnibus !== 'undefined' && painelOnibus.freioMao) {
+      statusEl.textContent = '🔑 Partida dada! Solte o freio de mão no 🅿️ para o ônibus andar.';
+    } else {
+      statusEl.textContent = motorLigado
+        ? '🔑 Partida dada! Ônibus automático a 90 km/h. Acelere para aumentar, S para frear.'
+        : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
+    }
   }
 
   // ===== painel de símbolos do ônibus (oculto, estilo Proton Bus) =====
   var painelOnibus = { farois:false, ar:false, alerta:false,
-                       luzInterna:false, freioMao:false,
+                       luzInterna:false, freioMao:false, freioMaoAutomatico:false,
                        portas:false, maleiro:false };
   var aberturaPortas = 0, aberturaMaleiro = 0;
   function refletirPainelOnibus() {
@@ -11649,6 +11673,7 @@
     ligar('painelChuva', function(){ alternarChuva(); });
     ligar('painelFreioMao', function(){
       painelOnibus.freioMao = !painelOnibus.freioMao;
+      painelOnibus.freioMaoAutomatico = false; // puxado/solto à mão
       statusEl.textContent = painelOnibus.freioMao
         ? '🅿️ Freio de estacionamento acionado: ônibus parado.'
         : '🅿️ Freio de estacionamento solto: pode andar.';
@@ -11756,6 +11781,7 @@
     velocidade = 0;
     if (typeof painelOnibus !== 'undefined') {
       painelOnibus.freioMao = true;
+      painelOnibus.freioMaoAutomatico = true; // só da troca de câmera
       if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
     }
   }
@@ -11823,6 +11849,17 @@
     if (tecla === 'x' && !e.repeat) alternarSetaConversao(1);
   });
   addEventListener('keyup', function (e) { teclas[e.key.toLowerCase()] = false; });
+  // toque/tecla interrompidos (sair do app, trocar de janela) nunca
+  // deixam freio/acelerador presos segurando o ônibus
+  function soltarComandosPresos() {
+    ['w','s','a','d','arrowup','arrowdown','arrowleft','arrowright']
+      .forEach(function (k) { teclas[k] = false; });
+    if (typeof soltarVolanteToque === 'function') soltarVolanteToque();
+  }
+  addEventListener('blur', soltarComandosPresos);
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) soltarComandosPresos();
+  });
 
   function alternarMenuDesign() {
     var menuDesignEl = document.getElementById('menuDesign');
@@ -11855,6 +11892,11 @@
     if (cameraDesignAtiva) fecharDesign();
     cameraModo = 0;
     velocidade = 0; distanciaViagemMetros = 0; setaConversao = 0;
+    if (typeof painelOnibus !== 'undefined') {
+      painelOnibus.freioMao = false; painelOnibus.freioMaoAutomatico = false;
+      painelOnibus.portas = false;
+    }
+    paradoPorFreio = false; freioParadoDesde = 0;
     desligarMotor();
     aplicarVisibilidadeDesign();
     document.getElementById('gps').classList.remove('fechado');
@@ -12060,6 +12102,15 @@
       pessoa.x -= Math.sin(pessoa.angulo) * andarPessoa;
       pessoa.z -= Math.cos(pessoa.angulo) * andarPessoa;
     } else {
+      // acelerar solta o freio de mão automático da troca de câmera:
+      // ligado e acelerando, o ônibus tem que andar
+      if (motorLigado && painelOnibus.freioMao && painelOnibus.freioMaoAutomatico &&
+          (teclas['w'] || teclas['arrowup'])) {
+        painelOnibus.freioMao = false;
+        painelOnibus.freioMaoAutomatico = false;
+        paradoPorFreio = false; freioParadoDesde = 0;
+        refletirPainelOnibus();
+      }
       if (!motorLigado) {
         // sem partida não anda; mapa de fundo nunca segura a viagem
         velocidade = 0;
@@ -12071,11 +12122,28 @@
       } else if (painelOnibus.portas) {
         velocidade = Math.max(0, velocidade - 0.05 * passo); // porta aberta segura
         if (velocidade <= 0.001) velocidade = 0;
+        if ((teclas['w'] || teclas['arrowup']) && !animar.avisouPortas) {
+          animar.avisouPortas = true;
+          statusEl.textContent = '🚪 Portas abertas seguram o ônibus: feche no 🚪 para andar.';
+          setTimeout(function () { animar.avisouPortas = false; }, 2500);
+        }
       } else if (painelOnibus.freioMao) {
         velocidade = Math.max(0, velocidade - 0.05 * passo); // freio de mão segura
         if (velocidade <= 0.001) velocidade = 0;
+        if ((teclas['w'] || teclas['arrowup']) && !animar.avisouFreioMao) {
+          animar.avisouFreioMao = true;
+          statusEl.textContent = '🅿️ Freio de mão puxado segura o ônibus: solte no 🅿️ para andar.';
+          setTimeout(function () { animar.avisouFreioMao = false; }, 2500);
+        }
       } else if (embarcando) {
         velocidade = 0; // embarque segura o ônibus no ponto
+        // trava de segurança: embarque nunca segura o ônibus para sempre
+        if (embarcandoDesde && tempo - embarcandoDesde > 30000) {
+          embarcando = false; embarcandoDesde = 0;
+          painelOnibus.portas = false; somPorta(false);
+          refletirPainelOnibus();
+          statusEl.textContent = '🚪 Portas fechadas: pode seguir viagem.';
+        }
       } else if (teclas['s'] || teclas['arrowdown']) {
         // freio firme e imediato: primeiro para o ônibus. Ré só depois de
         // 2 s com o freio pressionado já parado; soltar antes cancela.
