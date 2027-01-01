@@ -568,7 +568,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus portas plotagem vidros escuros</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus vidro bem escuro plotagem inteira</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -6144,8 +6144,9 @@
         ctx.moveTo(X(0.875),0.895*H); ctx.lineTo(X(0.94),0.895*H); ctx.stroke();
       } else if (empresaRodoviariaAtual === 'saritur') {
         // foto: branco, letras gigantes cinza-claro ao fundo, oval
-        // amarelo/laranja/marrom com SARITUR, riscos diagonais e absoluto
-        ret(0,1,0.50,0.96,'#f4f4f4');
+        // amarelo/laranja/marrom com SARITUR, riscos diagonais e absoluto;
+        // faixa acima dos vidros laranja: plotagem na lateral inteira
+        ret(0,1,0,0.165,'#f26a1b'); ret(0,1,0.50,0.96,'#f4f4f4');
         nomeLateral(ladoDireito?'S A':'T U R',ladoDireito?0.86:0.14,0.72,'bold 210px Arial','#d9dde0',0.42);
         ctx.lineCap='round';
         ctx.strokeStyle='#f26522'; ctx.lineWidth=15; ctx.beginPath();
@@ -6208,8 +6209,9 @@
         ctx.moveTo(X(0.70),0.58*H); ctx.lineTo(X(0.80),0.86*H); ctx.stroke();
       } else if (empresaRodoviariaAtual === 'teixeira') {
         // foto: vermelho na frente/embaixo, branco-cinza atrás,
-        // varredura branca, TEIXEIRA branco e Executivo Plus
-        ret(0,1,0.50,0.96,'#e8ebee');
+        // varredura branca, TEIXEIRA branco e Executivo Plus;
+        // faixa acima dos vidros vermelha: plotagem na lateral inteira
+        ret(0,1,0,0.165,'#c8102e'); ret(0,1,0.50,0.96,'#e8ebee');
         poligono([[0.34,0.50],[0.99,0.50],[0.99,0.96],[0.18,0.96],[0.30,0.70]],'#c8102e');
         ctx.fillStyle='#ffffff'; ctx.beginPath();
         ctx.moveTo(X(0.10),0.96*H);
@@ -6230,8 +6232,9 @@
         nomeLateral('~',0.822,0.64,'bold 60px Arial','#ffffff',0.05);
         nomeLateral('CLASSIS',0.86,0.74,'bold 28px Arial','#7d878e',0.18);
       } else {
-        // Itaúna foto: branco com azul/cinza e nome azul
-        ret(0,1,0.50,0.96,'#f4f6f8');
+        // Itaúna foto: branco com azul/cinza e nome azul;
+        // faixa acima dos vidros azul: plotagem na lateral inteira
+        ret(0,1,0,0.165,'#0a4d8c'); ret(0,1,0.50,0.96,'#f4f6f8');
         poligono([[0.01,0.96],[0.01,0.72],[0.40,0.60],[0.80,0.78],[0.99,0.68],[0.99,0.96]],'#0a4d8c');
         faixaCurva(0.84,0.76,'#39b5e8',0.05);
         nomeLateral('Itaúna',0.50,0.64,'italic bold 92px Arial','#0a4d8c',0.52);
@@ -6542,6 +6545,13 @@
     var corBase = modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
                   modeloOnibusAtual === 'metropolitano' ? 0xe30613 :
                   parseInt(empresaAtual().base.slice(1), 16);
+    // plotagem ocupando as duas laterais por inteiro: faixa acima dos
+    // vidros e parte blocada de cima da porta na cor da empresa
+    var corFaixaSuperior = rodoviario ? parseInt(({
+      saritur:'#f26a1b', teixeira:'#c8102e', itauna:'#0a4d8c'
+    }[empresaRodoviariaAtual] || empresaAtual().teto).slice(1), 16) : corBase;
+    var corPortaSuperior = rodoviario ?
+      parseInt(empresaAtual().c1.slice(1), 16) : corBase;
     // Carroceria com perfil longitudinal das fotos (frente -z, traseira +z):
     // urbano quadrado com para-brisa inclinado; rodoviário com teto curvo,
     // frente arredondada e traseira inclinada. Extrudada na largura, com
@@ -6614,7 +6624,7 @@
     // faixa acima das janelas e trilhos do peitoril nos dois lados
     [-1, 1].forEach(function(ladoCasca) {
       peca(new THREE.BoxGeometry(0.10, alturaOnibus - topoJanela + 0.10, compOnibus - 0.55),
-        new THREE.MeshLambertMaterial({ color:rodoviario ? 0xf7f8f8 : corBase }),
+        new THREE.MeshLambertMaterial({ color:rodoviario ? corFaixaSuperior : corBase }),
         ladoCasca * (largOnibus / 2 - 0.07), (topoJanela + alturaOnibus) / 2 + 0.02, 0.05);
       peca(new THREE.BoxGeometry(0.09, 0.09, compOnibus - 0.45), matPilar,
         ladoCasca * (largOnibus / 2 - 0.055), peitoril + 0.015, 0);
@@ -6773,8 +6783,8 @@
       color:0x9fd4e8, transparent:true, opacity:0.18, depthWrite:false,
       side:THREE.DoubleSide });
     var matVidroLateral = new THREE.MeshLambertMaterial({
-      color:0x232d34, transparent:true, opacity:0.62, depthWrite:false,
-      side:THREE.DoubleSide }); // vidros laterais escuros; para-brisa claro
+      color:0x0a1117, transparent:true, opacity:0.80, depthWrite:false,
+      side:THREE.DoubleSide }); // vidros laterais bem escuros; para-brisa claro
     function vidro(geo, x, y, z, rotY, material) {
       var v = peca(geo, material || matVidroOnibus, x, y, z);
       if (rotY) v.rotation.y = rotY;
@@ -6804,7 +6814,7 @@
       0, yVidroLateral + 0.05, meioC - 0.08).name = 'vidro-traseiro-opaco-logo-empresa';
     // brilho diagonal discreto no vidro (reflexo, sem tapar a vista)
     var matReflexo = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true,
-      opacity:0.05, depthWrite:false, side:THREE.DoubleSide });
+      opacity:0.03, depthWrite:false, side:THREE.DoubleSide });
     [-1, 1].forEach(function(ladoRef) {
       var ref = peca(new THREE.PlaneGeometry(compOnibus * 0.30, altVidro * 0.55),
         matReflexo, ladoRef * (largOnibus / 2 - 0.035), yVidroLateral + 0.12,
@@ -7162,7 +7172,7 @@
       var matAmareloInt=new THREE.MeshLambertMaterial({color:0xffd60a});
       var matAzulInt=new THREE.MeshLambertMaterial({color:0x1d4f9c});
       var matVermelhoInt=new THREE.MeshLambertMaterial({color:0xc8102e});
-      var matVidroInt=new THREE.MeshLambertMaterial({color:0x3a464e,transparent:true,opacity:rodoviario?0.18:0.30,depthWrite:false,side:THREE.DoubleSide});
+      var matVidroInt=new THREE.MeshLambertMaterial({color:0x141d24,transparent:true,opacity:rodoviario?0.42:0.48,depthWrite:false,side:THREE.DoubleSide});
       function caixaInt(w,h,d,mat,x,y,z,rx,ry,rz){
         var m=pecaInt(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
         if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry; if(rz)m.rotation.z=rz; return m;
@@ -7379,7 +7389,7 @@
         var largPortaInt=rodoviario?0.92:1.08;
         // só moldura nas bordas: nada sólido atrás do vidro da porta;
         // rodoviário sem barra preta: moldura clara igual à folha branca
-        var matMolduraPortaInt=rodoviario?matCinzaClaro:matPretoInt;
+        var matMolduraPortaInt=rodoviario?new THREE.MeshLambertMaterial({color:corPortaSuperior}):matPretoInt;
         caixaInt(0.055,0.10,largPortaInt+0.10,matMolduraPortaInt,
           largOnibus/2-0.16,alturaOnibus-0.30,zPortaInt);
         [-0.52,0.52].forEach(function(dzMoldInt){
@@ -7476,8 +7486,8 @@
     })();
     // portas conforme o modelo, em relevo no lado direito:
     // urbano/metropolitano Caio 3 portas; rodoviário 1 porta dianteira
-    var matPortaVidro = new THREE.MeshLambertMaterial({ color:0x232d34,
-      transparent:true, opacity:0.62, depthWrite:false, side:THREE.DoubleSide }); // vidro da porta escuro igual ao lateral
+    var matPortaVidro = new THREE.MeshLambertMaterial({ color:0x0a1117,
+      transparent:true, opacity:0.80, depthWrite:false, side:THREE.DoubleSide }); // vidro da porta bem escuro igual ao lateral
     var matPortaMoldura = new THREE.MeshLambertMaterial({
       color: modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
              modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xf7f8f8 });
@@ -7489,10 +7499,15 @@
         // borracha preta, painel inferior branco, maçaneta e degrau
         // rente à lateral: nada sobressaindo; folha inferior é o
         // recorte exato da plotagem da empresa naquele trecho
-        var matVedacaoPorta = new THREE.MeshLambertMaterial({ color:0xe8ecee });
+        var matVedacaoPorta = new THREE.MeshLambertMaterial({ color:corPortaSuperior });
         var pecasPortaRod = [];
         pecasPortaRod.push(peca(new THREE.BoxGeometry(0.018, 0.10, largPorta+0.10),
           matVedacaoPorta, largOnibus/2+0.007,alturaOnibus-0.28,zPorta));
+        // parte blocada de cima da porta na cor da plotagem da empresa,
+        // rente a lateral, cobrindo o vao entre o vidro e a testeira
+        pecasPortaRod.push(peca(new THREE.PlaneGeometry(largPorta, 0.36),
+          matVedacaoPorta, largOnibus/2+0.016, piso+2.80, zPorta));
+        pecasPortaRod[pecasPortaRod.length-1].rotation.y = Math.PI/2;
         var vidroPortaRod = peca(new THREE.PlaneGeometry(largPorta-0.10,1.42),matPortaVidro,
           largOnibus/2+0.014,piso+1.86,zPorta);
         vidroPortaRod.rotation.y = Math.PI/2;
