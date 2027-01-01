@@ -265,6 +265,48 @@
     #faixaSuperior #guiaGps .distGuia { display:none; }
   }
 
+
+  /* ===== missões de passageiros (sem combustível) ===== */
+  #missaoOpcao { margin:9px 0 2px; padding:10px 11px; border:2px solid #ffd60a;
+    border-radius:12px; background:#fff8db; color:#0b1e3a; }
+  #missaoOpcao label { display:flex; align-items:center; gap:9px; margin:0;
+    font-size:15px; color:#0b1e3a; cursor:pointer; }
+  #gps #missaoAtiva { width:22px; height:22px; min-height:22px; margin:0; flex:0 0 auto;
+    accent-color:#e63946; }
+  #missaoOpcao p { margin:5px 0 0 31px; font-size:12.5px; line-height:1.35; color:#526173; }
+  #missaoHud { position:fixed; top:calc(62px + env(safe-area-inset-top,0px)); left:8px;
+    z-index:13; display:none; max-width:min(340px,72vw); padding:9px 12px;
+    border:2px solid #ffd60a; border-radius:14px; background:rgba(11,30,58,.92);
+    color:#fff; box-shadow:0 8px 24px rgba(0,0,0,.32); pointer-events:none;
+    font-size:13px; line-height:1.35; backdrop-filter:blur(6px); }
+  #missaoHud strong { color:#ffe45e; }
+  #missaoHud .missaoDetalhe { color:#eaf2ff; font-size:12px; margin-top:2px; }
+  body.design360 #missaoHud { display:none !important; }
+  #resultadoMissao { position:fixed; inset:0; z-index:40; display:none;
+    align-items:center; justify-content:center; padding:18px;
+    background:rgba(5,15,30,.62); backdrop-filter:blur(4px); }
+  #resultadoMissao.aberto { display:flex; }
+  #resultadoMissaoCard { width:min(460px,100%); max-height:calc(100dvh - 36px); overflow:auto;
+    padding:22px; border:3px solid #ffd60a; border-radius:22px; background:#fff;
+    color:#0b1e3a; box-shadow:0 24px 60px rgba(0,0,0,.45); text-align:center; }
+  #resultadoMissaoCard h2 { margin:0 0 4px; font-size:27px; }
+  #resultadoMissaoEstrelas { font-size:34px; letter-spacing:3px; color:#ffb703; }
+  #resultadoMissaoNota { font-size:20px; font-weight:bold; margin:4px 0 12px; }
+  #resultadoMissaoDetalhes { text-align:left; font-size:15px; line-height:1.55;
+    background:#eef4ff; border-radius:14px; padding:13px 16px; }
+  #resultadoMissaoBotoes { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:16px; }
+  #resultadoMissaoBotoes button { min-height:50px; border:0; border-radius:12px;
+    font-size:15px; font-weight:bold; cursor:pointer; }
+  #missaoNova { background:#ffb703; color:#231900; }
+  #missaoContinuar { background:#0b1e3a; color:#fff; }
+  @media (max-width:820px) {
+    #missaoHud { top:calc(56px + env(safe-area-inset-top,0px)); left:6px;
+      max-width:min(300px,68vw); padding:8px 10px; font-size:12px; }
+    #missaoHud .missaoDetalhe { font-size:11px; }
+    #resultadoMissaoCard { padding:18px; }
+    #resultadoMissaoBotoes { grid-template-columns:1fr; }
+  }
+
   /* ===== cabine do motorista (só na câmera Motorista) ===== */
   #cabine {
     position:fixed; inset:0; z-index:9; display:none; pointer-events:none;
@@ -559,6 +601,7 @@
   <button id="botaoPainelOnibus" type="button" aria-label="Abrir menu de opções do ônibus" aria-expanded="false" title="Opções">🎛️</button>
   <canvas id="minimapa" width="320" height="320" aria-label="Minimapa quadrado da região e da rota"></canvas>
 </div>
+<div id="missaoHud" role="status" aria-live="polite"></div>
 <div id="preCarga" role="status" aria-live="polite">
   <div id="preCargaTitulo">🗺️ Carregando o mapa da rota…</div>
   <div id="preCargaTexto">Processando os endereços e preparando ruas e edificações adiante. O ônibus fica desligado até terminar.</div>
@@ -568,7 +611,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus vidro bem escuro plotagem inteira</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus frente plotagem missões</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -591,11 +634,28 @@
   <label for="chegada">Onde vou chegar?</label>
   <input id="chegada" placeholder="Ex.: Praça Sete" autocomplete="off">
   <div class="opcoes" id="opcoesChegada"></div>
+  <div id="missaoOpcao">
+    <label for="missaoAtiva"><input id="missaoAtiva" type="checkbox" checked>
+      <span>🎯 Missão de passageiros</span></label>
+    <p>Leve os passageiros da saída até a chegada no horário, atendendo os pontos reais da rota. No fim você recebe a avaliação. Sem combustível.</p>
+  </div>
   <button id="tracar" type="button">Traçar rota e abrir direto</button>
   <div id="status">Digite e escolha nas opções que aparecerem.</div>
   <button id="sairJogo" type="button">🚪 Sair do jogo</button>
 </div>
 
+<div id="resultadoMissao" role="dialog" aria-modal="true" aria-labelledby="resultadoMissaoTitulo">
+  <div id="resultadoMissaoCard">
+    <h2 id="resultadoMissaoTitulo">🎯 Missão concluída!</h2>
+    <div id="resultadoMissaoEstrelas" aria-label="Avaliação em estrelas"></div>
+    <div id="resultadoMissaoNota"></div>
+    <div id="resultadoMissaoDetalhes"></div>
+    <div id="resultadoMissaoBotoes">
+      <button id="missaoNova" type="button">🎯 Nova missão</button>
+      <button id="missaoContinuar" type="button">🚌 Continuar dirigindo</button>
+    </div>
+  </div>
+</div>
 
 <div id="cabine" aria-hidden="true">
   <div class="teto"></div>
@@ -6314,7 +6374,27 @@
       // envolvente bem alto, faixa da empresa sob o vidro, emblema
       // central, grade fina em V e faróis baixos angulares.
       var empF = empresaAtual();
-      ctx.fillStyle = empF.teto; ctx.fillRect(0, 0, W, H * 0.10);
+      // Plotagem também na frente inteira: testeira e colunas na cor da
+      // empresa, faixa/nome/símbolo sob o para-brisa e varredura embaixo.
+      // O painel D/Para é uma peça separada, à frente do vidro, e continua
+      // totalmente visível por cima desta pintura.
+      var frenteEmpresa = {
+        cometa:{topo:'#0a1f4d',faixa:'#0a1f4d',detalhe:'#f2b705',nome:'#ffffff',simbolo:'☄'},
+        guanabara:{topo:'#0077c8',faixa:'#5b9bd5',detalhe:'#e30613',nome:'#ffffff',simbolo:'G'},
+        passaro:{topo:'#009444',faixa:'#009444',detalhe:'#c6d92e',nome:'#ffffff',simbolo:'~'},
+        gontijo:{topo:'#ffd400',faixa:'#ffffff',detalhe:'#008a4b',nome:'#111820',simbolo:'G'},
+        saritur:{topo:'#f26a1b',faixa:'#f26a1b',detalhe:'#ffd60a',nome:'#ffffff',simbolo:'S'},
+        unida:{topo:'#004d33',faixa:'#fdf6d8',detalhe:'#004d33',nome:'#004d33',simbolo:'U'},
+        saoluiz:{topo:'#2b4c9b',faixa:'#2b4c9b',detalhe:'#8fb4d9',nome:'#ffffff',simbolo:'SL'},
+        aguabranca:{topo:'#2e6fd8',faixa:'#2e6fd8',detalhe:'#ffffff',nome:'#ffffff',simbolo:'~'},
+        itapemirim:{topo:'#ffd60a',faixa:'#ffd60a',detalhe:'#111820',nome:'#111820',simbolo:'~'},
+        teixeira:{topo:'#c8102e',faixa:'#c8102e',detalhe:'#ffffff',nome:'#ffffff',simbolo:'T'},
+        itauna:{topo:'#0a4d8c',faixa:'#0a4d8c',detalhe:'#39b5e8',nome:'#ffffff',simbolo:'~'},
+        uniao:{topo:'#f26522',faixa:'#e8e9ea',detalhe:'#1b7fb8',nome:'#333c42',simbolo:'■'}
+      }[empresaRodoviariaAtual] || {topo:empF.c1,faixa:empF.c1,detalhe:empF.c2,nome:empF.nomeCor,simbolo:'~'};
+      ctx.fillStyle = empF.base; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = frenteEmpresa.topo; ctx.fillRect(0, 0, W, H * 0.105);
+      ctx.fillStyle = frenteEmpresa.detalhe; ctx.fillRect(0, H * 0.098, W, H * 0.014);
       ctx.fillStyle = '#0b1118';
       ctx.beginPath();
       ctx.moveTo(W * 0.045, H * 0.50); ctx.lineTo(W * 0.045, H * 0.16);
@@ -6329,23 +6409,45 @@
       ctx.strokeStyle = '#0b1118'; ctx.lineWidth = 8;
       ctx.beginPath(); ctx.moveTo(W * 0.50, H * 0.085);
       ctx.lineTo(W * 0.50, H * 0.50); ctx.stroke();
-      ctx.fillStyle = empF.c1; ctx.beginPath();
-      ctx.moveTo(0, H * 0.50);
-      ctx.quadraticCurveTo(W * 0.30, H * 0.585, W * 0.52, H * 0.545);
-      ctx.quadraticCurveTo(W * 0.78, H * 0.50, W, H * 0.545);
-      ctx.lineTo(W, H * 0.66);
-      ctx.quadraticCurveTo(W * 0.62, H * 0.60, W * 0.34, H * 0.68);
-      ctx.quadraticCurveTo(W * 0.14, H * 0.72, 0, H * 0.68);
+      // colunas A e bordas da frente na plotagem da empresa
+      ctx.fillStyle = frenteEmpresa.topo;
+      ctx.fillRect(0, H * 0.105, W * 0.045, H * 0.405);
+      ctx.fillRect(W * 0.955, H * 0.105, W * 0.045, H * 0.405);
+      ctx.fillStyle = frenteEmpresa.detalhe;
+      ctx.fillRect(W * 0.045, H * 0.105, W * 0.012, H * 0.405);
+      ctx.fillRect(W * 0.943, H * 0.105, W * 0.012, H * 0.405);
+      // faixa larga da empresa logo abaixo do para-brisa
+      ctx.fillStyle = frenteEmpresa.faixa; ctx.beginPath();
+      ctx.moveTo(0, H * 0.495);
+      ctx.quadraticCurveTo(W * 0.30, H * 0.575, W * 0.52, H * 0.535);
+      ctx.quadraticCurveTo(W * 0.78, H * 0.49, W, H * 0.535);
+      ctx.lineTo(W, H * 0.705);
+      ctx.quadraticCurveTo(W * 0.62, H * 0.645, W * 0.34, H * 0.725);
+      ctx.quadraticCurveTo(W * 0.14, H * 0.765, 0, H * 0.72);
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = empF.c2; ctx.lineWidth = 7; ctx.beginPath();
-      ctx.moveTo(0, H * 0.685);
-      ctx.quadraticCurveTo(W * 0.36, H * 0.755, W * 0.66, H * 0.665);
-      ctx.quadraticCurveTo(W * 0.86, H * 0.615, W, H * 0.66); ctx.stroke();
-      textoCanvas(ctx, 'Marcopolo', W * 0.50, H * 0.565,
-                  'italic bold 30px Arial', '#ffffff');
-      if (empresaRodoviariaAtual !== 'gontijo')
-        textoCanvas(ctx, empF.curto, W * 0.50, H * 0.745,
-                    'italic bold 54px Arial', empF.nomeCor, 'center', W * 0.80);
+      ctx.strokeStyle = frenteEmpresa.detalhe; ctx.lineWidth = 10; ctx.beginPath();
+      ctx.moveTo(0, H * 0.725);
+      ctx.quadraticCurveTo(W * 0.36, H * 0.795, W * 0.66, H * 0.705);
+      ctx.quadraticCurveTo(W * 0.86, H * 0.655, W, H * 0.70); ctx.stroke();
+      // varredura inferior ligando a frente às laterais
+      ctx.fillStyle = frenteEmpresa.topo; ctx.beginPath();
+      ctx.moveTo(0, H * 0.86);
+      ctx.quadraticCurveTo(W * 0.34, H * 0.78, W * 0.68, H * 0.845);
+      ctx.quadraticCurveTo(W * 0.86, H * 0.875, W, H * 0.84);
+      ctx.lineTo(W, H * 0.965); ctx.lineTo(0, H * 0.965); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = frenteEmpresa.detalhe; ctx.lineWidth = 6; ctx.beginPath();
+      ctx.moveTo(0, H * 0.855);
+      ctx.quadraticCurveTo(W * 0.36, H * 0.775, W * 0.70, H * 0.84);
+      ctx.quadraticCurveTo(W * 0.87, H * 0.87, W, H * 0.835); ctx.stroke();
+      if (empresaRodoviariaAtual !== 'gontijo') {
+        // símbolo redesenhado + nome grande e legível na faixa da frente
+        textoCanvas(ctx, frenteEmpresa.simbolo, W * 0.50, H * 0.575,
+                    'italic bold 58px Arial', frenteEmpresa.detalhe);
+        textoCanvas(ctx, empF.curto, W * 0.50, H * 0.655,
+                    'italic bold 56px Arial', frenteEmpresa.nome, 'center', W * 0.86);
+      }
+      textoCanvas(ctx, 'Marcopolo', W * 0.82, H * 0.925,
+                  'italic bold 22px Arial', frenteEmpresa.nome);
       if (empresaRodoviariaAtual === 'gontijo') {
         // Frente igual à imagem: testeira amarela, faixa branca sob o
         // para-brisa, varredura verde/amarela e símbolo G central.
@@ -6363,7 +6465,8 @@
         ctx.lineTo(W,H*0.78); ctx.quadraticCurveTo(W*0.50,H*0.74,0,H*0.80);
         ctx.closePath(); ctx.fill();
         textoCanvas(ctx,'Premium',W*0.72,H*0.565,'italic bold 28px Georgia','#8a6d00');
-        textoCanvas(ctx,'G',W*0.50,H*0.665,'italic bold 72px Arial','#ffd400');
+        textoCanvas(ctx,'G',W*0.50,H*0.635,'italic bold 66px Arial','#ffd400');
+        textoCanvas(ctx,'GONTIJO',W*0.50,H*0.705,'bold 42px Arial','#111820','center',W*0.62);
         ctx.strokeStyle='#008a4b'; ctx.lineWidth=6; ctx.beginPath();
         ctx.moveTo(W*0.43,H*0.705); ctx.lineTo(W*0.58,H*0.705); ctx.stroke();
       }
@@ -6378,7 +6481,7 @@
       ctx.strokeStyle = '#39434c'; ctx.lineWidth = 4; ctx.stroke();
       textoCanvas(ctx, 'Viaggio 1050', W * 0.50, H * 0.925,
                   'bold 23px Arial', '#69737a');
-      if (prefixoRodoviarioAtual) textoCanvas(ctx, prefixoRodoviarioAtual, W * 0.16, H * 0.925, 'bold 30px Arial', '#333c42');
+      if (prefixoRodoviarioAtual) textoCanvas(ctx, prefixoRodoviarioAtual, W * 0.16, H * 0.925, 'bold 30px Arial', frenteEmpresa.nome);
     } else if (modelo === 'metropolitano') {
       // faixa vermelha inferior com ELEVADOR e prefixo, como na foto
       ctx.fillStyle = '#e30613'; ctx.fillRect(0, H * 0.62, W, H * 0.20);
@@ -8633,6 +8736,208 @@
   atualizarIndicadorOcupacao();
   atualizarPassageirosInternos(true);
 
+  // ===== missões de passageiros: rota digitada, horário e avaliação =====
+  // Sem combustível: vale chegar com os passageiros, no horário, atendendo
+  // os pontos reais da rota e dirigindo com segurança/conforto.
+  var missaoAtual = null;
+  function missaoHoraTexto(data) {
+    return String(data.getHours()).padStart(2, '0') + ':' +
+           String(data.getMinutes()).padStart(2, '0');
+  }
+  function missaoDuracaoTexto(segundos) {
+    segundos = Math.max(0, Math.round(segundos));
+    var h = Math.floor(segundos / 3600), m = Math.floor((segundos % 3600) / 60),
+        seg = segundos % 60;
+    if (h) return h + 'h' + String(m).padStart(2, '0');
+    if (m) return m + ' min' + (seg ? ' ' + seg + ' s' : '');
+    return seg + ' s';
+  }
+  function atualizarHudMissao() {
+    var hud = document.getElementById('missaoHud');
+    if (!hud) return;
+    if (!missaoAtual || missaoAtual.concluida) { hud.style.display = 'none'; return; }
+    var restanteSeg = Math.round((missaoAtual.prazo - Date.now()) / 1000);
+    var tempoTexto = restanteSeg >= 0
+      ? '⏰ chegar até ' + missaoHoraTexto(new Date(missaoAtual.prazo)) +
+        ' • faltam ' + missaoDuracaoTexto(restanteSeg)
+      : '⏰ atrasado ' + missaoDuracaoTexto(-restanteSeg) +
+        ' • prazo era ' + missaoHoraTexto(new Date(missaoAtual.prazo));
+    hud.innerHTML = '<strong>🎯 Missão:</strong> ' +
+      missaoAtual.origemCurta + ' → ' + missaoAtual.destinoCurto +
+      '<div class="missaoDetalhe">' + tempoTexto + '<br>👥 ' +
+      passageirosEmbarcados + '/' + capacidadeAtualOnibus() +
+      ' a bordo • 🚏 ' + missaoAtual.pontosAtendidos + ' ponto(s) atendido(s)' +
+      (missaoAtual.pontosPerdidos ? ' • ' + missaoAtual.pontosPerdidos + ' perdido(s)' : '') +
+      '</div>';
+    hud.style.display = 'block';
+  }
+  function iniciarMissaoPassageiros(origem, destino, distancia, paradas) {
+    var caixa = document.getElementById('missaoAtiva');
+    var resultado = document.getElementById('resultadoMissao');
+    if (resultado) resultado.classList.remove('aberto');
+    if (caixa && !caixa.checked) {
+      missaoAtual = null; atualizarHudMissao(); return null;
+    }
+    var agora = Date.now();
+    // Horário jogável da missão: ritmo médio do jogo (não é tabela real),
+    // com folga para pontos/paradas digitadas e embarques no caminho.
+    var velocidadeMedia = modeloOnibusAtual === 'rodoviario' ? 72 : 52; // km/h
+    var segundosRota = Math.max(180,
+      (Math.max(0, distancia || 0) / 1000) / velocidadeMedia * 3600);
+    var segundosParadas = 55 * Math.max(0, paradas || 0) + 75;
+    var prazoSegundos = Math.round(segundosRota + segundosParadas);
+    missaoAtual = {
+      origem: origem || 'Saída', destino: destino || 'Chegada',
+      origemCurta: nomeCurtoLetreiro(origem || 'Saída'),
+      destinoCurta: nomeCurtoLetreiro(destino || 'Chegada'),
+      destinoCurto: nomeCurtoLetreiro(destino || 'Chegada'),
+      distancia: Math.max(0, distancia || 0), paradasDigitadas: paradas || 0,
+      inicio: agora, prazoSegundos: prazoSegundos,
+      prazo: agora + prazoSegundos * 1000,
+      passageirosInicio: passageirosEmbarcados,
+      embarcaram: 0, desembarcaram: 0,
+      pontosAtendidos: 0, pontosPerdidos: 0,
+      colisoes: 0, ultimaColisao: 0, segundosExcesso: 0,
+      ultimoAtualizar: 0, concluida: false
+    };
+    atualizarHudMissao();
+    return missaoAtual;
+  }
+  function registrarPontoMissao(embarcaram, desembarcaram) {
+    if (!missaoAtual || missaoAtual.concluida) return;
+    missaoAtual.pontosAtendidos++;
+    missaoAtual.embarcaram += Math.max(0, embarcaram || 0);
+    missaoAtual.desembarcaram += Math.max(0, desembarcaram || 0);
+    atualizarHudMissao();
+  }
+  function registrarColisaoMissao(tempo) {
+    if (!missaoAtual || missaoAtual.concluida) return;
+    if (tempo - missaoAtual.ultimaColisao < 3500) return;
+    missaoAtual.ultimaColisao = tempo;
+    missaoAtual.colisoes++;
+  }
+  function ajustarMissaoRecalculo(distanciaRestante) {
+    if (!missaoAtual || missaoAtual.concluida) return;
+    // Recalcular não reinicia a missão nem o prazo: só atualiza o restante.
+    missaoAtual.distanciaRestante = Math.max(0, distanciaRestante || 0);
+    atualizarHudMissao();
+  }
+  function concluirMissaoPassageiros() {
+    if (!missaoAtual || missaoAtual.concluida) return;
+    missaoAtual.concluida = true;
+    var agora = Date.now();
+    var tempoUsado = Math.max(1, Math.round((agora - missaoAtual.inicio) / 1000));
+    var atraso = Math.max(0, Math.round((agora - missaoAtual.prazo) / 1000));
+    var entregues = missaoAtual.desembarcaram + passageirosEmbarcados;
+    var pontosServico = missaoAtual.pontosAtendidos + missaoAtual.pontosPerdidos;
+    // Avaliação transparente: chegada 40 + horário 30 + pontos 20 + conforto 10.
+    var notaChegada = 40;
+    var notaHorario = atraso === 0 ? 30 : Math.max(0,
+      30 - Math.ceil(atraso / Math.max(60, missaoAtual.prazoSegundos * 0.04)) * 2);
+    var notaPontos = pontosServico === 0 ? 16 :
+      Math.round(20 * missaoAtual.pontosAtendidos / pontosServico);
+    var notaConforto = Math.max(0, 10 - missaoAtual.colisoes * 3 -
+      Math.min(4, Math.floor(missaoAtual.segundosExcesso / 20)));
+    var nota = Math.max(0, Math.min(100,
+      notaChegada + notaHorario + notaPontos + notaConforto));
+    var estrelas = nota >= 90 ? 5 : nota >= 75 ? 4 : nota >= 60 ? 3 : nota >= 45 ? 2 : 1;
+    var conceito = nota >= 90 ? 'Excelente!' : nota >= 75 ? 'Muito bom!' :
+      nota >= 60 ? 'Bom trabalho!' : nota >= 45 ? 'Missão cumprida.' :
+      'Chegou, mas dá para melhorar.';
+    var estrelasEl = document.getElementById('resultadoMissaoEstrelas');
+    var notaEl = document.getElementById('resultadoMissaoNota');
+    var detalhesEl = document.getElementById('resultadoMissaoDetalhes');
+    var resultadoEl = document.getElementById('resultadoMissao');
+    if (estrelasEl) {
+      estrelasEl.textContent = '★★★★★'.slice(0, estrelas) +
+        '☆☆☆☆☆'.slice(0, 5 - estrelas);
+    }
+    if (notaEl) notaEl.textContent = conceito + ' Nota ' + nota + '/100';
+    if (detalhesEl) {
+      detalhesEl.innerHTML =
+        '🚌 <strong>' + missaoAtual.origemCurta + ' → ' +
+          missaoAtual.destinoCurta + '</strong><br>' +
+        '⏰ Tempo: <strong>' + missaoDuracaoTexto(tempoUsado) + '</strong> de ' +
+          missaoDuracaoTexto(missaoAtual.prazoSegundos) + ' previstos' +
+          (atraso ? ' • atraso de ' + missaoDuracaoTexto(atraso) : ' • no horário ✅') + '<br>' +
+        '👥 Passageiros entregues: <strong>' + entregues + '</strong>' +
+          ' (' + missaoAtual.passageirosInicio + ' na saída, ' +
+          missaoAtual.embarcaram + ' embarcaram no caminho)<br>' +
+        '🚏 Pontos atendidos: <strong>' + missaoAtual.pontosAtendidos + '</strong>' +
+          (missaoAtual.pontosPerdidos
+            ? ' • perdidos: ' + missaoAtual.pontosPerdidos : '') + '<br>' +
+        '🛡️ Conforto/segurança: ' +
+          (missaoAtual.colisoes ? missaoAtual.colisoes + ' encostada(s)' : 'sem encostar ✅') +
+          (missaoAtual.segundosExcesso >= 20
+            ? ' • excesso de velocidade por ' +
+              missaoDuracaoTexto(missaoAtual.segundosExcesso) : '') + '<br>' +
+        '⭐ Chegada ' + notaChegada + ' + horário ' + notaHorario +
+          ' + pontos ' + notaPontos + ' + conforto ' + notaConforto;
+    }
+    atualizarHudMissao();
+    if (resultadoEl) resultadoEl.classList.add('aberto');
+    statusEl.textContent = '🎯 Missão concluída: ' + conceito +
+      ' Nota ' + nota + '/100 • ' + entregues + ' passageiro(s) entregue(s).';
+  }
+  function atualizarMissaoPassageiros(progresso, distFora, tempo) {
+    if (!missaoAtual || missaoAtual.concluida) return;
+    if (!missaoAtual.ultimoAtualizar) missaoAtual.ultimoAtualizar = tempo;
+    var dt = Math.max(0, Math.min(2, (tempo - missaoAtual.ultimoAtualizar) / 1000));
+    missaoAtual.ultimoAtualizar = tempo;
+    var kmhMissao = Math.abs(velocidade) * 60 * 3.6;
+    if (kmhMissao > 105) missaoAtual.segundosExcesso += dt;
+    // Ponto real que ficou para trás conta como perdido e libera o próximo.
+    if (servicoPonto && !embarcando &&
+        progresso > servicoPonto.progresso + 95) {
+      missaoAtual.pontosPerdidos++;
+      servicoPonto = null;
+      ponto.visible = false; pontoPosicionado = false;
+      statusEl.textContent = '🚏 Ponto ficou para trás nesta missão. ' +
+        'Siga para o próximo ponto da rota.';
+    }
+    if (!atualizarMissaoPassageiros.ultimoHud ||
+        tempo - atualizarMissaoPassageiros.ultimoHud > 700) {
+      atualizarMissaoPassageiros.ultimoHud = tempo;
+      atualizarHudMissao();
+    }
+    var total = (typeof rotaPontos !== 'undefined' && rotaPontos.length > 1)
+      ? rotaPontos[rotaPontos.length - 1].dist : 0;
+    var restante = total > 0 ? Math.max(0, total - progresso) : 9999;
+    // Entrega feita parando no destino (não só passando por ele).
+    if (restante <= 38 && distFora <= 45 && kmhMissao <= 6 &&
+        tempo - missaoAtual.inicio > 8000) {
+      concluirMissaoPassageiros();
+    } else if (restante <= 55 && distFora <= 45 && kmhMissao > 6) {
+      statusEl.textContent = '🎯 Chegando: pare no destino para entregar os passageiros e fechar a missão.';
+    }
+  }
+  (function ligarBotoesMissao() {
+    var caixa = document.getElementById('missaoAtiva');
+    try {
+      var salvo = localStorage.getItem('fagner-bus-missao-passageiros');
+      if (caixa && salvo !== null) caixa.checked = salvo === '1';
+    } catch (e) {}
+    if (caixa) caixa.addEventListener('change', function () {
+      try { localStorage.setItem('fagner-bus-missao-passageiros',
+        caixa.checked ? '1' : '0'); } catch (e) {}
+      if (!caixa.checked && missaoAtual && !missaoAtual.concluida) {
+        missaoAtual = null; atualizarHudMissao();
+        statusEl.textContent = '🎯 Missão desligada: siga dirigindo livre.';
+      }
+    });
+    var continuar = document.getElementById('missaoContinuar');
+    if (continuar) continuar.onclick = function () {
+      document.getElementById('resultadoMissao').classList.remove('aberto');
+    };
+    var nova = document.getElementById('missaoNova');
+    if (nova) nova.onclick = function () {
+      document.getElementById('resultadoMissao').classList.remove('aberto');
+      var gps = document.getElementById('gps');
+      if (gps) gps.classList.remove('fechado');
+      statusEl.textContent = '🎯 Nova missão: digite a saída e a chegada e trace a rota.';
+    };
+  })();
+
 
   // ===== som do jogo (WebAudio, sem arquivo externo) =====
   // Motor: gravação real do ônibus do Fagner (trecho estável de 13,8 s a
@@ -10150,6 +10455,7 @@
         pontoEsgotadoEm = tempo;
         ultimoPontoAtendidoDist = servicoPonto.progresso;
         servicoPonto.feito = true;
+        registrarPontoMissao(servicoPonto.embarcam, servicoPonto.desembarcam);
         statusEl.textContent = '✅ Ponto atendido: ' + passageirosEmbarcados + '/' +
           capacidadeAtualOnibus() + ' a bordo. Portas fechadas, pode seguir viagem.';
         servicoPonto = null;
@@ -10735,6 +11041,8 @@
         ultimoSetas = 0;
         rotaProgressoAtual = 0;
         ultimoCorredorRota = -99999;
+        if (!embarcando) { servicoPonto = null; ponto.visible = false; pontoPosicionado = false; }
+        ajustarMissaoRecalculo(dados.routes[0].distance);
         carregarCorredorRota(0, true);
         atualizarSetasRota(0);
         statusEl.textContent = '✅ Nova rota traçada: siga a única seta no asfalto. Faltam ' +
@@ -10789,6 +11097,7 @@
     if (melhorDist > 20 && destinoRota && !recalculandoRota) recalcularRotaAgora();
     atualizarGuiaGps(progresso, melhorDist);
     atualizarSetaGuiaVia(progresso, melhorDist);
+    atualizarMissaoPassageiros(progresso, melhorDist, tempo || Date.now());
     setasRota.children.forEach(function (suporte) {
       var adiante = suporte.userData.distRota - progresso;
       suporte.visible = adiante > 3 && adiante < 380;
@@ -10925,6 +11234,8 @@
         ultimoSetas = 0;
         atualizarSetasRota(0);
         iniciarOcupacaoViagem();
+        var missaoIniciada = iniciarMissaoPassageiros(a.nome, b.nome,
+          rota.distance, paradas.length);
         statusEl.textContent = '🗺️ Rota processada: ' + km + ' km de ' + a.nome +
           ' para ' + b.nome + '. Ônibus desligado na rua da saída' +
           (snapSaida.rua ? ' (' + snapSaida.rua + ')' : '') +
@@ -10933,6 +11244,10 @@
             : ', no ponto pesquisado') +
           '. 👥 ' + passageirosEmbarcados + '/' + capacidadeAtualOnibus() +
           ' a bordo pelo horário; pontos reais da rota aparecem no caminho.' +
+          (missaoIniciada
+            ? ' 🎯 Missão: entregar os passageiros até ' +
+              missaoHoraTexto(new Date(missaoIniciada.prazo)) + '.'
+            : '') +
           ' Já pode apertar L: o mapa carrega em segundo plano, ruas primeiro.';
       })
       .catch(function (erro) {
@@ -11954,6 +12269,7 @@
         onibus.position.z = testeZ;
       }
       if (bateuObstaculo) {
+        registrarColisaoMissao(tempo);
         velocidade = 0;
         var avisoBatida = bateuObstaculo.predio
           ? '🚌 Construção à frente: pare, ré e desvie sem atravessar.'
