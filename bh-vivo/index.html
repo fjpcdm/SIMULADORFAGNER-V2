@@ -568,7 +568,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus plotagens das fotos</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus portas plotagem vidros escuros</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -6649,13 +6649,13 @@
       peca(new THREE.BoxGeometry(1.55, 0.18, 4.6),
            new THREE.MeshLambertMaterial({ color:0xd8dee3 }), 0, alturaOnibus + 0.16, 0.4);
     }
-    var matPortaRodPlotagem = null, matsMaleiroPlotagem = {};
+    var matPortaRodPlotagem = null, matsMaleiroPlotagem = {}, matsPortaPlotagem = {};
     function texturaLateralComRecortes(ladoDireito) {
       var tela = document.createElement('canvas');
       tela.width = 2048; tela.height = 512;
       var ctx = tela.getContext('2d');
       desenharLateralModelo(ctx, 2048, 512, modeloOnibusAtual, ladoDireito, rodoviario);
-      if (rodoviario) {
+      if (ladoDireito) {
         function recorte(pCentro, larguraM, yCentro, alturaM) {
           var pMin = pCentro - (larguraM / compOnibus) / 2;
           var pMax = pCentro + (larguraM / compOnibus) / 2;
@@ -6670,16 +6670,54 @@
                                          0, 0, rec.width, rec.height);
           return new THREE.MeshLambertMaterial({
             map:nitidezTextura(new THREE.CanvasTexture(rec)),
-            side:THREE.DoubleSide });
+            alphaTest:0.35, side:THREE.DoubleSide });
+        }
+        if (rodoviario) {
+          [-2.6, -0.7, 1.2].forEach(function(zMal) {
+            matsMaleiroPlotagem['dir' + zMal] =
+              recorte((meioC - zMal) / compOnibus, 1.66, piso + 0.50, 0.76);
+          });
+          // folha na largura exata do vão recortado na lateral
+          matPortaRodPlotagem = recorte(0.90, 0.90, piso + 0.62, 1.02);
+          // agora recorta os vãos na lateral; porta/maleiro já guardaram
+          // a plotagem inteira e voltam exatamente no mesmo lugar
+          ctx.clearRect(0, 0, 2048, 512);
+          desenharLateralModelo(ctx, 2048, 512, modeloOnibusAtual, ladoDireito, false);
+        } else {
+          // cada folha urbana guarda o recorte exato da plotagem dela
+          [0.875, 0.535, 0.085].forEach(function(pPortaRec) {
+            [-0.026, 0.026].forEach(function(dpFolha) {
+              matsPortaPlotagem[pPortaRec + ':' + dpFolha] =
+                recorte(pPortaRec + dpFolha, 0.54, piso + 0.70, 1.02);
+            });
+            // vão real na lateral: ao abrir, não fica porta pintada atrás
+            ctx.clearRect((pPortaRec - 0.052) * 2048, 0.20 * 512,
+                          0.104 * 2048, 0.74 * 512);
+            ctx.strokeStyle = '#0d141b'; ctx.lineWidth = 4;
+            ctx.strokeRect((pPortaRec - 0.052) * 2048, 0.20 * 512,
+                           0.104 * 2048, 0.74 * 512);
+          });
+        }
+      } else if (rodoviario) {
+        // maleiro do lado esquerdo também é recorte da plotagem dele
+        function recorteEsq(pCentro, larguraM, yCentro, alturaM) {
+          var pMin = pCentro - (larguraM / compOnibus) / 2;
+          var pMax = pCentro + (larguraM / compOnibus) / 2;
+          var sx = (1 - pMax) * 2048, sw = (larguraM / compOnibus) * 2048;
+          var sy = (1 - (yCentro + alturaM / 2 - piso) / altCorpo) * 512;
+          var sh = (alturaM / altCorpo) * 512;
+          var rec = document.createElement('canvas');
+          rec.width = Math.max(64, Math.round(sw * 2));
+          rec.height = Math.max(64, Math.round(sh * 2));
+          rec.getContext('2d').drawImage(tela, sx, sy, sw, sh, 0, 0, rec.width, rec.height);
+          return new THREE.MeshLambertMaterial({
+            map:nitidezTextura(new THREE.CanvasTexture(rec)),
+            alphaTest:0.35, side:THREE.DoubleSide });
         }
         [-2.6, -0.7, 1.2].forEach(function(zMal) {
-          matsMaleiroPlotagem[(ladoDireito ? 'dir' : 'esq') + zMal] =
-            recorte((meioC - zMal) / compOnibus, 1.66, piso + 0.50, 0.76);
+          matsMaleiroPlotagem['esq' + zMal] =
+            recorteEsq((meioC - zMal) / compOnibus, 1.66, piso + 0.50, 0.76);
         });
-        if (ladoDireito)
-          matPortaRodPlotagem = recorte(0.90, 0.84, piso + 0.62, 1.02);
-        // agora recorta os vãos na lateral; porta/maleiro já guardaram
-        // a plotagem inteira e voltam exatamente no mesmo lugar
         ctx.clearRect(0, 0, 2048, 512);
         desenharLateralModelo(ctx, 2048, 512, modeloOnibusAtual, ladoDireito, false);
       }
@@ -6735,8 +6773,8 @@
       color:0x9fd4e8, transparent:true, opacity:0.18, depthWrite:false,
       side:THREE.DoubleSide });
     var matVidroLateral = new THREE.MeshLambertMaterial({
-      color:0x7f8b92, transparent:true, opacity:0.34, depthWrite:false,
-      side:THREE.DoubleSide }); // vidros laterais um pouco acinzentados
+      color:0x232d34, transparent:true, opacity:0.62, depthWrite:false,
+      side:THREE.DoubleSide }); // vidros laterais escuros; para-brisa claro
     function vidro(geo, x, y, z, rotY, material) {
       var v = peca(geo, material || matVidroOnibus, x, y, z);
       if (rotY) v.rotation.y = rotY;
@@ -6766,7 +6804,7 @@
       0, yVidroLateral + 0.05, meioC - 0.08).name = 'vidro-traseiro-opaco-logo-empresa';
     // brilho diagonal discreto no vidro (reflexo, sem tapar a vista)
     var matReflexo = new THREE.MeshBasicMaterial({ color:0xffffff, transparent:true,
-      opacity:0.10, depthWrite:false, side:THREE.DoubleSide });
+      opacity:0.05, depthWrite:false, side:THREE.DoubleSide });
     [-1, 1].forEach(function(ladoRef) {
       var ref = peca(new THREE.PlaneGeometry(compOnibus * 0.30, altVidro * 0.55),
         matReflexo, ladoRef * (largOnibus / 2 - 0.035), yVidroLateral + 0.12,
@@ -7124,7 +7162,7 @@
       var matAmareloInt=new THREE.MeshLambertMaterial({color:0xffd60a});
       var matAzulInt=new THREE.MeshLambertMaterial({color:0x1d4f9c});
       var matVermelhoInt=new THREE.MeshLambertMaterial({color:0xc8102e});
-      var matVidroInt=new THREE.MeshLambertMaterial({color:0xbfe3f2,transparent:true,opacity:rodoviario?0.07:0.14,depthWrite:false,side:THREE.DoubleSide});
+      var matVidroInt=new THREE.MeshLambertMaterial({color:0x3a464e,transparent:true,opacity:rodoviario?0.18:0.30,depthWrite:false,side:THREE.DoubleSide});
       function caixaInt(w,h,d,mat,x,y,z,rx,ry,rz){
         var m=pecaInt(new THREE.BoxGeometry(w,h,d),mat,x,y,z);
         if(rx)m.rotation.x=rx; if(ry)m.rotation.y=ry; if(rz)m.rotation.z=rz; return m;
@@ -7438,8 +7476,8 @@
     })();
     // portas conforme o modelo, em relevo no lado direito:
     // urbano/metropolitano Caio 3 portas; rodoviário 1 porta dianteira
-    var matPortaVidro = new THREE.MeshLambertMaterial({ color:0x9fd4e8,
-      transparent:true, opacity:rodoviario ? 0.07 : 0.20, depthWrite:false, side:THREE.DoubleSide });
+    var matPortaVidro = new THREE.MeshLambertMaterial({ color:0x232d34,
+      transparent:true, opacity:0.62, depthWrite:false, side:THREE.DoubleSide }); // vidro da porta escuro igual ao lateral
     var matPortaMoldura = new THREE.MeshLambertMaterial({
       color: modeloOnibusAtual === 'bhtrans' ? 0x071d4d :
              modeloOnibusAtual === 'metropolitano' ? 0xe30613 : 0xf7f8f8 });
@@ -7459,7 +7497,7 @@
           largOnibus/2+0.014,piso+1.86,zPorta);
         vidroPortaRod.rotation.y = Math.PI/2;
         pecasPortaRod.push(vidroPortaRod);
-        var folhaPortaRod = peca(new THREE.PlaneGeometry(largPorta-0.08,0.98),
+        var folhaPortaRod = peca(new THREE.PlaneGeometry(0.90,1.02),
           matPortaRodPlotagem, largOnibus/2+0.016,piso+0.62,zPorta);
         folhaPortaRod.rotation.y = Math.PI/2;
         pecasPortaRod.push(folhaPortaRod);
@@ -7487,22 +7525,20 @@
           zPorta + dzBat * largPorta);
       });
       [-0.25, 0.25].forEach(function(desl){
-        // folha inferior seguindo a plotagem + faixa branca diagonal,
-        // vidro transparente na parte de cima da porta
-        var folhaExt = peca(new THREE.BoxGeometry(0.055, 1.02, largPorta/2 - 0.06),
-          matPortaMoldura, largOnibus/2 + 0.04, piso + 0.70,
+        // folha inferior é o recorte exato da plotagem naquele trecho,
+        // vidro escuro na parte de cima da porta
+        var folhaExt = peca(new THREE.PlaneGeometry(0.54, 1.02),
+          matsPortaPlotagem[pPorta + ':' + (desl > 0 ? -0.026 : 0.026)],
+          largOnibus/2 + 0.04, piso + 0.70,
           zPorta + desl * largPorta);
-        var faixaExt = peca(new THREE.BoxGeometry(0.06, 0.34, largPorta/2 - 0.06),
-          new THREE.MeshLambertMaterial({ color:0xf7f8f8 }),
-          largOnibus/2 + 0.045, piso + 0.36, zPorta + desl * largPorta);
-        faixaExt.rotation.x = desl > 0 ? 0.35 : -0.35;
+        folhaExt.rotation.y = Math.PI / 2;
         var vidroExt = peca(new THREE.BoxGeometry(0.045, 1.30, largPorta/2 - 0.08),
           matPortaVidro, largOnibus/2 + 0.075, piso + 1.86,
           zPorta + desl * largPorta);
         var molduraVidroExt = peca(new THREE.BoxGeometry(0.05, 0.08, largPorta/2 - 0.04),
           matPortaMoldura, largOnibus/2 + 0.06, piso + 2.54,
           zPorta + desl * largPorta);
-        [folhaExt, faixaExt, vidroExt, molduraVidroExt].forEach(function(pecaFolhaExt){
+        [folhaExt, vidroExt, molduraVidroExt].forEach(function(pecaFolhaExt){
           pecaFolhaExt.name = 'porta-ext-folha';
           pecaFolhaExt.userData = { x0:pecaFolhaExt.position.x,
             z0:pecaFolhaExt.position.z, desl:desl };
