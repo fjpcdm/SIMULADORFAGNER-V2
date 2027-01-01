@@ -568,7 +568,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus Gontijo imagem</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus plotagens das fotos</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -5741,17 +5741,18 @@
   // Empresas rodoviárias: redesenho próprio das cores/faixas conhecidas,
   // sem copiar logo nem foto de nenhuma empresa.
   var EMPRESAS_RODOVIARIAS = {
-    cometa:{nome:'Viação Cometa',curto:'Cometa',base:'#061a3d',c1:'#0a2a5e',c2:'#f2b705',c3:'#8fd0ee',nomeCor:'#ffffff'},
-    guanabara:{nome:'Guanabara',curto:'guanabara',base:'#0094d9',c1:'#0077c8',c2:'#e30613',c3:'#101820',nomeCor:'#ffffff'},
-    passaro:{nome:'Pássaro Verde',curto:'pássaro verde',base:'#063f35',c1:'#07594a',c2:'#b7d929',c3:'#f2c230',nomeCor:'#ffffff'},
-    gontijo:{nome:'Gontijo',curto:'GONTIJO',base:'#ffffff',c1:'#ffcf00',c2:'#009444',c3:'#8dc63f',nomeCor:'#111820'},
-    saritur:{nome:'Saritur',curto:'SARITUR',base:'#f26a1b',c1:'#f26a1b',c2:'#ffd60a',c3:'#5b3418',nomeCor:'#ffffff'},
-    unida:{nome:'Unida',curto:'UNIDA',base:'#f6d365',c1:'#006b3f',c2:'#0a8a4b',c3:'#fff3c4',nomeCor:'#102018'},
-    saoluiz:{nome:'Viação São Luiz',curto:'São Luiz',base:'#1479bd',c1:'#0b4f8a',c2:'#8fd0ee',c3:'#ffffff',nomeCor:'#ffffff'},
-    aguabranca:{nome:'Água Branca',curto:'Água Branca',base:'#ffffff',c1:'#00a9ce',c2:'#e30613',c3:'#0077c8',nomeCor:'#d90429'},
-    itapemirim:{nome:'Itapemirim',curto:'ITAPEMIRIM',base:'#ffd60a',c1:'#ffd60a',c2:'#ffffff',c3:'#8a5a12',nomeCor:'#4a2c0a'},
-    teixeira:{nome:'Teixeira',curto:'TEIXEIRA',base:'#d9dee2',c1:'#c8102e',c2:'#111820',c3:'#c99700',nomeCor:'#ffffff'},
-    itauna:{nome:'Itaúna',curto:'Itaúna',base:'#073b7a',c1:'#0a4d8c',c2:'#39b5e8',c3:'#f26a1b',nomeCor:'#ffffff'}
+    cometa:{nome:'Viação Cometa',curto:'Cometa',base:'#0a1f4d',c1:'#0a1f4d',c2:'#f2b705',c3:'#7fc4e8',nomeCor:'#ffffff',teto:'#0a1f4d'},
+    guanabara:{nome:'Guanabara',curto:'GUANABARA',base:'#5b9bd5',c1:'#5b9bd5',c2:'#e30613',c3:'#ffffff',nomeCor:'#ffffff',teto:'#5b9bd5'},
+    passaro:{nome:'Pássaro Verde',curto:'Pássaro Verde',base:'#009444',c1:'#009444',c2:'#c6d92e',c3:'#ffffff',nomeCor:'#ffffff',teto:'#009444'},
+    gontijo:{nome:'Gontijo',curto:'GONTIJO',base:'#ffffff',c1:'#ffcf00',c2:'#009444',c3:'#8dc63f',nomeCor:'#111820',teto:'#ffd400'},
+    saritur:{nome:'Saritur',curto:'SARITUR',base:'#f4f4f4',c1:'#f26a1b',c2:'#ffd60a',c3:'#5b3418',nomeCor:'#ffffff',teto:'#f4f4f4'},
+    unida:{nome:'Unida',curto:'U N I D A',base:'#fdf6d8',c1:'#004d33',c2:'#004d33',c3:'#fdf6d8',nomeCor:'#111820',teto:'#fdf6d8'},
+    saoluiz:{nome:'Viação São Luiz',curto:'São luiz',base:'#2b4c9b',c1:'#2b4c9b',c2:'#8fb4d9',c3:'#101d42',nomeCor:'#ffffff',teto:'#2b4c9b'},
+    aguabranca:{nome:'Águia Branca',curto:'AGUIABRANCA',base:'#2e6fd8',c1:'#2e6fd8',c2:'#ffffff',c3:'#ffffff',nomeCor:'#ffffff',teto:'#2e6fd8'},
+    itapemirim:{nome:'Itapemirim',curto:'ITAPEMIRIM',base:'#ffd60a',c1:'#ffd60a',c2:'#ffffff',c3:'#111820',nomeCor:'#111820',teto:'#ffd60a'},
+    teixeira:{nome:'Teixeira',curto:'TEIXEIRA',base:'#e8ebee',c1:'#c8102e',c2:'#ffffff',c3:'#9aa4aa',nomeCor:'#ffffff',teto:'#e8ebee'},
+    itauna:{nome:'Itaúna',curto:'Itaúna',base:'#f4f6f8',c1:'#0a4d8c',c2:'#39b5e8',c3:'#5b6b78',nomeCor:'#0a4d8c',teto:'#f4f6f8'},
+    uniao:{nome:'Expresso União',curto:'UNIÃO',base:'#e8e9ea',c1:'#f26522',c2:'#1b7fb8',c3:'#333c42',nomeCor:'#333c42',teto:'#f26522'}
   };
   var empresaRodoviariaAtual = 'gontijo';
   try { var empSalva = localStorage.getItem('bh-vivo-empresa-rodoviaria');
@@ -5759,9 +5760,9 @@
   function empresaAtual() { return EMPRESAS_RODOVIARIAS[empresaRodoviariaAtual]; }
   function corMaleiroEmpresa() {
     return { cometa:'#0a2a5e', guanabara:'#0077c8', passaro:'#07594a',
-      gontijo:'#ffcf00', saritur:'#f26a1b', unida:'#f6d365', saoluiz:'#0b4f8a',
-      aguabranca:'#00a9ce', itapemirim:'#ffd60a', teixeira:'#c8102e',
-      itauna:'#0a4d8c' }[empresaRodoviariaAtual] || empresaAtual().base;
+      gontijo:'#ffcf00', saritur:'#f4f4f4', unida:'#fdf6d8', saoluiz:'#2b4c9b',
+      aguabranca:'#2e6fd8', itapemirim:'#ffd60a', teixeira:'#c8102e',
+      itauna:'#f4f6f8', uniao:'#e8e9ea' }[empresaRodoviariaAtual] || empresaAtual().base;
   }
   var grupoPassageirosInternos = null;
   var itinerarioLetreiro = { de: '', para: '' };
@@ -6070,31 +6071,47 @@
         textoCanvas(ctx,texto,X(x),y*H,fonte,cor,'center',W*(largura||0.52));
       }
       if (empresaRodoviariaAtual === 'cometa') {
-        ret(0,1,0.50,0.96,'#061a3d');
-        poligono([[0.01,0.96],[0.28,0.62],[0.55,0.72],[0.82,0.58],[0.99,0.68],[0.99,0.96]],'#0a2a5e');
-        faixaCurva(0.70,0.62,'#8fd0ee',0.035);
-        faixaCurva(0.76,0.68,'#f2b705',0.025);
-        ctx.fillStyle='#dff4ff';
-        [[0.10,0.58],[0.18,0.66],[0.30,0.56],[0.72,0.56],[0.84,0.64]].forEach(function(e){
-          ctx.beginPath(); ctx.arc(X(e[0]),e[1]*H,4,0,Math.PI*2); ctx.fill(); });
-        ctx.strokeStyle='#ffffff'; ctx.lineWidth=7; ctx.beginPath();
-        ctx.moveTo(X(0.08),0.60*H); ctx.quadraticCurveTo(X(0.20),0.52*H,X(0.34),0.58*H); ctx.stroke();
-        nomeLateral('Cometa',0.52,0.64,'italic bold 88px Georgia','#ffffff',0.46);
+        // foto: azul-marinho, grande varredura amarela, rede de linhas
+        // azul-claras, Cometa branco e Halley pequeno
+        ret(0,1,0,0.165,'#0a1f4d'); ret(0,1,0.50,0.96,'#0a1f4d');
+        ctx.strokeStyle='rgba(127,196,232,.75)'; ctx.lineWidth=4;
+        for (var lc=0;lc<7;lc++){ ctx.beginPath();
+          ctx.moveTo(X(0.04+lc*0.14),0.96*H); ctx.lineTo(X(0.20+lc*0.12),0.50*H); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(X(0.04+lc*0.14),0.50*H); ctx.lineTo(X(0.20+lc*0.12),0.96*H); ctx.stroke(); }
+        ctx.fillStyle='#f2b705'; ctx.beginPath();
+        ctx.moveTo(X(0.02),0.88*H);
+        ctx.bezierCurveTo(X(0.30),0.60*H,X(0.62),0.86*H,X(0.99),0.58*H);
+        ctx.lineTo(X(0.99),0.68*H);
+        ctx.bezierCurveTo(X(0.62),0.94*H,X(0.30),0.70*H,X(0.02),0.96*H);
+        ctx.closePath(); ctx.fill();
+        nomeLateral('Cometa',0.50,0.63,'italic bold 96px Georgia','#ffffff',0.48);
+        nomeLateral('Halley',0.80,0.74,'italic bold 34px Georgia','#ffffff',0.22);
       } else if (empresaRodoviariaAtual === 'guanabara') {
-        ret(0,1,0.50,0.96,'#0094d9');
-        poligono([[0.01,0.96],[0.01,0.58],[0.42,0.52],[0.78,0.66],[0.99,0.58],[0.99,0.96]],'#0077c8');
-        faixaCurva(0.82,0.74,'#ffffff',0.045);
-        faixaCurva(0.88,0.80,'#e30613',0.025);
-        textoCanvas(ctx,'G',X(0.20),0.72*H,'italic bold 150px Arial','rgba(255,255,255,.28)');
-        nomeLateral('guanabara',0.56,0.66,'italic bold 80px Arial','#ffffff',0.58);
+        // foto: azul claro inteiro, GUANABARA espaçado branco, galaxy
+        // e G vermelho vazado grande
+        ret(0,1,0,0.165,'#5b9bd5'); ret(0,1,0.50,0.96,'#5b9bd5');
+        textoCanvas(ctx,'G',X(0.68),0.72*H,'bold 300px Arial','rgba(227,6,19,0)');
+        ctx.strokeStyle='#e30613'; ctx.lineWidth=7;
+        ctx.font='bold 300px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.strokeText('G',X(0.68),0.72*H);
+        nomeLateral('G U A N A B A R A',0.38,0.60,'bold 62px Arial','#ffffff',0.62);
+        nomeLateral('galaxy',0.16,0.68,'bold 34px Arial','#123a5c',0.24);
+        ret(0,1,0.90,0.925,'#ffffff'); ret(0,1,0.925,0.945,'#e30613');
       } else if (empresaRodoviariaAtual === 'passaro') {
-        ret(0,1,0.50,0.96,'#063f35');
-        poligono([[0.01,0.96],[0.01,0.66],[0.34,0.56],[0.72,0.68],[0.99,0.60],[0.99,0.96]],'#07594a');
-        ctx.strokeStyle='#b7d929'; ctx.lineWidth=16; ctx.lineCap='round'; ctx.beginPath();
-        ctx.moveTo(X(0.12),0.78*H); ctx.bezierCurveTo(X(0.28),0.60*H,X(0.42),0.82*H,X(0.62),0.66*H); ctx.stroke();
-        ctx.fillStyle='#b7d929'; ctx.beginPath();
-        ctx.ellipse(X(0.66),0.64*H,34,15,ladoDireito?-0.5:0.5,0,Math.PI*2); ctx.fill();
-        nomeLateral('pássaro verde',0.50,0.63,'bold 76px Arial','#ffffff',0.62);
+        // foto: verde vivo inteiro, varredura verde-limão, nome branco
+        // e pássaro estilizado
+        ret(0,1,0,0.165,'#009444'); ret(0,1,0.50,0.96,'#009444');
+        ctx.fillStyle='#c6d92e'; ctx.beginPath();
+        ctx.moveTo(X(0.02),0.96*H);
+        ctx.bezierCurveTo(X(0.28),0.62*H,X(0.58),0.90*H,X(0.99),0.64*H);
+        ctx.lineTo(X(0.99),0.76*H);
+        ctx.bezierCurveTo(X(0.58),0.98*H,X(0.28),0.74*H,X(0.02),0.96*H);
+        ctx.closePath(); ctx.fill();
+        nomeLateral('Pássaro Verde',0.46,0.62,'italic bold 84px Arial','#ffffff',0.62);
+        nomeLateral('Green Bird',0.46,0.71,'italic bold 36px Georgia','#ffffff',0.36);
+        ctx.fillStyle='#ffffff'; ctx.beginPath();
+        ctx.ellipse(X(0.82),0.60*H,52,20,ladoDireito?-0.45:0.45,0,Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(X(0.86),0.565*H,34,13,ladoDireito?-0.7:0.7,0,Math.PI*2); ctx.fill();
       } else if (empresaRodoviariaAtual === 'gontijo') {
         // Gontijo igual à imagem enviada: amarelo dominante da traseira
         // até perto da porta, frente branca, grande varredura verde em
@@ -6126,47 +6143,98 @@
         ctx.strokeStyle='#008a4b'; ctx.lineWidth=5; ctx.beginPath();
         ctx.moveTo(X(0.875),0.895*H); ctx.lineTo(X(0.94),0.895*H); ctx.stroke();
       } else if (empresaRodoviariaAtual === 'saritur') {
-        ret(0,1,0.50,0.96,'#f26a1b');
-        poligono([[0.01,0.96],[0.01,0.72],[0.38,0.58],[0.78,0.74],[0.99,0.66],[0.99,0.96]],'#e85d0c');
-        faixaCurva(0.88,0.82,'#5b3418',0.045);
-        textoCanvas(ctx,'S',X(0.17),0.71*H,'italic bold 118px Arial','#ffd60a');
-        nomeLateral('SARITUR',0.55,0.66,'italic bold 86px Arial','#ffffff',0.56);
+        // foto: branco, letras gigantes cinza-claro ao fundo, oval
+        // amarelo/laranja/marrom com SARITUR, riscos diagonais e absoluto
+        ret(0,1,0.50,0.96,'#f4f4f4');
+        nomeLateral(ladoDireito?'S A':'T U R',ladoDireito?0.86:0.14,0.72,'bold 210px Arial','#d9dde0',0.42);
+        ctx.lineCap='round';
+        ctx.strokeStyle='#f26522'; ctx.lineWidth=15; ctx.beginPath();
+        ctx.moveTo(X(0.06),0.56*H); ctx.quadraticCurveTo(X(0.20),0.66*H,X(0.34),0.82*H); ctx.stroke();
+        ctx.strokeStyle='#ffd60a'; ctx.lineWidth=15; ctx.beginPath();
+        ctx.moveTo(X(0.62),0.54*H); ctx.quadraticCurveTo(X(0.80),0.66*H,X(0.96),0.88*H); ctx.stroke();
+        ctx.fillStyle='#ffd60a'; ctx.beginPath();
+        ctx.ellipse(X(0.50),0.66*H,W*0.235,H*0.135,0,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle='#f26a1b'; ctx.beginPath();
+        ctx.ellipse(X(0.50),0.705*H,W*0.235,H*0.105,0,Math.PI,0,true); ctx.fill();
+        ctx.fillStyle='#5b3418'; ctx.beginPath();
+        ctx.ellipse(X(0.50),0.66*H,W*0.205,H*0.085,0,0,Math.PI*2); ctx.fill();
+        nomeLateral('SARITUR',0.50,0.66,'italic bold 82px Arial','#ffffff',0.40);
+        nomeLateral('absoluto',0.24,0.545,'bold 34px Arial','#e8b400',0.28);
       } else if (empresaRodoviariaAtual === 'unida') {
-        ret(0,1,0.50,0.96,'#f6d365');
-        poligono([[0.01,0.96],[0.34,0.54],[0.48,0.54],[0.22,0.96]],'#006b3f');
-        poligono([[0.30,0.96],[0.62,0.54],[0.72,0.54],[0.46,0.96]],'#0a8a4b');
-        ret(0,1,0.90,0.96,'#006b3f');
-        nomeLateral('UNIDA',0.58,0.66,'bold 90px Arial','#102018',0.48);
+        // foto: creme, faixa verde-escura larga embaixo, filete verde,
+        // U N I D A espaçado preto e símbolo verde
+        ret(0,1,0,0.165,'#fdf6d8'); ret(0,1,0.50,0.96,'#fdf6d8');
+        ret(0,1,0.575,0.59,'#004d33');
+        ret(0,1,0.76,0.88,'#004d33');
+        nomeLateral('U N I D A',0.38,0.655,'bold 84px Arial','#111820',0.56);
+        ctx.strokeStyle='#004d33'; ctx.lineWidth=11; ctx.lineCap='round';
+        ctx.beginPath(); ctx.moveTo(X(0.70),0.625*H); ctx.lineTo(X(0.88),0.625*H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X(0.70),0.685*H); ctx.lineTo(X(0.88),0.685*H); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X(0.72),0.655*H);
+        ctx.bezierCurveTo(X(0.78),0.60*H,X(0.82),0.71*H,X(0.88),0.655*H); ctx.stroke();
       } else if (empresaRodoviariaAtual === 'saoluiz') {
-        ret(0,1,0.50,0.96,'#1479bd');
-        poligono([[0.01,0.96],[0.01,0.64],[0.36,0.54],[0.76,0.72],[0.99,0.62],[0.99,0.96]],'#0b4f8a');
-        faixaCurva(0.84,0.72,'#8fd0ee',0.07);
-        faixaCurva(0.91,0.80,'#ffffff',0.035);
-        textoCanvas(ctx,'SL',X(0.20),0.72*H,'italic bold 92px Arial','rgba(255,255,255,.34)');
-        nomeLateral('São Luiz',0.55,0.65,'italic bold 84px Arial','#ffffff',0.54);
+        // foto: azul royal, varredura azul-clara embaixo, São luiz em
+        // oval, SL vazado, Evolution Classic atrás e cunha escura na frente
+        ret(0,1,0,0.165,'#2b4c9b'); ret(0,1,0.50,0.96,'#2b4c9b');
+        ctx.fillStyle='#8fb4d9'; ctx.beginPath();
+        ctx.moveTo(X(0.02),0.96*H);
+        ctx.bezierCurveTo(X(0.30),0.72*H,X(0.62),0.96*H,X(0.99),0.80*H);
+        ctx.lineTo(X(0.99),0.96*H); ctx.closePath(); ctx.fill();
+        poligono([[0.80,0.50],[0.99,0.50],[0.99,0.96],[0.86,0.96],[0.78,0.70]],'#101d42');
+        ctx.strokeStyle='rgba(255,255,255,.85)'; ctx.lineWidth=5; ctx.beginPath();
+        ctx.ellipse(X(0.40),0.68*H,W*0.085,H*0.085,0,0,Math.PI*2); ctx.stroke();
+        nomeLateral('São luiz',0.40,0.68,'italic bold 52px Georgia','#ffffff',0.18);
+        ctx.strokeStyle='rgba(16,29,66,.8)'; ctx.lineWidth=6;
+        ctx.font='italic bold 150px Arial'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.strokeText('SL',X(0.64),0.70*H);
+        nomeLateral('Evolution',0.15,0.66,'italic bold 44px Georgia','#cfe0f2',0.24);
+        nomeLateral('CLASSIC',0.15,0.72,'bold 26px Arial','#cfe0f2',0.20);
       } else if (empresaRodoviariaAtual === 'aguabranca') {
-        ret(0,1,0.50,0.96,'#ffffff');
-        faixaCurva(0.78,0.68,'#00a9ce',0.12);
-        faixaCurva(0.86,0.78,'#0077c8',0.07);
-        nomeLateral('Água Branca',0.50,0.64,'italic bold 80px Arial','#d90429',0.60);
+        // foto: azul royal inteiro, AGUIABRANCA branco itálico com asa
+        ret(0,1,0,0.165,'#2e6fd8'); ret(0,1,0.50,0.96,'#2e6fd8');
+        nomeLateral('AGUIABRANCA',0.46,0.62,'italic bold 88px Arial','#ffffff',0.66);
+        ctx.fillStyle='#ffffff'; ctx.beginPath();
+        ctx.moveTo(X(0.72),0.60*H); ctx.lineTo(X(0.94),0.565*H);
+        ctx.lineTo(X(0.80),0.625*H); ctx.lineTo(X(0.94),0.625*H);
+        ctx.lineTo(X(0.74),0.66*H); ctx.closePath(); ctx.fill();
       } else if (empresaRodoviariaAtual === 'itapemirim') {
-        ret(0,1,0.50,0.96,'#ffd60a');
+        // foto: amarelo inteiro, ITAPEMIRIM preto, saia branca e
+        // símbolo pequeno perto da frente
+        ret(0,1,0,0.165,'#ffd60a'); ret(0,1,0.50,0.96,'#ffd60a');
         ret(0,1,0.86,0.96,'#ffffff');
-        ret(0,1,0.835,0.86,'#d90429');
-        nomeLateral('ITAPEMIRIM',0.48,0.66,'bold 80px Arial','#4a2c0a',0.62);
+        nomeLateral('ITAPEMIRIM',0.42,0.64,'bold 86px Arial','#111820',0.62);
+        nomeLateral('~w~',0.78,0.62,'bold 54px Arial','#c8a400',0.14);
+        ctx.strokeStyle='#d90429'; ctx.lineWidth=5; ctx.beginPath();
+        ctx.moveTo(X(0.70),0.58*H); ctx.lineTo(X(0.80),0.86*H); ctx.stroke();
       } else if (empresaRodoviariaAtual === 'teixeira') {
-        ret(0,1,0.50,0.96,'#d9dee2');
-        poligono([[0.01,0.96],[0.01,0.54],[0.38,0.50],[0.78,0.62],[0.99,0.56],[0.99,0.96]],'#c8102e');
-        poligono([[0.01,0.96],[0.01,0.82],[0.42,0.70],[0.99,0.84],[0.99,0.96]],'#111820');
-        faixaCurva(0.78,0.68,'#c99700',0.028);
-        nomeLateral('TEIXEIRA',0.50,0.65,'italic bold 86px Arial','#ffffff',0.58);
-        nomeLateral('Executivo Plus',0.72,0.72,'italic bold 27px Arial','#ffffff',0.30);
+        // foto: vermelho na frente/embaixo, branco-cinza atrás,
+        // varredura branca, TEIXEIRA branco e Executivo Plus
+        ret(0,1,0.50,0.96,'#e8ebee');
+        poligono([[0.34,0.50],[0.99,0.50],[0.99,0.96],[0.18,0.96],[0.30,0.70]],'#c8102e');
+        ctx.fillStyle='#ffffff'; ctx.beginPath();
+        ctx.moveTo(X(0.10),0.96*H);
+        ctx.bezierCurveTo(X(0.34),0.66*H,X(0.60),0.92*H,X(0.99),0.78*H);
+        ctx.lineTo(X(0.99),0.88*H);
+        ctx.bezierCurveTo(X(0.60),0.98*H,X(0.34),0.76*H,X(0.16),0.96*H);
+        ctx.closePath(); ctx.fill();
+        nomeLateral('TEIXEIRA',0.62,0.63,'italic bold 88px Arial','#ffffff',0.56);
+        nomeLateral('Executivo Plus',0.62,0.72,'italic bold 34px Arial','#ffffff',0.36);
+      } else if (empresaRodoviariaAtual === 'uniao') {
+        // foto: cinza-claro, faixa laranja sobre os vidros e filete sob
+        // eles, faixa azul na saia, UNIÃO escuro com quadrado azul
+        ret(0,1,0,0.165,'#f26522'); ret(0,1,0.50,0.96,'#e8e9ea');
+        ret(0,1,0.50,0.535,'#f26522');
+        ret(0,1,0.86,0.96,'#1b7fb8');
+        nomeLateral('UNIÃO',0.68,0.65,'bold 84px Arial','#333c42',0.34);
+        ctx.fillStyle='#1b9bd8'; ctx.fillRect(X(0.80),0.585*H,W*0.045,H*0.11);
+        nomeLateral('~',0.822,0.64,'bold 60px Arial','#ffffff',0.05);
+        nomeLateral('CLASSIS',0.86,0.74,'bold 28px Arial','#7d878e',0.18);
       } else {
-        ret(0,1,0.50,0.96,'#073b7a');
-        poligono([[0.01,0.96],[0.01,0.66],[0.40,0.54],[0.80,0.72],[0.99,0.62],[0.99,0.96]],'#0a4d8c');
-        faixaCurva(0.86,0.78,'#39b5e8',0.055);
-        faixaCurva(0.92,0.86,'#f26a1b',0.025);
-        nomeLateral('Itaúna',0.50,0.65,'italic bold 90px Arial','#ffffff',0.52);
+        // Itaúna foto: branco com azul/cinza e nome azul
+        ret(0,1,0.50,0.96,'#f4f6f8');
+        poligono([[0.01,0.96],[0.01,0.72],[0.40,0.60],[0.80,0.78],[0.99,0.68],[0.99,0.96]],'#0a4d8c');
+        faixaCurva(0.84,0.76,'#39b5e8',0.05);
+        nomeLateral('Itaúna',0.50,0.64,'italic bold 92px Arial','#0a4d8c',0.52);
       }
       textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial',
                   empresaRodoviariaAtual==='gontijo'||empresaRodoviariaAtual==='aguabranca' ? '#333c42' : '#ffffff');
@@ -6243,7 +6311,7 @@
       // envolvente bem alto, faixa da empresa sob o vidro, emblema
       // central, grade fina em V e faróis baixos angulares.
       var empF = empresaAtual();
-      ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H * 0.10);
+      ctx.fillStyle = empF.teto; ctx.fillRect(0, 0, W, H * 0.10);
       ctx.fillStyle = '#0b1118';
       ctx.beginPath();
       ctx.moveTo(W * 0.045, H * 0.50); ctx.lineTo(W * 0.045, H * 0.16);
@@ -6272,6 +6340,9 @@
       ctx.quadraticCurveTo(W * 0.86, H * 0.615, W, H * 0.66); ctx.stroke();
       textoCanvas(ctx, 'Marcopolo', W * 0.50, H * 0.565,
                   'italic bold 30px Arial', '#ffffff');
+      if (empresaRodoviariaAtual !== 'gontijo')
+        textoCanvas(ctx, empF.curto, W * 0.50, H * 0.745,
+                    'italic bold 54px Arial', empF.nomeCor, 'center', W * 0.80);
       if (empresaRodoviariaAtual === 'gontijo') {
         // Frente igual à imagem: testeira amarela, faixa branca sob o
         // para-brisa, varredura verde/amarela e símbolo G central.
@@ -6354,10 +6425,13 @@
       if (prefixoRodoviarioAtual) textoCanvas(ctx,prefixoRodoviarioAtual,W*0.80,H*0.66,'bold 34px Arial','#111820');
     } else if (modelo === 'rodoviario') {
       var empLogo = empresaAtual();
-      var corLogo = empresaRodoviariaAtual === 'gontijo' ? '#ffcf00' :
-                    empresaRodoviariaAtual === 'unida' ? '#ffd60a' :
-                    empresaRodoviariaAtual === 'itapemirim' ? '#ffd60a' :
-                    empresaRodoviariaAtual === 'aguabranca' ? '#ff3355' : '#ffffff';
+      ctx.fillStyle = empLogo.base; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#18222c'; ctx.fillRect(W * 0.10, yAd, W * 0.80, hAd);
+      var corLogo = empresaRodoviariaAtual === 'unida' ? '#111820' :
+                    empresaRodoviariaAtual === 'itapemirim' ? '#111820' :
+                    empresaRodoviariaAtual === 'saritur' ? '#ffffff' :
+                    empresaRodoviariaAtual === 'uniao' ? '#333c42' :
+                    empresaRodoviariaAtual === 'itauna' ? '#0a4d8c' : '#ffffff';
       var corSimbolo = empresaRodoviariaAtual === 'passaro' ? '#b7d929' :
                        empresaRodoviariaAtual === 'saritur' ? '#ffd60a' :
                        empresaRodoviariaAtual === 'teixeira' ? '#c99700' : empLogo.c2;
@@ -6406,7 +6480,7 @@
                   W * 0.50, H * 0.66, 'bold 28px Arial', '#ffffff', 'center', W * 0.86);
     } else {
       var empT = empresaAtual();
-      if (empresaRodoviariaAtual !== 'gontijo') { ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H * 0.10); }
+      if (empresaRodoviariaAtual !== 'gontijo') { ctx.fillStyle = empT.teto; ctx.fillRect(0, 0, W, H * 0.10); }
       if (empresaRodoviariaAtual !== 'gontijo') {
       ctx.fillStyle = empT.c1; ctx.beginPath();
       ctx.moveTo(W * 0.06, H * 0.50);
@@ -6569,7 +6643,7 @@
       0, (peitoril + topoJanela) / 2, -meioC + 0.10); // coluna central do para-brisa
     // teto na cor da plotagem + ar-condicionado dos urbanos
     peca(new THREE.BoxGeometry(largOnibus - 0.34, 0.13, compOnibus - (rodoviario ? 1.7 : 1.1)),
-         new THREE.MeshLambertMaterial({ color:rodoviario ? 0xf7f8f8 : corBase }),
+         new THREE.MeshLambertMaterial({ color:rodoviario ? parseInt(empresaAtual().teto.slice(1),16) : corBase }),
          0, alturaOnibus + 0.015, rodoviario ? 0.35 : 0.15);
     if (!rodoviario) {
       peca(new THREE.BoxGeometry(1.55, 0.18, 4.6),
@@ -6702,9 +6776,9 @@
     // para-choques na cor da plotagem
     var matPreto = new THREE.MeshLambertMaterial({ color:0x151a20 });
     peca(new THREE.BoxGeometry(largOnibus - 0.10, 0.34, 0.16),
-         new THREE.MeshLambertMaterial({ color:rodoviario ? 0xf7f8f8 : corBase }), 0, piso + 0.22, -meioC - 0.10);
+         new THREE.MeshLambertMaterial({ color:rodoviario ? parseInt(empresaAtual().base.slice(1),16) : corBase }), 0, piso + 0.22, -meioC - 0.10);
     peca(new THREE.BoxGeometry(largOnibus - 0.10, 0.34, 0.16),
-         new THREE.MeshLambertMaterial({ color:rodoviario ? 0xf7f8f8 : corBase }), 0, piso + 0.22, meioC + 0.10);
+         new THREE.MeshLambertMaterial({ color:rodoviario ? parseInt(empresaAtual().base.slice(1),16) : corBase }), 0, piso + 0.22, meioC + 0.10);
     // Letreiros como ônibus de verdade, por modelo:
     // BHTrans/metropolitano: frente central + os dois lados, perto da frente.
     // Rodoviário: só na frente, canto superior direito do para-brisa
@@ -6757,8 +6831,14 @@
         ctx.restore();
       }
       if (!(rodoviario && empresaRodoviariaAtual === 'gontijo')) {
-        ctx.fillStyle = '#f7f8f8';
+        ctx.fillStyle = rodoviario ? empresaAtual().teto : '#f7f8f8';
         ctx.fillRect(W * 0.16, H * 0.04, W * 0.68, H * 0.92);
+        if (rodoviario) {
+          ctx.save(); ctx.translate(W * 0.50, H * 0.50); ctx.rotate(-Math.PI / 2);
+          textoCanvas(ctx, empresaAtual().curto, 0, 0, 'bold 84px Arial',
+                      empresaAtual().nomeCor, 'center', H * 0.72);
+          ctx.restore();
+        }
       }
       ctx.strokeStyle = '#9aa4aa'; ctx.lineWidth = 5;
       ctx.strokeRect(W * 0.34, H * 0.30, W * 0.32, H * 0.16);
