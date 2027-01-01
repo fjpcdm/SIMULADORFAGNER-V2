@@ -677,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus viaduto completo rampa pista</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus vista externa chao cidade</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -882,8 +882,8 @@ return maplibregl$1;
     Math.min(innerWidth, innerHeight) < 700;
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0x9fc7e8);
-  cena.fog = new THREE.Fog(0xbcd3e2, aparelhoLeve ? 700 : 820,
-    aparelhoLeve ? 1500 : 2050); // sensacao antiga: ceu de dia, neblina longe, cidade legivel
+  cena.fog = new THREE.Fog(0xa9c2d4, aparelhoLeve ? 880 : 980,
+    aparelhoLeve ? 1780 : 2250); // neblina longe sem lavar predio/chao de branco (foto vista externa)
 
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, aparelhoLeve ? 1500 : 2200);
   var render = new THREE.WebGLRenderer({ antialias: true, alpha: true, // borda limpa da visao aprovada; pixel adaptativo protege o quadro
@@ -979,11 +979,16 @@ return maplibregl$1;
     new Float32Array(geoChao.getAttribute('position').count * 3), 3));
   var chao = new THREE.Mesh(geoChao,
     new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
-      transparent: true, opacity: 0.78, depthWrite: false,
+      transparent: true, opacity: 0.93, depthWrite: false, // chao urbano com cor, nao branco lavado sobre o vetor
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
+  // cor inicial urbana: vertice zerado/preto e chao branco na saida, nunca
+  (function () {
+    var coresIni = geoChao.getAttribute('color');
+    for (var ci = 0; ci < coresIni.count; ci++) coresIni.setXYZ(ci, 0.40, 0.46, 0.36);
+  })();
   chao.rotation.x = -Math.PI / 2;
-  chao.position.y = 0;
+  chao.position.set(999999, 0, 999999); // forca atualizarChaoRelevo no 1o quadro
   chao.renderOrder = -1;
   cena.add(chao);
 
@@ -1204,9 +1209,9 @@ return maplibregl$1;
     var pos = chao.geometry.getAttribute('position');
     var coresChao = chao.geometry.getAttribute('color');
     var arr = pos.array;
-    var corBaixa = new THREE.Color(0x5f8a48);   // verde da base
-    var corUrbana = new THREE.Color(0x7d8471);  // solo urbano sem bege lavado
-    var corMontanha = new THREE.Color(0x8a6844); // montanha marrom
+    var corBaixa = new THREE.Color(0x4c783c);   // verde da base
+    var corUrbana = new THREE.Color(0x626d58);  // solo urbano com cor, sem branco/bege lavado
+    var corMontanha = new THREE.Color(0x7d5a34); // montanha marrom
     var corRocha = new THREE.Color(0x6f6258);
     for (var i = 0; i < arr.length; i += 3) {
       // plano girado -90°: mundo x = chao.x + local x; mundo z = chao.z - local y
@@ -1377,12 +1382,12 @@ return maplibregl$1;
     // sao cortados do estilo ANTES de o mapa nascer. Sobram rua limpa,
     // quadra colorida, verde, agua e predio 3D na pegada exata.
     delete estilo.sprite; delete estilo.glyphs;
-    var cores = { background:'#ddc69c', park:'#74c95c',
+    var cores = { background:'#c3a878', park:'#63b84e',
       landcover_wood:'#2f9e4f', landcover_grass:'#8ed95e',
-      landuse_residential:'#e8cf9e', landuse_pitch:'#4fbf63',
+      landuse_residential:'#d8ba8a', landuse_pitch:'#4fbf63',
       landuse_track:'#4fbf63', landuse_cemetery:'#79bd5f',
       landuse_hospital:'#ffc7d6', landuse_school:'#ffe58a',
-      landcover_sand:'#f7df8e', water:'#0f97dd', building:'#f0c48f' };
+      landcover_sand:'#f7df8e', water:'#0f97dd', building:'#e2ac74' };
     estilo.layers = (estilo.layers || []).filter(function (camada) {
       return camada.type !== 'symbol' && camada.id !== 'natural_earth' &&
         camada.id.indexOf('boundary') !== 0 &&
@@ -1429,8 +1434,8 @@ return maplibregl$1;
         camada.layout.visibility = 'visible';
         camada.paint['fill-extrusion-color'] =
           ['interpolate', ['linear'], ['get', 'render_height'],
-           0, '#f6d7a8', 6, '#efb27d', 15, '#e58e6f',
-           30, '#c9d8e8', 60, '#9fc3e8'];
+           0, '#eec493', 6, '#e39a63', 15, '#d67c5c',
+           30, '#b7c9da', 60, '#8fb4d8'];
         camada.paint['fill-extrusion-opacity'] = 0.96;
       }
     });
@@ -8848,7 +8853,7 @@ return maplibregl$1;
     // faróis, lanternas, piscas e placas em relevo (frente e traseira)
     var matFarolOnibus = new THREE.MeshBasicMaterial({ color:0xeaf6ff });
     var matPiscaOnibus = new THREE.MeshBasicMaterial({ color:0xff9f1c });
-    var matLanternaOnibus = new THREE.MeshBasicMaterial({ color:0xd90429 });
+    var matLanternaOnibus = new THREE.MeshBasicMaterial({ color:0xb3122e });
     [-1, 1].forEach(function(ladoLuz) {
       var farolPeca = peca(new THREE.BoxGeometry(0.52, 0.20, 0.07), matFarolOnibus,
         ladoLuz * largOnibus * 0.34, piso + 0.62, -meioC - 0.16);
@@ -8856,10 +8861,10 @@ return maplibregl$1;
       var piscaPeca = peca(new THREE.BoxGeometry(0.20, 0.13, 0.07), matPiscaOnibus.clone(),
         ladoLuz * largOnibus * 0.455, piso + 0.62, -meioC - 0.16);
       piscaPeca.name = 'pisca-onibus'; piscaPeca.userData.ladoPisca = ladoLuz;
-      peca(new THREE.BoxGeometry(0.17, 0.72, 0.07), matLanternaOnibus,
-        ladoLuz * largOnibus * 0.44, piso + 0.95, meioC + 0.16);
-      var piscaTras = peca(new THREE.BoxGeometry(0.17, 0.18, 0.075), matPiscaOnibus.clone(),
-        ladoLuz * largOnibus * 0.44, piso + 1.38, meioC + 0.16);
+      peca(new THREE.BoxGeometry(0.15, 0.54, 0.06), matLanternaOnibus,
+        ladoLuz * largOnibus * 0.435, piso + 0.88, meioC + 0.15);
+      var piscaTras = peca(new THREE.BoxGeometry(0.15, 0.15, 0.065), matPiscaOnibus.clone(),
+        ladoLuz * largOnibus * 0.435, piso + 1.23, meioC + 0.15);
       piscaTras.name = 'pisca-onibus'; piscaTras.userData.ladoPisca = ladoLuz;
     });
     peca(new THREE.BoxGeometry(0.56, 0.17, 0.04),
@@ -13310,6 +13315,14 @@ return maplibregl$1;
       var limite = entrada.obj.userData.distanciaVisivel || 560;
       var dxO = entrada.obj.position.x - focoX, dzO = entrada.obj.position.z - focoZ;
       var pertoO = dxO * dxO + dzO * dzO <= limite * limite;
+      // poste/placa/letreiro entre a camera e o onibus some do quadro
+      // (foto vista externa: mastro e verso de placa gigantes na frente);
+      // a pe ele continua visivel, pois ali o olho esta na calcada
+      if (pertoO && cameraModo !== 2) {
+        var dxCam = entrada.obj.position.x - camera.position.x;
+        var dzCam = entrada.obj.position.z - camera.position.z;
+        if (dxCam * dxCam + dzCam * dzCam < 6.2 * 6.2) pertoO = false;
+      }
       if (pertoO && entrada.foraCenaLOD) { cena.add(entrada.obj); entrada.foraCenaLOD = false; }
       else if (!pertoO && entrada.obj.parent === cena) {
         cena.remove(entrada.obj); entrada.foraCenaLOD = true;
@@ -13809,17 +13822,18 @@ return maplibregl$1;
       var olharCimaZ = onibus.position.z - Math.cos(onibus.rotation.y) * 6; // onibus no centro do quadro, nao sumido na borda
       camera.lookAt(olharCimaX, onibus.position.y, olharCimaZ);
     } else {
-      // externa no nivel do olhar: horizonte no centro, como quem esta
-      // na rua olhando a cidade; onibus na parte de baixo do quadro
-      var camLongeX = onibus.position.x + Math.sin(onibus.rotation.y) * 13.2;
-      var camLongeZ = onibus.position.z + Math.cos(onibus.rotation.y) * 13.2;
+      // externa dentro da cidade: longe o bastante para o onibus nao
+      // tapar a rua (foto: traseira gigante, metade ceu, chao branco);
+      // altura de rua com leve inclinacao, pista e cenario no quadro
+      var camLongeX = onibus.position.x + Math.sin(onibus.rotation.y) * 16.8;
+      var camLongeZ = onibus.position.z + Math.cos(onibus.rotation.y) * 16.8;
       camera.position.set(camLongeX,
-        Math.max(onibus.position.y + 3.35, alturaTerreno(camLongeX, camLongeZ) + 3.35),
+        Math.max(onibus.position.y + 4.35, alturaTerreno(camLongeX, camLongeZ) + 4.35),
         camLongeZ);
-      var olharLongeX = onibus.position.x - Math.sin(onibus.rotation.y) * 36;
-      var olharLongeZ = onibus.position.z - Math.cos(onibus.rotation.y) * 36;
+      var olharLongeX = onibus.position.x - Math.sin(onibus.rotation.y) * 32;
+      var olharLongeZ = onibus.position.z - Math.cos(onibus.rotation.y) * 32;
       camera.lookAt(olharLongeX,
-        Math.max(onibus.position.y + 3.35, alturaTerreno(olharLongeX, olharLongeZ) + 3.35), // horizonte no nivel do olhar, igual ao motorista
+        Math.max(onibus.position.y + 2.75, alturaTerreno(olharLongeX, olharLongeZ) + 2.75),
         olharLongeZ);
     }
 
