@@ -640,7 +640,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus dirigir leve trecho longo</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus streaming continuo mapa</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -4553,8 +4553,8 @@
       if (rel < -600) return 10000000 - rel; // atras da viagem: por ultimo
       // centro da rota manda: rua da frente até ~2,6 km antes de qualquer
       // lado; lado perto nunca segura o próximo trecho da pista
-      return Math.max(0, rel) + (item.centroRota ? 0 : 2600) +
-        (item.somenteRuas ? -450 : 0);
+      if (item.somenteRuas) return -9000 + Math.max(0, rel);
+      return Math.max(0, rel) + (item.centroRota ? 0 : 2600);
     }
     var pos = paraXZ(item.lat, item.lon);
     return 200000 + Math.hypot(pos[0] - focoAtualX, pos[1] - focoAtualZ);
@@ -4699,6 +4699,32 @@
              regioesConcluidas: Object.keys(regioesConcluidas).length,
              ruasConcluidas: Object.keys(regioesRuasConcluidas).length };
   };
+  // Vigia do streaming: se a cobertura de rua adiante cair, repoe o
+  // corredor na hora e descarta detalhe que ficou para tras (libera
+  // memoria/fila p/ frente). Era o mapa parar no meio do trajeto.
+  setInterval(function () {
+    if (typeof rotaPontos === 'undefined' || rotaPontos.length < 2) return;
+    var prog = typeof rotaProgressoAtual !== 'undefined' ? rotaProgressoAtual : 0;
+    for (var iF = filaRegioes.length - 1; iF >= 0; iF--) {
+      var itF = filaRegioes[iF];
+      if (itF.corredor && !itF.somenteRuas && itF.ordemRota !== undefined &&
+          itF.ordemRota < prog - 700) {
+        delete regioesNaFila[itF.chave]; filaRegioes.splice(iF, 1);
+        concluirItemPreCarga('regioes', itF.chave, false);
+      }
+    }
+    for (var iD = filaDesenhoDetalhe.length - 1; iD >= 0; iD--) {
+      var itD = filaDesenhoDetalhe[iD].item;
+      if (itD.corredor && itD.ordemRota !== undefined && itD.ordemRota < prog - 900) {
+        filaDesenhoDetalhe.splice(iD, 1)[0].resolve();
+      }
+    }
+    if (coberturaRuasAdiante() < 2200) {
+      ultimoCorredorRota = -99999;
+      carregarCorredorRota(prog, true);
+    }
+    processarFilaRegioes(); processarDesenhoCidade();
+  }, 1200);
   var regioesConcluidas = {}, regioesFalharam = {};
   // Pré-carga da viagem: endereços -> rota -> mapa do corredor -> só então
   // a ignição libera. Não reduz pixel, textura nem cenário aprovado; usa o
@@ -4999,7 +5025,7 @@
     });
   }
   function processarFilaRegioes() {
-    if (carregamentosAtivos >= (aparelhoLeve ? 2 : 5)) return; // nao reordena a fila a cada pedido
+    if (carregamentosAtivos >= (aparelhoLeve ? 3 : 5)) return; // nao reordena a fila a cada pedido
     // descarta trecho baixo que ficou longe: prioridade é onde você está
     for (var i = filaRegioes.length - 1; i >= 0; i--) {
       var itemFila = filaRegioes[i];
@@ -5023,16 +5049,17 @@
         if (item.corredor && item.ordemRota !== undefined) {
           var relOrdem = item.ordemRota - (typeof rotaProgressoAtual !== 'undefined' ? rotaProgressoAtual : 0);
           if (relOrdem < -600) return 10000000 - relOrdem;
-          // centro adiante antes dos lados; via rápida de rua primeiro
-          return Math.max(0, relOrdem) + (item.centroRota ? 0 : 2600) +
-            (item.somenteRuas ? -450 : 0);
+          // pista continua manda: rua de todo o corredor adiante baixa
+          // antes da regiao completa/detalhe; completa so perto, depois
+          if (item.somenteRuas) return -9000 + Math.max(0, relOrdem);
+          return Math.max(0, relOrdem) + (item.centroRota ? 0 : 2600);
         }
         var p = paraXZ(item.lat, item.lon);
         return 100000 + Math.hypot(p[0]-focoAtualX, p[1]-focoAtualZ);
       }
       return ordem(a) - ordem(b);
     });
-    var limiteCarga = aparelhoLeve ? 2 : 5; // celular: 2 pedidos por vez; Overpass responde mais rapido sem fila disputando
+    var limiteCarga = aparelhoLeve ? 3 : 5; // 3 pistas em paralelo; detalhe espera na fila
     while (carregamentosAtivos < limiteCarga && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
@@ -5227,7 +5254,7 @@
     // e dos dois lados dele, em fila por prioridade/distância, sem inventar
     // nada fora do mapa. Amostra curta (210 m) p/ não pular célula do mapa
     // em curva/diagonal — era o buraco entre trechos.
-    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 4600 : 14000); d += 200) {
+    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 9200 : 14000); d += 250) {
       var pt = pontoNaRota(d); if (!pt) break;
       var ll = paraLatLon(pt.x, pt.z);
       var adiante = d - progresso;
@@ -5235,8 +5262,8 @@
       // pista ultra antecipada só de ruas; região completa (prédios) só
       // quando o trecho se aproxima, sem competir com a rua da frente
       if (adiante > 650) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true, true);
-      if (adiante <= (aparelhoLeve ? 1950 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true);
-      if (adiante < (aparelhoLeve ? 950 : 1900) && Math.round(d) % 400 < 200) {
+      if (adiante <= (aparelhoLeve ? 1450 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true);
+      if (adiante < (aparelhoLeve ? 780 : 1900) && Math.round(d) % 500 < 250) {
         // lados so perto: banda larga fica para o centro antecipado,
         // que e onde a rua e a edificacao da frente precisam estar prontas
         var ladoX = -pt.uz, ladoZ = pt.ux;
@@ -5247,7 +5274,7 @@
             Math.max(1, prioCentro - 1), false, true, d + 450);
         });
       }
-      if (adiante < (aparelhoLeve ? 1550 : 3600) && typeof garantirOverture === 'function') {
+      if (adiante < (aparelhoLeve ? 1150 : 3600) && typeof garantirOverture === 'function') {
         garantirOverture(ll.lat, ll.lon);
       }
       if (pt.dist >= pt.total) break;
