@@ -718,7 +718,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus capa nome entrar</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa fiel super cache</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1860,12 +1860,118 @@ return maplibregl$1;
       tags.landuse==='grass' || tags.landuse==='forest' || tags.landuse==='meadow' ||
       tags.landuse==='recreation_ground' || tags.landuse==='village_green' ||
       tags.landuse==='orchard' || tags.landuse==='vineyard' || tags.landuse==='cemetery' ||
+      tags.amenity==='grave_yard' ||
       tags.landuse==='greenfield' || tags.landuse==='farmland' ||
       tags.landuse==='plant_nursery' || tags.landuse==='allotments' ||
       tags.natural==='wood' || tags.natural==='grassland' ||
       tags.natural==='scrub' || tags.natural==='heath' || tags.natural==='wetland' ||
       tags.natural==='tree_row' || tags.boundary==='national_park' ||
       tags.protected_area==='yes';
+  }
+  // uso do solo manda no que existe no local: cemitério, mata, água,
+  // campo, praça e parque não viram prédio. Pegada OSM/Overture dentro
+  // dessas áreas só fica se for construção explícita pequena do próprio
+  // lugar (capela do cemitério, por exemplo); o resto sai da cena.
+  var areasSemPredio = [], gradeAreasSemPredio = {}, areasSemPredioChaves = {};
+  function tipoAreaSemPredio(tags) {
+    if (!tags) return null;
+    if (tags.landuse === 'cemetery' || tags.amenity === 'grave_yard') return 'cemiterio';
+    if (tags.natural === 'water' || tags.landuse === 'reservoir' ||
+        tags.landuse === 'basin' || tags.water) return 'agua';
+    if (tags.landuse === 'forest' || tags.natural === 'wood' ||
+        tags.natural === 'scrub' || tags.leisure === 'nature_reserve') return 'mata';
+    if (tags.leisure === 'pitch' || tags.landuse === 'recreation_ground' ||
+        tags.leisure === 'park' || tags.leisure === 'garden' ||
+        tags.leisure === 'common' || tags.leisure === 'playground' ||
+        tags.leisure === 'dog_park' || tags.place === 'square') return 'parque';
+    if (tags.landuse === 'grass' || tags.landuse === 'meadow' ||
+        tags.landuse === 'farmland' || tags.landuse === 'allotments' ||
+        tags.landuse === 'orchard' || tags.landuse === 'vineyard' ||
+        tags.landuse === 'village_green' || tags.landuse === 'greenfield' ||
+        tags.landuse === 'plant_nursery' || tags.natural === 'grassland' ||
+        tags.natural === 'heath' || tags.natural === 'wetland') return 'campo';
+    return null;
+  }
+  function construcaoPermitidaNaArea(tipoArea, tags, area, altura) {
+    tags = tags || {};
+    var b = String(tags.building || tags['building:part'] || '').toLowerCase();
+    var classe = String(tags.class || '').toLowerCase() + ' ' +
+      String(tags.subtype || '').toLowerCase();
+    if (tipoArea === 'cemiterio') {
+      // só capela/igreja pequena e explícita do próprio cemitério
+      return ((b === 'chapel' || b === 'church' || /chapel|church/.test(classe)) &&
+        area < 500 && !(altura > 14));
+    }
+    if (tipoArea === 'agua' || tipoArea === 'mata') return false;
+    // parque/campo: só construção funcional explícita e pequena do lugar
+    return (['chapel','church','public','civic','government','school',
+      'kindergarten','sports_hall','stadium','grandstand','pavilion',
+      'toilets','kiosk'].indexOf(b) >= 0 && area < 900 && !(altura > 16));
+  }
+  function areaSemPredioEm(x, z) {
+    var cx = Math.floor(x / 200), cz = Math.floor(z / 200);
+    for (var gx = cx - 1; gx <= cx + 1; gx++)
+    for (var gz = cz - 1; gz <= cz + 1; gz++) {
+      var lista = gradeAreasSemPredio[gx + ',' + gz];
+      if (!lista) continue;
+      for (var i = 0; i < lista.length; i++) {
+        var a = lista[i];
+        if (x < a.x0 || x > a.x1 || z < a.z0 || z > a.z1) continue;
+        if (pontoNoPoligono(x, z, a.coords)) return a;
+      }
+    }
+    return null;
+  }
+  function registrarAreaSemPredio(coords, tags) {
+    var tipoArea = tipoAreaSemPredio(tags);
+    if (!tipoArea || !coords || coords.length < 3) return null;
+    var limpos = coords.slice();
+    if (limpos.length > 3 && Math.hypot(limpos[0][0] - limpos[limpos.length - 1][0],
+        limpos[0][1] - limpos[limpos.length - 1][1]) < 0.01) limpos.pop();
+    if (limpos.length < 3) return null;
+    var centroA = centroidePoligono(limpos);
+    if (centroA.area < 120) return null; // canteirinho não apaga construção
+    var chaveA = tipoArea + '|' + Math.round(centroA.x / 6) + ',' +
+      Math.round(centroA.z / 6) + ',' + Math.round(centroA.area / 50);
+    if (areasSemPredioChaves[chaveA]) return null;
+    areasSemPredioChaves[chaveA] = true;
+    var x0 = 1e12, x1 = -1e12, z0 = 1e12, z1 = -1e12;
+    limpos.forEach(function (c) {
+      x0 = Math.min(x0, c[0]); x1 = Math.max(x1, c[0]);
+      z0 = Math.min(z0, c[1]); z1 = Math.max(z1, c[1]);
+    });
+    var area = { tipo: tipoArea, coords: limpos, centro: centroA,
+      x0: x0, x1: x1, z0: z0, z1: z1, tags: tags };
+    areasSemPredio.push(area);
+    var cx0 = Math.floor(x0 / 200), cx1 = Math.floor(x1 / 200);
+    var cz0 = Math.floor(z0 / 200), cz1 = Math.floor(z1 / 200);
+    if ((cx1 - cx0 + 1) * (cz1 - cz0 + 1) <= 400) {
+      for (var gx = cx0; gx <= cx1; gx++)
+      for (var gz = cz0; gz <= cz1; gz++) {
+        var k = gx + ',' + gz;
+        if (!gradeAreasSemPredio[k]) gradeAreasSemPredio[k] = [];
+        gradeAreasSemPredio[k].push(area);
+      }
+    }
+    // área chegou depois do prédio: o que não pertence ao lugar sai já
+    // (era o cemitério com prédio dentro, foto/relato do Fagner)
+    for (var pi = prediosNaCena.length - 1; pi >= 0; pi--) {
+      var item = prediosNaCena[pi];
+      if (item.removido || !item.centro) continue;
+      if (item.centro.x < x0 || item.centro.x > x1 ||
+          item.centro.z < z0 || item.centro.z > z1) continue;
+      if (!pontoNoPoligono(item.centro.x, item.centro.z, limpos)) continue;
+      if (construcaoPermitidaNaArea(tipoArea, item.tags,
+          item.centro.area || 0, item.altura || 0)) continue;
+      cena.remove(item.malha);
+      if (item.telhado) cena.remove(item.telhado);
+      if (item.malha.geometry) item.malha.geometry.dispose();
+      item.removido = true;
+      prediosNaCena.splice(pi, 1);
+      totalPredios--;
+      if (item.fonte === 'overture' && totalOverture > 0) totalOverture--;
+    }
+    return area;
   }
   function ehAgua(tags) {
     // lago, represa, rio/ribeirão em área: azul só onde o mapa marca água
@@ -2308,7 +2414,7 @@ return maplibregl$1;
   function poligonoInvadePista(coords, centro) {
     // exato e leve: aresta da planta x eixo das pistas vizinhas (grade),
     // sem amostrar perímetro de 1,5 em 1,5 m nem grade interior de 3 m
-    var margem = 0.05;
+    var margem = 0.85; // calçada livre: casa/prédio não encosta no asfalto
     var infoC = pistaMaisPerto(centro.x, centro.z);
     if (infoC && infoC.folga < margem) return true;
     var minX = 1e12, maxX = -1e12, minZ = 1e12, maxZ = -1e12;
@@ -2345,7 +2451,7 @@ return maplibregl$1;
   // árvore fora da pista: empurra para a calcada ou descarta
   function ajustarArvore(pos) {
     var info = pistaMaisPerto(pos[0], pos[1]);
-    if (!info || info.folga >= 3.3) return pos;
+    if (!info || info.folga >= 4.2) return pos; // copa inteira fora da pista
     var dx = pos[0] - info.x, dz = pos[1] - info.z;
     var dist = Math.hypot(dx, dz);
     if (dist < 0.1) { // bem no eixo da rua: sai pela perpendicular
@@ -2353,10 +2459,10 @@ return maplibregl$1;
       dz = (info.seg.x2 - info.seg.x1) / info.seg.comp;
       dist = 1;
     }
-    var alvo = info.seg.metade + 3.9;
+    var alvo = info.seg.metade + 4.4;
     var nova = [info.x + dx / dist * alvo, info.z + dz / dist * alvo];
     var info2 = pistaMaisPerto(nova[0], nova[1]);
-    if (info2 && info2.folga < 2.9) return null; // cairia em outra pista
+    if (info2 && info2.folga < 3.6) return null; // cairia em outra pista
     return nova;
   }
 
@@ -2951,11 +3057,11 @@ return maplibregl$1;
       for (var d=inicio; d<comp-7; d+=36, vez++) {
         if (totalPostes+lista.length>=(aparelhoLeve ? 300 : 470)) return;
         var lado=((indice+vez)%2===0)?1:-1;
-        var off=trecho.metade+2.35;
+        var off=trecho.metade+2.65;
         var x=trecho.x1+ux*d+rx*lado*off;
         var z=trecho.z1+uz*d+rz*lado*off;
         var info=pistaMaisPerto(x,z);
-        if (!info || info.folga<1.75) continue;
+        if (!info || info.folga<2.2) continue;
         if (pontoEmPredio(x,z,prediosLocais)) continue;
         if (!posteLongeDosOutros(x,z,30)) continue;
         var item={x:x,z:z,ux:-rx*lado,uz:-rz*lado};
@@ -3638,6 +3744,8 @@ return maplibregl$1;
   function categoriaReferencia(tags) {
     if (!tags) return null;
     var nome = !!String(tags.name || '').trim();
+    if (tags.landuse === 'cemetery' || tags.amenity === 'grave_yard')
+      return nome ? 'Cemitério' : null;
     if (tags.amenity === 'fuel') return 'Posto de gasolina';
     if (tags.shop === 'supermarket' || tags.shop === 'department_store' ||
         tags.shop === 'mall' || tags.shop === 'wholesale') return 'Supermercado';
@@ -4097,6 +4205,9 @@ return maplibregl$1;
       cena.add(registrarMalhaRelevo(pisoLote,'planta'));
       totalVolumesReferencia++; return;
     }
+    var areaLocalVol = areaSemPredioEm(centro.x, centro.z);
+    if (areaLocalVol && !construcaoPermitidaNaArea(areaLocalVol.tipo, tags,
+        centro.area, numeroMetros(tags.height))) return;
     // se já há building desenhado neste footprint, não duplica volume
     var chavePredio = Math.round(centro.x*2)+','+Math.round(centro.z*2)+','+Math.round(centro.area);
     if (prediosChaves[chavePredio]) return;
@@ -4171,7 +4282,8 @@ return maplibregl$1;
     //   service/parking e via sob outra via sem tag não viram estrutura.
     var camada = parseFloat(tags.layer);
     var temCamada = isFinite(camada);
-    var ponteValida = tags.bridge === 'yes' || tags.bridge === 'viaduct';
+    var ponteValida = tags.bridge === 'yes' || tags.bridge === 'viaduct' ||
+      tags.bridge === 'movable' || tags.bridge === 'covered';
     var tunelValido = tags.tunnel === 'yes' && !tags.covered && !tags.indoor;
     var viasVeiculo = {motorway:1,motorway_link:1,trunk:1,trunk_link:1,
       primary:1,primary_link:1,secondary:1,secondary_link:1,tertiary:1,
@@ -4183,9 +4295,9 @@ return maplibregl$1;
     }
     if (ponteValida && (!temCamada || camada > 0)) {
       if (tags.highway && viasVeiculo[tags.highway]) return 'ponte';
-      if (tags.highway && viasPedestre[tags.highway] && temCamada && camada >= 1) return 'passarela';
-      if ((tags.railway === 'rail' || tags.railway === 'light_rail' ||
-           tags.railway === 'tram' || tags.railway === 'subway') && temCamada && camada >= 1) {
+      if (tags.highway && viasPedestre[tags.highway]) return 'passarela'; // bridge= no mapa já prova a passarela, layer nem sempre vem
+      if (tags.railway === 'rail' || tags.railway === 'light_rail' ||
+           tags.railway === 'tram' || tags.railway === 'subway') {
         return 'ferrovia';
       }
       return null;
@@ -4309,7 +4421,7 @@ return maplibregl$1;
     var distAntesEstr = 0, proximoPilarEstr = 18;
     for (var i=0;i<coords.length-1;i++) {
       var x1=coords[i][0],z1=coords[i][1],x2=coords[i+1][0],z2=coords[i+1][1];
-      var dx=x2-x1,dz=z2-z1,comp=Math.hypot(dx,dz); if(comp<0.4) continue; // trecho curto nao pula: era buraco no tabuleiro
+      var dx=x2-x1,dz=z2-z1,comp=Math.hypot(dx,dz); if(comp<0.05) continue; // trecho curto nao pula: era buraco no tabuleiro
       var ux=dx/comp,uz=dz/comp,nx=-uz,nz=ux,mx=(x1+x2)/2,mz=(z1+z2)/2;
       var rotY = Math.atan2(ux,uz);
       if (tunel) {
@@ -4350,13 +4462,18 @@ return maplibregl$1;
             caixaEstrutura(0.16,1.05,pcomp,0x3a6ea5,px3+nx*1.25*lado,8.15,pz3+nz*1.25*lado,rotY);
           });
         }
-        if (i===0 || i===coords.length-2) {
-          var qx=i===0?x1:x2,qz=i===0?z1:z2;
-          if (!pistaTerreaInvade(qx, qz, 1.25)) {
-            var malhaPilarPass = caixaEstrutura(0.8,7.4,0.8,0x8a8f96,qx,3.7,qz,rotY);
-            registrarPilarEstrutura(qx, qz, 1.25, [malhaPilarPass], ux, uz);
-          }
-        }
+        // pilar nas pontas e no meio onde nao invade pista: passarela
+        // completa, sem flutuar nem pilastra no meio da rua
+        var pontosPilarPass = [];
+        if (i===0) pontosPilarPass.push([x1,z1]);
+        if (i===coords.length-2) pontosPilarPass.push([x2,z2]);
+        for (var dp = 16; dp < comp - 6; dp += 18)
+          pontosPilarPass.push([x1 + ux * dp, z1 + uz * dp]);
+        pontosPilarPass.forEach(function (ptPass) {
+          if (pistaTerreaInvade(ptPass[0], ptPass[1], 1.25)) return;
+          var malhaPilarPass = caixaEstrutura(0.8,7.4,0.8,0x8a8f96,ptPass[0],3.7,ptPass[1],rotY);
+          registrarPilarEstrutura(ptPass[0], ptPass[1], 1.25, [malhaPilarPass], ux, uz);
+        });
       } else {
         // viaduto/ponte estruturado: tabuleiro suspenso com asfalto em cima,
         // vigas longitudinais e transversais, parapeito contínuo dos dois
@@ -4539,7 +4656,9 @@ return maplibregl$1;
       var empurra = Math.min(8, 2.5 - melhor.folga + 1.4);
       x += dx / dist * empurra; z += dz / dist * empurra;
     }
-    if (categoria === 'Praça/Parque') {
+    if (categoria === 'Praça/Parque' || categoria === 'Cemitério') {
+      // cemitério/praça: área verde aberta com identificação na borda,
+      // nunca volume de prédio sobre o terreno
       placaReferencia(x, z, tags, categoria, false);
       return;
     }
@@ -4606,11 +4725,11 @@ return maplibregl$1;
       var inicio = 12 + hashPosicao(trecho.x1,trecho.z1)*10, vez = 0;
       for (var d=inicio; d<comp-6 && criadas<(aparelhoLeve ? 80 : 110); d+=(aparelhoLeve ? 27 : 25), vez++) {
         var lado = ((vez + Math.floor(hashPosicao(trecho.z1,trecho.x1)*2)) % 2 === 0) ? 1 : -1;
-        var off = trecho.metade + 2.75;
+        var off = trecho.metade + 3.6;
         var x = trecho.x1 + ux*d + rx*lado*off;
         var z = trecho.z1 + uz*d + rz*lado*off;
         var info = pistaMaisPerto(x,z);
-        if (!info || info.folga < 2.15) continue;
+        if (!info || info.folga < 3.2) continue;
         if (pontoEmPredio(x,z,prediosLocais)) continue;
         var perto = false;
         for (var i=0;i<arvoresRitmoPos.length;i++) {
@@ -4805,7 +4924,7 @@ return maplibregl$1;
               tags:tagsVia, nome:tagsVia.name || '' });
           }
         }
-        if (!somenteRuasRegiao && estruturaRealOSM(tagsVia) && !estruturasFeitas[viaId]) {
+        if (estruturaRealOSM(tagsVia) && !estruturasFeitas[viaId]) {
           estruturasFeitas[viaId] = true;
           estruturasCandidatas.push({ coords:coords, tags:tagsVia });
         }
@@ -4817,7 +4936,7 @@ return maplibregl$1;
         totalRuas++;
         var tipoEstruturaVia = estruturaRealOSM(tagsVia);
         if (!somenteRuasRegiao && !tipoEstruturaVia) calcadasFeitasPorVia[viaId] = true;
-        if (tipoEstruturaVia && !somenteRuasRegiao) {
+        if (tipoEstruturaVia) { // tabuleiro entra ja na via rapida: viaduto nao fica incompleto esperando o cenario
           if (!estruturasFeitas[viaId]) { estruturasFeitas[viaId]=true;
             estruturasCandidatas.push({ coords:coords, tags:tagsVia }); }
         }
@@ -4889,7 +5008,7 @@ return maplibregl$1;
         if (!sobreEstrutura) placasFluxoVia(tagsVia, coords, metade);
       }
 
-      if (!somenteRuasRegiao && !tagsVia.highway && estruturaRealOSM(tagsVia) && !estruturasFeitas[viaId]) {
+      if (!tagsVia.highway && estruturaRealOSM(tagsVia) && !estruturasFeitas[viaId]) {
         estruturasFeitas[viaId]=true;
         estruturasCandidatas.push({ coords:coords, tags:tagsVia });
       }
@@ -4963,6 +5082,25 @@ return maplibregl$1;
       var tagsR = rel.querySelectorAll('tag');
       for (var tr = 0; tr < tagsR.length; tr++) {
         tagsRel[tagsR[tr].getAttribute('k')] = tagsR[tr].getAttribute('v');
+      }
+      if (tagsRel.type === 'bridge' || tagsRel.man_made === 'bridge') {
+        // relação de ponte/viaduto do mapa: os membros são a estrutura
+        var membrosPonte = rel.querySelectorAll('member');
+        for (var mp = 0; mp < membrosPonte.length; mp++) {
+          if (membrosPonte[mp].getAttribute('type') !== 'way') continue;
+          var viaPonte = mapaVias[membrosPonte[mp].getAttribute('ref')];
+          if (!viaPonte || viaPonte.coords.length < 2) continue;
+          var tagsPonte = {};
+          Object.keys(viaPonte.tags || {}).forEach(function (kP) { tagsPonte[kP] = viaPonte.tags[kP]; });
+          if (!tagsPonte.bridge) tagsPonte.bridge = 'yes';
+          if (!tagsPonte.layer && tagsRel.layer) tagsPonte.layer = tagsRel.layer;
+          var chavePonte = 'relponte' + membrosPonte[mp].getAttribute('ref');
+          if (estruturaRealOSM(tagsPonte) && !estruturasFeitas[chavePonte]) {
+            estruturasFeitas[chavePonte] = true;
+            estruturasCandidatas.push({ coords: viaPonte.coords, tags: tagsPonte });
+          }
+        }
+        continue;
       }
       if (!tagsRel.building && !tagsRel['building:part'] && !tagsRel.shop &&
           !tagsRel.amenity && !tagsRel.office && !tagsRel.tourism &&
@@ -5041,6 +5179,10 @@ return maplibregl$1;
       });
     }
 
+    // uso do solo antes dos prédios do mesmo lote: cemitério/mata/água/
+    // parque já barram a pegada que não pertence ao lugar
+    areasVerdesCandidatas.forEach(function(candA){ registrarAreaSemPredio(candA.coords,candA.tags); });
+    aguasCandidatas.forEach(function(candA){ registrarAreaSemPredio(candA.coords,candA.tags); });
     estruturasCandidatas.forEach(function(candE){ desenharEstruturaVia(candE.coords, candE.tags); });
     // Grandes centros: prepara, ordena pela rota e desenha em lotes curtos.
     // Contorno com building:part dentro nao duplica volume: as partes reais
@@ -5084,11 +5226,15 @@ return maplibregl$1;
       }
       var centro = centroidePoligono(coords);
       if (centro.area < 3) return; // construção miúda demais
+      var areaLocal = areaSemPredioEm(centro.x, centro.z);
+      if (areaLocal && !construcaoPermitidaNaArea(areaLocal.tipo,
+          cand.tags || {}, centro.area,
+          numeroMetros((cand.tags || {}).height))) return; // cemitério/mata/água/parque sem prédio inventado
       var chavePredio = Math.round(centro.x * 2) + ',' + Math.round(centro.z * 2) +
                         ',' + Math.round(centro.area);
       if (prediosChaves[chavePredio]) return; // mesmo corpo já desenhado
       // footprint real primeiro; recua em passos pequenos só se invadir
-      var recuos = [0, 0.25, 0.55, 0.95, 1.4, 1.9, 2.6];
+      var recuos = [0, 0.35, 0.8, 1.3, 1.9, 2.6, 3.4];
       var aceita = null;
       for (var fi = 0; fi < recuos.length; fi++) {
         var tentativa = recuos[fi] === 0 ? coords :
@@ -5096,7 +5242,7 @@ return maplibregl$1;
         if (!poligonoInvadePista(tentativa, centro)) { aceita = tentativa; break; }
       }
       if (!aceita) {
-        var fatores = [0.96, 0.92, 0.88];
+        var fatores = [0.96, 0.92, 0.88, 0.84];
         for (var fj = 0; fj < fatores.length; fj++) {
           var tentativa2 = coords.map(function (c) {
             return [centro.x + (c[0] - centro.x) * fatores[fj],
@@ -5156,6 +5302,7 @@ return maplibregl$1;
       if (pertoDetalhe && tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
       if (pertoDetalhe) detalheFuncionalEdificacao(tipo, planta, centro, altura, tags);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
+                         corSimples: corCorpo, corTelhadoSimples: corTelhado,
                          altura: altura, andares: dadosAltura.andares,
                          fonteAltura: dadosAltura.fonte, tipo: tipo,
                          nome: tags.name || '', tags: tags, fonte: 'osm' };
@@ -5167,8 +5314,8 @@ return maplibregl$1;
     if (limitesNovos) {
       for (var pi = prediosNaCena.length - 1; pi >= 0; pi--) {
         var item = prediosNaCena[pi];
-        if (item.centro.x < limitesNovos.x0 - 60 || item.centro.x > limitesNovos.x1 + 60 ||
-            item.centro.z < limitesNovos.z0 - 60 || item.centro.z > limitesNovos.z1 + 60) continue;
+        if (item.centro.x < limitesNovos.x0 - 130 || item.centro.x > limitesNovos.x1 + 130 ||
+            item.centro.z < limitesNovos.z0 - 130 || item.centro.z > limitesNovos.z1 + 130) continue;
         if (poligonoInvadePista(item.planta, item.centro)) {
           cena.remove(item.malha);
           if (item.telhado) cena.remove(item.telhado);
@@ -5211,8 +5358,12 @@ return maplibregl$1;
       itemRegiao.ordemRota - (typeof rotaProgressoAtual !== 'undefined' ? rotaProgressoAtual : 0) > 1500) ||
       !!(aparelhoLeve && posRegiaoDetalhe &&
       Math.hypot(posRegiaoDetalhe[0] - focoAtualX, posRegiaoDetalhe[1] - focoAtualZ) > 760);
-    areasVerdesCandidatas.forEach(function(cand){ desenharAreaVerde(cand.coords,cand.tags); });
-    aguasCandidatas.forEach(function(cand){ desenharAgua(cand.coords,cand.tags); });
+    areasVerdesCandidatas.forEach(function(cand){
+      registrarAreaSemPredio(cand.coords,cand.tags);
+      desenharAreaVerde(cand.coords,cand.tags); });
+    aguasCandidatas.forEach(function(cand){
+      registrarAreaSemPredio(cand.coords,cand.tags);
+      desenharAgua(cand.coords,cand.tags); });
     montanhasCandidatas.forEach(function(cand){ desenharMontanha(cand.coords,cand.tags); });
     cursosAgua.forEach(function(cand){ desenharCursoAgua(cand.coords,cand.tags,colecoesRealismo); });
     barreiras.forEach(function(cand){ desenharBarreira(cand.coords,cand.tags,colecoesRealismo); });
@@ -5249,14 +5400,14 @@ return maplibregl$1;
           var sz=(info.seg.z2-info.seg.z1)/info.seg.comp;
           dx=-sz; dz=sx; dist=1;
         }
-        if (info.folga<1.55) {
-          var alvo=info.seg.metade+2.35;
+        if (info.folga<2.1) {
+          var alvo=info.seg.metade+2.65;
           x=info.x+dx/dist*alvo; z=info.z+dz/dist*alvo;
         }
         ux=-dx/dist; uz=-dz/dist;
       }
       var info2=pistaMaisPerto(x,z);
-      if (info2 && info2.folga<1.45) return;
+      if (info2 && info2.folga<2.0) return;
       if (pontoEmPredio(x,z,prediosLocais)) return;
       if (!posteLongeDosOutros(x,z,11)) return;
       var posteItem={x:x,z:z,ux:ux,uz:uz};
@@ -5290,7 +5441,7 @@ return maplibregl$1;
         copas.setColorAt(idx,cor);
         copas2.setColorAt(idx,cor.clone().offsetHSL(0.015,0,0.055));
         return { altura:0.82+h1*0.34, copa:0.68+h2*0.34,
-                 dx:(h1-0.5)*2.2, dz:(h2-0.5)*2.2 };
+                 dx:(h1-0.5)*1.3, dz:(h2-0.5)*1.3 };
       });
       if (copas.instanceColor) copas.instanceColor.needsUpdate=true;
       if (copas2.instanceColor) copas2.instanceColor.needsUpdate=true;
@@ -5973,6 +6124,14 @@ return maplibregl$1;
     return '[out:xml][timeout:15];(way[highway]' + bb + ';way[railway]' + bb +
       ';node[highway]' + bb + ';node[traffic_sign]' + bb + ';);(._;>;);out body qt;';
   }
+  // super cache do mapa: pede armazenamento persistente ao aparelho e
+  // reaproveita tudo que ja foi baixado (rua, cenario, pegada, relevo e
+  // bloco vetorial). Voltar a um trecho nao baixa de novo; area nova
+  // continua precisando de internet na primeira vez.
+  try {
+    if (navigator.storage && navigator.storage.persist)
+      navigator.storage.persist().catch(function () {});
+  } catch (ePersist) {}
   function buscarTextoComCache(url, opcoes) {
     var buscarRede = function () {
       var controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -6839,8 +6998,12 @@ return maplibregl$1;
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
       var distCandOv = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ);
       if (!info && distCandOv > 700) return; // perto desenha: pegada real nao espera a rua 3D
+      var areaLocalOv = areaSemPredioEm(cand.centro.x, cand.centro.z);
+      if (areaLocalOv && !construcaoPermitidaNaArea(areaLocalOv.tipo,
+          cand.props || {}, cand.centro.area,
+          parseFloat((cand.props || {}).height))) { cand.rejeitado = true; return; }
       if (overtureDuplicado(cand)) { cand.rejeitado = true; return; }
-      var planta = null, recuos = [0, 0.25, 0.55, 0.95, 1.4, 1.9, 2.6];
+      var planta = null, recuos = [0, 0.35, 0.8, 1.3, 1.9, 2.6, 3.4];
       for (var r = 0; r < recuos.length; r++) {
         var tentativa = recuos[r] === 0 ? cand.planta :
           encolherPoligono(cand.planta, cand.centro, recuos[r]);
@@ -6884,6 +7047,7 @@ return maplibregl$1;
       cena.add(registrarMalhaRelevo(predio, 'planta'));
       var telhado = null; // tampa da extrusão já é o telhado (sem duplicar objeto)
       registrarConstrucaoReal({ malha: predio, telhado: telhado, planta: planta,
+        corSimples: corCorpo, corTelhadoSimples: corTelhado,
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
         tipo: tipoOv, nome: props.name || '', tags: props, fonte: 'overture',
         progressoRota: cand._infoRota ? cand._infoRota.progresso : NaN });
@@ -12572,7 +12736,7 @@ return maplibregl$1;
     // pista continua manda: ruas ate ~1,6 km adiante (a 50 km/h sao
     // ~115 s de rua pronta); regiao completa/edificacao so perto, sem
     // duplicar download completo em 760 m competindo com a frente
-    (aparelhoLeve ? [380] : [380, 760]).forEach(function (adiante, indice) {
+    [380, 760].forEach(function (adiante, indice) { // super cache: rua adiante pre-baixada tambem no celular, cenario so perto
       var llFrente = paraLatLon(onibus.position.x + fx * adiante,
                                 onibus.position.z + fz * adiante);
       carregarRegiao(llFrente.lat, llFrente.lon, indice === 0 ? 4 : 3,
@@ -13503,7 +13667,19 @@ return maplibregl$1;
     var limitePredio = aparelhoLeve ? 1050 : 1600; // alem disso a neblina ja cobre; perto o realismo fica inteiro
     fatia(prediosNaCena, 'predios', aparelhoLeve ? 2500 : 2200, function (item) {
       var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
-      var perto = dxP * dxP + dzP * dzP <= limitePredio * limitePredio;
+      var distP2 = dxP * dxP + dzP * dzP;
+      var perto = distP2 <= limitePredio * limitePredio;
+      // edificação simples longe, detalhada perto: longe vira volume e
+      // cor (sem textura de fachada), perto volta o detalhe aprovado
+      var limiteDetalhePredio = aparelhoLeve ? 520 : 900;
+      var querSimples = distP2 > limiteDetalhePredio * limiteDetalhePredio;
+      if (item.corSimples !== undefined && querSimples !== !!item.simplesLonge) {
+        item.simplesLonge = querSimples;
+        if (!item.materiaisDetalhe) item.materiaisDetalhe = item.malha.material;
+        item.malha.material = querSimples
+          ? [materialCor(item.corTelhadoSimples), materialCor(item.corSimples)]
+          : item.materiaisDetalhe;
+      }
       if (perto && item.foraCenaLOD) {
         cena.add(item.malha); if (item.telhado) cena.add(item.telhado);
         item.foraCenaLOD = false;
