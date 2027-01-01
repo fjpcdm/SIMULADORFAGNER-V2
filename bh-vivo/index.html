@@ -640,7 +640,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus mapa leve tela limpa cidade</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus mapa bem leve realismo perto</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1956,7 +1956,7 @@
   // fachada simples de loja: toldo + letreiro com o nome que o mapa entrega,
   // na borda do prédio mais perto da rua, sem avançar para a pista
   function fachadaComercio(planta, centro, tags) {
-    if (letreirosPos.length >= (aparelhoLeve ? 340 : 900)) return;
+    if (letreirosPos.length >= (aparelhoLeve ? 220 : 900)) return;
     var melhor = null;
     for (var i = 0; i < planta.length; i++) {
       var a = planta[i], b = planta[(i + 1) % planta.length];
@@ -2037,7 +2037,7 @@
   // casa real do OSM ganha porta, garagem e varanda simples na frente que
   // olha para a rua; nada é criado onde o mapa não entregou o corpo da casa
   function detalheCasa(planta, centro, colecoes) {
-    if (casasDetalhePos.length >= (aparelhoLeve ? 220 : 430)) return;
+    if (casasDetalhePos.length >= (aparelhoLeve ? 140 : 430)) return;
     var melhor=null;
     for (var i=0;i<planta.length;i++) {
       var a=planta[i], b=planta[(i+1)%planta.length];
@@ -2208,13 +2208,13 @@
   function gerarPostesViarios(trechos,prediosLocais,lista) {
     var tipos={primary:1,secondary:1,tertiary:1,residential:1,unclassified:1};
     trechos.forEach(function(trecho,indice){
-      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=470) return;
+      if (!tipos[trecho.tipo] || trecho.comp<38 || totalPostes+lista.length>=(aparelhoLeve ? 300 : 470)) return;
       var dx=trecho.x2-trecho.x1, dz=trecho.z2-trecho.z1, comp=trecho.comp;
       var ux=dx/comp, uz=dz/comp, rx=-uz, rz=ux;
       var inicio=16+hashPosicao(trecho.x1,trecho.z1)*14;
       var vez=0;
       for (var d=inicio; d<comp-7; d+=36, vez++) {
-        if (totalPostes+lista.length>=470) return;
+        if (totalPostes+lista.length>=(aparelhoLeve ? 300 : 470)) return;
         var lado=((indice+vez)%2===0)?1:-1;
         var off=trecho.metade+2.35;
         var x=trecho.x1+ux*d+rx*lado*off;
@@ -2269,7 +2269,7 @@
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
-    if (nomesRuaPos.length >= (aparelhoLeve ? 1800 : 3600)) return;
+    if (nomesRuaPos.length >= (aparelhoLeve ? 950 : 3600)) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
     if (comp < 8) return;
@@ -2278,9 +2278,9 @@
     // nome a todo momento: repete ao longo do trecho a cada ~62 m
     var posicoes = [];
     if (comp <= 85) posicoes.push(0.5);
-    else for (var dNome = 18; dNome < comp - 8; dNome += 34) posicoes.push(dNome / comp);
+    else for (var dNome = 18; dNome < comp - 8; dNome += (aparelhoLeve ? 48 : 34)) posicoes.push(dNome / comp); // nome continua constante, sem milhares de placas
     posicoes.forEach(function (fracao) {
-      if (nomesRuaPos.length >= (aparelhoLeve ? 1800 : 3600)) return;
+      if (nomesRuaPos.length >= (aparelhoLeve ? 950 : 3600)) return;
       var mx = x1 + dx * fracao, mz = z1 + dz * fracao;
       for (var i = 0; i < nomesRuaPos.length; i++) {
         var outro = nomesRuaPos[i];
@@ -3685,6 +3685,7 @@
     var areasVerdesCandidatas = [], montanhasCandidatas = [];
     var aguasCandidatas = [], cursosAgua = [], barreiras = [];
     var trechosCalcada = [];
+    var detalheLongeRegiao = false;
     var prediosLocais = [];
     var colecoesRealismo = { calcada:novaColecao(), meioFio:novaColecao(), grama:novaColecao(),
       caminhos:novaColecao(), portas:novaColecao(), garagens:novaColecao(), varandas:novaColecao(),
@@ -4132,9 +4133,12 @@
       // sem telhado duplicado: a tampa da extrusão já é o telhado na cor
       // certa; era um objeto a mais por edificação, sem ganho visual
       var telhado = null;
-      if (tipo === 'comercio' || tipo === 'posto' || tipo === 'supermercado' || ((tipo === 'escola' || tipo === 'igreja' || tipo === 'saude' || tipo === 'publico') && (tags.name || categoriaReferencia(tags)))) fachadaComercio(planta, centro, tags);
-      if (tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
-      detalheFuncionalEdificacao(tipo, planta, centro, altura, tags);
+      var infoRotaDetalhe = (typeof distanciaRotaXZ === 'function' && rotaAmostra.length) ? distanciaRotaXZ(centro.x, centro.z) : null;
+      var pertoDetalhe = Math.hypot(centro.x - focoAtualX, centro.z - focoAtualZ) <= (aparelhoLeve ? 900 : 1600) ||
+        !!(infoRotaDetalhe && infoRotaDetalhe.dist <= 140); // frente da rota mantem detalhe mesmo desenhada adiante; fundo longe fica so volume
+      if (pertoDetalhe && (tipo === 'comercio' || tipo === 'posto' || tipo === 'supermercado' || ((tipo === 'escola' || tipo === 'igreja' || tipo === 'saude' || tipo === 'publico') && (tags.name || categoriaReferencia(tags))))) fachadaComercio(planta, centro, tags);
+      if (pertoDetalhe && tipo === 'casa') detalheCasa(planta, centro, colecoesRealismo);
+      if (pertoDetalhe) detalheFuncionalEdificacao(tipo, planta, centro, altura, tags);
       var itemPredio = { malha: predio, telhado: telhado, planta: planta, centro: centro,
                          altura: altura, andares: dadosAltura.andares,
                          fonteAltura: dadosAltura.fonte, tipo: tipo,
@@ -4166,8 +4170,8 @@
         // orcamento de tempo por lote: edificação da frente entra rápido
         // sem segurar o quadro nem a rua seguinte
         var preCarregandoPredios = typeof preCargaAtiva === 'function' && preCargaAtiva();
-        var limiteMsPredios = preCarregandoPredios ? 8 : 5;
-        var tetoLotePredios = preCarregandoPredios ? 42 : 26;
+        var limiteMsPredios = aparelhoLeve ? (preCarregandoPredios ? 6 : 4) : (preCarregandoPredios ? 8 : 5);
+        var tetoLotePredios = aparelhoLeve ? (preCarregandoPredios ? 30 : 18) : (preCarregandoPredios ? 42 : 26);
         var inicioLotePredios = performance.now(), feitosLotePredios = 0;
         while (indicePredio < prediosCandidatos.length &&
                feitosLotePredios < tetoLotePredios &&
@@ -4205,12 +4209,15 @@
     criarMalhaColecao(colecoesRealismo.portas,matPortaCasa,3);
     criarMalhaColecao(colecoesRealismo.garagens,matGaragem,3);
     criarMalhaColecao(colecoesRealismo.varandas,new THREE.MeshLambertMaterial({color:0xa8574a,side:THREE.DoubleSide}),3);
-    var detalheLonge = !!(itemRegiao && itemRegiao.ordemRota !== undefined &&
+    detalheLongeRegiao = !!(itemRegiao && itemRegiao.ordemRota !== undefined &&
       !(typeof preCargaAtiva === 'function' && preCargaAtiva()) &&
       itemRegiao.ordemRota - (typeof rotaProgressoAtual !== 'undefined' ? rotaProgressoAtual : 0) > 1500);
+    }
+    function etapaPostes() {
+    var detalheLonge = detalheLongeRegiao;
     var listaPostes=[];
     if (!detalheLonge) nosPostes.forEach(function(item){
-      if (totalPostes+listaPostes.length>=360) return;
+      if (totalPostes+listaPostes.length>=(aparelhoLeve ? 240 : 360)) return;
       var x=item.pos[0], z=item.pos[1];
       var info=pistaMaisPerto(x,z);
       var ux=1, uz=0;
@@ -4239,7 +4246,9 @@
       criarPostesInstanciados(listaPostes);
       criarFiosPostes(listaPostes);
     }
-
+    }
+    function etapaArvores() {
+    var detalheLonge = detalheLongeRegiao;
     // árvores: as do OSM + ritmo na calçada, fora da pista ou empurradas
     // (ritmo decorativo longe adiante nao compete com rua/edificacao)
     if (!detalheLonge) gerarArvoresRitmo(trechosCalcada, prediosLocais, posicoesArvores);
@@ -4384,7 +4393,7 @@
     // pontos de ônibus reais do OSM: abrigo, placa, banco e passageiros
     // na calçada do lado certo; sem cadastro no mapa, não inventa ponto
     nosPontoOnibus.forEach(function (item) {
-      if (pontosOnibusReais.length >= 260) return;
+      if (pontosOnibusReais.length >= (aparelhoLeve ? 160 : 260)) return;
       var info = pistaMaisPerto(item.pos[0], item.pos[1]);
       if (!info || !info.seg || info.folga > 34) return;
       var seg = info.seg;
@@ -4478,7 +4487,7 @@
     // ficando para tras no meio do trajeto)
     return {
       ruas: [etapaNos, etapaVias, etapaRuasImediatas],
-      detalhe: [etapaRelacoesPredios, etapaDetalhes, etapaSinais, etapaLugares]
+      detalhe: [etapaRelacoesPredios, etapaDetalhes, etapaPostes, etapaArvores, etapaSinais, etapaLugares]
     };
   }
 
@@ -4600,9 +4609,9 @@
         var relCand = candDetalhe.item.corredor && candDetalhe.item.ordemRota !== undefined
           ? candDetalhe.item.ordemRota - (typeof rotaProgressoAtual !== 'undefined' ? rotaProgressoAtual : 0)
           : 0;
-        var limiteCand = candDetalhe.secundaria ? 1300 : 3400;
+        var limiteCand = candDetalhe.secundaria ? (aparelhoLeve ? 900 : 1300) : (aparelhoLeve ? 2300 : 3400);
         var ruaAguardando = filaDesenhoRuas.length > 0;
-        var coberturaBaixa = coberturaRuasAdiante() < 2400 &&
+        var coberturaBaixa = coberturaRuasAdiante() < (aparelhoLeve ? 1700 : 2400) &&
           (filaRegioes.length || carregamentosAtivos);
         var detalhePodeEntrar = !ruaAguardando &&
           (!coberturaBaixa || (!candDetalhe.secundaria && relCand <= 1500));
@@ -4868,7 +4877,8 @@
   function buscarTextoComCache(url, opcoes) {
     var buscarRede = function () {
       var controle = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      var limite = controle ? setTimeout(function () { controle.abort(); }, 14000) : null;
+      if (controle && opcoes && opcoes.registrarControle) opcoes.registrarControle(controle);
+      var limite = controle ? setTimeout(function () { controle.abort(); }, 16000) : null;
       var init = {};
       if (controle) init.signal = controle.signal;
       try { init.priority = 'high'; } catch (e) {}
@@ -4909,10 +4919,12 @@
     var chaveCache = 'https://bh-vivo.local/' +
       (item.somenteRuas ? 'osm-ruas/' : 'osm-leve/') + item.chave +
       '/' + d.toFixed(5);
+    var controlesBusca = [];
     var leve = buscarTextoComCache('https://overpass-api.de/api/interpreter', {
       corpo: item.somenteRuas ? consultaOsmSomenteRuas(sul, oeste, norte, leste)
                               : consultaOsmLeve(sul, oeste, norte, leste),
-      chaveCache: chaveCache
+      chaveCache: chaveCache,
+      registrarControle: function (c) { controlesBusca.push(c); }
     }).then(function (texto) {
       if (!texto || texto.indexOf('<way') < 0) throw new Error('osm-vazio');
       return texto;
@@ -4926,19 +4938,23 @@
         var caixa = oeste + ',' + sul + ',' + leste + ',' + norte;
         buscarTextoComCache(
           'https://api.openstreetmap.org/api/0.6/map?bbox=' + caixa,
-          { chaveCache: 'https://bh-vivo.local/osm-caixa/' + item.chave })
+          { chaveCache: 'https://bh-vivo.local/osm-caixa/' + item.chave,
+            registrarControle: function (c) { controlesBusca.push(c); } })
           .then(resolve, reject);
       };
       leve.catch(disparar);
-      setTimeout(disparar, item.somenteRuas ? 4200 : (aparelhoLeve ? 9000 : 6000)); // reserva duplicada bem tarde: não congestiona a fonte nem o celular
+      setTimeout(disparar, item.somenteRuas ? 9500 : (aparelhoLeve ? 13000 : 9000)); // reserva so se a leve realmente travar: duplicar cedo dobrava download e travava o mapa
     });
     return Promise.race([leve, reserva]).then(function (texto) {
+      // quem perdeu a corrida para de baixar na hora: nao rouba banda
+      // nem memoria do trecho seguinte
+      controlesBusca.forEach(function (c) { try { c.abort(); } catch (e) {} });
       cacheTextoRegioes[item.chave] = texto;
       return texto;
     });
   }
   function processarFilaRegioes() {
-    if (carregamentosAtivos >= (aparelhoLeve ? 3 : 5)) return; // nao reordena a fila a cada pedido
+    if (carregamentosAtivos >= (aparelhoLeve ? 2 : 5)) return; // nao reordena a fila a cada pedido
     // descarta trecho baixo que ficou longe: prioridade é onde você está
     for (var i = filaRegioes.length - 1; i >= 0; i--) {
       var itemFila = filaRegioes[i];
@@ -4971,7 +4987,7 @@
       }
       return ordem(a) - ordem(b);
     });
-    var limiteCarga = aparelhoLeve ? 3 : 5; // celular: menos paralelo, sem sufocar rede nem quadro
+    var limiteCarga = aparelhoLeve ? 2 : 5; // celular: 2 pedidos por vez; Overpass responde mais rapido sem fila disputando
     while (carregamentosAtivos < limiteCarga && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
@@ -4989,7 +5005,9 @@
             carregamentosAtivos--;
             carregando = carregamentosAtivos > 0;
             processarFilaRegioes();
-            return agendarDesenhoCidade(item, texto);
+            return agendarDesenhoCidade(item, texto).then(function () {
+              delete cacheTextoRegioes[item.chave]; // XML ja virou cidade; guardar todos travava a memoria em rota longa
+            });
           })
           .then(function () {
             if (!item.somenteRuas) regioesConcluidas[item.chave] = true;
@@ -5161,7 +5179,7 @@
     // e dos dois lados dele, em fila por prioridade/distância, sem inventar
     // nada fora do mapa. Amostra curta (210 m) p/ não pular célula do mapa
     // em curva/diagonal — era o buraco entre trechos.
-    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 7500 : 14000); d += 200) {
+    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 4600 : 14000); d += 200) {
       var pt = pontoNaRota(d); if (!pt) break;
       var ll = paraLatLon(pt.x, pt.z);
       var adiante = d - progresso;
@@ -5169,8 +5187,8 @@
       // pista ultra antecipada só de ruas; região completa (prédios) só
       // quando o trecho se aproxima, sem competir com a rua da frente
       if (adiante > 650) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true, true);
-      if (adiante <= (aparelhoLeve ? 2600 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true);
-      if (adiante < (aparelhoLeve ? 1300 : 1900) && Math.round(d) % 400 < 200) {
+      if (adiante <= (aparelhoLeve ? 1950 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true);
+      if (adiante < (aparelhoLeve ? 950 : 1900) && Math.round(d) % 400 < 200) {
         // lados so perto: banda larga fica para o centro antecipado,
         // que e onde a rua e a edificacao da frente precisam estar prontas
         var ladoX = -pt.uz, ladoZ = pt.ux;
@@ -5181,7 +5199,7 @@
             Math.max(1, prioCentro - 1), false, true, d + 450);
         });
       }
-      if (adiante < (aparelhoLeve ? 2200 : 3600) && typeof garantirOverture === 'function') {
+      if (adiante < (aparelhoLeve ? 1550 : 3600) && typeof garantirOverture === 'function') {
         garantirOverture(ll.lat, ll.lon);
       }
       if (pt.dist >= pt.total) break;
@@ -5199,8 +5217,8 @@
       if (typeof liberarSaidaPartida === 'function') liberarSaidaPartida();
       if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
     } else if (typeof desligarMotor === 'function') desligarMotor();
-    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 5200 : 8600); // trecho antecipado leve no celular; abre direto mesmo assim
-    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 3000 : 5000);
+    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 3800 : 8600); // trecho antecipado leve no celular; abre direto mesmo assim
+    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 2250 : 5000);
     preCargaRota = {
       id: minhaSequencia, coletando: true, pronta: false, cancelada: false,
       inicio: Date.now(), resumo: resumo, totalRota: totalRota || 0,
@@ -5226,8 +5244,8 @@
       var ll = paraLatLon(pt.x, pt.z);
       var prioCentro = distAmostra < 1200 ? 4 : distAmostra < 3000 ? 3 : 2;
       if (distAmostra > 650) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra, true, true);
-      if (distAmostra <= (aparelhoLeve ? 2600 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra, true);
-      if (distAmostra < (aparelhoLeve ? 1300 : 1900)) {
+      if (distAmostra <= (aparelhoLeve ? 1950 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra, true);
+      if (distAmostra < (aparelhoLeve ? 950 : 1900)) {
         var ladoX = -pt.uz, ladoZ = pt.ux;
         [-420, 420].forEach(function (deslocLado) {
           var llLado = paraLatLon(pt.x + ladoX * deslocLado,
@@ -5283,7 +5301,7 @@
   // em cache, desenha em lotes perto do jogador e deduplica contra o OSM.
   var overtureTiles = {}, overtureCandidatos = [], overtureDesenhando = false, overtureChaves = {};
   var overtureRelease = null, overtureCabecalho = null, totalOverture = 0;
-  var OVERTURE_ZOOM = 14, OVERTURE_MAX = aparelhoLeve ? 4200 : 6500;
+  var OVERTURE_ZOOM = 14, OVERTURE_MAX = aparelhoLeve ? 2600 : 6500; // teto de objetos: perto continua cheio, longe nao acumula
   window.BHVivoOverture = { total: 0, candidatos: 0, release: null };
   function overtureTileXY(lat, lon) {
     var n = Math.pow(2, OVERTURE_ZOOM);
@@ -5589,16 +5607,16 @@
   }
   function overtureDesenharLote() {
     if (overtureDesenhando) return;
-    if (overtureCandidatos.length > 2600) {
+    if (overtureCandidatos.length > (aparelhoLeve ? 1500 : 2600)) {
       overtureCandidatos = overtureCandidatos.filter(function (c) {
         if (c.desenhado || c.rejeitado) return false;
         var dPool = Math.hypot(c.centro.x - focoAtualX, c.centro.z - focoAtualZ);
-        if (dPool <= 3200 || !rotaAmostra.length) return true;
+        if (dPool <= (aparelhoLeve ? 2400 : 3200) || !rotaAmostra.length) return true;
         var infoPool = (typeof distanciaRotaXZ === 'function' && rotaAmostra.length)
           ? distanciaRotaXZ(c.centro.x, c.centro.z) : null;
         return !!(infoPool && infoPool.dist <= 720 &&
           infoPool.progresso >= rotaProgressoAtual - 300 &&
-          infoPool.progresso <= rotaProgressoAtual + 5200);
+          infoPool.progresso <= rotaProgressoAtual + (aparelhoLeve ? 3600 : 5200));
       });
       window.BHVivoOverture.candidatos = overtureCandidatos.length;
     }
@@ -5606,8 +5624,8 @@
     // sao milhares de pegadas; selecionar so os melhores da rota mantem
     // as edificacoes voltando sem travar a direcao
     var preCarregandoOv = preCargaAtiva();
-    var tamanhoLoteOv = preCarregandoOv ? (aparelhoLeve ? 72 : 112)
-      : (aparelhoLeve ? 64 : 88);
+    var tamanhoLoteOv = preCarregandoOv ? (aparelhoLeve ? 48 : 112)
+      : (aparelhoLeve ? 40 : 88);
     reciclarOvertureLonge(tamanhoLoteOv);
     if (totalOverture >= OVERTURE_MAX) { atualizarEdificacoesPreCarga(0, 0); return; }
     var limiteFocoOv = preCarregandoOv
@@ -5726,15 +5744,17 @@
         centro: cand.centro, altura: altura, fonteAltura: 'overture',
         tipo: tipoOv, nome: props.name || '', tags: props, fonte: 'overture',
         progressoRota: cand._infoRota ? cand._infoRota.progresso : NaN });
-      if (tipoOv === 'comercio' || tipoOv === 'posto' || tipoOv === 'supermercado' ||
+      var pertoDetalheOv = Math.hypot(cand.centro.x - focoAtualX, cand.centro.z - focoAtualZ) <= (aparelhoLeve ? 900 : 1600) ||
+        !!(cand._infoRota && cand._infoRota.dist <= 140);
+      if (pertoDetalheOv && (tipoOv === 'comercio' || tipoOv === 'posto' || tipoOv === 'supermercado' ||
           ((tipoOv === 'escola' || tipoOv === 'igreja' || tipoOv === 'saude' ||
-            tipoOv === 'publico') && props.name)) {
+            tipoOv === 'publico') && props.name))) {
         fachadaComercio(planta, cand.centro, { name: props.name || '',
           categoria: tipoOv === 'posto' ? '⛽ Posto de gasolina' :
             tipoOv === 'supermercado' ? '🛒 Supermercado' : '' });
       }
-      if (tipoOv === 'casa') detalheCasa(planta, cand.centro, colecoesOv);
-      detalheFuncionalEdificacao(tipoOv, planta, cand.centro, altura, props);
+      if (pertoDetalheOv && tipoOv === 'casa') detalheCasa(planta, cand.centro, colecoesOv);
+      if (pertoDetalheOv) detalheFuncionalEdificacao(tipoOv, planta, cand.centro, altura, props);
       cand.desenhado = true;
       totalOverture++; totalPredios++; feitos++;
       window.BHVivoOverture.total = totalOverture;
@@ -8478,7 +8498,7 @@
 
   // trânsito mais cheio: carros, ônibus, caminhões e carretas
   var frota = [];
-  var qtdFrota = aparelhoLeve ? [14, 4, 4, 2, 1] : [24, 6, 6, 3, 3];
+  var qtdFrota = aparelhoLeve ? [10, 3, 3, 2, 1] : [24, 6, 6, 3, 3]; // transito vivo sem 25 veiculos pesando no quadro
   for (var fc = 0; fc < qtdFrota[0]; fc++) frota.push('carro');
   for (var fm = 0; fm < qtdFrota[1]; fm++) frota.push('moto');
   for (var fo = 0; fo < qtdFrota[2]; fo++) frota.push('onibus');
@@ -12124,14 +12144,14 @@
       }
       var distMalha = Math.hypot(entrada.centro.x - focoX, entrada.centro.z - focoZ) -
         entrada.centro.raio;
-      var limiteMalha = aparelhoLeve ? 1650 : 2100;
+      var limiteMalha = aparelhoLeve ? 1300 : 2100;
       if (distMalha > limiteMalha && entrada.mesh.parent === cena) {
         cena.remove(entrada.mesh); entrada.foraCenaLOD = true;
       } else if (distMalha <= limiteMalha - 250 && entrada.foraCenaLOD) {
         cena.add(entrada.mesh); entrada.foraCenaLOD = false;
       }
     });
-    var limitePredio = aparelhoLeve ? 980 : 1500;
+    var limitePredio = aparelhoLeve ? 780 : 1500; // alem disso a neblina ja cobre; perto o realismo fica inteiro
     fatia(prediosNaCena, 'predios', aparelhoLeve ? 320 : 2200, function (item) {
       var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
       var perto = dxP * dxP + dzP * dzP <= limitePredio * limitePredio;
@@ -12145,7 +12165,7 @@
       item.malha.visible = perto;
       if (item.telhado) item.telhado.visible = perto;
     });
-    var limiteVerde = aparelhoLeve ? 860 : 1300;
+    var limiteVerde = aparelhoLeve ? 720 : 1300;
     fatia(postesRelevo, 'postes', 90, function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeiroPoste = entrada.posicoes[0];
