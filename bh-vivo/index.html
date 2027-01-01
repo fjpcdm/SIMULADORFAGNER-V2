@@ -677,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus vista externa chao cidade</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus ceu aparecendo vista</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -935,22 +935,65 @@ return maplibregl$1;
     new THREE.PointsMaterial({ color: 0xffffff, size: 3, sizeAttenuation: false }));
   estrelas.visible = false;
   cena.add(estrelas);
-  // céu em degradê (assets próprios): esfera com gradiente por período
-  function texturaCeu(topo, meio, horizonte) {
-    var tela = document.createElement('canvas'); tela.width = 4; tela.height = 256;
+  // Ceu aparecendo na parte de cima da vista (assets proprios): esfera
+  // com degrade, sol/lua suaves e nuvens leves por periodo. A textura
+  // some abaixo do horizonte (alfa), entao o ceu fica sempre visivel
+  // mesmo com o mapa vetorial atras, sem cobrir rua, quadra ou predio
+  // do mapa que aparece por baixo do horizonte.
+  function texturaCeu(topo, meio, horizonte, nuvem, brilho) {
+    var tela = document.createElement('canvas'); tela.width = 1024; tela.height = 512;
     var ctx = tela.getContext('2d');
-    var grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0, topo); grad.addColorStop(0.55, meio); grad.addColorStop(1, horizonte);
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, 4, 256);
-    return new THREE.CanvasTexture(tela);
+    var grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, topo); grad.addColorStop(0.34, meio);
+    grad.addColorStop(0.485, horizonte); grad.addColorStop(1, horizonte);
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 1024, 512);
+    // sol de dia / por do sol / lua: brilho suave, sem disco duro
+    var sol = ctx.createRadialGradient(737, 112, 4, 737, 112, 150);
+    sol.addColorStop(0, brilho); sol.addColorStop(0.22, brilho);
+    sol.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.globalAlpha = 0.85; ctx.fillStyle = sol;
+    ctx.fillRect(560, 0, 360, 300); ctx.globalAlpha = 1;
+    // nuvens deterministicas (mesmo ceu a cada abertura), costura
+    // fechada desenhando cada nuvem tambem deslocada de uma largura
+    var semente = 1234567;
+    function aleatorio() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
+    ctx.fillStyle = nuvem;
+    for (var ni = 0; ni < 46; ni++) {
+      var nx = aleatorio() * 1024, ny = 34 + aleatorio() * 178;
+      var nw = 52 + aleatorio() * 130, nh = 9 + aleatorio() * 17;
+      ctx.globalAlpha = 0.16 + aleatorio() * 0.30;
+      for (var desloc = -1024; desloc <= 1024; desloc += 1024) {
+        for (var bolha = 0; bolha < 5; bolha++) {
+          var bx = nx + desloc + (aleatorio() - 0.5) * nw * 0.72;
+          var by = ny + (aleatorio() - 0.5) * nh * 0.9;
+          var brx = nw * (0.24 + aleatorio() * 0.30), bry = nh * (0.55 + aleatorio() * 0.65);
+          ctx.beginPath(); ctx.ellipse(bx, by, brx, bry, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+    ctx.globalAlpha = 1;
+    // abaixo do horizonte a textura some: o mapa vetorial atras
+    // continua aparecendo na rua/quadra, e so o ceu manda em cima
+    ctx.globalCompositeOperation = 'destination-out';
+    var some = ctx.createLinearGradient(0, 0, 0, 512);
+    some.addColorStop(0.40, 'rgba(0,0,0,0)');
+    some.addColorStop(0.50, 'rgba(0,0,0,0.55)');
+    some.addColorStop(0.545, 'rgba(0,0,0,1)');
+    some.addColorStop(1, 'rgba(0,0,0,1)');
+    ctx.fillStyle = some; ctx.fillRect(0, 0, 1024, 512);
+    ctx.globalCompositeOperation = 'source-over';
+    var tex = new THREE.CanvasTexture(tela);
+    tex.wrapS = THREE.RepeatWrapping;
+    return tex;
   }
   var ceusPeriodo = [
-    texturaCeu('#5b9bd5', '#a8cdea', '#e8f0e9'),   // dia
-    texturaCeu('#7f9fc4', '#e8b98a', '#f7d9ae'),   // fim de tarde
-    texturaCeu('#05081c', '#0b1026', '#1c2748')    // noite
+    texturaCeu('#3f83c4', '#8fc3ec', '#e6f2f4', '#ffffff', 'rgba(255,248,205,0.95)'), // dia
+    texturaCeu('#6d8fc0', '#e8b98a', '#f7d9ae', '#ffe3c2', 'rgba(255,190,110,0.95)'), // fim de tarde
+    texturaCeu('#05081c', '#0b1026', '#1c2748', '#aebfe8', 'rgba(225,235,255,0.85)')  // noite
   ];
-  var ceu = new THREE.Mesh(new THREE.SphereGeometry(1500, aparelhoLeve ? 14 : 18, aparelhoLeve ? 8 : 10),
-    new THREE.MeshBasicMaterial({ map: ceusPeriodo[0], side: THREE.BackSide, fog: false, depthWrite: false }));
+  var ceu = new THREE.Mesh(new THREE.SphereGeometry(1500, aparelhoLeve ? 20 : 28, aparelhoLeve ? 12 : 14),
+    new THREE.MeshBasicMaterial({ map: ceusPeriodo[0], side: THREE.BackSide, fog: false,
+      transparent: true, depthWrite: false }));
   ceu.renderOrder = -10;
   cena.add(ceu);
   // chuva opcional (tecla R): gotas ao redor do ônibus
@@ -1365,7 +1408,7 @@ return maplibregl$1;
     var caixa = document.getElementById('mapaVetorial');
     if (caixa) { caixa.style.display = 'block'; caixa.style.visibility = mapaVetorialAtivo ? 'visible' : 'hidden'; } // nunca nasce com tamanho zero: era isso que fazia o mapa nao aparecer na cena 3D
     chao.visible = true; // terreno 3D suave sempre; vetor plano atras nao vira faixa bege
-    ceu.visible = !mapaVetorialAtivo;
+    ceu.visible = true; // ceu sempre aparecendo em cima; alfa some abaixo do horizonte e o vetor segue visivel embaixo
     // asfalto 3D SEMPRE visivel: e ele que ocupa 100% da rua em faixa
     // preta na geometria certa da camera (foto do motorista: so a linha
     // fina do vetor aparecia no meio do chao bege). O vetor fica atras
