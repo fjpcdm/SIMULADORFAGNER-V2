@@ -646,6 +646,51 @@
     #cabine .luzPainel { display:none; }
   }
 
+  /* ===== capa inicial do simulador ===== */
+  #capaInicial { position:fixed; inset:0; z-index:80; display:flex;
+    align-items:center; justify-content:center; padding:20px;
+    background:
+      radial-gradient(circle at 82% 14%, rgba(255,214,64,.95) 0 42px, rgba(255,214,64,0) 78px),
+      linear-gradient(180deg,#6ec6f2 0%,#a8dcf7 42%,#dff3e4 68%,#8fbf7a 68.2%,#6fa85c 100%);
+    transition:opacity .45s ease; overflow:hidden; }
+  #capaInicial::before { content:""; position:absolute; left:0; right:0; bottom:24%;
+    height:34%; opacity:.55;
+    background:
+      linear-gradient(90deg,#33506e 0 9%,transparent 9% 12%,#47698a 12% 24%,transparent 24% 27%,
+        #2c4a68 27% 39%,transparent 39% 43%,#52799c 43% 56%,transparent 56% 60%,
+        #33506e 60% 74%,transparent 74% 77%,#47698a 77% 90%,transparent 90% 93%,#2c4a68 93% 100%);
+    clip-path:polygon(0 100%,0 46%,9% 46%,9% 22%,12% 22%,12% 58%,24% 58%,24% 30%,27% 30%,27% 12%,
+      39% 12%,39% 52%,43% 52%,43% 26%,56% 26%,56% 62%,60% 62%,60% 18%,74% 18%,74% 48%,77% 48%,
+      77% 34%,90% 34%,90% 56%,93% 56%,93% 28%,100% 28%,100% 100%); }
+  #capaInicial::after { content:""; position:absolute; left:-10%; right:-10%; bottom:0; height:24%;
+    background:linear-gradient(180deg,#2b2f36,#111318);
+    clip-path:polygon(38% 0,62% 0,100% 100%,0 100%); }
+  #capaInicial.saiu { opacity:0; pointer-events:none; }
+  #capaCartao { position:relative; z-index:2; text-align:center; max-width:min(560px,94vw);
+    padding:26px 28px 24px; border-radius:26px; color:#10243a;
+    background:rgba(255,255,255,.90); box-shadow:0 22px 55px rgba(11,30,58,.38);
+    border:3px solid rgba(255,183,3,.85); backdrop-filter:blur(5px); }
+  #capaOnibus { font-size:64px; line-height:1; }
+  #capaCartao h1 { margin:6px 0 2px; font-size:clamp(38px,10vw,58px); letter-spacing:1px;
+    color:#0b2a4a; text-shadow:0 2px 0 #ffd60a; }
+  #capaCartao .capaSub { font-size:clamp(16px,4.4vw,20px); font-weight:bold; color:#24507e; }
+  #capaCartao p { margin:12px 0 4px; font-size:15.5px; line-height:1.45; color:#33475e; }
+  #capaCartao .capaSelos { margin:14px 0 4px; display:flex; gap:8px; flex-wrap:wrap;
+    justify-content:center; font-size:13.5px; font-weight:bold; }
+  #capaCartao .capaSelos span { background:#e8f3ff; border:1.5px solid #bcd8f5;
+    border-radius:999px; padding:5px 11px; }
+  #entrarCapa { margin-top:18px; width:100%; padding:16px 18px; border:0; border-radius:16px;
+    background:linear-gradient(180deg,#ffc61a,#f5a800); color:#1c1602; cursor:pointer;
+    font-size:21px; font-weight:bold; box-shadow:0 10px 24px rgba(245,168,0,.45); }
+  #entrarCapa:active { transform:translateY(1px); }
+  #capaVersao { margin-top:12px; font-size:12px; font-weight:bold; color:#8a6a00; }
+  @media (max-height:560px) {
+    #capaOnibus { font-size:40px; }
+    #capaCartao { padding:16px 20px 14px; }
+    #capaCartao p { display:none; }
+    #entrarCapa { margin-top:12px; padding:13px; }
+  }
+
 </style>
 <script>/* Three.js r128 embutido: o mapa abre sem depender de CDN */
 /**
@@ -659,6 +704,17 @@
 <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
+<div id="capaInicial" role="dialog" aria-modal="true" aria-labelledby="capaTitulo">
+  <div id="capaCartao">
+    <div id="capaOnibus" aria-hidden="true">🚌</div>
+    <h1 id="capaTitulo">FAGNER BUS</h1>
+    <div class="capaSub">Simulador de ônibus</div>
+    <p>Dirija livre pela cidade real: escolha de onde sair, ligue o ônibus e acelere. As ruas, edificações e o trânsito aparecem conforme você anda.</p>
+    <div class="capaSelos"><span>🗺️ Mapa real</span><span>🚦 Semáforos</span><span>👥 Passageiros</span><span>📴 Offline</span></div>
+    <button id="entrarCapa" type="button">▶ Entrar no simulador</button>
+    <div id="capaVersao">v Fagner Bus capa semaforo mapa BR</div>
+  </div>
+</div>
 <div id="mapaVetorial" aria-hidden="true"></div>
 
 <div id="faixaSuperior" aria-label="Controles principais">
@@ -677,7 +733,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus ceu horizonte sem outra cidade</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus capa semaforo mapa BR</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -11166,6 +11222,33 @@ return maplibregl$1;
     onibus.position.z += achado.batida.ez * (achado.batida.prof + 0.06);
     if (Math.abs(velocidade) > 0.02) velocidade *= 0.25;
   }
+  // pressao do mapa adiante: trecho ainda baixando/desenhando na
+  // frente. E o "quando necessario" de segurar no semaforo: so segura
+  // se o mapa esta atrasado de verdade, e por tempo limitado.
+  var pressaoMapaCache = 0, pressaoMapaTempo = -1000;
+  function pressaoMapaAdiante() {
+    var agoraP = performance.now();
+    if (agoraP - pressaoMapaTempo < 300) return pressaoMapaCache;
+    pressaoMapaTempo = agoraP;
+    var fxP = -Math.sin(onibus.rotation.y), fzP = -Math.cos(onibus.rotation.y);
+    var pressao = carregamentosAtivos * 2 + filaDesenhoRuas.length * 2;
+    for (var iP = 0; iP < filaRegioes.length; iP++) {
+      var posP = paraXZ(filaRegioes[iP].lat, filaRegioes[iP].lon);
+      var dxP = posP[0] - onibus.position.x, dzP = posP[1] - onibus.position.z;
+      var adianteP = dxP * fxP + dzP * fzP;
+      if (Math.hypot(dxP, dzP) < 1100 && adianteP > -250) {
+        pressao += filaRegioes[iP].somenteRuas ? 2 : 1;
+      }
+    }
+    var detalheEssencial = 0;
+    for (var iD = 0; iD < filaDesenhoDetalhe.length; iD++) {
+      if (!filaDesenhoDetalhe[iD].secundaria) detalheEssencial++;
+    }
+    pressao += Math.min(3, detalheEssencial);
+    pressaoMapaCache = pressao;
+    return pressao;
+  }
+  var esperaSinalMapa = { chave: '', inicio: 0, liberado: '' };
   function sinalAFrenteJogador(tempo) {
     var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
     var melhor = null;
@@ -12709,12 +12792,32 @@ return maplibregl$1;
   var setaConversao = 0; // -1 esquerda, +1 direita
   var setaInicioTempo = 0, setaInicioRumo = 0;
   var distanciaViagemMetros = 0;
-  var velocidadeViaKmh = 50, viaCacheX = 1e12, viaCacheZ = 1e12;
+  var velocidadeViaKmh = 40, viaCacheX = 1e12, viaCacheZ = 1e12;
+  var viaEhBR = false, viaCacheTempo = 0;
   function velocidadeDaViaKmh() {
-    // velocidade padrao mais devagar: 40 km/h em qualquer via;
-    // acima disso so acelerando no pedal
-    velocidadeViaKmh = 40;
-    return 40;
+    // padrao 40 km/h na cidade; na BR (motorway/trunk ou ref BR-xxx do
+    // mapa) reduz um pouco, 32 km/h, para dar tempo de o mapa carregar
+    // adiante. Acima do padrao, so acelerando no pedal (BR ate 52).
+    var agoraVia = performance.now();
+    if (agoraVia - viaCacheTempo > 700 ||
+        Math.hypot(onibus.position.x - viaCacheX,
+                   onibus.position.z - viaCacheZ) > 35) {
+      viaCacheTempo = agoraVia;
+      viaCacheX = onibus.position.x; viaCacheZ = onibus.position.z;
+      var infoVia = typeof pistaMaisPerto === 'function'
+        ? pistaMaisPerto(onibus.position.x, onibus.position.z) : null;
+      var segVia = infoVia && infoVia.folga < 3 ? infoVia.seg : null;
+      var eraBR = viaEhBR;
+      viaEhBR = !!(segVia && (segVia.tipo === 'motorway' ||
+        segVia.tipo === 'trunk' ||
+        /\bBR[-\s]?\d/i.test((segVia.ref || '') + ' ' + (segVia.nome || ''))));
+      if (viaEhBR && !eraBR && motorLigado && Math.abs(velocidade) > 0.01) {
+        statusEl.textContent = '🛣️ BR: velocidade reduzida um pouco ' +
+          '(32 km/h padrão) para o mapa carregar adiante.';
+      }
+    }
+    velocidadeViaKmh = viaEhBR ? 32 : 40;
+    return velocidadeViaKmh;
   }
   function velocidadePadraoAtual() {
     // primeiro km: sai baixo e atinge o padrão de 40 km/h progressivamente,
@@ -13289,6 +13392,15 @@ return maplibregl$1;
   var gpsEl = document.getElementById('gps');
   var ehToque = window.matchMedia && matchMedia('(pointer:coarse)').matches;
   if (ehToque || innerWidth <= 820) gpsEl.classList.add('fechado');
+  // capa inicial: o jogo e o mapa ja carregam atras dela; entrar so
+  // tira a capa e abre o menu de onde vamos sair, sem recomecar nada
+  var capaEl = document.getElementById('capaInicial');
+  document.getElementById('entrarCapa').addEventListener('click', function () {
+    capaEl.classList.add('saiu');
+    gpsEl.classList.remove('fechado');
+    setTimeout(function () { capaEl.style.display = 'none'; }, 480);
+    this.blur();
+  });
   document.getElementById('botaoGps').addEventListener('click', function () {
     gpsEl.classList.toggle('fechado');
     this.blur();
@@ -13521,8 +13633,12 @@ return maplibregl$1;
         paradoPorFreio = false;
         freioParadoDesde = 0;
         if (velocidade < 0) velocidade = 0;
-        // acelerar no pedal aumenta além dos 40 km/h padrão
-        velocidade = Math.min(velocidade + 0.016 * passo, velocidadeMaximaAtual());
+        // acelerar no pedal aumenta além do padrão (40 cidade, 32 BR);
+        // entrando na BR acima do teto dela, desce suave, sem tranco
+        var tetoPedal = velocidadeMaximaAtual();
+        velocidade = velocidade > tetoPedal
+          ? Math.max(tetoPedal, velocidade - 0.012 * passo)
+          : Math.min(velocidade + 0.016 * passo, tetoPedal);
       } else if (paradoPorFreio || velocidade < 0) {
         // soltou o freio: cancela espera e ré, ônibus fica parado
         velocidade = 0;
@@ -13673,21 +13789,59 @@ return maplibregl$1;
 
       // semáforo de verdade p/ o jogador: freia e para no vermelho por
       // poucos segundos; no verde segue. Amarelo em cima: passa.
-      var sinalJogador = velocidade > 0 ? sinalAFrenteJogador(tempo) : null;
+      // Quando necessario p/ o mapa carregar (trecho adiante ainda
+      // baixando/desenhando), segura no sinal um pouco mais -- ate o
+      // mapa alcancar ou 8 s, o que vier primeiro, nunca prende.
+      var sinalJogador = sinalAFrenteJogador(tempo);
+      var segurarSinalMapa = false;
+      if (sinalJogador && sinalJogador.distParada > -1 &&
+          sinalJogador.distParada < 38 && motorLigado) {
+        var chaveSinal = Math.round(sinalJogador.sinal.x) + ',' +
+                         Math.round(sinalJogador.sinal.z);
+        var limiarMapa = aparelhoLeve ? 5 : 7;
+        var pressaoMapa = pressaoMapaAdiante();
+        var mapaAtrasado = pressaoMapa >= limiarMapa;
+        var necessarioSegurar = mapaAtrasado &&
+          (sinalJogador.estado !== 'verde' || pressaoMapa >= limiarMapa + 4);
+        if (necessarioSegurar && esperaSinalMapa.chave !== chaveSinal &&
+            esperaSinalMapa.liberado !== chaveSinal) {
+          esperaSinalMapa.chave = chaveSinal;
+          esperaSinalMapa.inicio = tempo;
+        }
+        if (esperaSinalMapa.chave === chaveSinal) {
+          if (mapaAtrasado && tempo - esperaSinalMapa.inicio < 8000) {
+            segurarSinalMapa = true;
+          } else {
+            esperaSinalMapa.chave = '';
+            esperaSinalMapa.liberado = chaveSinal; // nao segura de novo aqui
+            if (velocidade === 0 && sinalJogador.estado === 'verde') {
+              statusEl.textContent = '✅ Mapa carregou: pode seguir.';
+            }
+          }
+        }
+      } else if (!sinalJogador || sinalJogador.distParada <= -1) {
+        esperaSinalMapa.chave = '';
+        esperaSinalMapa.liberado = '';
+      }
       var fracaoMovimento = 1;
-      if (sinalJogador && sinalJogador.estado !== 'verde' &&
+      if (sinalJogador && (sinalJogador.estado !== 'verde' || segurarSinalMapa) &&
           sinalJogador.distParada > -1) {
         var passoMovimento = Math.max(0.001, velocidade * passo);
-        if (sinalJogador.estado === 'vermelho' || sinalJogador.distParada > 9) {
+        if (segurarSinalMapa || sinalJogador.estado === 'vermelho' ||
+            sinalJogador.distParada > 9) {
           if (sinalJogador.distParada <= passoMovimento) {
             fracaoMovimento = Math.max(0, sinalJogador.distParada / passoMovimento);
             velocidade = 0;
-            if (statusEl.textContent !== '🚦 Sinal vermelho: pare e espere o verde.') statusEl.textContent = '🚦 Sinal vermelho: pare e espere o verde.';
+            var avisoSinal = segurarSinalMapa
+              ? '🚦 Segurando no sinal um pouco para o mapa carregar…'
+              : '🚦 Sinal vermelho: pare e espere o verde.';
+            if (statusEl.textContent !== avisoSinal) statusEl.textContent = avisoSinal;
           } else if (sinalJogador.distParada < 30) {
             velocidade = Math.min(velocidade,
               Math.max(0.035, sinalJogador.distParada / 55));
-            statusEl.textContent = '🚦 Sinal ' + sinalJogador.estado +
-              ' à frente: reduza e pare.';
+            statusEl.textContent = segurarSinalMapa
+              ? '🚦 Sinal à frente: pare um pouco para o mapa carregar.'
+              : '🚦 Sinal ' + sinalJogador.estado + ' à frente: reduza e pare.';
           }
         }
       }
