@@ -668,7 +668,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa blocos prontos</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa visivel blocos</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1205,10 +1205,11 @@
         marcadorChegada.position.x, marcadorChegada.position.z);
     }
     atualizarChaoRelevo();
+    if (typeof atualizarAlturasTilesBase === 'function') atualizarAlturasTilesBase();
     atualizarPlaca();
   }
 
-  // ===== base leve em blocos prontos (tiles OSM z16) =====
+  // ===== base leve em blocos prontos (tiles OSM z17) =====
   // Rua/quadra/nome ja vem cortado do CDN: nao depende do Overpass
   // para a pista existir depois de 1 km. Predio/detalhe 3D do OSM e
   // Overture entram por cima, so perto do onibus.
@@ -1225,9 +1226,27 @@
     return { lon: x / n * 360 - 180,
              lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI };
   }
+  function aplicarAlturaTileBase(malha) {
+    var pos = malha.geometry.getAttribute('position');
+    for (var i = 0; i < pos.count; i++) {
+      var mundoX = malha.userData.centroX + pos.getX(i);
+      var mundoZ = malha.userData.centroZ - pos.getY(i);
+      // logo acima do chao de reserva (-0,45) e abaixo da pista 3D:
+      // acompanha o relevo para nunca virar uma folha cobrindo a cena
+      pos.setZ(i, alturaTerreno(mundoX, mundoZ) - 0.22);
+    }
+    pos.needsUpdate = true;
+    malha.geometry.computeBoundingSphere();
+  }
+  function atualizarAlturasTilesBase() {
+    if (typeof tilesBase === 'undefined' || !tilesBase) return;
+    Object.keys(tilesBase).forEach(function (chave) {
+      aplicarAlturaTileBase(tilesBase[chave]);
+    });
+  }
   function atualizarTilesBase(focoX, focoZ) {
     var agora = performance.now();
-    var ll = paraLatLon(focoX, focoZ), z = 16;
+    var ll = paraLatLon(focoX, focoZ), z = 17;
     var centroTile = latLonParaTileBase(ll.lat, ll.lon, z);
     var chaveCentro = centroTile.x + ',' + centroTile.y;
     if (chaveCentro === tilesBaseUltima && agora - tilesBaseQuando < 4000) return;
@@ -1243,29 +1262,37 @@
       var altura = Math.abs(cantoSE[1] - cantoNO[1]);
       var centroX = (cantoNO[0] + cantoSE[0]) / 2;
       var centroZ = (cantoNO[1] + cantoSE[1]) / 2;
-      var geo = new THREE.PlaneGeometry(largura, altura, 6, 6);
-      var pos = geo.getAttribute('position');
-      for (var i = 0; i < pos.count; i++) {
-        var mundoX = centroX + pos.getX(i), mundoZ = centroZ - pos.getY(i);
-        pos.setZ(i, alturaTerreno(mundoX, mundoZ) - 0.30);
-      }
-      var material = new THREE.MeshBasicMaterial({ color: 0xdfe6da,
+      // 1,5 m de sobra fecha a emenda entre blocos sem deslocar a rua
+      var geo = new THREE.PlaneGeometry(largura + 1.5, altura + 1.5, 10, 10);
+      // invisivel ate a imagem chegar: se o bloco falhar/atrasar, o chao
+      // e a pista 3D continuam aparecendo em vez de uma folha bege
+      var material = new THREE.MeshBasicMaterial({ color: 0xffffff,
+        transparent: true, opacity: 0, depthWrite: false, fog: false,
+        toneMapped: false,
         polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
       var malha = new THREE.Mesh(geo, material);
       malha.rotation.x = -Math.PI / 2;
       malha.position.set(centroX, 0, centroZ);
-      malha.renderOrder = -1;
+      malha.userData.centroX = centroX;
+      malha.userData.centroZ = centroZ;
+      aplicarAlturaTileBase(malha);
+      malha.renderOrder = -2;
       malha.frustumCulled = false;
       cena.add(malha);
       tilesBase[chave] = malha;
       (function (mat, chaveTile) {
-        carregadorTileBase.load('https://tile.openstreetmap.org/16/' +
+        carregadorTileBase.load('https://tile.openstreetmap.org/17/' +
           chaveTile.replace(',', '/') + '.png', function (tex) {
-          tex.anisotropy = 4; tex.encoding = THREE.sRGBEncoding;
-          mat.map = tex; mat.color.set(0xffffff); mat.needsUpdate = true;
-        }, undefined, function () { /* chao de reserva continua */ });
+          tex.anisotropy = anisotropiaMax; tex.encoding = THREE.sRGBEncoding;
+          tex.magFilter = THREE.LinearFilter;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.generateMipmaps = true;
+          mat.map = tex; mat.opacity = 1; mat.depthWrite = true;
+          mat.needsUpdate = true;
+        }, undefined, function () { /* bloco invisivel; chao/pista continuam */ });
       })(material, chave);
     }
+    atualizarAlturasTilesBase();
     Object.keys(tilesBase).forEach(function (chave) {
       if (desejados[chave]) return;
       var malha = tilesBase[chave];
