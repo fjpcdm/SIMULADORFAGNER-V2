@@ -235,14 +235,47 @@
     border:3px solid rgba(11,30,58,.92); border-radius:14px; background:#dce8d5;
     box-shadow:0 8px 24px rgba(0,0,0,.28); pointer-events:none;
   }
-  #gps { top:188px; max-height:calc(100dvh - 200px); overflow:auto; }
+  #gps { top:188px; max-height:calc(100dvh - 200px); overflow:auto; z-index:15; }
   /* no Design a faixa limpa sai, mas o menu de opções continua em cima */
   body.design360 #faixaSuperior #botaoGps,
-  body.design360 #faixaSuperior #velocimetro,
-  body.design360 #faixaSuperior #contadorDistancia,
-  body.design360 #faixaSuperior #ocupacaoOnibus,
-  body.design360 #faixaSuperior #guiaGps,
+  body.design360 #faixaSuperior #botaoLigarPrincipal,
   body.design360 #faixaSuperior #minimapa { display:none !important; }
+  /* tela principal limpa: só GPS, ligar, opções e minimapa.
+     Velocidade/distância/passageiros/guia/missão vivem no menu GPS. */
+  #faixaSuperior { justify-content:flex-start; }
+  #faixaSuperior #minimapa { margin-left:auto; }
+  #botaoLigarPrincipal {
+    position:static; flex:0 0 auto; border:0; cursor:pointer;
+    padding:10px 15px; border-radius:999px; background:#e63946; color:#fff;
+    font-weight:bold; font-size:15px; box-shadow:0 6px 18px rgba(0,0,0,.3);
+    touch-action:manipulation; -webkit-user-select:none; user-select:none;
+  }
+  #botaoLigarPrincipal.ligado { background:#1b9e4b; }
+  #informacoesViagem {
+    margin:10px 0 2px; padding:10px 11px; border:2px solid #cbd5e1;
+    border-radius:12px; background:#f1f5f9; color:#0b1e3a;
+  }
+  #informacoesViagem strong.tituloInfo { display:block; font-size:14px; margin-bottom:7px; }
+  #informacoesViagem .linhaInfo { display:flex; flex-wrap:wrap; gap:6px; }
+  #informacoesViagem #velocimetro, #informacoesViagem #contadorDistancia,
+  #informacoesViagem #ocupacaoOnibus {
+    position:static; transform:none; padding:7px 10px; border-radius:999px;
+    background:rgba(11,30,58,.9); color:#fff; font-weight:bold; font-size:13px;
+    white-space:nowrap; pointer-events:none;
+  }
+  #informacoesViagem #guiaGps {
+    position:static; transform:none; display:flex; align-items:center; gap:9px;
+    margin-top:7px; padding:8px 11px; border-radius:12px; max-width:none;
+    background:rgba(11,30,58,.92); color:#fff; pointer-events:none;
+  }
+  #informacoesViagem #guiaGps .textoGuia { display:block; white-space:normal; }
+  #informacoesViagem #guiaGps .distGuia { display:block; }
+  #informacoesViagem #missaoHud {
+    position:static; max-width:none; margin-top:7px; pointer-events:none;
+  }
+  @media (max-width:820px) {
+    #botaoLigarPrincipal { padding:8px 11px; font-size:13px; }
+  }
   body.design360 #faixaSuperior #botaoPainelOnibus {
     margin-left:auto; margin-right:48px;
   }
@@ -592,16 +625,12 @@
 </head>
 <body>
 
-<div id="faixaSuperior" aria-label="Informações da viagem">
+<div id="faixaSuperior" aria-label="Controles principais">
   <button id="botaoGps" type="button" aria-label="Abrir ou fechar o GPS">🧭 GPS</button>
-  <div id="velocimetro">0 km/h</div>
-  <div id="contadorDistancia">📏 0 m</div>
-  <div id="ocupacaoOnibus" title="Passageiros a bordo">👥 0/75</div>
-  <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
+  <button id="botaoLigarPrincipal" type="button" aria-label="Ligar ou desligar o ônibus" aria-pressed="false" title="Ligar ônibus">🔑 Ligar</button>
   <button id="botaoPainelOnibus" type="button" aria-label="Abrir menu de opções do ônibus" aria-expanded="false" title="Opções">🎛️</button>
   <canvas id="minimapa" width="320" height="320" aria-label="Minimapa quadrado da região e da rota"></canvas>
 </div>
-<div id="missaoHud" role="status" aria-live="polite"></div>
 <div id="preCarga" role="status" aria-live="polite">
   <div id="preCargaTitulo">🗺️ Carregando o mapa da rota…</div>
   <div id="preCargaTexto">Processando os endereços e preparando ruas e edificações adiante. O ônibus fica desligado até terminar.</div>
@@ -611,7 +640,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus painel De Para anda</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus mapa leve tela limpa cidade</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -640,6 +669,16 @@
     <p>Leve os passageiros da saída até a chegada no horário, atendendo os pontos reais da rota. No fim você recebe a avaliação. Sem combustível.</p>
   </div>
   <button id="tracar" type="button">Traçar rota e abrir direto</button>
+  <div id="informacoesViagem" aria-label="Informações da viagem">
+    <strong class="tituloInfo">ℹ️ Informações da viagem</strong>
+    <div class="linhaInfo">
+      <div id="velocimetro">0 km/h</div>
+      <div id="contadorDistancia">📏 0 m</div>
+      <div id="ocupacaoOnibus" title="Passageiros a bordo">👥 0/75</div>
+    </div>
+    <div id="guiaGps" aria-live="polite"><div class="setaGuia" id="setaGuia">⬆</div><div><div class="textoGuia" id="textoGuia">Siga em frente</div><div class="distGuia" id="distGuia"></div></div></div>
+    <div id="missaoHud" role="status" aria-live="polite"></div>
+  </div>
   <div id="status">Digite e escolha nas opções que aparecerem.</div>
   <button id="sairJogo" type="button">🚪 Sair do jogo</button>
 </div>
@@ -752,7 +791,7 @@
   var render = new THREE.WebGLRenderer({ antialias: true, alpha: false,
     stencil: false, powerPreference: aparelhoLeve ? 'default' : 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1.35 : 1.6); // nítido desde a abertura; adaptativo só alivia sob carga
+  var qualidadePixel = Math.min(devicePixelRatio || 1, aparelhoLeve ? 1.2 : 1.6); // celular leve desde a abertura; adaptativo alivia sob carga
   render.setPixelRatio(qualidadePixel);
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.12; }
@@ -3662,8 +3701,8 @@
     return new Promise(function (resolveNos) {
     function loteNos() {
       var inicioLoteNos = performance.now(), feitosNos = 0;
-      while (indiceNo < nos.length && feitosNos < (somenteRuasRegiao ? 1400 : 700) &&
-             (feitosNos < 120 || performance.now() - inicioLoteNos < (somenteRuasRegiao ? 16 : 12))) {
+      while (indiceNo < nos.length && feitosNos < (somenteRuasRegiao ? 800 : 420) &&
+             (feitosNos < 70 || performance.now() - inicioLoteNos < (somenteRuasRegiao ? 8 : 6))) {
       var n = indiceNo++; feitosNos++;
       var no = nos[n];
       var id = no.getAttribute('id');
@@ -3865,8 +3904,8 @@
     }
     function loteVias() {
       var inicioLoteVias = performance.now(), feitasVias = 0;
-      while (indiceVia < vias.length && feitasVias < (somenteRuasRegiao ? 320 : 190) &&
-             (feitasVias < 36 || performance.now() - inicioLoteVias < (somenteRuasRegiao ? 16 : 12))) {
+      while (indiceVia < vias.length && feitasVias < (somenteRuasRegiao ? 180 : 110) &&
+             (feitasVias < 20 || performance.now() - inicioLoteVias < (somenteRuasRegiao ? 8 : 6))) {
         processarVia(indiceVia++); feitasVias++;
       }
       if (indiceVia < vias.length) setTimeout(loteVias, 0);
@@ -4127,8 +4166,8 @@
         // orcamento de tempo por lote: edificação da frente entra rápido
         // sem segurar o quadro nem a rua seguinte
         var preCarregandoPredios = typeof preCargaAtiva === 'function' && preCargaAtiva();
-        var limiteMsPredios = preCarregandoPredios ? 14 : 7;
-        var tetoLotePredios = preCarregandoPredios ? 72 : 40;
+        var limiteMsPredios = preCarregandoPredios ? 8 : 5;
+        var tetoLotePredios = preCarregandoPredios ? 42 : 26;
         var inicioLotePredios = performance.now(), feitosLotePredios = 0;
         while (indicePredio < prediosCandidatos.length &&
                feitosLotePredios < tetoLotePredios &&
@@ -4891,7 +4930,7 @@
           .then(resolve, reject);
       };
       leve.catch(disparar);
-      setTimeout(disparar, item.somenteRuas ? 1800 : (aparelhoLeve ? 5200 : 6000)); // reserva duplicada tarde: não congestiona a fonte
+      setTimeout(disparar, item.somenteRuas ? 4200 : (aparelhoLeve ? 9000 : 6000)); // reserva duplicada bem tarde: não congestiona a fonte nem o celular
     });
     return Promise.race([leve, reserva]).then(function (texto) {
       cacheTextoRegioes[item.chave] = texto;
@@ -4899,7 +4938,7 @@
     });
   }
   function processarFilaRegioes() {
-    if (carregamentosAtivos >= 5) return; // nao reordena a fila a cada pedido
+    if (carregamentosAtivos >= (aparelhoLeve ? 3 : 5)) return; // nao reordena a fila a cada pedido
     // descarta trecho baixo que ficou longe: prioridade é onde você está
     for (var i = filaRegioes.length - 1; i >= 0; i--) {
       var itemFila = filaRegioes[i];
@@ -4932,7 +4971,7 @@
       }
       return ordem(a) - ordem(b);
     });
-    var limiteCarga = 5; // paralelo com folga: 6 + reservas duplicadas sufocavam a fonte
+    var limiteCarga = aparelhoLeve ? 3 : 5; // celular: menos paralelo, sem sufocar rede nem quadro
     while (carregamentosAtivos < limiteCarga && filaRegioes.length) {
       (function (item) {
         delete regioesNaFila[item.chave];
@@ -5122,7 +5161,7 @@
     // e dos dois lados dele, em fila por prioridade/distância, sem inventar
     // nada fora do mapa. Amostra curta (210 m) p/ não pular célula do mapa
     // em curva/diagonal — era o buraco entre trechos.
-    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 12500 : 14000); d += 200) {
+    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 7500 : 14000); d += 200) {
       var pt = pontoNaRota(d); if (!pt) break;
       var ll = paraLatLon(pt.x, pt.z);
       var adiante = d - progresso;
@@ -5130,8 +5169,8 @@
       // pista ultra antecipada só de ruas; região completa (prédios) só
       // quando o trecho se aproxima, sem competir com a rua da frente
       if (adiante > 650) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true, true);
-      if (adiante <= 3600) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true);
-      if (adiante < 1900 && Math.round(d) % 400 < 200) {
+      if (adiante <= (aparelhoLeve ? 2600 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, d, true);
+      if (adiante < (aparelhoLeve ? 1300 : 1900) && Math.round(d) % 400 < 200) {
         // lados so perto: banda larga fica para o centro antecipado,
         // que e onde a rua e a edificacao da frente precisam estar prontas
         var ladoX = -pt.uz, ladoZ = pt.ux;
@@ -5142,7 +5181,7 @@
             Math.max(1, prioCentro - 1), false, true, d + 450);
         });
       }
-      if (adiante < (aparelhoLeve ? 3000 : 3600) && typeof garantirOverture === 'function') {
+      if (adiante < (aparelhoLeve ? 2200 : 3600) && typeof garantirOverture === 'function') {
         garantirOverture(ll.lat, ll.lon);
       }
       if (pt.dist >= pt.total) break;
@@ -5160,8 +5199,8 @@
       if (typeof liberarSaidaPartida === 'function') liberarSaidaPartida();
       if (typeof atualizarBotaoPartida === 'function') atualizarBotaoPartida();
     } else if (typeof desligarMotor === 'function') desligarMotor();
-    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 7600 : 8600); // trecho antecipado: ~250 s a 90 km/h enfileirados; abre direto mesmo assim
-    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 4200 : 5000);
+    var alvoMetros = Math.min(totalRota || 0, aparelhoLeve ? 5200 : 8600); // trecho antecipado leve no celular; abre direto mesmo assim
+    var alvoEdificacoes = Math.min(totalRota || 0, aparelhoLeve ? 3000 : 5000);
     preCargaRota = {
       id: minhaSequencia, coletando: true, pronta: false, cancelada: false,
       inicio: Date.now(), resumo: resumo, totalRota: totalRota || 0,
@@ -5187,8 +5226,8 @@
       var ll = paraLatLon(pt.x, pt.z);
       var prioCentro = distAmostra < 1200 ? 4 : distAmostra < 3000 ? 3 : 2;
       if (distAmostra > 650) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra, true, true);
-      if (distAmostra <= 3600) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra, true);
-      if (distAmostra < 1900) {
+      if (distAmostra <= (aparelhoLeve ? 2600 : 3600)) carregarRegiao(ll.lat, ll.lon, prioCentro, false, true, distAmostra, true);
+      if (distAmostra < (aparelhoLeve ? 1300 : 1900)) {
         var ladoX = -pt.uz, ladoZ = pt.ux;
         [-420, 420].forEach(function (deslocLado) {
           var llLado = paraLatLon(pt.x + ladoX * deslocLado,
@@ -5636,7 +5675,7 @@
     lote.forEach(function (cand) {
       if (totalOverture >= OVERTURE_MAX) return;
       if (feitos >= 8 && performance.now() - inicioLoteOv >
-          (preCarregandoOv ? 14 : 7)) return; // resto volta no proximo lote
+          (preCarregandoOv ? 8 : 5)) return; // resto volta no proximo lote
       var info = pistaMaisPerto(cand.centro.x, cand.centro.z);
       if (!info) return; // rua ainda não carregou: tenta no próximo lote
       if (overtureDuplicado(cand)) { cand.rejeitado = true; return; }
@@ -5888,13 +5927,42 @@
     else desenharLetreiroOnibus(textoLetreiroAtual);
   }
   function nomeCurtoLetreiro(nome) {
-    var texto = String(nome || '').split(',')[0].trim();
+    // painel mostra a CIDADE da rota (De: BH, Para: Ouro Preto), mesmo
+    // quando o endereço escolhido é rodoviária, rua ou bairro da cidade
+    var partes = String(nome || '').split(',').map(function (p) { return p.trim(); })
+      .filter(function (p) { return p; });
+    if (!partes.length) return '';
+    var texto = partes[0];
+    var estados = ['minas gerais','mg','brasil','brazil','região metropolitana de belo horizonte',
+      'regiao metropolitana de belo horizonte','microrregião de belo horizonte',
+      'microrregiao de belo horizonte','mesorregião metropolitana de belo horizonte'];
+    for (var i = 1; i < partes.length; i++) {
+      var limpa = partes[i].toLowerCase();
+      if (estados.indexOf(limpa) >= 0) {
+        // cidade é o trecho antes do estado/região (ex.: "..., Ouro Preto, Minas Gerais")
+        if (i >= 2) texto = partes[i - 1];
+        break;
+      }
+      if (/^\d{5}-?\d{3}$/.test(partes[i])) { if (i >= 2) texto = partes[i - 1]; break; }
+    }
+    if (partes.length >= 2 && /belo horizonte/i.test(partes.join(',')) &&
+        !/ouro preto|ibirité|ibirite|contagem|betim|nova lima|sabará|sabara|caeté|caete/i.test(texto)) {
+      texto = 'BH';
+    }
     texto = texto.replace(/^Rodoviária de Belo Horizonte$/i, 'BH')
       .replace(/^Rodoviária de BH$/i, 'BH')
       .replace(/^Belo Horizonte$/i, 'BH')
+      .replace(/^Terminal Ibirité$/i, 'Ibirité')
       .replace(/\s+Belo Horizonte$/i, ' BH');
     if (texto.length > 24) texto = texto.slice(0, 24).trim();
     return texto;
+  }
+  function cidadeDoEndereco(item, nome) {
+    var end = (item && item.address) || {};
+    var cidade = end.city || end.town || end.municipality || end.village || '';
+    if (!cidade && item && item.cidade) cidade = item.cidade;
+    if (!cidade) cidade = nomeCurtoLetreiro((item && item.display_name) || nome || '');
+    return nomeCurtoLetreiro(cidade);
   }
   function atualizarLetreiroItinerario(de, para) {
     if (de) itinerarioLetreiro.de = nomeCurtoLetreiro(de);
@@ -7866,8 +7934,11 @@
     }
     if (painel) {
       var de = document.getElementById('saida'), para = document.getElementById('chegada');
-      var trajeto = (de && de.value.trim() ? de.value.trim() : 'Saída') + ' x ' +
-                    (para && para.value.trim() ? para.value.trim() : 'Chegada');
+      var cidadeDe = (typeof itinerarioLetreiro !== 'undefined' && itinerarioLetreiro.de) ||
+        (de && de.value.trim() ? nomeCurtoLetreiro(de.value.trim()) : 'Saída');
+      var cidadePara = (typeof itinerarioLetreiro !== 'undefined' && itinerarioLetreiro.para) ||
+        (para && para.value.trim() ? nomeCurtoLetreiro(para.value.trim()) : 'Chegada');
+      var trajeto = 'De: ' + cidadeDe + ', Para: ' + cidadePara;
       painel.textContent = rod
         ? '🚌 ' + empresaAtual().nome + (prefixoRodoviarioAtual ? ' • Prefixo ' + prefixoRodoviarioAtual : ' • Digite o prefixo') + ' — ' + trajeto
         : '🚌 Linha ' + (numeroLinhaAtual || '—') + ' — ' + trajeto;
@@ -8755,6 +8826,8 @@
   function atualizarHudMissao() {
     var hud = document.getElementById('missaoHud');
     if (!hud) return;
+    var gpsHud = document.getElementById('gps');
+    if (gpsHud && gpsHud.classList.contains('fechado')) return; // info só no menu
     if (!missaoAtual || missaoAtual.concluida) { hud.style.display = 'none'; return; }
     var restanteSeg = Math.round((missaoAtual.prazo - Date.now()) / 1000);
     var tempoTexto = restanteSeg >= 0
@@ -10529,13 +10602,13 @@
   }
 
   var LUGARES_CONHECIDOS = [
-    { termos: ['rodoviaria'], nome: 'Rodoviária de BH, Centro, Belo Horizonte',
+    { termos: ['rodoviaria'], cidade: 'BH', nome: 'Rodoviária de BH, Centro, Belo Horizonte',
       lat: -19.9136616, lon: -43.9413470 },
-    { termos: ['expominas'], nome: 'Expominas, Avenida Amazonas 6200, Gameleira, Belo Horizonte',
+    { termos: ['expominas'], cidade: 'BH', nome: 'Expominas, Avenida Amazonas 6200, Gameleira, Belo Horizonte',
       lat: -19.9303190, lon: -43.9892660 },
-    { termos: ['praca sete', 'praca 7'], nome: 'Praça Sete, Centro, Belo Horizonte',
+    { termos: ['praca sete', 'praca 7'], cidade: 'BH', nome: 'Praça Sete, Centro, Belo Horizonte',
       lat: -19.9191023, lon: -43.9385851 },
-    { termos: ['terminal ibirite'], nome: 'Terminal Ibirité, Ibirité',
+    { termos: ['terminal ibirite'], cidade: 'Ibirité', nome: 'Terminal Ibirité, Ibirité',
       lat: -20.0175704, lon: -44.0660080 }
   ];
   function lugarConhecido(texto) {
@@ -10545,7 +10618,7 @@
       for (var j = 0; j < lugar.termos.length; j++) {
         if (limpo.indexOf(lugar.termos[j]) >= 0) {
           return { lat: String(lugar.lat), lon: String(lugar.lon),
-                   display_name: lugar.nome };
+                   cidade: lugar.cidade || '', display_name: lugar.nome };
         }
       }
     }
@@ -10553,7 +10626,7 @@
   }
   function buscarEnderecos(texto) {
     var conhecido = lugarConhecido(texto);
-    var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=br' +
+    var url = 'https://nominatim.openstreetmap.org/search?format=json&limit=6&countrycodes=br&addressdetails=1' +
       '&viewbox=-44.35,-19.65,-43.65,-20.25&q=' +
       encodeURIComponent(texto + ', Minas Gerais');
     return fetchComTimeout(url, { headers: { 'Accept-Language': 'pt-BR' } }, 12000)
@@ -10680,13 +10753,17 @@
     var campo = document.getElementById(chave);
     var nome = String(item.display_name || '').split(',').slice(0, 2).join(',').trim();
     campo.value = nome;
+    var cidade = (typeof cidadeDoEndereco === 'function')
+      ? cidadeDoEndereco(item, nome) : nome;
     escolhidos[chave] = {
       lat: parseFloat(item.lat),
       lon: parseFloat(item.lon),
-      nome: nome
+      nome: nome,
+      cidade: cidade
     };
-    if (chave === 'saida') atualizarLetreiroItinerario(nome, null);
-    if (chave === 'chegada') atualizarLetreiroItinerario(null, nome);
+    if (chave === 'saida') atualizarLetreiroItinerario(cidade || nome, null);
+    if (chave === 'chegada') atualizarLetreiroItinerario(null, cidade || nome);
+    if (typeof atualizarIdentificacaoOnibus === 'function') atualizarIdentificacaoOnibus();
     preAquecerAoEscolher();
     return escolhidos[chave];
   }
@@ -11230,8 +11307,8 @@
         cena.add(marcadoresParadas);
 
         var km = (rota.distance / 1000).toFixed(1).replace('.', ',');
-        atualizarLetreiroItinerario(a.nome,
-          b.nome || document.getElementById('chegada').value);
+        atualizarLetreiroItinerario(a.cidade || a.nome,
+          b.cidade || b.nome || document.getElementById('chegada').value);
         document.getElementById('gps').classList.add('fechado');
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // foco sai do endereço: L vira partida
         // fluxo direto pedido: endereços processados -> abre na hora com o
@@ -11244,7 +11321,7 @@
         ultimoSetas = 0;
         atualizarSetasRota(0);
         iniciarOcupacaoViagem();
-        var missaoIniciada = iniciarMissaoPassageiros(a.nome, b.nome,
+        var missaoIniciada = iniciarMissaoPassageiros(a.cidade || a.nome, b.cidade || b.nome,
           rota.distance, paradas.length);
         statusEl.textContent = '🗺️ Rota processada: ' + km + ' km de ' + a.nome +
           ' para ' + b.nome + '. Ônibus desligado na rua da saída' +
@@ -11415,10 +11492,19 @@
     }
     var pts = (typeof rotaPontos !== 'undefined' && rotaPontos.length > 1) ? rotaPontos : [];
     if (pts.length > 1) {
+      var passoMini = Math.max(1, Math.ceil(pts.length / 420));
       ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 9; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-      ctx.beginPath(); pts.forEach(function(pt, i) { i ? ctx.lineTo(mx(pt.x), mz(pt.z)) : ctx.moveTo(mx(pt.x), mz(pt.z)); }); ctx.stroke();
+      ctx.beginPath();
+      for (var ip = 0; ip < pts.length; ip += passoMini) {
+        var pp = pts[ip]; ip ? ctx.lineTo(mx(pp.x), mz(pp.z)) : ctx.moveTo(mx(pp.x), mz(pp.z));
+      }
+      ctx.lineTo(mx(pts[pts.length - 1].x), mz(pts[pts.length - 1].z)); ctx.stroke();
       ctx.strokeStyle = '#1677d2'; ctx.lineWidth = 5;
-      ctx.beginPath(); pts.forEach(function(pt, i) { i ? ctx.lineTo(mx(pt.x), mz(pt.z)) : ctx.moveTo(mx(pt.x), mz(pt.z)); }); ctx.stroke();
+      ctx.beginPath();
+      for (var iq = 0; iq < pts.length; iq += passoMini) {
+        var pq = pts[iq]; iq ? ctx.lineTo(mx(pq.x), mz(pq.z)) : ctx.moveTo(mx(pq.x), mz(pq.z));
+      }
+      ctx.lineTo(mx(pts[pts.length - 1].x), mz(pts[pts.length - 1].z)); ctx.stroke();
       var fim = pts[pts.length - 1], fimX = mx(fim.x), fimZ = mz(fim.z);
       if (fimX > -12 && fimX < W + 12 && fimZ > -12 && fimZ < H + 12) {
         ctx.fillStyle = '#e63946'; ctx.beginPath(); ctx.arc(fimX, fimZ, 8, 0, Math.PI * 2); ctx.fill();
@@ -11461,10 +11547,17 @@
       : 'Seta desligada: voltando à velocidade padrão.';
   }
   function atualizarBotaoPartida() {
-    // partida só pela chave 🔑 dentro do menu de ferramentas (ou tecla L)
+    // chave 🔑 no menu de ferramentas, botão Ligar na tela principal e tecla L
     var chave = document.getElementById('painelPartida');
     if (chave) { chave.classList.toggle('ativo', motorLigado);
       chave.setAttribute('aria-pressed', motorLigado ? 'true' : 'false'); }
+    var principal = document.getElementById('botaoLigarPrincipal');
+    if (principal) {
+      principal.classList.toggle('ligado', motorLigado);
+      principal.setAttribute('aria-pressed', motorLigado ? 'true' : 'false');
+      principal.textContent = motorLigado ? '🔑 Desligar' : '🔑 Ligar';
+      principal.title = motorLigado ? 'Desligar ônibus' : 'Ligar ônibus';
+    }
   }
   function desligarMotor() {
     motorLigado = false;
@@ -11679,6 +11772,11 @@
         : '🅿️ Freio de estacionamento solto: pode andar.';
     });
     ligar('painelPartida', function(){ alternarPartida(); });
+    var botaoLigarPrincipal = document.getElementById('botaoLigarPrincipal');
+    if (botaoLigarPrincipal) botaoLigarPrincipal.addEventListener('pointerdown', function(e){
+      e.preventDefault(); alternarPartida(); refletirPainelOnibus(); this.blur();
+    });
+    atualizarBotaoPartida();
     ligar('painelCamera', function(){
       if (typeof trocarCamera === 'function') trocarCamera();
     });
@@ -12074,13 +12172,13 @@
     var passo = Math.max(0.2, Math.min(dtQuadro / 16.7, 8));
     tempoAnterior = tempo;
     mediaQuadro = mediaQuadro * 0.94 + Math.min(dtQuadro, 120) * 0.06;
-    if (!preCargaAtiva() && ++quadrosQualidade >= 90) { // pré-carga não derruba a nitidez aprovada
+    if (++quadrosQualidade >= (aparelhoLeve ? 45 : 90)) { // alivia também com mapa carregando no fundo (era a travada)
       quadrosQualidade = 0;
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 32 ? 1.12 : mediaQuadro > 25 ? 1.25 :
-           mediaQuadro > 20 ? 1.35 : Math.min(devicePixelRatio || 1, 1.45))
+        ? (mediaQuadro > 28 ? 1.0 : mediaQuadro > 22 ? 1.12 :
+           mediaQuadro > 18 ? 1.2 : Math.min(devicePixelRatio || 1, 1.35))
         : (mediaQuadro > 34 ? 1.15 : mediaQuadro > 25 ? 1.35 :
            Math.min(devicePixelRatio || 1, 1.6)); // piso nítido: nunca borra a 1,0
       var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
@@ -12509,7 +12607,7 @@
     var textoAltitude = altAqui === null ? '' :
       ' • alt ' + Math.round(altAqui) + ' m';
     atualizarCabine(passo, altAqui, tempo);
-    if (!animar.ultimoVelocimetro || tempo - animar.ultimoVelocimetro > (aparelhoLeve ? 180 : 110)) {
+    if (!animar.ultimoVelocimetro || tempo - animar.ultimoVelocimetro > (aparelhoLeve ? 500 : 110)) {
       animar.ultimoVelocimetro = tempo;
       var textoVelocimetro = cameraModo === 2
         ? '🚶 a pé'
