@@ -677,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus viaduto vao livre altura</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus viaduto completo rampa pista</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -3891,6 +3891,7 @@ return maplibregl$1;
   function caixaEstrutura(larg, alt, prof, cor, x, y, z, rotY) {
     var m = new THREE.Mesh(new THREE.BoxGeometry(larg, alt, prof), materialCor(cor));
     m.position.set(x, y, z); if (rotY) m.rotation.y = rotY;
+    m.userData.distanciaVisivel = aparelhoLeve ? 700 : 1100; // viaduto inteiro visivel de longe, sem pedaco sumindo
     cena.add(registrarObjetoRelevo(m)); return m;
   }
   var detalhesFuncionaisFeitos = {};
@@ -4092,6 +4093,104 @@ return maplibregl$1;
     }
     return null;
   }
+
+  function pontoSobrePonteRegistrada(x, z) {
+    var ccx = Math.floor(x / celulaPista), ccz = Math.floor(z / celulaPista);
+    for (var gx = ccx - 1; gx <= ccx + 1; gx++) {
+      for (var gz = ccz - 1; gz <= ccz + 1; gz++) {
+        var lista = gradePista[gx + ',' + gz];
+        if (!lista) continue;
+        for (var i = 0; i < lista.length; i++) {
+          var seg = lista[i];
+          if (!ehEstruturaElevadaSeg(seg)) continue;
+          if (distanciaAoTrecho(x, z, seg).dist < seg.metade + 1) return true;
+        }
+      }
+    }
+    return false;
+  }
+  // fita no mundo seguindo altura por estacao: topo da rampa, saia lateral
+  // e parapeito do viaduto sem virar caixa reta flutuando
+  function fitaEstrutura(estacoes, cor) {
+    // estacoes: [{x,z,yTopo,yBase,nx,nz,metade}] metade 0 = parede vertical
+    var verts = [], idx = [];
+    estacoes.forEach(function(e) {
+      if (e.metade > 0) {
+        verts.push(e.x + e.nx * e.metade, e.yTopo, e.z + e.nz * e.metade,
+                   e.x - e.nx * e.metade, e.yTopo, e.z - e.nz * e.metade);
+      } else {
+        verts.push(e.x, e.yTopo, e.z, e.x, e.yBase, e.z);
+      }
+    });
+    for (var i = 0; i < estacoes.length - 1; i++) {
+      var b = i * 2;
+      idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setIndex(idx); geo.computeVertexNormals();
+    var malha = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+      color: cor, side: THREE.DoubleSide }));
+    malha.userData.distanciaVisivel = aparelhoLeve ? 700 : 1100;
+    cena.add(registrarMalhaRelevo(malha, 'mundo'));
+    return malha;
+  }
+  function desenharRampaViaduto(x0, z0, ux, uz, metade, alturaEstr, tags) {
+    // A rampa visual segue EXATAMENTE a altura que o onibus sobe em
+    // alturaEstruturaEm (42 m, smoothstep): sem ela o onibus e a camera
+    // do motorista subiam sobre a rua plana e o trajeto parecia no ceu,
+    // com o tabuleiro terminando cortado no ar (foto do Fagner).
+    if (pontoSobrePonteRegistrada(x0 + ux * 12, z0 + uz * 12)) return; // continua outro viaduto
+    var nx = -uz, nz = ux, rotY = Math.atan2(ux, uz);
+    var topo = [], saias = [[], []], parapeitos = [[], []];
+    var passos = 14;
+    for (var i = 0; i <= passos; i++) {
+      var fora = 42 * i / passos; // 0 = boca do viaduto, 42 = rua
+      var f = 1 - fora / 42;
+      var h = alturaEstr * f * f * (3 - 2 * f);
+      var x = x0 + ux * fora, z = z0 + uz * fora;
+      topo.push({ x:x, z:z, yTopo:h + 0.05, nx:nx, nz:nz, metade:metade + 0.55 });
+      [-1, 1].forEach(function(lado, li) {
+        var ex = x + nx * (metade + 0.55) * lado, ez = z + nz * (metade + 0.55) * lado;
+        // saia: viga lateral seguindo a rampa e cunha de encontro no chao
+        saias[li].push({ x:ex, z:ez, yTopo:h + 0.05,
+          yBase:h - Math.min(1.2, h + 0.35), metade:0 });
+        var px2 = x + nx * (metade + 0.42) * lado, pz2 = z + nz * (metade + 0.42) * lado;
+        parapeitos[li].push({ x:px2, z:pz2, yTopo:h + 1.02, yBase:h + 0.05, metade:0 });
+      });
+      // marcacao central tracejada e bordos na rampa, como na pista
+      if (i % 2 === 0 && i < passos) {
+        var foraM = fora + 1.5, fM = 1 - foraM / 42;
+        var hM = alturaEstr * fM * fM * (3 - 2 * fM);
+        var incl = Math.atan2(hM - h, 1.5);
+        var dash = caixaEstrutura(0.24, 0.05, 2.6, 0xffffff,
+          x0 + ux * foraM, hM + 0.09, z0 + uz * foraM, rotY);
+        dash.rotation.order = 'YXZ'; dash.rotation.x = -incl;
+        [-1, 1].forEach(function(lado) {
+          var bordo = caixaEstrutura(0.26, 0.05, 3.1, 0xffffff,
+            x0 + ux * foraM + nx * (metade - 0.42) * lado, hM + 0.09,
+            z0 + uz * foraM + nz * (metade - 0.42) * lado, rotY);
+          bordo.rotation.order = 'YXZ'; bordo.rotation.x = -incl;
+        });
+      }
+      // apoio sob a rampa onde nao invade pista terrea
+      if ((fora === 12 || fora === 24 || fora === 36) && h > 2.2) {
+        [-1, 1].forEach(function(lado) {
+          var ax = x + nx * (metade - 0.85) * lado, az = z + nz * (metade - 0.85) * lado;
+          if (pistaTerreaInvade(ax, az, 1.35)) return;
+          var malhaApoio = caixaEstrutura(1.1, h + 0.8, 1.1, 0x8a8f96,
+            ax, (h - 0.8) / 2, az, rotY);
+          registrarPilarEstrutura(ax, az, 1.35, [malhaApoio], ux, uz);
+        });
+      }
+    }
+    fitaEstrutura(topo, 0x111318); // asfalto preto continuo rua -> tabuleiro
+    saias.forEach(function(saia) { fitaEstrutura(saia, 0x7d848d); });
+    parapeitos.forEach(function(par) { fitaEstrutura(par, 0xc8ccd2); });
+    // encontro: viga de cabeca sob a boca do tabuleiro, acima do vao livre
+    caixaEstrutura((metade + 0.85) * 2, 1.0, 1.1, 0x8a8f96,
+      x0, alturaEstr - 1.45, z0, rotY);
+  }
   function desenharEstruturaVia(coords, tags) {
     var tipoEstrutura = estruturaRealOSM(tags);
     if (!tipoEstrutura) return;
@@ -4099,7 +4198,7 @@ return maplibregl$1;
     var tunel = tipoEstrutura === 'tunel';
     var compTotalEstrutura = 0;
     for (var ce=0;ce<coords.length-1;ce++) compTotalEstrutura += Math.hypot(coords[ce+1][0]-coords[ce][0], coords[ce+1][1]-coords[ce][1]);
-    if (compTotalEstrutura < (tunel ? 18 : 12)) return; // passagem curta não vira túnel/viaduto gigante
+    if (tunel && compTotalEstrutura < 18) return; // passagem curta nao vira tunel gigante; viaduto curto desenha inteiro, senao a rua some
     var passarela = tipoEstrutura === 'passarela';
     var metade = Math.max(2.2, larguraDaRua(tags.highway||'residential', tags)/2);
     // pilar a cada ~32 m ao longo da via INTEIRA: antes cada segmentinho
@@ -4108,7 +4207,7 @@ return maplibregl$1;
     var distAntesEstr = 0, proximoPilarEstr = 18;
     for (var i=0;i<coords.length-1;i++) {
       var x1=coords[i][0],z1=coords[i][1],x2=coords[i+1][0],z2=coords[i+1][1];
-      var dx=x2-x1,dz=z2-z1,comp=Math.hypot(dx,dz); if(comp<3) continue;
+      var dx=x2-x1,dz=z2-z1,comp=Math.hypot(dx,dz); if(comp<0.4) continue; // trecho curto nao pula: era buraco no tabuleiro
       var ux=dx/comp,uz=dz/comp,nx=-uz,nz=ux,mx=(x1+x2)/2,mz=(z1+z2)/2;
       var rotY = Math.atan2(ux,uz);
       if (tunel) {
@@ -4197,7 +4296,15 @@ return maplibregl$1;
             // parapeito contínuo + defensa metálica no topo
             caixaEstrutura(0.42,1.02,dcomp,0xc8ccd2,ddx+nx*(metade+0.42)*lado,alturaEstr+0.51,ddz+nz*(metade+0.42)*lado,rotY);
             caixaEstrutura(0.16,0.2,dcomp,0x3a6ea5,ddx+nx*(metade+0.42)*lado,alturaEstr+1.12,ddz+nz*(metade+0.42)*lado,rotY);
+            // bordo branco da pista sobre o tabuleiro, como na rua
+            caixaEstrutura(0.26,0.05,dcomp,0xffffff,ddx+nx*(metade-0.42)*lado,alturaEstr+0.03,ddz+nz*(metade-0.42)*lado,rotY);
           });
+          // eixo tracejado e nervura transversal sob o tabuleiro: sem isso
+          // o viaduto lia como cobertura solta, nao como pista completa
+          if (pd % 2 === 0) {
+            caixaEstrutura(0.24,0.05,Math.min(3,dcomp),0xffffff,ddx,alturaEstr+0.03,ddz,rotY);
+            caixaEstrutura((metade+0.7)*2,0.8,0.6,0x6e757e,ddx,alturaEstr-1.3,ddz,rotY);
+          }
         }
         // pilares a cada ~32 m da via inteira, com viga transversal e
         // sapata. Pilar só nasce fora de TODA pista térrea (a rua que
@@ -4248,6 +4355,27 @@ return maplibregl$1;
         // continua no asfalto real e a altura do onibus sobe suave nela.
       }
       distAntesEstr += comp;
+    }
+    if (tipoEstrutura === 'ponte' && tags.highway && !tags.railway) {
+      var camadaR = parseFloat(tags.layer);
+      var gabaritoR = parseFloat(tags.clearance || tags.maxheight || tags['bridge:height']);
+      var alturaRampa = 8.6;
+      if (gabaritoR >= 3 && gabaritoR <= 16) alturaRampa = Math.max(alturaRampa, Math.min(18, gabaritoR + 2.6));
+      if (camadaR > 1) alturaRampa = Math.min(24, alturaRampa + (camadaR - 1) * 7.6);
+      var ini = coords[0], fim = coords[coords.length - 1];
+      var segIni = null, segFim = null;
+      for (var ri = 0; ri < coords.length - 1 && !segIni; ri++) {
+        var ddxI = coords[ri+1][0]-coords[ri][0], ddzI = coords[ri+1][1]-coords[ri][1];
+        var ccI = Math.hypot(ddxI, ddzI);
+        if (ccI >= 0.4) segIni = [ddxI/ccI, ddzI/ccI];
+      }
+      for (var rf = coords.length - 2; rf >= 0 && !segFim; rf--) {
+        var ddxF = coords[rf+1][0]-coords[rf][0], ddzF = coords[rf+1][1]-coords[rf][1];
+        var ccF = Math.hypot(ddxF, ddzF);
+        if (ccF >= 0.4) segFim = [ddxF/ccF, ddzF/ccF];
+      }
+      if (segIni) desenharRampaViaduto(ini[0], ini[1], -segIni[0], -segIni[1], metade, alturaRampa, tags);
+      if (segFim) desenharRampaViaduto(fim[0], fim[1], segFim[0], segFim[1], metade, alturaRampa, tags);
     }
     totalEstruturas++;
   }
@@ -13590,6 +13718,14 @@ return maplibregl$1;
     onibus.rotation.order = 'YXZ';
     var pitchAlvo = inclinacaoTerreno(onibus.position.x, onibus.position.z,
                                       fxOnibus, fzOnibus, 11);
+    // inclinacao da rampa do viaduto: sem ela o onibus sobia plano e a
+    // vista do motorista mostrava o trajeto flutuando no ceu
+    var hEstrFrente = alturaEstruturaEm(onibus.position.x + fxOnibus * 11,
+                                        onibus.position.z + fzOnibus * 11, fxOnibus, fzOnibus);
+    var hEstrTras = alturaEstruturaEm(onibus.position.x - fxOnibus * 11,
+                                      onibus.position.z - fzOnibus * 11, fxOnibus, fzOnibus);
+    pitchAlvo = Math.max(-0.34, Math.min(0.34,
+      pitchAlvo + Math.atan2(hEstrFrente - hEstrTras, 22)));
     pitchOnibusSuave += (pitchAlvo - pitchOnibusSuave) * Math.min(1, 0.10 * passo);
     onibus.rotation.x = pitchOnibusSuave;
     var rollAlvo = -inclinacaoTerreno(onibus.position.x, onibus.position.z,
