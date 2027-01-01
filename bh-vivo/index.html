@@ -675,7 +675,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus motorista olhos asfalto total</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus todas visoes padrao</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -13436,7 +13436,7 @@ return maplibregl$1;
     if (animar.interiorCache) animar.interiorCache.visible = true;
     var pertoCamera = cameraModo === 5 ? 0.08 : 0.4;
     if (camera.near !== pertoCamera) { camera.near = pertoCamera; camera.updateProjectionMatrix(); }
-    if (cameraModo !== 1 && cameraModo !== 5 && camera.fov !== 58) { camera.fov = 58; camera.updateProjectionMatrix(); }
+    if (cameraModo !== 5 && camera.fov !== 60) { camera.fov = 60; camera.updateProjectionMatrix(); } // padrao unico de visualizacao em todas as visoes
     if (cameraModo === 2) {
       camera.position.set(pessoa.x, alturaPessoa + 1.8, pessoa.z);
       var olharPessoaX = pessoa.x - Math.sin(pessoa.angulo) * 10;
@@ -13451,7 +13451,6 @@ return maplibregl$1;
       var camMotZ = onibus.position.z + fzMot * 4.3 - fxMot * 0.72;
       var frenteMotX = onibus.position.x + fxMot * 85 + fzMot * 0.35;
       var frenteMotZ = onibus.position.z + fzMot * 85 - fxMot * 0.35;
-      if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
       camera.position.set(camMotX, onibus.position.y + 2.62, camMotZ); // altura dos olhos do motorista
       camera.lookAt(frenteMotX, onibus.position.y + 2.62, frenteMotZ); // horizonte reto, vista dos olhos
     } else if (cameraModo === 4) {
@@ -13502,12 +13501,12 @@ return maplibregl$1;
       var camLongeX = onibus.position.x + Math.sin(onibus.rotation.y) * 13.2;
       var camLongeZ = onibus.position.z + Math.cos(onibus.rotation.y) * 13.2;
       camera.position.set(camLongeX,
-        Math.max(onibus.position.y + 3.35, alturaTerreno(camLongeX, camLongeZ) + 2.9),
+        Math.max(onibus.position.y + 3.35, alturaTerreno(camLongeX, camLongeZ) + 3.35),
         camLongeZ);
       var olharLongeX = onibus.position.x - Math.sin(onibus.rotation.y) * 36;
       var olharLongeZ = onibus.position.z - Math.cos(onibus.rotation.y) * 36;
       camera.lookAt(olharLongeX,
-        Math.max(onibus.position.y + 2.95, alturaTerreno(olharLongeX, olharLongeZ) + 2.95),
+        Math.max(onibus.position.y + 3.35, alturaTerreno(olharLongeX, olharLongeZ) + 3.35), // horizonte no nivel do olhar, igual ao motorista
         olharLongeZ);
     }
 
@@ -13579,7 +13578,7 @@ return maplibregl$1;
   });
 </script>
 <script>
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=114').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=115').catch(function(){});});}
 window.addEventListener('offline',function(){var e=document.getElementById('status');if(e)e.textContent='📴 Offline: usando locais salvos e mapa já carregado neste aparelho.';});
 window.addEventListener('online',function(){var e=document.getElementById('status');if(e)e.textContent='📶 Internet voltou: mapa e busca atualizando.';});
 </script>
