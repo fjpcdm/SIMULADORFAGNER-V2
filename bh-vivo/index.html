@@ -646,6 +646,33 @@
     #cabine .luzPainel { display:none; }
   }
 
+
+  /* ===== menu: Modo Livre x Modo Linha separados ===== */
+  #abasModoJogo { display:flex; gap:8px; margin:8px 0 4px; }
+  #abasModoJogo button { flex:1; padding:12px 8px; border-radius:12px;
+    border:2px solid #b9c9d8; background:#eef4fa; color:#0b2a4a;
+    font-size:16px; font-weight:bold; cursor:pointer; }
+  #abasModoJogo button.selecionada { background:#0b2a4a; color:#ffd60a;
+    border-color:#ffd60a; }
+  #modoLinhaPainel { margin-top:4px; }
+  #modoLinhaPainel .ajudaLinha { font-size:13px; color:#526173;
+    margin:4px 0 8px; line-height:1.35; }
+  #buscarLinha, #montarLinhaEnderecos, #iniciarLinha { width:100%;
+    padding:13px 10px; margin:6px 0; border:0; border-radius:12px;
+    font-size:16px; font-weight:bold; cursor:pointer; }
+  #buscarLinha { background:#1565c0; color:#fff; }
+  #montarLinhaEnderecos { background:#eef4fa; color:#0b2a4a;
+    border:2px solid #b9c9d8; }
+  #iniciarLinha { background:linear-gradient(180deg,#ffc61a,#f5a800);
+    color:#1c1602; font-size:18px; }
+  #iniciarLinha:disabled { opacity:.45; cursor:default; }
+  #opcoesLinha { display:flex; flex-direction:column; gap:6px; margin:6px 0; }
+  #opcoesLinha button { padding:11px 10px; border-radius:11px; text-align:left;
+    border:2px solid #b9c9d8; background:#fff; color:#0b2a4a;
+    font-size:15px; font-weight:bold; cursor:pointer; }
+  #opcoesLinha button.selecionada { border-color:#f5a800; background:#fff8db; }
+  #linhaInfo { font-size:14px; line-height:1.4; color:#243b53;
+    background:#f2f7fc; border-radius:10px; padding:9px 11px; margin:6px 0; }
   /* ===== capa inicial do simulador ===== */
   #capaInicial { position:fixed; inset:0; z-index:80; display:flex;
     align-items:center; justify-content:center; padding:20px;
@@ -718,7 +745,11 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa fiel super cache</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus modo linha overpass</small></h3>
+  <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
+    <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
+    <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
+  </div>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -733,6 +764,21 @@
   <label id="rotuloIdentificacao" for="numeroIdentificacao">🔢 Número da linha</label>
   <input id="numeroIdentificacao" placeholder="Ex.: 303M" autocomplete="off" maxlength="12">
   <div id="painelIdentificacao" style="background:#10243a;color:#fff;border-radius:10px;padding:9px 11px;margin:6px 0;font-weight:bold"></div>
+  <div id="modoLinhaPainel" style="display:none">
+    <label for="linhaRef">🔢 Número da linha</label>
+    <input id="linhaRef" placeholder="Ex.: 2150 ou 303M" autocomplete="off" maxlength="12">
+    <button id="buscarLinha" type="button">🔎 Buscar rota e pontos no mapa</button>
+    <div id="opcoesLinha"></div>
+    <div id="linhaInfo">Digite a linha e busque: a rota e os pontos vêm do mapa real (Overpass/OpenStreetMap). O ônibus anda automático e para nos pontos.</div>
+    <div class="ajudaLinha">Se a linha não estiver completa no mapa, pegue origem e destino (ex.: do Moovit) e monte aqui — sem inventar ponto:</div>
+    <label for="linhaOrigem">📍 Origem da linha</label>
+    <input id="linhaOrigem" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
+    <label for="linhaDestino">🏁 Destino da linha</label>
+    <input id="linhaDestino" placeholder="Ex.: BH" autocomplete="off">
+    <button id="montarLinhaEnderecos" type="button">Montar pelos endereços</button>
+    <button id="iniciarLinha" type="button" disabled>▶ Iniciar linha automática</button>
+  </div>
+  <div id="modoLivrePainel">
   <label for="saida">📍 De onde vamos sair?</label>
   <input id="saida" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
   <div class="opcoes" id="opcoesSaida"></div>
@@ -748,6 +794,7 @@
   <label for="painelOrigemDestino">🪧 Origem x destino do painel</label>
   <input id="painelOrigemDestino" placeholder="Ex.: BH x Ouro Preto" autocomplete="off" maxlength="60">
   <button id="sairLivre" type="button">Sair daqui e dirigir livre</button>
+  </div>
   <div id="informacoesViagem" aria-label="Informações da viagem">
     <strong class="tituloInfo">ℹ️ Informações da viagem</strong>
     <div class="linhaInfo">
@@ -11979,7 +12026,8 @@ return maplibregl$1;
         servicoPonto = null;
         ponto.visible = false; pontoPosicionado = false;
       }
-    } else if (servicoPonto && pontoPosicionado && distanciaAoPonto() < 30) {
+    } else if (servicoPonto && pontoPosicionado && distanciaAoPonto() < 30 &&
+        !(typeof modoJogoAtual !== 'undefined' && modoJogoAtual === 'linha')) {
       statusEl.textContent = '🚌 ' + servicoPonto.nome + ': ' +
         servicoPonto.embarcam + ' para embarcar, ' + servicoPonto.desembarcam +
         ' para descer. Pare e aperte E.';
@@ -11987,6 +12035,7 @@ return maplibregl$1;
 
     // próximo ponto: ponto real do OSM sobre a rota escolhida (nunca inventa)
     if (!embarcando && typeof rotaPontos !== 'undefined' && rotaPontos.length > 1 &&
+        !(typeof modoJogoAtual !== 'undefined' && modoJogoAtual === 'linha') &&
         tempo - ultimoBuscaPontoRota > 1800) {
       ultimoBuscaPontoRota = tempo;
       var progressoAtual = rotaProgressoAtual || 0;
@@ -12763,6 +12812,536 @@ return maplibregl$1;
     garantirRelevoLatLon(aquiLivre.lat, aquiLivre.lon);
     if (typeof garantirOverture === 'function') garantirOverture(aquiLivre.lat, aquiLivre.lon);
   }
+
+  // ===== Modo Linha (separado do Modo Livre): rota e pontos reais =====
+  // Fonte: relacao de rota do OpenStreetMap via Overpass (dado aberto).
+  // Linha sem relacao completa no mapa (ex.: varias metropolitanas):
+  // monta pelos enderecos de origem/destino que o Fagner passar (ex.:
+  // do Moovit), tracando pelas ruas reais e pegando os pontos reais do
+  // OSM ao longo do trajeto. Ponto que nao esta no mapa nao e inventado.
+  var modoJogoAtual = 'livre'; // 'livre' | 'linha'
+  var linhaAtual = null; // {ref,nome,de,para,coords,paradas,total,fonte}
+  var linhaAutomatica = false, linhaIndiceParada = 0;
+  var linhaParadaPreparada = -1, linhaPausaAte = 0, linhaBloqueadaAte = 0;
+  var linhaBuscaSequencia = 0;
+  var BBOX_LINHA = '-20.25,-44.40,-19.50,-43.50'; // regiao metropolitana BH
+
+  function linhaAutomaticaAtiva() {
+    return !!(linhaAutomatica && linhaAtual && rotaPontos.length > 1);
+  }
+  function escaparRefOverpass(ref) {
+    return String(ref || '').replace(/["\\]/g, '').trim().toUpperCase();
+  }
+  function consultarOverpassLinha(consulta, limiteMs) {
+    return fetchComTimeout('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded',
+        'Accept': 'application/json' },
+      body: 'data=' + encodeURIComponent(consulta)
+    }, limiteMs || 30000).then(function (r) {
+      if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
+      return r.json();
+    });
+  }
+  function distLatLonM(a, b) {
+    var dy = (a.lat - b.lat) * 111320;
+    var dx = (a.lon - b.lon) * 104000;
+    return Math.hypot(dx, dy);
+  }
+  // encadeia as vias da relacao na ordem dos membros, virando cada via
+  // para encostar no fim anterior; buraco grande fica registrado
+  function encadearViasLinha(membros) {
+    var vias = membros.filter(function (m) {
+      return m.type === 'way' && m.geometry && m.geometry.length > 1 &&
+        (m.role === '' || m.role === 'forward' || m.role === 'backward' ||
+         m.role === 'route');
+    }).map(function (m) { return m.geometry.slice(); });
+    if (!vias.length) return { coords: [], buracos: 0, maiorBuraco: 0 };
+    var linha = vias[0].slice(), buracos = 0, maiorBuraco = 0;
+    for (var i = 1; i < vias.length; i++) {
+      var via = vias[i], fim = linha[linha.length - 1];
+      if (distLatLonM(fim, via[via.length - 1]) < distLatLonM(fim, via[0])) {
+        via = via.slice().reverse();
+      }
+      var buraco = distLatLonM(fim, via[0]);
+      if (buraco > 60) { buracos++; maiorBuraco = Math.max(maiorBuraco, buraco); }
+      linha = linha.concat(buraco < 2 ? via.slice(1) : via);
+    }
+    return { coords: linha.map(function (p) { return [p.lon, p.lat]; }),
+             buracos: buracos, maiorBuraco: maiorBuraco };
+  }
+  function nomeSentidoLinha(tags, ref) {
+    var nome = tags.name || (ref + ' - ' + (tags.from || '') + '/' + (tags.to || ''));
+    return nome;
+  }
+  function deParaDaRelacao(tags, nome) {
+    if (tags.from && tags.to) return { de: tags.from, para: tags.to };
+    var limpo = String(nome || '').replace(/^[^-]+-\s*/, '')
+      .replace(/\s*\((ida|volta|direta)\)\s*$/i, '');
+    var partes = limpo.split('/');
+    if (partes.length >= 2) {
+      return { de: partes[0].trim(), para: partes.slice(1).join('/').trim() };
+    }
+    return { de: tags.from || 'Origem', para: tags.to || 'Destino' };
+  }
+  // pontos reais do OSM ao longo do trajeto: busca ao redor de amostras
+  // da rota e fica so com ponto perto dela, ordenado pelo progresso
+  function buscarPontosReaisNaRota(coords) {
+    var amostras = [], acumulado = 0;
+    for (var i = 0; i < coords.length; i++) {
+      if (i > 0) {
+        acumulado += distLatLonM({ lat: coords[i - 1][1], lon: coords[i - 1][0] },
+                                 { lat: coords[i][1], lon: coords[i][0] });
+      }
+      if (!amostras.length || acumulado >= 650) {
+        amostras.push(coords[i]); acumulado = 0;
+      }
+    }
+    if (coords.length && amostras[amostras.length - 1] !== coords[coords.length - 1]) {
+      amostras.push(coords[coords.length - 1]);
+    }
+    if (amostras.length > 60) { // rota longa: amostra mais espacada
+      var passoA = Math.ceil(amostras.length / 60), filtradas = [];
+      for (var a = 0; a < amostras.length; a += passoA) filtradas.push(amostras[a]);
+      amostras = filtradas;
+    }
+    var aoRedor = amostras.map(function (c) {
+      return c[1].toFixed(5) + ',' + c[0].toFixed(5);
+    }).join(',');
+    var consulta = '[out:json][timeout:25];(' +
+      'node["highway"="bus_stop"](around:95,' + aoRedor + ');' +
+      'node["public_transport"~"platform|stop_position"]["bus"!="no"](around:95,' + aoRedor + ');' +
+      ');out body;';
+    return consultarOverpassLinha(consulta, 30000).then(function (dados) {
+      var elementos = (dados && dados.elements) || [];
+      // progresso de cada ponto sobre a polilinha (XZ do jogo)
+      var ptsXZ = coords.map(function (c) { return paraXZ(c[1], c[0]); });
+      var dists = [0];
+      for (var j = 1; j < ptsXZ.length; j++) {
+        dists.push(dists[j - 1] + Math.hypot(ptsXZ[j][0] - ptsXZ[j - 1][0],
+                                             ptsXZ[j][1] - ptsXZ[j - 1][1]));
+      }
+      var total = dists[dists.length - 1] || 0;
+      var paradas = [];
+      elementos.forEach(function (el) {
+        if (!isFinite(el.lat) || !isFinite(el.lon)) return;
+        var xz = paraXZ(el.lat, el.lon), melhorD = 1e18, melhorProg = 0;
+        for (var s = 1; s < ptsXZ.length; s++) {
+          var ax = ptsXZ[s - 1][0], az = ptsXZ[s - 1][1];
+          var dx = ptsXZ[s][0] - ax, dz = ptsXZ[s][1] - az;
+          var comp2 = dx * dx + dz * dz;
+          var t = comp2 > 0 ? ((xz[0] - ax) * dx + (xz[1] - az) * dz) / comp2 : 0;
+          t = Math.max(0, Math.min(1, t));
+          var d = Math.hypot(ax + dx * t - xz[0], az + dz * t - xz[1]);
+          if (d < melhorD) {
+            melhorD = d;
+            melhorProg = dists[s - 1] + (dists[s] - dists[s - 1]) * t;
+          }
+        }
+        if (melhorD > 42) return; // longe do trajeto: nao e ponto desta linha
+        if (melhorProg < 120 || melhorProg > total - 60) return;
+        paradas.push({ x: xz[0], z: xz[1], lat: el.lat, lon: el.lon,
+          nome: (el.tags && (el.tags.name || el.tags.ref)) || 'ponto de ônibus',
+          progresso: melhorProg, distRota: melhorD });
+      });
+      paradas.sort(function (a, b) { return a.progresso - b.progresso; });
+      // um ponto por trecho: duplicado dos dois lados da rua vira um so,
+      // ficando o mais perto do trajeto; espacamento minimo de 170 m
+      var limpas = [];
+      paradas.forEach(function (p) {
+        var ultima = limpas[limpas.length - 1];
+        if (ultima && p.progresso - ultima.progresso < 170) {
+          if (p.distRota < ultima.distRota) limpas[limpas.length - 1] = p;
+          return;
+        }
+        limpas.push(p);
+      });
+      return limpas;
+    });
+  }
+  function prepararLinhaEscolhida(base) {
+    var info = document.getElementById('linhaInfo');
+    var botaoIniciar = document.getElementById('iniciarLinha');
+    if (info) info.textContent = '🚌 ' + base.nome + ' — buscando pontos reais no mapa…';
+    return buscarPontosReaisNaRota(base.coords).then(function (paradas) {
+      base.paradas = paradas;
+      linhaAtual = base;
+      if (botaoIniciar) botaoIniciar.disabled = false;
+      var km = (base.total / 1000).toFixed(1).replace('.', ',');
+      if (info) {
+        info.textContent = '✅ ' + base.nome + ' • ' + km + ' km • ' +
+          paradas.length + ' ponto(s) real(is) do mapa' +
+          (base.buracos ? ' • atenção: ' + base.buracos +
+            ' trecho(s) com falha no cadastro da rota' : '') +
+          '. Aperte “Iniciar linha automática”.';
+      }
+      statusEl.textContent = '🚌 Linha ' + base.ref + ' pronta: ' + base.nome +
+        ' (' + paradas.length + ' pontos reais).';
+      return base;
+    }, function () {
+      base.paradas = [];
+      linhaAtual = base;
+      if (botaoIniciar) botaoIniciar.disabled = false;
+      if (info) {
+        info.textContent = '⚠️ ' + base.nome +
+          ' — rota achada, mas a busca de pontos falhou agora; ' +
+          'dá para iniciar e os pontos do mapa entram no caminho.';
+      }
+      return base;
+    });
+  }
+  function buscarLinhaOverpass() {
+    var campo = document.getElementById('linhaRef');
+    var ref = escaparRefOverpass(campo ? campo.value : '');
+    var info = document.getElementById('linhaInfo');
+    var opcoes = document.getElementById('opcoesLinha');
+    var botao = document.getElementById('buscarLinha');
+    if (!ref) {
+      if (info) info.textContent = 'Digite o número da linha, ex.: 2150 ou 303M.';
+      return;
+    }
+    var minhaBusca = ++linhaBuscaSequencia;
+    if (botao) botao.disabled = true;
+    if (opcoes) opcoes.innerHTML = '';
+    if (info) info.textContent = '🔎 Procurando a linha ' + ref + ' no mapa (Overpass)…';
+    var consulta = '[out:json][timeout:25];' +
+      'relation["type"="route"]["route"~"bus|trolleybus"]["ref"="' + ref + '"](' +
+      BBOX_LINHA + ');out geom;';
+    consultarOverpassLinha(consulta, 35000).then(function (dados) {
+      if (minhaBusca !== linhaBuscaSequencia) return;
+      var relacoes = ((dados && dados.elements) || []).filter(function (e) {
+        return e.type === 'relation' && e.members && e.members.length;
+      });
+      var sentidos = [];
+      relacoes.forEach(function (rel) {
+        var encadeada = encadearViasLinha(rel.members);
+        if (encadeada.coords.length < 2) return;
+        var nome = nomeSentidoLinha(rel.tags || {}, ref);
+        var dePara = deParaDaRelacao(rel.tags || {}, nome);
+        var total = 0;
+        for (var i = 1; i < encadeada.coords.length; i++) {
+          total += distLatLonM(
+            { lat: encadeada.coords[i - 1][1], lon: encadeada.coords[i - 1][0] },
+            { lat: encadeada.coords[i][1], lon: encadeada.coords[i][0] });
+        }
+        if (total < 800) return; // relacao curta demais: nao e a linha inteira
+        sentidos.push({ ref: ref, nome: nome, de: dePara.de, para: dePara.para,
+          coords: encadeada.coords, total: total, buracos: encadeada.buracos,
+          fonte: 'overpass' });
+      });
+      if (!sentidos.length) {
+        if (info) {
+          info.textContent = '⚠️ A linha ' + ref + ' não está completa no mapa ' +
+            '(acontece com várias metropolitanas). Não invento rota: ' +
+            'preencha origem e destino abaixo (pode pegar do Moovit) ' +
+            'e aperte “Montar pelos endereços”.';
+        }
+        statusEl.textContent = '🚌 Linha ' + ref +
+          ' sem rota completa no mapa: monte pelos endereços.';
+        return;
+      }
+      if (info) {
+        info.textContent = '🚌 Linha ' + ref + ': escolha o sentido (' +
+          sentidos.length + ' achado(s) no mapa):';
+      }
+      sentidos.forEach(function (sentido) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'opcaoSentidoLinha';
+        b.textContent = '➡ ' + sentido.nome + ' • ' +
+          (sentido.total / 1000).toFixed(1).replace('.', ',') + ' km';
+        b.addEventListener('click', function () {
+          Array.prototype.forEach.call(
+            opcoes.querySelectorAll('button'),
+            function (outro) { outro.classList.remove('selecionada'); });
+          b.classList.add('selecionada');
+          prepararLinhaEscolhida(sentido);
+        });
+        opcoes.appendChild(b);
+      });
+      if (sentidos.length === 1) opcoes.querySelector('button').click();
+    }, function () {
+      if (minhaBusca !== linhaBuscaSequencia) return;
+      if (info) {
+        info.textContent = '⚠️ A busca no mapa falhou agora (internet/Overpass). ' +
+          'Tente de novo ou monte pelos endereços abaixo.';
+      }
+    }).then(function () { if (botao) botao.disabled = false; });
+  }
+  function montarLinhaPorEnderecos() {
+    var campoRef = document.getElementById('linhaRef');
+    var ref = escaparRefOverpass(campoRef ? campoRef.value : '') || 'Linha';
+    var origemTxt = (document.getElementById('linhaOrigem') || {}).value || '';
+    var destinoTxt = (document.getElementById('linhaDestino') || {}).value || '';
+    var info = document.getElementById('linhaInfo');
+    var botao = document.getElementById('montarLinhaEnderecos');
+    if (origemTxt.trim().length < 3 || destinoTxt.trim().length < 3) {
+      if (info) info.textContent = 'Preencha origem e destino da linha (ex.: Terminal Ibirité x BH).';
+      return;
+    }
+    var minhaBusca = ++linhaBuscaSequencia;
+    if (botao) botao.disabled = true;
+    if (info) info.textContent = '🔎 Achando os endereços e traçando pelas ruas reais…';
+    Promise.all([buscarEnderecos(origemTxt.trim()),
+                 buscarEnderecos(destinoTxt.trim())]).then(function (listas) {
+      if (!listas[0].length) throw new Error('origem não encontrada');
+      if (!listas[1].length) throw new Error('destino não encontrado');
+      var a = listas[0][0], b = listas[1][0];
+      var origem = { lat: parseFloat(a.lat), lon: parseFloat(a.lon),
+        nome: String(a.display_name || origemTxt).split(',')[0].trim() };
+      var destino = { lat: parseFloat(b.lat), lon: parseFloat(b.lon),
+        nome: String(b.display_name || destinoTxt).split(',')[0].trim() };
+      return buscarRotaOSRM([origem, destino]).then(function (resultado) {
+        if (minhaBusca !== linhaBuscaSequencia) return;
+        var coords = resultado.rota.geometry.coordinates;
+        var nome = ref + ' - ' + origem.nome + '/' + destino.nome;
+        return prepararLinhaEscolhida({ ref: ref, nome: nome,
+          de: origem.nome, para: destino.nome, coords: coords,
+          total: resultado.rota.distance || 0, buracos: 0,
+          fonte: 'enderecos' });
+      });
+    }).catch(function (erro) {
+      if (minhaBusca !== linhaBuscaSequencia) return;
+      if (info) {
+        info.textContent = '⚠️ Não consegui montar agora (' +
+          ((erro && erro.message) || 'falha de rede') +
+          '). Confira os endereços e tente de novo.';
+      }
+    }).then(function () { if (botao) botao.disabled = false; });
+  }
+  function iniciarLinhaAutomatica() {
+    if (!linhaAtual || !linhaAtual.coords || linhaAtual.coords.length < 2) {
+      statusEl.textContent = '🚌 Busque a linha e escolha o sentido primeiro.';
+      return;
+    }
+    var base = linhaAtual;
+    // numero da linha no letreiro/painel (urbano/metropolitano)
+    if (modeloOnibusAtual !== 'rodoviario') {
+      numeroLinhaAtual = base.ref;
+      try { localStorage.setItem('fagner-bus-numero-linha', base.ref); } catch (e) {}
+    }
+    atualizarLetreiroItinerario(base.de, base.para);
+    atualizarIdentificacaoOnibus();
+    sequenciaRota++; recalculandoRota = false;
+    destinoRota = null; paradasRotaPendentes = [];
+    if (typeof missaoAtual !== 'undefined') missaoAtual = null;
+    if (typeof atualizarHudMissao === 'function') atualizarHudMissao();
+    cancelarPreCarga();
+    modoJogoAtual = 'linha';
+    modoLivreSemGps = false;
+    if (setasRota) { cena.remove(setasRota); setasRota = null; }
+    setasRota = criarSetasRota(base.coords);
+    cena.add(setasRota);
+    rotaMinimapa = base.coords.map(function (c) { return paraXZ(c[1], c[0]); });
+    rotaProgressoAtual = 0; ultimoCorredorRota = -99999;
+    atualizarSetasRota.idx = 1;
+    // paradas com progresso recalculado sobre a rota desenhada
+    var totalRota = rotaPontos[rotaPontos.length - 1].dist;
+    base.total = totalRota;
+    (base.paradas || []).forEach(function (p) {
+      var infoP = distanciaRotaXZ(p.x, p.z);
+      if (infoP && isFinite(infoP.progresso)) p.progresso = infoP.progresso;
+    });
+    base.paradas = (base.paradas || [])
+      .filter(function (p) { return p.progresso > 100 && p.progresso < totalRota - 40; })
+      .sort(function (a, b) { return a.progresso - b.progresso; });
+    // terminal final: fim real do trajeto, todos descem
+    var fimRota = pontoNaRota(totalRota);
+    base.paradas.push({ x: fimRota.x, z: fimRota.z, nome: base.para,
+      progresso: totalRota - 6, terminal: true });
+    linhaIndiceParada = 0; linhaParadaPreparada = -1;
+    linhaPausaAte = 0; linhaBloqueadaAte = 0;
+    // nasce no inicio da linha, alinhado ao trajeto, faixa da direita
+    var inicio = pontoNaRota(0);
+    var rxI = -inicio.uz, rzI = inicio.ux;
+    onibus.position.set(inicio.x + rxI * 1.55,
+      alturaTerreno(inicio.x, inicio.z), inicio.z + rzI * 1.55);
+    onibus.rotation.y = Math.atan2(-inicio.ux, -inicio.uz);
+    focoAtualX = onibus.position.x; focoAtualZ = onibus.position.z;
+    velocidade = 0; distanciaViagemMetros = 0; setaConversao = 0;
+    velocidadeViaKmh = 40; viaCacheX = 1e12; viaCacheZ = 1e12;
+    alturaOnibusSuave = null; saidaPronta = false;
+    alinhamentoSaidaPendente = null;
+    desligarMotor();
+    if (typeof painelOnibus !== 'undefined') {
+      painelOnibus.portas = false;
+      if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+    }
+    paradoPorFreio = true; freioParadoDesde = 0;
+    cameraModo = 0; cameraDesignAtiva = false;
+    if (typeof aplicarVisibilidadeDesign === 'function') aplicarVisibilidadeDesign();
+    teclas['w'] = teclas['s'] = teclas['arrowup'] = teclas['arrowdown'] = false;
+    ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
+    embarcando = false;
+    var llInicio = paraLatLon(onibus.position.x, onibus.position.z);
+    limparFilaLonge(llInicio.lat, llInicio.lon);
+    carregarSaidaExata(llInicio.lat, llInicio.lon);
+    carregarCorredorRota(0, true);
+    iniciarOcupacaoViagem();
+    linhaAutomatica = true;
+    var guia = document.getElementById('guiaGps');
+    if (guia) guia.style.display = 'flex';
+    document.getElementById('textoGuia').textContent =
+      'Linha ' + base.ref + ' automática';
+    document.getElementById('distGuia').textContent =
+      base.paradas.length + ' pontos • ' +
+      (totalRota / 1000).toFixed(1).replace('.', ',') + ' km';
+    document.getElementById('setaGuia').textContent = '🚌';
+    document.getElementById('gps').classList.add('fechado');
+    if (document.activeElement && document.activeElement.blur) {
+      document.activeElement.blur();
+    }
+    statusEl.textContent = '🚌 Linha ' + base.ref + ' • ' + base.nome +
+      ': aperte L ou 🔑 Ligar que o ônibus anda automático, para nos ' +
+      base.paradas.length + ' pontos reais e os passageiros sobem e descem. ' +
+      'Você pode acelerar, frear e virar; soltando, ele volta para a rota.';
+  }
+  function proximaParadaLinha() {
+    if (!linhaAtual || !linhaAtual.paradas) return null;
+    while (linhaIndiceParada < linhaAtual.paradas.length &&
+           linhaAtual.paradas[linhaIndiceParada].progresso <
+             rotaProgressoAtual - 28 &&
+           linhaParadaPreparada !== linhaIndiceParada) {
+      linhaIndiceParada++; // ponto ficou para tras (desvio): nao volta
+    }
+    return linhaAtual.paradas[linhaIndiceParada] || null;
+  }
+  function prepararParadaLinha(parada) {
+    if (linhaParadaPreparada === linhaIndiceParada && servicoPonto) return;
+    linhaParadaPreparada = linhaIndiceParada;
+    var trecho = pontoNaRota(parada.progresso);
+    ponto.position.set(parada.x, alturaTerreno(parada.x, parada.z), parada.z);
+    if (trecho) ponto.rotation.y = Math.atan2(-trecho.uz, trecho.ux);
+    pontoLado = 1; banco.position.z = 0.8; teto.position.z = 0.55;
+    ponto.visible = true; pontoPosicionado = true;
+    prepararServicoPonto(parada.progresso, parada.nome || 'ponto de ônibus');
+  }
+  // velocidade automatica da linha: padrao da via (40 cidade / 32 BR),
+  // pedal sobe, curva e ponto reduzem, semaforo/mapa seguram no animar
+  function aplicarVelocidadeLinha(passo, tempo) {
+    paradoPorFreio = false; freioParadoDesde = 0;
+    if (velocidade < 0) velocidade = 0;
+    if (tempo < linhaPausaAte || tempo < linhaBloqueadaAte) {
+      velocidade = Math.max(0, velocidade - 0.05 * passo);
+      if (velocidade <= 0.001) velocidade = 0;
+      return;
+    }
+    var totalRota = rotaPontos[rotaPontos.length - 1].dist;
+    var restante = totalRota - rotaProgressoAtual;
+    var alvoKmh = (teclas['w'] || teclas['arrowup'])
+      ? velocidadeMaximaAtual() * 216
+      : velocidadePadraoAtual() * 216;
+    // curva adiante: olha a mudanca de rumo do trajeto e reduz antes
+    var aqui = pontoNaRota(rotaProgressoAtual + 6);
+    var adiante = pontoNaRota(rotaProgressoAtual +
+      Math.max(46, Math.abs(velocidade) * 216 * 2.4));
+    if (aqui && adiante) {
+      var cosCurva = aqui.ux * adiante.ux + aqui.uz * adiante.uz;
+      if (cosCurva < 0.86) alvoKmh = Math.min(alvoKmh, 24);
+      else if (cosCurva < 0.96) alvoKmh = Math.min(alvoKmh, 31);
+    }
+    var parada = proximaParadaLinha();
+    if (parada) {
+      var ateParada = parada.progresso - rotaProgressoAtual;
+      if (ateParada < 520 && !embarcando) prepararParadaLinha(parada);
+      if (ateParada <= 7) {
+        velocidade = 0;
+        if (!embarcando && servicoPonto) {
+          if (servicoPonto.embarcam + servicoPonto.desembarcam > 0) {
+            statusEl.textContent = '🚌 ' + (parada.nome || 'Ponto') +
+              ': abrindo as portas…';
+            embarcarPassageiros();
+          } else {
+            linhaPausaAte = tempo + 2600; // para no ponto mesmo sem troca
+            statusEl.textContent = '🚌 ' + (parada.nome || 'Ponto') +
+              ': parada rápida, sem embarque agora.';
+          }
+          linhaIndiceParada++;
+          linhaParadaPreparada = -1;
+          if (parada.terminal) {
+            linhaAutomatica = false;
+            statusEl.textContent = '🏁 Fim da linha ' + linhaAtual.ref +
+              ' em ' + linhaAtual.para + ': todos descem. ' +
+              'Abra o menu para outra linha ou o Modo Livre.';
+          }
+        }
+        return;
+      }
+      if (ateParada < 130) {
+        alvoKmh = Math.min(alvoKmh, Math.max(7, ateParada * 0.42));
+      }
+    }
+    if (restante < 60) alvoKmh = Math.min(alvoKmh, Math.max(6, restante * 0.4));
+    var alvo = alvoKmh / 216;
+    if (velocidade < alvo) {
+      velocidade = Math.min(alvo, velocidade + 0.011 * passo);
+    } else if (velocidade > alvo) {
+      velocidade = Math.max(alvo, velocidade - 0.030 * passo);
+    }
+  }
+  // direcao automatica: mira um ponto do trajeto adiante (faixa da
+  // direita); toque firme do Fagner sempre manda e depois ele volta
+  function entradaDirecaoLinha(velMs) {
+    var alvo = pontoNaRota(rotaProgressoAtual +
+      Math.max(20, Math.min(58, velMs * 2.0)));
+    if (!alvo) return 0;
+    var tx = alvo.x - alvo.uz * 1.55, tz = alvo.z + alvo.ux * 1.55;
+    var rumoAlvo = Math.atan2(-(tx - onibus.position.x),
+                              -(tz - onibus.position.z));
+    var dif = rumoAlvo - onibus.rotation.y;
+    while (dif > Math.PI) dif -= Math.PI * 2;
+    while (dif < -Math.PI) dif += Math.PI * 2;
+    return Math.max(-1, Math.min(1, -dif * 1.55));
+  }
+  function alternarModoJogo(modo) {
+    modoJogoAtual = modo === 'linha' ? 'linha' : 'livre';
+    var painelLivre = document.getElementById('modoLivrePainel');
+    var painelLinha = document.getElementById('modoLinhaPainel');
+    var botaoLivre = document.getElementById('abaModoLivre');
+    var botaoLinha = document.getElementById('abaModoLinha');
+    if (painelLivre) painelLivre.style.display =
+      modoJogoAtual === 'livre' ? '' : 'none';
+    if (painelLinha) painelLinha.style.display =
+      modoJogoAtual === 'linha' ? '' : 'none';
+    if (botaoLivre) botaoLivre.classList.toggle('selecionada',
+      modoJogoAtual === 'livre');
+    if (botaoLinha) botaoLinha.classList.toggle('selecionada',
+      modoJogoAtual === 'linha');
+    var titulo = document.getElementById('tituloMenuJogo');
+    if (titulo) {
+      titulo.firstChild.textContent = modoJogoAtual === 'linha'
+        ? '🚌 Modo Linha ' : '🚌 De onde vamos sair? ';
+    }
+    if (modoJogoAtual === 'linha') {
+      var campoRef = document.getElementById('linhaRef');
+      if (campoRef && !campoRef.value && numeroLinhaAtual) {
+        campoRef.value = numeroLinhaAtual;
+      }
+    }
+    try { localStorage.setItem('fagner-bus-modo-jogo', modoJogoAtual); } catch (e) {}
+  }
+  (function montarModoLinha() {
+    var botaoLivre = document.getElementById('abaModoLivre');
+    var botaoLinha = document.getElementById('abaModoLinha');
+    if (!botaoLivre || !botaoLinha) return;
+    botaoLivre.addEventListener('click', function () { alternarModoJogo('livre'); });
+    botaoLinha.addEventListener('click', function () { alternarModoJogo('linha'); });
+    document.getElementById('buscarLinha')
+      .addEventListener('click', buscarLinhaOverpass);
+    document.getElementById('montarLinhaEnderecos')
+      .addEventListener('click', montarLinhaPorEnderecos);
+    document.getElementById('iniciarLinha')
+      .addEventListener('click', iniciarLinhaAutomatica);
+    var campoRef = document.getElementById('linhaRef');
+    campoRef.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); buscarLinhaOverpass(); }
+    });
+    var modoSalvo = 'livre';
+    try { modoSalvo = localStorage.getItem('fagner-bus-modo-jogo') || 'livre'; }
+    catch (e) {}
+    alternarModoJogo(modoSalvo === 'linha' ? 'linha' : 'livre');
+  })();
+
   document.getElementById('sairLivre').onclick = function () {
     var botao = document.getElementById('sairLivre');
     if (botao.disabled) return;
@@ -12803,6 +13382,7 @@ return maplibregl$1;
         var setaGuiaLivre = document.getElementById('setaGuia');
         if (setaGuiaLivre) setaGuiaLivre.textContent = '🚌';
         cancelarPreCarga();
+        modoJogoAtual = 'livre'; linhaAutomatica = false; linhaAtual = null;
         modoLivreSemGps = true;
         ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
         var inicio = paraXZ(a.lat, a.lon);
@@ -13769,6 +14349,10 @@ return maplibregl$1;
           refletirPainelOnibus();
           statusEl.textContent = '🚪 Portas fechadas: pode seguir viagem.';
         }
+      } else if (typeof linhaAutomaticaAtiva === 'function' &&
+                 linhaAutomaticaAtiva() &&
+                 !(teclas['s'] || teclas['arrowdown'])) {
+        aplicarVelocidadeLinha(passo, tempo);
       } else if (teclas['s'] || teclas['arrowdown']) {
         // freio firme e imediato: primeiro para o ônibus. Ré só depois de
         // 2 s com o freio pressionado já parado; soltar antes cancela.
@@ -13847,6 +14431,11 @@ return maplibregl$1;
       var entradaDirecao = Math.abs(entradaVolanteToque) > 0.04
         ? entradaVolanteToque : entradaTeclado;
       if (Math.abs(entradaDirecao) < 0.08) entradaDirecao = 0; // reta firme: tremida leve não vira direção
+      if (typeof linhaAutomaticaAtiva === 'function' &&
+          linhaAutomaticaAtiva() && Math.abs(entradaDirecao) < 0.35 &&
+          Math.abs(velocidade) > 0.002) {
+        entradaDirecao = entradaDirecaoLinha(Math.abs(velocidade) * 60);
+      }
       var sinalEntrada = entradaDirecao > 0 ? 1 : entradaDirecao < 0 ? -1 : 0;
       if (sinalEntrada && ultimoSinalDirecao && sinalEntrada !== ultimoSinalDirecao &&
           tempo - ultimaInversaoDirecao < 380 && Math.abs(entradaDirecao) < 0.45) {
@@ -14048,6 +14637,8 @@ return maplibregl$1;
         onibus.position.z = testeZ;
       }
       if (bateuObstaculo) {
+        if (typeof linhaAutomaticaAtiva === 'function' &&
+            linhaAutomaticaAtiva()) linhaBloqueadaAte = tempo + 2500;
         registrarColisaoMissao(tempo);
         velocidade = 0;
         var avisoBatida = bateuObstaculo.predio && bateuObstaculo.predio.pilarEstrutura
@@ -14276,7 +14867,7 @@ return maplibregl$1;
   });
 </script>
 <script>
-if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=115').catch(function(){});});}
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js?v=128').catch(function(){});});}
 window.addEventListener('offline',function(){var e=document.getElementById('status');if(e)e.textContent='📴 Offline: usando locais salvos e mapa já carregado neste aparelho.';});
 window.addEventListener('online',function(){var e=document.getElementById('status');if(e)e.textContent='📶 Internet voltou: mapa e busca atualizando.';});
 </script>
