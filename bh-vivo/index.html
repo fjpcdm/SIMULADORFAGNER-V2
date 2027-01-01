@@ -675,7 +675,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus MapLibre vetorial 3D</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus nitidez pista vista cima</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -887,7 +887,7 @@ return maplibregl$1;
   var render = new THREE.WebGLRenderer({ antialias: true, alpha: true, // borda limpa da visao aprovada; pixel adaptativo protege o quadro
     stencil: false, powerPreference: aparelhoLeve ? 'default' : 'high-performance' });
   render.setSize(innerWidth, innerHeight);
-  var qualidadePixel = aparelhoLeve ? 1.18 : Math.min(devicePixelRatio || 1, 1.6); // nitidez da visao antiga; adaptativo alivia sob carga
+  var qualidadePixel = aparelhoLeve ? 1.4 : Math.min(devicePixelRatio || 1, 1.8); // nitidez da visao antiga; adaptativo alivia sob carga
   render.setPixelRatio(qualidadePixel);
   if (THREE.sRGBEncoding) render.outputEncoding = THREE.sRGBEncoding;
   if (THREE.ACESFilmicToneMapping) { render.toneMapping = THREE.ACESFilmicToneMapping; render.toneMappingExposure = 1.18; }
@@ -898,7 +898,7 @@ return maplibregl$1;
   document.body.appendChild(render.domElement);
   // nitidez das texturas no asfalto/fachadas sem custo de geometria:
   // filtro anisotrópico alto (limitado pelo aparelho) + cor sRGB
-  var anisotropiaMax = Math.min(aparelhoLeve ? 4 : 8, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
+  var anisotropiaMax = Math.min(aparelhoLeve ? 8 : 16, render.capabilities.getMaxAnisotropy ? render.capabilities.getMaxAnisotropy() : 8);
   function nitidezTextura(textura) {
     textura.anisotropy = anisotropiaMax;
     if (THREE.sRGBEncoding) textura.encoding = THREE.sRGBEncoding;
@@ -1399,6 +1399,11 @@ return maplibregl$1;
     if (caixa) caixa.style.display = mapaVetorialAtivo ? 'block' : 'none';
     chao.visible = !mapaVetorialAtivo;
     ceu.visible = !mapaVetorialAtivo;
+    // pista unica: com vetor ativo a rua e a do bloco vetorial (nitida e
+    // alinhada); a malha de asfalto 3D por cima duplicava e desalinhava.
+    // Desligado/falha: asfalto 3D volta. Pintura/nomes 3D continuam.
+    if (typeof matRua !== 'undefined') matRua.visible = !mapaVetorialAtivo;
+    if (typeof matCalcada !== 'undefined') matCalcada.visible = !mapaVetorialAtivo;
     cena.background = mapaVetorialAtivo ? null : new THREE.Color(corFundoCena);
     var botao = document.getElementById('painelMapaVetorial');
     if (botao) botao.classList.toggle('ativo', mapaVetorialLigado);
@@ -1411,9 +1416,9 @@ return maplibregl$1;
         container: 'mapaVetorial',
         style: 'https://tiles.openfreemap.org/styles/liberty',
         center: [centro.lon, centro.lat], zoom: 17, pitch: 62, bearing: 0,
-        interactive: false, maxPitch: 82, fadeDuration: 0,
+        interactive: false, maxPitch: 82, fadeDuration: 0, antialias: true,
         attributionControl: { compact: true },
-        pixelRatio: aparelhoLeve ? 1 : Math.min(devicePixelRatio || 1, 1.5)
+        pixelRatio: Math.min(devicePixelRatio || 1, 2) // vista de cima nitida: nao travar em 1 no celular
       });
     } catch (e) { mapaVetorial = null; aplicarModoVetorial(); return; }
     var prazo = setTimeout(function () {
@@ -1425,12 +1430,12 @@ return maplibregl$1;
       clearTimeout(prazo);
       try {
         // predio 3D do bloco vetorial mais presente: altura real do OSM
-        if (mapaVetorial.getLayer('building-3d')) {
-          mapaVetorial.setPaintProperty('building-3d',
-            'fill-extrusion-opacity', 0.94);
-          mapaVetorial.setPaintProperty('building-3d',
-            'fill-extrusion-color', 'hsl(32,18%,78%)');
-        }
+        // sem duplicar: predio quem desenha e o cenario 3D nosso (o aprovado);
+        // o vetor fica com rua/quadra/nome nitidos por baixo
+        ['building-3d','building'].forEach(function (camada) {
+          if (mapaVetorial.getLayer(camada))
+            mapaVetorial.setLayoutProperty(camada, 'visibility', 'none');
+        });
       } catch (e) {}
       mapaVetorialAtivo = mapaVetorialLigado;
       aplicarModoVetorial();
@@ -1441,7 +1446,7 @@ return maplibregl$1;
   var vetorDirecaoCamera = null;
   function sincronizarMapaVetorial(tempo) {
     if (!mapaVetorialAtivo || !mapaVetorial) return;
-    if (tempo - ultimoSyncVetorial < 33) return;
+    if (tempo - ultimoSyncVetorial < 16) return;
     ultimoSyncVetorial = tempo;
     if (!vetorDirecaoCamera) vetorDirecaoCamera = new THREE.Vector3();
     camera.getWorldDirection(vetorDirecaoCamera);
@@ -1470,6 +1475,11 @@ return maplibregl$1;
     zoom = Math.max(15, Math.min(21, zoom));
     inclinacao = Math.max(0, Math.min(82, inclinacao));
     try {
+      // mesmo campo de visao da camera 3D: sem isso o mapa vetorial
+      // (36,9 graus) desalinhava da pista 3D (58) fora do centro
+      if (mapaVetorial.transform &&
+          Math.abs(mapaVetorial.transform.fov - Math.min(60, camera.fov)) > 0.5)
+        mapaVetorial.transform.fov = Math.min(60, camera.fov);
       mapaVetorial.jumpTo({ center: [ll.lon, ll.lat], zoom: zoom,
                             bearing: rumo, pitch: inclinacao });
     } catch (e) {}
@@ -1499,10 +1509,11 @@ return maplibregl$1;
   // grama e portão de garagem desenhados em canvas e reaproveitados
   function texturaProcedural(tipo) {
     var tela = document.createElement('canvas');
-    tela.width = tela.height = tipo === 'asfalto' ? 512 : 256; // asfalto nitido perto; resto leve
+    tela.width = tela.height = tipo === 'asfalto' ? 1024 : 512; // asfalto nitido perto; resto leve
     var ctx = tela.getContext('2d');
     var semente = 1234567;
     function aleatorio() { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; }
+    if (tipo !== 'asfalto') ctx.scale(tela.width / 256, tela.height / 256);
     if (tipo === 'asfalto') {
       ctx.scale(tela.width / 512, tela.height / 512); // mesmo desenho, textura simples no celular
       // cor original do asfalto, rua bem pavimentada em qualquer região:
@@ -12953,9 +12964,9 @@ return maplibregl$1;
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 24 ? 1.0 : mediaQuadro > 19 ? 1.12 : 1.28) // nitidez antiga com freio sob carga
-        : (mediaQuadro > 34 ? 1.15 : mediaQuadro > 25 ? 1.35 :
-           Math.min(devicePixelRatio || 1, 1.6)); // piso nítido: nunca borra a 1,0
+        ? (mediaQuadro > 26 ? 1.25 : mediaQuadro > 20 ? 1.4 : 1.55) // nitidez antiga com freio sob carga
+        : (mediaQuadro > 34 ? 1.3 : mediaQuadro > 25 ? 1.5 :
+           Math.min(devicePixelRatio || 1, 1.8)); // piso nítido: nunca borra a 1,0
       var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
       if (Math.abs(passoPixel) > 0.04) {
         qualidadePixel += passoPixel;
