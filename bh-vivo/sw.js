@@ -1,6 +1,6 @@
 // Fagner Bus offline: pagina e dados no aparelho; mapa ja baixado
 // continua no Cache Storage do jogo. Area nova precisa de internet.
-var CACHE='fagner-bus-v117';
+var CACHE='fagner-bus-v118';
 var ARQUIVOS=['./','./index.html','./locais.json','./manifest.webmanifest'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ARQUIVOS)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('fagner-bus-')===0&&k!==CACHE&&k!=='fagner-bus-api'}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
