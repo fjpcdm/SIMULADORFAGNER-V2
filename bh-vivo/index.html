@@ -568,7 +568,7 @@
 </div>
 
 <div id="gps">
-  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus empresas painel D Para</small></h3>
+  <h3>🧭 GPS — onde você vai? <small style="color:#b77900">v Fagner Bus Gontijo imagem</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -6096,16 +6096,35 @@
         ctx.ellipse(X(0.66),0.64*H,34,15,ladoDireito?-0.5:0.5,0,Math.PI*2); ctx.fill();
         nomeLateral('pássaro verde',0.50,0.63,'bold 76px Arial','#ffffff',0.62);
       } else if (empresaRodoviariaAtual === 'gontijo') {
-        // Gontijo: amarelo atrás, branco na frente, varreduras verdes
-        // cruzando a saia e nome preto — igual à plotagem conhecida
-        poligono([[0.01,0.50],[0.60,0.50],[0.43,0.96],[0.01,0.96]],'#ffcf00');
-        poligono([[0.60,0.50],[0.99,0.50],[0.99,0.96],[0.43,0.96]],'#ffffff');
-        faixaCurva(0.86,0.64,'#009444',0.105);
-        faixaCurva(0.77,0.56,'#8dc63f',0.055);
-        faixaCurva(0.93,0.80,'#ffcf00',0.035);
-        textoCanvas(ctx,'G',X(0.20),0.68*H,'italic bold 104px Arial','#009444');
-        nomeLateral('GONTIJO',0.55,0.64,'bold 88px Arial','#111820',0.56);
-        nomeLateral('Premium',0.84,0.74,'italic bold 28px Arial','#111820',0.20);
+        // Gontijo igual à imagem enviada: amarelo dominante da traseira
+        // até perto da porta, frente branca, grande varredura verde em
+        // dois tons subindo para a frente e saia branca dos bagageiros.
+        ret(0, 0.80, 0, 0.165, '#ffd400');       // testeira/teto amarelo
+        ret(0.80, 1, 0, 0.165, '#ffffff');       // frente branca
+        poligono([[0.01,0.50],[0.74,0.50],[0.62,0.72],[0.48,0.96],[0.01,0.96]],'#ffd400');
+        poligono([[0.74,0.50],[0.99,0.50],[0.99,0.96],[0.48,0.96],[0.62,0.72]],'#ffffff');
+        // varredura verde principal, larga, da saia traseira à porta
+        ctx.fillStyle='#008a4b'; ctx.beginPath();
+        ctx.moveTo(X(0.16),0.96*H);
+        ctx.bezierCurveTo(X(0.34),0.78*H,X(0.52),0.62*H,X(0.79),0.50*H);
+        ctx.lineTo(X(0.88),0.50*H);
+        ctx.bezierCurveTo(X(0.62),0.68*H,X(0.46),0.84*H,X(0.34),0.96*H);
+        ctx.closePath(); ctx.fill();
+        // segundo tom verde, filete acima da varredura
+        ctx.fillStyle='#57a639'; ctx.beginPath();
+        ctx.moveTo(X(0.30),0.86*H);
+        ctx.bezierCurveTo(X(0.46),0.68*H,X(0.62),0.56*H,X(0.82),0.50*H);
+        ctx.lineTo(X(0.88),0.50*H);
+        ctx.bezierCurveTo(X(0.64),0.62*H,X(0.48),0.76*H,X(0.38),0.90*H);
+        ctx.closePath(); ctx.fill();
+        // saia branca dos bagageiros na frente/meio, como na imagem
+        poligono([[0.36,0.96],[0.46,0.82],[0.99,0.82],[0.99,0.96]],'#ffffff');
+        nomeLateral('GONTIJO',0.30,0.625,'bold 92px Arial','#111820',0.42);
+        nomeLateral('Premium',0.80,0.545,'italic bold 30px Georgia','#8a6d00',0.20);
+        // símbolo G amarelo/verde perto da frente, como na imagem
+        textoCanvas(ctx,'G',X(0.905),0.86*H,'italic bold 54px Arial','#ffd400');
+        ctx.strokeStyle='#008a4b'; ctx.lineWidth=5; ctx.beginPath();
+        ctx.moveTo(X(0.875),0.895*H); ctx.lineTo(X(0.94),0.895*H); ctx.stroke();
       } else if (empresaRodoviariaAtual === 'saritur') {
         ret(0,1,0.50,0.96,'#f26a1b');
         poligono([[0.01,0.96],[0.01,0.72],[0.38,0.58],[0.78,0.74],[0.99,0.66],[0.99,0.96]],'#e85d0c');
@@ -6152,7 +6171,7 @@
       textoCanvas(ctx, 'Marcopolo', X(0.82), 0.56 * H, 'italic bold 24px Arial',
                   empresaRodoviariaAtual==='gontijo'||empresaRodoviariaAtual==='aguabranca' ? '#333c42' : '#ffffff');
       textoCanvas(ctx, 'Viaggio 1050', X(0.94), 0.24 * H, 'bold 19px Arial', '#ffffff');
-      if (prefixoRodoviarioAtual) textoCanvas(ctx, prefixoRodoviarioAtual, X(0.075), 0.60 * H, 'bold 34px Arial', emp.nomeCor);
+      if (prefixoRodoviarioAtual) textoCanvas(ctx, prefixoRodoviarioAtual, X(empresaRodoviariaAtual==='gontijo'?0.065:0.075), (empresaRodoviariaAtual==='gontijo'?0.585:0.60) * H, 'bold 34px Arial', emp.nomeCor);
       if (!plotagemInteira) {
         // Vãos reais recortados na lateral: as tampas do maleiro e a
         // folha da porta são recortes desta mesma plotagem, então a
@@ -6254,11 +6273,25 @@
       textoCanvas(ctx, 'Marcopolo', W * 0.50, H * 0.565,
                   'italic bold 30px Arial', '#ffffff');
       if (empresaRodoviariaAtual === 'gontijo') {
-        ctx.strokeStyle = '#009444'; ctx.lineWidth = 12; ctx.beginPath();
-        ctx.moveTo(0, H * 0.735);
-        ctx.quadraticCurveTo(W * 0.42, H * 0.645, W, H * 0.705); ctx.stroke();
-        textoCanvas(ctx, 'GONTIJO', W * 0.50, H * 0.665,
-                    'bold 42px Arial', '#111820');
+        // Frente igual à imagem: testeira amarela, faixa branca sob o
+        // para-brisa, varredura verde/amarela e símbolo G central.
+        ctx.fillStyle = '#ffd400'; ctx.fillRect(0, 0, W, H * 0.065);
+        ctx.fillStyle = '#ffffff'; ctx.beginPath();
+        ctx.moveTo(0, H * 0.50); ctx.quadraticCurveTo(W*0.50,H*0.56,W,H*0.50);
+        ctx.lineTo(W,H*0.78); ctx.quadraticCurveTo(W*0.50,H*0.72,0,H*0.78);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#008a4b'; ctx.beginPath();
+        ctx.moveTo(0,H*0.66); ctx.quadraticCurveTo(W*0.38,H*0.55,W*0.72,H*0.62);
+        ctx.quadraticCurveTo(W*0.88,H*0.65,W,H*0.62); ctx.lineTo(W,H*0.70);
+        ctx.quadraticCurveTo(W*0.55,H*0.74,0,H*0.74); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#ffd400'; ctx.beginPath();
+        ctx.moveTo(0,H*0.74); ctx.quadraticCurveTo(W*0.50,H*0.68,W,H*0.72);
+        ctx.lineTo(W,H*0.78); ctx.quadraticCurveTo(W*0.50,H*0.74,0,H*0.80);
+        ctx.closePath(); ctx.fill();
+        textoCanvas(ctx,'Premium',W*0.72,H*0.565,'italic bold 28px Georgia','#8a6d00');
+        textoCanvas(ctx,'G',W*0.50,H*0.665,'italic bold 72px Arial','#ffd400');
+        ctx.strokeStyle='#008a4b'; ctx.lineWidth=6; ctx.beginPath();
+        ctx.moveTo(W*0.43,H*0.705); ctx.lineTo(W*0.58,H*0.705); ctx.stroke();
       }
       ctx.strokeStyle = '#8a939c'; ctx.lineWidth = 5;
       ctx.beginPath(); ctx.moveTo(W * 0.22, H * 0.78);
@@ -6303,7 +6336,23 @@
     // redesenhado da empresa escolhida, sem propaganda.
     var yAd = H * 0.13, hAd = H * (modelo === 'rodoviario' ? 0.34 : 0.30);
     ctx.fillStyle = '#18222c'; ctx.fillRect(W * 0.10, yAd, W * 0.80, hAd);
-    if (modelo === 'rodoviario') {
+    if (modelo === 'rodoviario' && empresaRodoviariaAtual === 'gontijo') {
+      // Traseira igual à imagem: amarelo em cima, G grande, GONTIJO
+      // preto, varredura verde/vermelha fina e branco embaixo.
+      ctx.fillStyle = '#ffd400'; ctx.fillRect(0, 0, W, H * 0.52);
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(0, H * 0.52, W, H * 0.48);
+      ctx.fillStyle = '#111820'; ctx.fillRect(W*0.08,H*0.10,W*0.84,H*0.035);
+      textoCanvas(ctx,'G',W*0.50,H*0.245,'italic bold 118px Arial','#111820');
+      ctx.strokeStyle='#008a4b'; ctx.lineWidth=8; ctx.beginPath();
+      ctx.moveTo(W*0.34,H*0.31); ctx.quadraticCurveTo(W*0.52,H*0.26,W*0.68,H*0.31); ctx.stroke();
+      textoCanvas(ctx,'GONTIJO',W*0.50,H*0.425,'bold 76px Arial','#111820','center',W*0.78);
+      ctx.strokeStyle='#008a4b'; ctx.lineWidth=13; ctx.beginPath();
+      ctx.moveTo(W*0.10,H*0.545); ctx.quadraticCurveTo(W*0.42,H*0.49,W*0.72,H*0.545);
+      ctx.quadraticCurveTo(W*0.84,H*0.565,W*0.92,H*0.54); ctx.stroke();
+      ctx.strokeStyle='#d90429'; ctx.lineWidth=6; ctx.beginPath();
+      ctx.moveTo(W*0.10,H*0.575); ctx.quadraticCurveTo(W*0.45,H*0.52,W*0.92,H*0.57); ctx.stroke();
+      if (prefixoRodoviarioAtual) textoCanvas(ctx,prefixoRodoviarioAtual,W*0.80,H*0.66,'bold 34px Arial','#111820');
+    } else if (modelo === 'rodoviario') {
       var empLogo = empresaAtual();
       var corLogo = empresaRodoviariaAtual === 'gontijo' ? '#ffcf00' :
                     empresaRodoviariaAtual === 'unida' ? '#ffd60a' :
@@ -6357,7 +6406,8 @@
                   W * 0.50, H * 0.66, 'bold 28px Arial', '#ffffff', 'center', W * 0.86);
     } else {
       var empT = empresaAtual();
-      ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H * 0.10);
+      if (empresaRodoviariaAtual !== 'gontijo') { ctx.fillStyle = '#f7f8f8'; ctx.fillRect(0, 0, W, H * 0.10); }
+      if (empresaRodoviariaAtual !== 'gontijo') {
       ctx.fillStyle = empT.c1; ctx.beginPath();
       ctx.moveTo(W * 0.06, H * 0.50);
       ctx.quadraticCurveTo(W * 0.34, H * 0.585, W * 0.58, H * 0.535);
@@ -6370,13 +6420,11 @@
       ctx.moveTo(W * 0.06, H * 0.675);
       ctx.quadraticCurveTo(W * 0.38, H * 0.745, W * 0.68, H * 0.645);
       ctx.quadraticCurveTo(W * 0.84, H * 0.60, W * 0.94, H * 0.64); ctx.stroke();
+      }
       ctx.fillStyle = '#20262c';
       for (var i = 0; i < 5; i++) ctx.fillRect(W * 0.34, H * (0.74 + i * 0.038), W * 0.32, H * 0.018);
       textoCanvas(ctx, 'Marcopolo', W * 0.74, H * 0.86, 'italic bold 25px Arial', '#333c42');
       if (prefixoRodoviarioAtual) textoCanvas(ctx, prefixoRodoviarioAtual, W * 0.20, H * 0.86, 'bold 32px Arial', '#333c42');
-      if (empresaRodoviariaAtual === 'gontijo')
-        textoCanvas(ctx, 'GONTIJO', W * 0.50, H * 0.705,
-                    'bold 44px Arial', '#111820');
     }
     [-1,1].forEach(function(lado) {
       var x = lado < 0 ? W * 0.04 : W * 0.88;
@@ -6692,15 +6740,15 @@
         var gradTetoG = ctx.createLinearGradient(0, 0, 0, H);
         gradTetoG.addColorStop(0, '#ffffff');
         gradTetoG.addColorStop(0.45, '#ffffff');
-        gradTetoG.addColorStop(0.62, '#ffcf00');
-        gradTetoG.addColorStop(1, '#ffcf00');
+        gradTetoG.addColorStop(0.62, '#ffd400');
+        gradTetoG.addColorStop(1, '#ffd400');
         ctx.fillStyle = gradTetoG; ctx.fillRect(0, 0, W, H);
-        ctx.strokeStyle = '#009444'; ctx.lineCap = 'round';
+        ctx.strokeStyle = '#008a4b'; ctx.lineCap = 'round';
         ctx.lineWidth = 34; ctx.beginPath();
         ctx.moveTo(W * 0.06, H * 0.78);
         ctx.bezierCurveTo(W * 0.34, H * 0.58, W * 0.66, H * 0.82, W * 0.94, H * 0.62);
         ctx.stroke();
-        ctx.strokeStyle = '#8dc63f'; ctx.lineWidth = 18; ctx.beginPath();
+        ctx.strokeStyle = '#57a639'; ctx.lineWidth = 18; ctx.beginPath();
         ctx.moveTo(W * 0.06, H * 0.86);
         ctx.bezierCurveTo(W * 0.34, H * 0.68, W * 0.66, H * 0.90, W * 0.94, H * 0.72);
         ctx.stroke();
