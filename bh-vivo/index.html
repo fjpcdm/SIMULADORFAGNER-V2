@@ -667,7 +667,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus streaming continuo 50</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus livre pista 40 pedal</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1648,86 +1648,6 @@
       return { tipo: 'parada para lanche', raio: 42 };
     return null;
   }
-  // ultrapassar/desviar respeitando o trânsito: pela esquerda, só com
-  // veículo lento/parado adiante ou ao lado e sem contramão no caminho;
-  // semáforo continua valendo (desviar de faixa não fura o vermelho).
-  function ultrapassagemPermitida(x, z, atualX, atualZ) {
-    if (typeof veiculos === 'undefined' || typeof onibus === 'undefined')
-      return false;
-    var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
-    var lateralMov = (x - atualX) * -fz + (z - atualZ) * fx; // + direita
-    var jaFora = false;
-    var infoAtual = pistaMaisPerto(atualX, atualZ);
-    if (infoAtual && infoAtual.folga > 1.0) jaFora = true;
-    if (!jaFora && lateralMov > -0.01) return false; // só pela esquerda
-    var alvoLento = false;
-    for (var i = 0; i < veiculos.length; i++) {
-      var v = veiculos[i];
-      if (!v.seg || !v.grupo) continue;
-      var dx = v.grupo.position.x - atualX, dz = v.grupo.position.z - atualZ;
-      var adiante = dx * fx + dz * fz;
-      var lateral = dx * -fz + dz * fx;
-      var mesmoSentido = (v.fx * fx + v.fz * fz) > 0.55;
-      if (!mesmoSentido) {
-        // contramão vindo no espaço do desvio: não ultrapassa
-        if (adiante > -6 && adiante < 55 && lateral < -0.5 && lateral > -7)
-          return false;
-        continue;
-      }
-      if (adiante > -14 && adiante < 38 && Math.abs(lateral) < 4.6 &&
-          (v.velAtual || 0) < Math.abs(typeof velocidade !== 'undefined' ? velocidade : 0) + 0.02)
-        alvoLento = true;
-    }
-    return alvoLento;
-  }
-  // limite suave da pista: encostar no acostamento pode, sair muito não.
-  // Devolve a posição já contida, deslizando ao longo da borda.
-  function pistaAlinhadaPerto(x, z) {
-    // virando numa esquina, a rua de destino ainda pode estar a alguns
-    // metros do centro do ônibus: se há pista alinhada ao rumo perto,
-    // a virada é legítima e não pode ser contida deslizando de lado.
-    if (typeof onibus === 'undefined') return null;
-    var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
-    var ccx = Math.floor(x / celulaPista), ccz = Math.floor(z / celulaPista);
-    consultaPista++;
-    var melhor = null, melhorFolga = 1e18;
-    for (var gx = ccx - 1; gx <= ccx + 1; gx++)
-      for (var gz = ccz - 1; gz <= ccz + 1; gz++) {
-        var lista = gradePista[gx + ',' + gz];
-        if (!lista) continue;
-        for (var i = 0; i < lista.length; i++) {
-          var seg = lista[i];
-          if (seg._consulta === consultaPista) continue;
-          seg._consulta = consultaPista;
-          var ux = (seg.x2 - seg.x1) / seg.comp, uz = (seg.z2 - seg.z1) / seg.comp;
-          if (Math.abs(ux * fx + uz * fz) < 0.35) continue; // esquina: rumo já virando p/ a rua de destino
-          var d = distanciaAoTrecho(x, z, seg);
-          var folga = d.dist - seg.metade;
-          if (folga < melhorFolga) { melhorFolga = folga; melhor = seg; }
-        }
-      }
-    return melhorFolga <= 4.2 ? melhor : null; // folga da esquina, sem liberar sair da pista em trecho comum
-  }
-  function limitarForaDaPista(x, z, atualX, atualZ) {
-    if (zonaParadaPermitida(x, z)) return { x: x, z: z, limitou: false };
-    var info = pistaMaisPerto(x, z);
-    if (!info || !info.seg || info.folga <= 1.0)
-      return { x: x, z: z, limitou: false };
-    // ultrapassagem/desvio pela esquerda pode encostar mais fora,
-    // até 3,4 m da borda, e depois volta para a pista
-    if (info.folga <= 3.4 && ultrapassagemPermitida(x, z, atualX, atualZ))
-      return { x: x, z: z, limitou: false };
-    if (pistaAlinhadaPerto(x, z)) return { x: x, z: z, limitou: false };
-    var infoAtual = pistaMaisPerto(atualX, atualZ);
-    // já estava fora (saindo de uma parada): voltar p/ pista sempre pode
-    if (infoAtual && info.folga < infoAtual.folga - 0.02)
-      return { x: x, z: z, limitou: false };
-    var dx = x - info.x, dz = z - info.z, dist = Math.hypot(dx, dz) || 1;
-    var alvo = info.seg.metade + 1.0;
-    return { x: info.x + dx / dist * alvo, z: info.z + dz / dist * alvo,
-             limitou: true };
-  }
-
   function centroidePoligono(coords) {
     var area2 = 0, cx = 0, cz = 0;
     for (var i = 0; i < coords.length; i++) {
@@ -5077,7 +4997,7 @@
     if (!(typeof motorLigado !== 'undefined' && motorLigado)) {
       statusEl.textContent = tempoEsgotado
         ? '⚠️ Parte do mapa segue em segundo plano. Aperte L para começar a viagem.'
-        : '✅ Mapa do corredor carregado. Aperte L ou Dar partida para começar a 50 km/h, seguindo a seta.';
+        : '✅ Mapa do corredor carregado. Aperte L ou Dar partida para começar devagar, seguindo a seta.';
     }
     atualizarPlaca();
     atualizarPreCargaUI();
@@ -11893,12 +11813,13 @@
   var distanciaViagemMetros = 0;
   var velocidadeViaKmh = 50, viaCacheX = 1e12, viaCacheZ = 1e12;
   function velocidadeDaViaKmh() {
-    // velocidade padrao pedida: 50 km/h em qualquer via
-    velocidadeViaKmh = 50;
-    return 50;
+    // velocidade padrao mais devagar: 40 km/h em qualquer via;
+    // acima disso so acelerando no pedal
+    velocidadeViaKmh = 40;
+    return 40;
   }
   function velocidadePadraoAtual() {
-    // primeiro km: sai baixo e atinge o padrão de 50 km/h progressivamente,
+    // primeiro km: sai baixo e atinge o padrão de 40 km/h progressivamente,
     // sem salto, ao completar 1 km. Parar no meio não reinicia a rampa.
     var alvo = velocidadeDaViaKmh();
     var d = distanciaViagemMetros;
@@ -11909,7 +11830,7 @@
     return (inicio + (alvo - inicio) * suave) / 216;
   }
   function velocidadeMaximaAtual() {
-    // acelerando manual passa um pouco do padrão de 50 km/h, sem virar corrida
+    // acelerando no pedal passa do padrão de 40 km/h, sem virar corrida
     return Math.min(120, velocidadeDaViaKmh() + 20) / 216;
   }
   function desenharMinimapaRota() {
@@ -12046,7 +11967,7 @@
       statusEl.textContent = '🔑 Partida dada! Feche as portas no 🚪 para o ônibus andar.';
     } else {
       statusEl.textContent = motorLigado
-        ? '🔑 Partida dada! Ônibus parado: acelere para sair. A velocidade padrão é 50 km/h.'
+        ? '🔑 Partida dada! Ônibus parado: acelere para sair. A velocidade padrão é 40 km/h e só acelera no pedal.'
         : '🔑 Motor desligado. Ônibus parado, pronto para nova partida com L.';
     }
   }
@@ -12695,22 +12616,21 @@
         paradoPorFreio = false;
         freioParadoDesde = 0;
         if (velocidade < 0) velocidade = 0;
-        // acelerar manual aumenta além dos 50 km/h automáticos
+        // acelerar no pedal aumenta além dos 40 km/h padrão
         velocidade = Math.min(velocidade + 0.016 * passo, velocidadeMaximaAtual());
       } else if (paradoPorFreio || velocidade < 0) {
         // soltou o freio: cancela espera e ré, ônibus fica parado
         velocidade = 0;
         paradoPorFreio = true;
         freioParadoDesde = 0;
-      } else if (velocidade < velocidadePadraoAtual()) {
-        // automático (após acelerar): sobe suave até o padrão de 50 km/h e mantém
-        velocidade = Math.min(velocidadePadraoAtual(),
-          velocidade + 0.009 * passo);
-      } else {
-        // soltou o acelerador: volta suave para a velocidade padrão atual
+      } else if (velocidade > velocidadePadraoAtual()) {
+        // soltou o acelerador acima do padrão: volta suave para os
+        // 40 km/h padrão e mantém
         velocidade = Math.max(velocidadePadraoAtual(),
           velocidade - 0.008 * passo);
       }
+      // abaixo do padrão e sem pedal: NÃO acelera sozinho; mantém a
+      // velocidade alcançada até ele usar o acelerador de novo
       // seta de conversão: reduz o bastante para a curva (32 km/h);
       // desliga ao concluir a virada ou após 14 s, e o padrão volta
       if (setaConversao) {
@@ -12894,16 +12814,12 @@
       var deslocZ = -Math.cos(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
       var deslocTotal = Math.hypot(deslocX, deslocZ);
       var subPassos = Math.max(1, Math.ceil(deslocTotal / 0.45));
-      var bateuObstaculo = null, contidoNaPista = false;
+      var bateuObstaculo = null;
       for (var sp=1; sp<=subPassos; sp++) {
         var testeX = onibus.position.x + deslocX * sp / subPassos;
         var testeZ = onibus.position.z + deslocZ * sp / subPassos;
-        // não sair muito fora da pista; só ponto/posto/lanche/rodoviária
-        // liberam encostar fora. Na borda desliza, sem travar a viagem.
-        var contido = limitarForaDaPista(testeX, testeZ,
-          onibus.position.x, onibus.position.z);
-        testeX = contido.x; testeZ = contido.z;
-        if (contido.limitou) contidoNaPista = true;
+        // sem proibicao de sair da pista: o onibus anda livre tambem
+        // fora dela (colisao com construcao/veiculo continua valendo)
         bateuObstaculo = obstaculoColidindo(testeX, testeZ, onibus.rotation.y);
         if (bateuObstaculo) break;
         distanciaViagemMetros += Math.hypot(testeX - onibus.position.x,
@@ -12911,9 +12827,6 @@
         onibus.position.x = testeX;
         onibus.position.z = testeZ;
       }
-      if (contidoNaPista && Math.abs(velocidade) > 0.02 &&
-          statusEl.textContent.indexOf('Mantenha na pista') < 0)
-        statusEl.textContent = '🛣️ Mantenha na pista: encostar fora só em ponto de ônibus, posto, parada para lanche ou rodoviária.';
       if (bateuObstaculo) {
         registrarColisaoMissao(tempo);
         velocidade = 0;
