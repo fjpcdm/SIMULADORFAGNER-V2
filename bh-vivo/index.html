@@ -677,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus mapa carrega andando</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus viaduto vao livre altura</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1968,6 +1968,89 @@ return maplibregl$1;
   var gradePredios = {}; // busca de duplicado/vizinho sem varrer todos
   var gradeColisaoPredios = {}; // pegadas por célula p/ ônibus não atravessar casa
 
+  // ===== pilares de viaduto/passarela: nunca no meio da pista térrea =====
+  // A checagem antiga olhava só a pista MAIS perto, que é o próprio
+  // viaduto: a rua que cruza por baixo (Rodoviária de BH) ficava
+  // mascarada e o pilar nascia no meio dela. Agora vale TODA pista
+  // térrea perto do ponto, e pilar já desenhado sai se a rua de baixo
+  // só carregar depois dele.
+  var gradePilaresEstrutura = {};
+  function ehEstruturaElevadaSeg(seg) {
+    return seg.estrutura === 'ponte' || seg.estrutura === 'passarela' ||
+           seg.estrutura === 'ferrovia';
+  }
+  function pistaTerreaInvade(x, z, raio) {
+    var ccx = Math.floor(x / celulaPista), ccz = Math.floor(z / celulaPista);
+    consultaPista++;
+    for (var gx = ccx - 1; gx <= ccx + 1; gx++) {
+      for (var gz = ccz - 1; gz <= ccz + 1; gz++) {
+        var lista = gradePista[gx + ',' + gz];
+        if (!lista) continue;
+        for (var i = 0; i < lista.length; i++) {
+          var seg = lista[i];
+          if (seg._consulta === consultaPista) continue;
+          seg._consulta = consultaPista;
+          if (ehEstruturaElevadaSeg(seg)) continue; // tabuleiro não é chão
+          var d = distanciaAoTrecho(x, z, seg);
+          if (d.dist - seg.metade < raio) return seg;
+        }
+      }
+    }
+    return null;
+  }
+  function registrarPilarEstrutura(x, z, raio, malhas, ux, uz) {
+    var nx = -uz, nz = ux, h = Math.max(0.55, raio - 0.45);
+    var planta = [
+      [x + nx * h + ux * h, z + nz * h + uz * h],
+      [x - nx * h + ux * h, z - nz * h + uz * h],
+      [x - nx * h - ux * h, z - nz * h - uz * h],
+      [x + nx * h - ux * h, z + nz * h - uz * h]
+    ];
+    var item = { planta: planta, centro: { x: x, z: z }, removido: false,
+      pilarEstrutura: true,
+      limitesColisao: { x0: x - h - 0.4, x1: x + h + 0.4,
+                        z0: z - h - 0.4, z1: z + h + 0.4 } };
+    var chaveCol = Math.floor(x / 40) + ',' + Math.floor(z / 40);
+    if (!gradeColisaoPredios[chaveCol]) gradeColisaoPredios[chaveCol] = [];
+    gradeColisaoPredios[chaveCol].push(item);
+    var pilar = { x: x, z: z, raio: raio, malhas: malhas, item: item,
+                  removido: false };
+    var chave = Math.floor(x / celulaPista) + ',' + Math.floor(z / celulaPista);
+    if (!gradePilaresEstrutura[chave]) gradePilaresEstrutura[chave] = [];
+    gradePilaresEstrutura[chave].push(pilar);
+    return pilar;
+  }
+  function removerPilarEstrutura(pilar) {
+    if (!pilar || pilar.removido) return;
+    pilar.removido = true;
+    if (pilar.item) pilar.item.removido = true;
+    pilar.malhas.forEach(function(m) {
+      if (m.parent) m.parent.remove(m);
+      if (m.geometry) m.geometry.dispose();
+    });
+    pilar.malhas = [];
+  }
+  function removerPilaresInvadindoPista(seg) {
+    if (ehEstruturaElevadaSeg(seg)) return;
+    var margem = seg.metade + 3;
+    var cx0 = Math.floor((Math.min(seg.x1, seg.x2) - margem) / celulaPista);
+    var cx1 = Math.floor((Math.max(seg.x1, seg.x2) + margem) / celulaPista);
+    var cz0 = Math.floor((Math.min(seg.z1, seg.z2) - margem) / celulaPista);
+    var cz1 = Math.floor((Math.max(seg.z1, seg.z2) + margem) / celulaPista);
+    for (var gx = cx0; gx <= cx1; gx++) {
+      for (var gz = cz0; gz <= cz1; gz++) {
+        var lista = gradePilaresEstrutura[gx + ',' + gz];
+        if (!lista) continue;
+        for (var i = 0; i < lista.length; i++) {
+          var pilar = lista[i];
+          if (pilar.removido) continue;
+          var d = distanciaAoTrecho(pilar.x, pilar.z, seg);
+          if (d.dist - seg.metade < pilar.raio) removerPilarEstrutura(pilar);
+        }
+      }
+    }
+  }
+
   function registrarPista(seg) {
     // uma célula por amostra (antes: até 16 cópias por amostra = memória e
     // varredura enormes). A consulta olha a célula e as 8 vizinhas (120 m),
@@ -1983,6 +2066,8 @@ return maplibregl$1;
       if (!gradePista[chave]) gradePista[chave] = [];
       gradePista[chave].push(seg);
     }
+    // rua térrea que carregou depois do viaduto: pilar que invade sai
+    removerPilaresInvadindoPista(seg);
   }
 
   function distanciaAoTrecho(x, z, seg) {
@@ -3945,7 +4030,7 @@ return maplibregl$1;
       caixaEstrutura(1.1,4.5,0.4,0xd23b3b, centro.x, altura+0.8, centro.z);
     }
   }
-  var estruturasElevadas = [];
+  var estruturasElevadas = [], estruturasElevadasChaves = {};
   function alturaEstruturaEm(x, z, fx, fz) {
     var melhor = 0;
     for (var i = 0; i < estruturasElevadas.length; i++) {
@@ -3953,15 +4038,21 @@ return maplibregl$1;
       var dx = e.x2 - e.x1, dz = e.z2 - e.z1;
       var comp2 = dx*dx + dz*dz; if (!comp2) continue;
       var comp = Math.sqrt(comp2), ux = dx/comp, uz = dz/comp;
-      if (fx !== undefined && Math.abs(ux*fx + uz*fz) < 0.52) continue; // cruzando por baixo
+      // só sobe quem está NA via do viaduto: alinhado ao eixo e dentro
+      // da faixa dele. Cruzando por baixo, mesmo na diagonal dos
+      // viadutos da Rodoviária, o ônibus fica no chão e passa no vão.
+      var alinhamento = fx !== undefined ? Math.abs(ux*fx + uz*fz) : 1;
+      if (alinhamento < 0.88) continue; // cruzando por baixo
       var aoLongo = (x - e.x1)*ux + (z - e.z1)*uz;
       var lateral = Math.abs((x - e.x1)*(-uz) + (z - e.z1)*ux);
-      if (lateral > e.metade + 0.4) continue;
+      if (lateral > Math.max(2.6, e.metade - 0.7)) continue;
       var elev = 0;
       if (aoLongo >= 0 && aoLongo <= comp) elev = e.altura;
       else {
+        // rampa de aproximação só para quem vem pelo eixo da via
+        if (alinhamento < 0.94) continue;
         var fora = aoLongo < 0 ? -aoLongo : aoLongo - comp;
-        if (fora < 55) { var f = 1 - fora/55; elev = e.altura * f*f*(3-2*f); }
+        if (fora < 42) { var f = 1 - fora/42; elev = e.altura * f*f*(3-2*f); }
       }
       if (elev > melhor) melhor = elev;
     }
@@ -4011,6 +4102,10 @@ return maplibregl$1;
     if (compTotalEstrutura < (tunel ? 18 : 12)) return; // passagem curta não vira túnel/viaduto gigante
     var passarela = tipoEstrutura === 'passarela';
     var metade = Math.max(2.2, larguraDaRua(tags.highway||'residential', tags)/2);
+    // pilar a cada ~32 m ao longo da via INTEIRA: antes cada segmentinho
+    // do OSM ganhava um par, e no trevo da Rodoviária virava floresta de
+    // pilastra no meio da pista
+    var distAntesEstr = 0, proximoPilarEstr = 18;
     for (var i=0;i<coords.length-1;i++) {
       var x1=coords[i][0],z1=coords[i][1],x2=coords[i+1][0],z2=coords[i+1][1];
       var dx=x2-x1,dz=z2-z1,comp=Math.hypot(dx,dz); if(comp<3) continue;
@@ -4018,11 +4113,17 @@ return maplibregl$1;
       var rotY = Math.atan2(ux,uz);
       if (tunel) {
         // portal + interior: paredes laterais, teto escuro e luzes no teto;
-        // pista livre no meio para o ônibus passar por dentro
-        [-1,1].forEach(function(lado){
-          caixaEstrutura(0.7,7.2,comp,0x5a6068, mx+nx*(metade+0.7)*lado,3.6,mz+nz*(metade+0.7)*lado, rotY);
-        });
-        caixaEstrutura((metade+1.1)*2,0.8,comp,0x3c4148,mx,7.4,mz,rotY);
+        // pista livre no meio para o ônibus passar por dentro. Em pedaços
+        // de até 12 m para acompanhar o relevo sem baixar o teto na ladeira
+        var pedTunel = Math.max(1, Math.ceil(comp / 12));
+        for (var pt = 0; pt < pedTunel; pt++) {
+          var ft = (pt + 0.5) / pedTunel;
+          var tx = x1 + dx * ft, tz = z1 + dz * ft, tcomp = comp / pedTunel + 0.4;
+          [-1,1].forEach(function(lado){
+            caixaEstrutura(0.7,7.2,tcomp,0x5a6068, tx+nx*(metade+0.7)*lado,3.6,tz+nz*(metade+0.7)*lado, rotY);
+          });
+          caixaEstrutura((metade+1.1)*2,0.8,tcomp,0x3c4148,tx,7.4,tz,rotY);
+        }
         var nLuz = Math.max(1, Math.floor(comp/14));
         for (var li=0; li<nLuz; li++) {
           var f=(li+0.5)/nLuz;
@@ -4036,16 +4137,23 @@ return maplibregl$1;
           });
         }
       } else if (passarela) {
-        // passarela elevada sobre a via, com parapeito e escadas/pilares nas pontas
-        caixaEstrutura(2.6,0.45,comp,0xb8bec6,mx,6.8,mz,rotY);
-        [-1,1].forEach(function(lado){
-          caixaEstrutura(0.16,1.05,comp,0x3a6ea5,mx+nx*1.25*lado,7.55,mz+nz*1.25*lado,rotY);
-        });
+        // passarela elevada sobre a via, com parapeito e pilares nas
+        // pontas fora de qualquer pista térrea; tabuleiro a 7,4 m em
+        // pedaços curtos acompanhando o relevo
+        var pedPass = Math.max(1, Math.ceil(comp / 12));
+        for (var pp = 0; pp < pedPass; pp++) {
+          var fp2 = (pp + 0.5) / pedPass;
+          var px3 = x1 + dx * fp2, pz3 = z1 + dz * fp2, pcomp = comp / pedPass + 0.4;
+          caixaEstrutura(2.6,0.45,pcomp,0xb8bec6,px3,7.4,pz3,rotY);
+          [-1,1].forEach(function(lado){
+            caixaEstrutura(0.16,1.05,pcomp,0x3a6ea5,px3+nx*1.25*lado,8.15,pz3+nz*1.25*lado,rotY);
+          });
+        }
         if (i===0 || i===coords.length-2) {
           var qx=i===0?x1:x2,qz=i===0?z1:z2;
-          var infoPilarPassarela = pistaMaisPerto(qx,qz);
-          if (!infoPilarPassarela || infoPilarPassarela.folga > 0.8) {
-            caixaEstrutura(0.8,6.8,0.8,0x8a8f96,qx,3.4,qz,rotY);
+          if (!pistaTerreaInvade(qx, qz, 1.25)) {
+            var malhaPilarPass = caixaEstrutura(0.8,7.4,0.8,0x8a8f96,qx,3.7,qz,rotY);
+            registrarPilarEstrutura(qx, qz, 1.25, [malhaPilarPass], ux, uz);
           }
         }
       } else {
@@ -4056,62 +4164,90 @@ return maplibregl$1;
         // quem cruza por baixo fica no terreno (alturaEstruturaEm).
         var camada = parseFloat(tags.layer);
         // maxheight/clearance é o gabarito livre POR BAIXO, não a altura do
-        // tabuleiro: o tabuleiro fica acima das vigas p/ ônibus passar embaixo
+        // tabuleiro. Tabuleiro a 8,6 m: viga transversal termina a ~6,6 m
+        // do chão, vão de sobra para o ônibus (3,4 m) passar por baixo
+        // sem encostar, mesmo com o relevo suave variando no trecho.
         var gabarito = parseFloat(tags.clearance || tags.maxheight || tags['bridge:height']);
-        var alturaEstr = tags.railway ? 8.0 : 7.6;
+        var alturaEstr = tags.railway ? 9.2 : 8.6;
         if (gabarito >= 3 && gabarito <= 16) {
-          alturaEstr = Math.max(alturaEstr, Math.min(17, gabarito + 2.4));
+          alturaEstr = Math.max(alturaEstr, Math.min(18, gabarito + 2.6));
         }
-        if (camada > 1) alturaEstr = Math.min(16, alturaEstr + (camada - 1) * 6.8);
+        if (camada > 1) alturaEstr = Math.min(24, alturaEstr + (camada - 1) * 7.6);
         if (tags.highway && !ehViaPedestre(tags.highway)) {
-          estruturasElevadas.push({ x1:x1, z1:z1, x2:x2, z2:z2,
-            metade: metade, altura: alturaEstr });
+          var chaveEstr = Math.round(x1) + ',' + Math.round(z1) + '>' +
+                          Math.round(x2) + ',' + Math.round(z2);
+          if (!estruturasElevadasChaves[chaveEstr]) {
+            estruturasElevadasChaves[chaveEstr] = true;
+            estruturasElevadas.push({ x1:x1, z1:z1, x2:x2, z2:z2,
+              metade: metade, altura: alturaEstr });
+          }
         }
-        // tabuleiro: asfalto sobre laje de concreto
-        caixaEstrutura((metade+0.55)*2,0.34,comp+0.4,0x3c4148,mx,alturaEstr-0.17,mz,rotY);
-        caixaEstrutura((metade+0.85)*2,0.62,comp+0.4,0x9aa0a8,mx,alturaEstr-0.62,mz,rotY);
-        // vigas longitudinais sob as bordas
-        [-1,1].forEach(function(lado){
-          caixaEstrutura(0.55,1.05,comp,0x7d848d,mx+nx*(metade-0.15)*lado,alturaEstr-1.35,mz+nz*(metade-0.15)*lado,rotY);
-          // parapeito contínuo + defensa metálica no topo
-          caixaEstrutura(0.42,1.02,comp,0xc8ccd2,mx+nx*(metade+0.42)*lado,alturaEstr+0.51,mz+nz*(metade+0.42)*lado,rotY);
-          caixaEstrutura(0.16,0.2,comp,0x3a6ea5,mx+nx*(metade+0.42)*lado,alturaEstr+1.12,mz+nz*(metade+0.42)*lado,rotY);
-        });
-        // pilares espaçados com viga transversal e sapata; pilar que cairia
-        // na pista de baixo é deslocado ao longo ou omitido (vão livre)
-        var passoPilar = 27;
-        var nPilar = Math.max(1, Math.floor(comp / passoPilar));
-        for (var pi=0; pi<nPilar; pi++) {
-          var fp=(pi+0.5)/nPilar;
-          var colocado=false;
-          for (var tent=0; tent<3 && !colocado; tent++) {
-            var deslocTent = tent===0?0:(tent===1?7:-7);
-            var cx=x1+dx*fp+ux*deslocTent, cz=z1+dz*fp+uz*deslocTent;
-            var livreBaixo=true;
-            [-1,1].forEach(function(lado){
-              var bx=cx+nx*(metade-0.85)*lado, bz=cz+nz*(metade-0.85)*lado;
-              var infoB=pistaMaisPerto(bx,bz);
-              if (infoB && infoB.folga < 0.9) {
-                var sx2=(infoB.seg.x2-infoB.seg.x1)/infoB.seg.comp;
-                var sz2=(infoB.seg.z2-infoB.seg.z1)/infoB.seg.comp;
-                if (Math.abs(sx2*ux+sz2*uz) < 0.72) livreBaixo=false; // pista cruzada
-              }
+        // tabuleiro: asfalto sobre laje de concreto, em pedaços de até
+        // 12 m: caixa longa e reta sobre ladeira baixava o vão de um
+        // lado e o ônibus não tinha altura para passar por baixo
+        var pedTab = Math.max(1, Math.ceil(comp / 12));
+        for (var pd = 0; pd < pedTab; pd++) {
+          var fd = (pd + 0.5) / pedTab;
+          var ddx = x1 + dx * fd, ddz = z1 + dz * fd, dcomp = comp / pedTab + 0.4;
+          caixaEstrutura((metade+0.55)*2,0.34,dcomp,0x3c4148,ddx,alturaEstr-0.17,ddz,rotY);
+          caixaEstrutura((metade+0.85)*2,0.62,dcomp,0x9aa0a8,ddx,alturaEstr-0.62,ddz,rotY);
+          // vigas longitudinais sob as bordas
+          [-1,1].forEach(function(lado){
+            caixaEstrutura(0.55,1.05,dcomp,0x7d848d,ddx+nx*(metade-0.15)*lado,alturaEstr-1.35,ddz+nz*(metade-0.15)*lado,rotY);
+            // parapeito contínuo + defensa metálica no topo
+            caixaEstrutura(0.42,1.02,dcomp,0xc8ccd2,ddx+nx*(metade+0.42)*lado,alturaEstr+0.51,ddz+nz*(metade+0.42)*lado,rotY);
+            caixaEstrutura(0.16,0.2,dcomp,0x3a6ea5,ddx+nx*(metade+0.42)*lado,alturaEstr+1.12,ddz+nz*(metade+0.42)*lado,rotY);
+          });
+        }
+        // pilares a cada ~32 m da via inteira, com viga transversal e
+        // sapata. Pilar só nasce fora de TODA pista térrea (a rua que
+        // cruza por baixo incluída); tenta deslocar ao longo, depois um
+        // pilar central no canteiro, e sem lugar seguro fica vão livre:
+        // pilastra no meio da pista, nunca.
+        while (proximoPilarEstr < distAntesEstr + comp) {
+          var sPilar = proximoPilarEstr - distAntesEstr;
+          proximoPilarEstr += 32;
+          var colocadoPilar = false;
+          var deslocamentos = [0, 7, -7, 14, -14];
+          for (var tent = 0; tent < deslocamentos.length && !colocadoPilar; tent++) {
+            var cx = x1 + ux * (sPilar + deslocamentos[tent]);
+            var cz = z1 + uz * (sPilar + deslocamentos[tent]);
+            var pontosPilar = [-1, 1].map(function(lado) {
+              return [cx + nx * (metade - 0.85) * lado,
+                      cz + nz * (metade - 0.85) * lado];
             });
-            if (!livreBaixo && tent<2) continue;
-            if (!livreBaixo) break; // sem lugar seguro: vão livre, sem pilar na pista
-            [-1,1].forEach(function(lado){
-              var bx2=cx+nx*(metade-0.85)*lado, bz2=cz+nz*(metade-0.85)*lado;
-              caixaEstrutura(1.15,alturaEstr+1.1,1.15,0x8a8f96,bx2,(alturaEstr-1.1)/2,bz2,rotY);
-              caixaEstrutura(2.3,0.55,2.3,0x767d85,bx2,-0.55,bz2,rotY);
+            var livrePar = pontosPilar.every(function(pt) {
+              return !pistaTerreaInvade(pt[0], pt[1], 1.35);
             });
-            caixaEstrutura(metade*2,0.95,1.15,0x8a8f96,cx,alturaEstr-1.55,cz,rotY);
-            colocado=true;
+            if (livrePar) {
+              var malhasViga = [caixaEstrutura(metade*2,0.95,1.15,0x8a8f96,
+                cx,alturaEstr-1.55,cz,rotY)];
+              pontosPilar.forEach(function(pt) {
+                var malhasP = [
+                  caixaEstrutura(1.15,alturaEstr+1.1,1.15,0x8a8f96,pt[0],(alturaEstr-1.1)/2,pt[1],rotY),
+                  caixaEstrutura(2.3,0.55,2.3,0x767d85,pt[0],-0.55,pt[1],rotY)
+                ];
+                registrarPilarEstrutura(pt[0], pt[1], 1.35,
+                  malhasP.concat(malhasViga), ux, uz);
+              });
+              colocadoPilar = true;
+            } else if (!pistaTerreaInvade(cx, cz, 1.5)) {
+              // canteiro central livre: um pilar só, fora da circulação
+              var malhasC = [
+                caixaEstrutura(1.5,alturaEstr+1.1,1.5,0x8a8f96,cx,(alturaEstr-1.1)/2,cz,rotY),
+                caixaEstrutura(2.6,0.55,2.6,0x767d85,cx,-0.55,cz,rotY),
+                caixaEstrutura(metade*2,0.95,1.15,0x8a8f96,cx,alturaEstr-1.55,cz,rotY)
+              ];
+              registrarPilarEstrutura(cx, cz, 1.5, malhasC, ux, uz);
+              colocadoPilar = true;
+            }
           }
         }
         // Sem rampa/encontro inventado alem das coordenadas bridge do OSM:
         // a estrutura termina onde o mapa marca; a aproximacao da via
         // continua no asfalto real e a altura do onibus sobe suave nela.
       }
+      distAntesEstr += comp;
     }
     totalEstruturas++;
   }
@@ -4502,7 +4638,7 @@ return maplibregl$1;
             if (!sobreEstrutura) trechosCalcada.push({ x1:x1,z1:z1,x2:x2,z2:z2,comp:comp,
                                   metade:metade,tipo:tagsVia.highway,tags:tagsVia,nome:tagsVia.name || '' });
             // registra a pista inteira (até trecho curto) p/ nada invadir a rua
-            registrarPista({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, metade:metade, nome:tagsVia.name || '', tipo:tagsVia.highway, maxspeed:parseInt(tagsVia.maxspeed,10)||0, ref:tagsVia.ref || '' });
+            registrarPista({ x1:x1, z1:z1, x2:x2, z2:z2, comp:comp, metade:metade, nome:tagsVia.name || '', tipo:tagsVia.highway, maxspeed:parseInt(tagsVia.maxspeed,10)||0, ref:tagsVia.ref || '', estrutura:tipoEstruturaVia || null, camada:parseFloat(tagsVia.layer) || 0 });
             if (!limitesNovos) limitesNovos = { x0:x1, x1:x1, z0:z1, z1:z1 };
             limitesNovos.x0 = Math.min(limitesNovos.x0, x1, x2);
             limitesNovos.x1 = Math.max(limitesNovos.x1, x1, x2);
@@ -10786,6 +10922,11 @@ return maplibregl$1;
       for (var i=0;i<lista.length;i++) {
         var item=lista[i];
         if (!item || item.removido || vistos.indexOf(item)>=0) continue;
+        // pilar de viaduto só barra quem está no chão: em cima do
+        // tabuleiro o ônibus passa sobre ele sem bater
+        if (item.pilarEstrutura && typeof alturaOnibusSuave !== 'undefined' &&
+            alturaOnibusSuave !== null &&
+            alturaOnibusSuave - alturaTerreno(x, z) > 4.2) continue;
         vistos.push(item);
         var lim=item.limitesColisao;
         if (lim && (x<lim.x0-8 || x>lim.x1+8 || z<lim.z0-8 || z>lim.z1+8)) continue;
@@ -13397,7 +13538,9 @@ return maplibregl$1;
       if (bateuObstaculo) {
         registrarColisaoMissao(tempo);
         velocidade = 0;
-        var avisoBatida = bateuObstaculo.predio
+        var avisoBatida = bateuObstaculo.predio && bateuObstaculo.predio.pilarEstrutura
+          ? '🚌 Pilar de viaduto à frente: pare, ré e desvie pelo vão livre.'
+          : bateuObstaculo.predio
           ? '🚌 Construção à frente: pare, ré e desvie sem atravessar.'
           : '🚌 Veículo à frente: pare e espere abrir espaço.';
         if (statusEl.textContent !== avisoBatida) statusEl.textContent = avisoBatida;
