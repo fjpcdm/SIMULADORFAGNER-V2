@@ -677,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus motorista nomes marcacoes elevacao</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus vista cima rua quadra chao</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -974,12 +974,12 @@ return maplibregl$1;
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var geoChao = new THREE.PlaneGeometry(2400, 2400,
-    aparelhoLeve ? 64 : 80, aparelhoLeve ? 64 : 80);
+    aparelhoLeve ? 96 : 112, aparelhoLeve ? 96 : 112);
   geoChao.setAttribute('color', new THREE.Float32BufferAttribute(
     new Float32Array(geoChao.getAttribute('position').count * 3), 3));
   var chao = new THREE.Mesh(geoChao,
     new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
-      transparent: true, opacity: 0.94, depthWrite: false,
+      transparent: true, opacity: 0.78, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
   chao.rotation.x = -Math.PI / 2;
@@ -1202,8 +1202,8 @@ return maplibregl$1;
     var pos = chao.geometry.getAttribute('position');
     var coresChao = chao.geometry.getAttribute('color');
     var arr = pos.array;
-    var corBaixa = new THREE.Color(0x7fa35f);   // verde da base
-    var corUrbana = new THREE.Color(0x9aa08d);  // solo urbano sem bege lavado
+    var corBaixa = new THREE.Color(0x5f8a48);   // verde da base
+    var corUrbana = new THREE.Color(0x7d8471);  // solo urbano sem bege lavado
     var corMontanha = new THREE.Color(0x8a6844); // montanha marrom
     var corRocha = new THREE.Color(0x6f6258);
     for (var i = 0; i < arr.length; i += 3) {
@@ -1211,7 +1211,7 @@ return maplibregl$1;
       var mundoX = chao.position.x + arr[i];
       var mundoZ = chao.position.z - arr[i + 1];
       var alturaChao = alturaTerreno(mundoX, mundoZ);
-      arr[i + 2] = alturaChao - 0.45;
+      arr[i + 2] = alturaChao - 0.9; // abaixo da pista mesmo com grade grossa: terreno nao fura o asfalto na ladeira
       // cor pelo relevo real: encosta íngreme/alta vira marrom de montanha;
       // trecho baixo fica verde/neutro. Água, mata e canteiro do OSM
       // desenham por cima nas suas cores próprias.
@@ -1226,6 +1226,7 @@ return maplibregl$1;
       coresChao.setXYZ(i / 3, corFinal.r, corFinal.g, corFinal.b);
     }
     pos.needsUpdate = true;
+    chao.geometry.computeVertexNormals(); // sombra do relevo real, sem chao branco lavado
     if (coresChao) coresChao.needsUpdate = true;
   }
   function aplicarRelevoCena() {
@@ -1372,9 +1373,9 @@ return maplibregl$1;
     // sao cortados do estilo ANTES de o mapa nascer. Sobram rua limpa,
     // quadra colorida, verde, agua e predio 3D na pegada exata.
     delete estilo.sprite; delete estilo.glyphs;
-    var cores = { background:'#f0e0bc', park:'#74c95c',
+    var cores = { background:'#ddc69c', park:'#74c95c',
       landcover_wood:'#2f9e4f', landcover_grass:'#8ed95e',
-      landuse_residential:'#f6dfae', landuse_pitch:'#4fbf63',
+      landuse_residential:'#e8cf9e', landuse_pitch:'#4fbf63',
       landuse_track:'#4fbf63', landuse_cemetery:'#79bd5f',
       landuse_hospital:'#ffc7d6', landuse_school:'#ffe58a',
       landcover_sand:'#f7df8e', water:'#0f97dd', building:'#f0c48f' };
@@ -1397,7 +1398,7 @@ return maplibregl$1;
       camada.paint = camada.paint || {};
       if (camada.type === 'line' && /^(road|bridge|tunnel)_/.test(camada.id) &&
           camada.id.indexOf('rail') < 0 && camada.id.indexOf('path_pedestrian') < 0)
-        alargarVia(camada, camada.id.indexOf('casing') >= 0 ? 2.75 : 2.6); // rua larga tambem longe: faixa preta ocupando a rua, nao fio no meio da quadra
+        alargarVia(camada, camada.id.indexOf('casing') >= 0 ? 1.45 : 1.3); // larga sem invadir quadra: 2.6x virava mancha preta no cruzamento (foto vista de cima)
       if (cores[camada.id]) {
         if (camada.type === 'background')
           camada.paint['background-color'] = cores[camada.id];
@@ -1501,7 +1502,7 @@ return maplibregl$1;
             else pintar(id, 'line-color', '#111318');
           }
         });
-        pintar('background', 'background-color', '#f0e0bc');
+        pintar('background', 'background-color', '#ddc69c');
         pintar('park', 'fill-color', '#74c95c'); pintar('park', 'fill-opacity', 0.9);
         pintar('landcover_wood', 'fill-color', '#2f9e4f');
         pintar('landcover_wood', 'fill-opacity', 0.62);
@@ -1509,8 +1510,8 @@ return maplibregl$1;
         pintar('landcover_grass', 'fill-color', '#8ed95e');
         pintar('landcover_grass', 'fill-opacity', 0.55);
         pintar('landcover_grass', 'fill-antialias', true);
-        pintar('landuse_residential', 'fill-color', '#f6dfae');
-        pintar('landuse_residential', 'fill-opacity', 0.7);
+        pintar('landuse_residential', 'fill-color', '#e8cf9e');
+        pintar('landuse_residential', 'fill-opacity', 0.88);
         pintar('landuse_pitch', 'fill-color', '#4fbf63');
         pintar('landuse_track', 'fill-color', '#4fbf63');
         pintar('landuse_cemetery', 'fill-color', '#79bd5f');
@@ -1934,22 +1935,22 @@ return maplibregl$1;
     // largura real cadastrada no OSM (tag width) manda, com limites de segurança
     if (tags && tags.width) {
       var w = parseFloat(String(tags.width).replace(',', '.'));
-      if (w > 0) return Math.max(5.5, Math.min(26, w * 1.35)); // ruas largas
+      if (w > 0) return Math.max(5.5, Math.min(19, w * 1.08)); // larga, sem invadir quadra
     }
     // ruas largas a pedido: pista folgada para o ônibus, calçada e
     // afastamentos acompanham a mesma largura
-    if (tipo === 'motorway' || tipo === 'trunk') return 20;
-    if (tipo === 'primary') return 18;
-    if (tipo === 'secondary') return 16;
-    if (tipo === 'tertiary') return 14;
-    if (tipo === 'residential' || tipo === 'unclassified') return 12;
-    if (tipo === 'living_street') return 9;
-    if (tipo === 'service') return 8;
+    if (tipo === 'motorway' || tipo === 'trunk') return 15;
+    if (tipo === 'primary') return 13.5;
+    if (tipo === 'secondary') return 12;
+    if (tipo === 'tertiary') return 10.5;
+    if (tipo === 'residential' || tipo === 'unclassified') return 9.5;
+    if (tipo === 'living_street') return 8;
+    if (tipo === 'service') return 7;
     if (tipo === 'track') return 5;
     if (tipo === 'pedestrian') return 5;
     if (tipo === 'footway' || tipo === 'path' || tipo === 'cycleway' ||
         tipo === 'steps') return 3;
-    return 12;
+    return 9.5;
   }
 
   function ehViaPedestre(tipo) {
@@ -13514,13 +13515,13 @@ return maplibregl$1;
         camIntZ + olharIntZ * 10);
     } else if (cameraModo === 3) {
       // de cima: orientação, ônibus pequeno e ruas ao redor
-      var camCimaX = onibus.position.x + Math.sin(onibus.rotation.y) * 42;
-      var camCimaZ = onibus.position.z + Math.cos(onibus.rotation.y) * 42;
+      var camCimaX = onibus.position.x + Math.sin(onibus.rotation.y) * 20;
+      var camCimaZ = onibus.position.z + Math.cos(onibus.rotation.y) * 20;
       camera.position.set(camCimaX,
-        Math.max(onibus.position.y + 92, alturaTerreno(camCimaX, camCimaZ) + 70),
+        Math.max(onibus.position.y + 74, alturaTerreno(camCimaX, camCimaZ) + 58),
         camCimaZ);
-      var olharCimaX = onibus.position.x - Math.sin(onibus.rotation.y) * 26;
-      var olharCimaZ = onibus.position.z - Math.cos(onibus.rotation.y) * 26;
+      var olharCimaX = onibus.position.x - Math.sin(onibus.rotation.y) * 6;
+      var olharCimaZ = onibus.position.z - Math.cos(onibus.rotation.y) * 6; // onibus no centro do quadro, nao sumido na borda
       camera.lookAt(olharCimaX, onibus.position.y, olharCimaZ);
     } else {
       // externa no nivel do olhar: horizonte no centro, como quem esta
