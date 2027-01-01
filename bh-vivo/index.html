@@ -677,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus ceu aparecendo vista</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus ceu horizonte sem outra cidade</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -882,8 +882,8 @@ return maplibregl$1;
     Math.min(innerWidth, innerHeight) < 700;
   var cena = new THREE.Scene();
   cena.background = new THREE.Color(0x9fc7e8);
-  cena.fog = new THREE.Fog(0xa9c2d4, aparelhoLeve ? 880 : 980,
-    aparelhoLeve ? 1780 : 2250); // neblina longe sem lavar predio/chao de branco (foto vista externa)
+  cena.fog = new THREE.Fog(0xc4d9e4, aparelhoLeve ? 650 : 760,
+    aparelhoLeve ? 1350 : 1700); // neblina longe sem lavar predio/chao de branco (foto vista externa)
 
   var camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.4, aparelhoLeve ? 1500 : 2200);
   var render = new THREE.WebGLRenderer({ antialias: true, alpha: true, // borda limpa da visao aprovada; pixel adaptativo protege o quadro
@@ -976,9 +976,9 @@ return maplibregl$1;
     // continua aparecendo na rua/quadra, e so o ceu manda em cima
     ctx.globalCompositeOperation = 'destination-out';
     var some = ctx.createLinearGradient(0, 0, 0, 512);
-    some.addColorStop(0.40, 'rgba(0,0,0,0)');
-    some.addColorStop(0.50, 'rgba(0,0,0,0.55)');
-    some.addColorStop(0.545, 'rgba(0,0,0,1)');
+    some.addColorStop(0.497, 'rgba(0,0,0,0)'); // ceu opaco ate o horizonte: nada do mapa plano acima dele
+    some.addColorStop(0.516, 'rgba(0,0,0,0.72)');
+    some.addColorStop(0.536, 'rgba(0,0,0,1)');
     some.addColorStop(1, 'rgba(0,0,0,1)');
     ctx.fillStyle = some; ctx.fillRect(0, 0, 1024, 512);
     ctx.globalCompositeOperation = 'source-over';
@@ -987,11 +987,11 @@ return maplibregl$1;
     return tex;
   }
   var ceusPeriodo = [
-    texturaCeu('#3f83c4', '#8fc3ec', '#e6f2f4', '#ffffff', 'rgba(255,248,205,0.95)'), // dia
+    texturaCeu('#2f74bd', '#79b4e6', '#d9eaf2', '#ffffff', 'rgba(255,248,205,0.95)'), // dia
     texturaCeu('#6d8fc0', '#e8b98a', '#f7d9ae', '#ffe3c2', 'rgba(255,190,110,0.95)'), // fim de tarde
     texturaCeu('#05081c', '#0b1026', '#1c2748', '#aebfe8', 'rgba(225,235,255,0.85)')  // noite
   ];
-  var ceu = new THREE.Mesh(new THREE.SphereGeometry(1500, aparelhoLeve ? 20 : 28, aparelhoLeve ? 12 : 14),
+  var ceu = new THREE.Mesh(new THREE.SphereGeometry(1200, aparelhoLeve ? 20 : 28, aparelhoLeve ? 12 : 14),
     new THREE.MeshBasicMaterial({ map: ceusPeriodo[0], side: THREE.BackSide, fog: false,
       transparent: true, depthWrite: false }));
   ceu.renderOrder = -10;
@@ -1406,7 +1406,8 @@ return maplibregl$1;
   }
   function aplicarModoVetorial() {
     var caixa = document.getElementById('mapaVetorial');
-    if (caixa) { caixa.style.display = 'block'; caixa.style.visibility = mapaVetorialAtivo ? 'visible' : 'hidden'; } // nunca nasce com tamanho zero: era isso que fazia o mapa nao aparecer na cena 3D
+    if (caixa) { caixa.style.display = 'block'; caixa.style.visibility = mapaVetorialAtivo ? 'visible' : 'hidden';
+      if (!mapaVetorialAtivo) caixa.style.clipPath = ''; } // nunca nasce com tamanho zero: era isso que fazia o mapa nao aparecer na cena 3D
     chao.visible = true; // terreno 3D suave sempre; vetor plano atras nao vira faixa bege
     ceu.visible = true; // ceu sempre aparecendo em cima; alfa some abaixo do horizonte e o vetor segue visivel embaixo
     // asfalto 3D SEMPRE visivel: e ele que ocupa 100% da rua em faixa
@@ -1425,7 +1426,7 @@ return maplibregl$1;
     // sao cortados do estilo ANTES de o mapa nascer. Sobram rua limpa,
     // quadra colorida, verde, agua e predio 3D na pegada exata.
     delete estilo.sprite; delete estilo.glyphs;
-    var cores = { background:'#c3a878', park:'#63b84e',
+    var cores = { background:'#c8d8dc', park:'#63b84e',
       landcover_wood:'#2f9e4f', landcover_grass:'#8ed95e',
       landuse_residential:'#d8ba8a', landuse_pitch:'#4fbf63',
       landuse_track:'#4fbf63', landuse_cemetery:'#79bd5f',
@@ -1554,7 +1555,7 @@ return maplibregl$1;
             else pintar(id, 'line-color', '#111318');
           }
         });
-        pintar('background', 'background-color', '#ddc69c');
+        pintar('background', 'background-color', '#c8d8dc'); // fundo longe = neblina do horizonte, nao faixa bege de outra cidade
         pintar('park', 'fill-color', '#74c95c'); pintar('park', 'fill-opacity', 0.9);
         pintar('landcover_wood', 'fill-color', '#2f9e4f');
         pintar('landcover_wood', 'fill-opacity', 0.62);
@@ -1563,7 +1564,7 @@ return maplibregl$1;
         pintar('landcover_grass', 'fill-opacity', 0.55);
         pintar('landcover_grass', 'fill-antialias', true);
         pintar('landuse_residential', 'fill-color', '#e8cf9e');
-        pintar('landuse_residential', 'fill-opacity', 0.88);
+        pintar('landuse_residential', 'fill-opacity', 0.55);
         pintar('landuse_pitch', 'fill-color', '#4fbf63');
         pintar('landuse_track', 'fill-color', '#4fbf63');
         pintar('landuse_cemetery', 'fill-color', '#79bd5f');
@@ -1621,6 +1622,18 @@ return maplibregl$1;
       rumo = Math.atan2(-Math.sin(onibus.rotation.y),
                         Math.cos(onibus.rotation.y)) * 180 / Math.PI;
       inclinacao = 82;
+    }
+    // corta o mapa plano acima do horizonte da camera 3D: a faixa bege
+    // com ruazinhas acima dos predios lia como outra cidade (foto).
+    // Acima do horizonte quem manda e o ceu; predio 3D nosso continua.
+    var caixaVetor = document.getElementById('mapaVetorial');
+    if (caixaVetor) {
+      var inclinacaoCamera = Math.asin(Math.max(-1, Math.min(1, -dir.y)));
+      var fracHorizonte = 0.5 - Math.tan(inclinacaoCamera) /
+        (2 * Math.tan(camera.fov * Math.PI / 360));
+      fracHorizonte = Math.max(0, Math.min(0.62, fracHorizonte));
+      caixaVetor.style.clipPath = fracHorizonte > 0.01
+        ? 'inset(' + (fracHorizonte * 100).toFixed(2) + '% 0 0 0)' : '';
     }
     var ll = paraLatLon(alvoX, alvoZ);
     var metrosPorPixel = (dir.y < -0.03)
@@ -12630,8 +12643,8 @@ return maplibregl$1;
       estrelas.visible = true;
     } else {
       definirFundoCena(0x9fc7e8);
-      cena.fog.color.set(0xbcd3e2);
-      cena.fog.near = aparelhoLeve ? 700 : 820; cena.fog.far = aparelhoLeve ? 1500 : 2050;
+      cena.fog.color.set(0xc4d9e4);
+      cena.fog.near = aparelhoLeve ? 650 : 760; cena.fog.far = aparelhoLeve ? 1350 : 1700;
       luz.intensity = 0.96; luz.color.set(0xfff2df);
       luz.position.set(300, 500, 200);
       luzAmbiente.intensity = 0.55; luzAmbiente.color.set(0xffffff);
