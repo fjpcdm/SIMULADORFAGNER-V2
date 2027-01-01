@@ -640,7 +640,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus sair livre painel</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus primeiro km reta pista</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1575,6 +1575,97 @@
       }
     }
     return melhor;
+  }
+
+  // sair da pista só para parar de verdade: ponto de ônibus, posto,
+  // parada de lanche (restaurante/café/padaria) e rodoviária do mapa.
+  var gradeZonasParada = {};
+  function registrarZonaParada(x, z, raio, tipo) {
+    if (!isFinite(x) || !isFinite(z)) return;
+    var chave = Math.floor(x / 60) + ',' + Math.floor(z / 60);
+    if (!gradeZonasParada[chave]) gradeZonasParada[chave] = [];
+    var lista = gradeZonasParada[chave];
+    for (var i = 0; i < lista.length; i++) {
+      if (Math.hypot(lista[i].x - x, lista[i].z - z) < 18) {
+        lista[i].raio = Math.max(lista[i].raio, raio); return;
+      }
+    }
+    if (lista.length < 24) lista.push({ x: x, z: z, raio: raio, tipo: tipo });
+  }
+  function zonaParadaPermitida(x, z) {
+    var cx = Math.floor(x / 60), cz = Math.floor(z / 60);
+    for (var gx = cx - 1; gx <= cx + 1; gx++)
+      for (var gz = cz - 1; gz <= cz + 1; gz++) {
+        var lista = gradeZonasParada[gx + ',' + gz];
+        if (!lista) continue;
+        for (var i = 0; i < lista.length; i++)
+          if (Math.hypot(lista[i].x - x, lista[i].z - z) <= lista[i].raio)
+            return lista[i];
+      }
+    return null;
+  }
+  function categoriaZonaParada(tags, categoria) {
+    if (!tags) return null;
+    if (tags.amenity === 'fuel') return { tipo: 'posto de gasolina', raio: 52 };
+    if (tags.amenity === 'bus_station' ||
+        tags.public_transport === 'station')
+      return { tipo: 'rodoviária', raio: 75 };
+    if (tags.amenity === 'restaurant' || tags.amenity === 'fast_food' ||
+        tags.amenity === 'cafe' || tags.shop === 'bakery')
+      return { tipo: 'parada para lanche', raio: 42 };
+    return null;
+  }
+  // ultrapassar/desviar respeitando o trânsito: pela esquerda, só com
+  // veículo lento/parado adiante ou ao lado e sem contramão no caminho;
+  // semáforo continua valendo (desviar de faixa não fura o vermelho).
+  function ultrapassagemPermitida(x, z, atualX, atualZ) {
+    if (typeof veiculos === 'undefined' || typeof onibus === 'undefined')
+      return false;
+    var fx = -Math.sin(onibus.rotation.y), fz = -Math.cos(onibus.rotation.y);
+    var lateralMov = (x - atualX) * -fz + (z - atualZ) * fx; // + direita
+    var jaFora = false;
+    var infoAtual = pistaMaisPerto(atualX, atualZ);
+    if (infoAtual && infoAtual.folga > 1.0) jaFora = true;
+    if (!jaFora && lateralMov > -0.01) return false; // só pela esquerda
+    var alvoLento = false;
+    for (var i = 0; i < veiculos.length; i++) {
+      var v = veiculos[i];
+      if (!v.seg || !v.grupo) continue;
+      var dx = v.grupo.position.x - atualX, dz = v.grupo.position.z - atualZ;
+      var adiante = dx * fx + dz * fz;
+      var lateral = dx * -fz + dz * fx;
+      var mesmoSentido = (v.fx * fx + v.fz * fz) > 0.55;
+      if (!mesmoSentido) {
+        // contramão vindo no espaço do desvio: não ultrapassa
+        if (adiante > -6 && adiante < 55 && lateral < -0.5 && lateral > -7)
+          return false;
+        continue;
+      }
+      if (adiante > -14 && adiante < 38 && Math.abs(lateral) < 4.6 &&
+          (v.velAtual || 0) < Math.abs(typeof velocidade !== 'undefined' ? velocidade : 0) + 0.02)
+        alvoLento = true;
+    }
+    return alvoLento;
+  }
+  // limite suave da pista: encostar no acostamento pode, sair muito não.
+  // Devolve a posição já contida, deslizando ao longo da borda.
+  function limitarForaDaPista(x, z, atualX, atualZ) {
+    if (zonaParadaPermitida(x, z)) return { x: x, z: z, limitou: false };
+    var info = pistaMaisPerto(x, z);
+    if (!info || !info.seg || info.folga <= 1.0)
+      return { x: x, z: z, limitou: false };
+    // ultrapassagem/desvio pela esquerda pode encostar mais fora,
+    // até 3,4 m da borda, e depois volta para a pista
+    if (info.folga <= 3.4 && ultrapassagemPermitida(x, z, atualX, atualZ))
+      return { x: x, z: z, limitou: false };
+    var infoAtual = pistaMaisPerto(atualX, atualZ);
+    // já estava fora (saindo de uma parada): voltar p/ pista sempre pode
+    if (infoAtual && info.folga < infoAtual.folga - 0.02)
+      return { x: x, z: z, limitou: false };
+    var dx = x - info.x, dz = z - info.z, dist = Math.hypot(dx, dz) || 1;
+    var alvo = info.seg.metade + 1.0;
+    return { x: info.x + dx / dist * alvo, z: info.z + dz / dist * alvo,
+             limitou: true };
   }
 
   function centroidePoligono(coords) {
@@ -3510,6 +3601,8 @@
   // referência em nó: placa na calçada perto do ponto real do OSM
   function referenciaNo(item) {
     var categoria = categoriaReferencia(item.tags);
+    var zonaRef = categoriaZonaParada(item.tags, categoria);
+    if (zonaRef) registrarZonaParada(item.pos[0], item.pos[1], zonaRef.raio, zonaRef.tipo);
     if (!categoria) return;
     var info = pistaMaisPerto(item.pos[0], item.pos[1]);
     if (!info || !info.seg || info.folga > 45) return;
@@ -3534,7 +3627,13 @@
   // borda mais perto da rua, fora da pista; o volume continua sendo o do mapa
   function referenciaPoligono(coords, tags) {
     var categoria = categoriaReferencia(tags);
-    if (!categoria || !coords || coords.length < 3) return;
+    if (!coords || coords.length < 3) return;
+    var zonaPol = categoriaZonaParada(tags, categoria);
+    if (zonaPol) {
+      var centroZona = centroidePoligono(coords);
+      registrarZonaParada(centroZona.x, centroZona.z, zonaPol.raio, zonaPol.tipo);
+    }
+    if (!categoria) return;
     volumeReferencia(coords, tags, categoria);
     var limpos = coords.slice();
     var primeiro = limpos[0], ultimo = limpos[limpos.length - 1];
@@ -4497,6 +4596,7 @@
         pessoaPonto.rotation.y = Math.atan2(info.x-passX, info.z-passZ);
       }
       pontosOnibusReais.push({x:px,z:pz,nome:item.tags.name||''});
+      registrarZonaParada(px, pz, 30, 'ponto de ônibus');
       totalPontosReais++;
     });
     nosReferencia.forEach(referenciaNo);
@@ -10105,7 +10205,7 @@
       var adiante = dx * fx + dz * fz;
       if (adiante < 2 || adiante > 85) continue;
       var lateral = Math.abs(-dz * fx + dx * fz);
-      if (lateral > sinal.metade + 2.5) continue;
+      if (lateral > sinal.metade + 4.6) continue; // desviar de faixa não fura o vermelho
       if (Math.abs(sinal.ux * fx + sinal.uz * fz) < 0.72) continue;
       var distParada = adiante - (compOnibus / 2 + 2.1);
       if (!melhor || distParada < melhor.distParada) {
@@ -11488,11 +11588,14 @@
   var setaInicioTempo = 0, setaInicioRumo = 0;
   var distanciaViagemMetros = 0;
   function velocidadePadraoAtual() {
-    // início baixo: 30 km/h nos primeiros 250 m, sobe até 90 aos 650 m
+    // primeiro km da viagem: começa baixo (28 km/h) e atinge o padrão
+    // de 90 km/h progressivamente, sem salto, ao completar 1 km.
+    // Só a viagem nova zera a distância; parar no meio não reinicia.
     var d = distanciaViagemMetros;
-    if (d < 250) return 30 / 216;
-    if (d >= 650) return VELOCIDADE_AUTOMATICA;
-    return (30 + (d - 250) / 400 * 60) / 216;
+    if (d >= 1000) return VELOCIDADE_AUTOMATICA;
+    var t = Math.max(0, d) / 1000;
+    var suave = t * t * (3 - 2 * t); // smoothstep: sobe macio
+    return (28 + (90 - 28) * suave) / 216;
   }
   function desenharMinimapaRota() {
     var cv = document.getElementById('minimapa');
@@ -12352,10 +12455,10 @@
         }
       }
       atualizarSetasConversao(tempo);
-      // teto do início baixo também vale acelerando manual
-      if (velocidade > velocidadePadraoAtual() && distanciaViagemMetros < 650 &&
-          !(teclas['w'] || teclas['arrowup'])) {
-        velocidade = Math.max(velocidadePadraoAtual(), velocidade - 0.012 * passo);
+      // teto do primeiro km vale também acelerando manual: a viagem
+      // só atinge o padrão progressivamente até completar 1 km
+      if (velocidade > velocidadePadraoAtual() && distanciaViagemMetros < 1000) {
+        velocidade = Math.max(velocidadePadraoAtual(), velocidade - 0.020 * passo);
       }
 
       // Direção perfeita, sem zigue-zague: entrada proporcional com zona
@@ -12367,11 +12470,11 @@
                            ((teclas['d'] || teclas['arrowright']) ? 1 : 0);
       var entradaDirecao = Math.abs(entradaVolanteToque) > 0.04
         ? entradaVolanteToque : entradaTeclado;
-      if (Math.abs(entradaDirecao) < 0.05) entradaDirecao = 0;
+      if (Math.abs(entradaDirecao) < 0.08) entradaDirecao = 0; // reta firme: tremida leve não vira direção
       var sinalEntrada = entradaDirecao > 0 ? 1 : entradaDirecao < 0 ? -1 : 0;
       if (sinalEntrada && ultimoSinalDirecao && sinalEntrada !== ultimoSinalDirecao &&
-          tempo - ultimaInversaoDirecao < 360 && Math.abs(entradaDirecao) < 0.55) {
-        entradaDirecao *= 0.22; ultimaInversaoDirecao = tempo; // alternância rápida leve = tremida
+          tempo - ultimaInversaoDirecao < 520 && Math.abs(entradaDirecao) < 0.70) {
+        entradaDirecao *= 0.10; ultimaInversaoDirecao = tempo; // alternância rápida = zigue-zague filtrado
       } else if (sinalEntrada && sinalEntrada !== ultimoSinalDirecao) {
         ultimaInversaoDirecao = tempo;
       }
@@ -12385,7 +12488,7 @@
       }
       var velMs = Math.abs(velocidade) * 60;
       var giroMaximo = velMs < 3 ? 1.02 : velMs < 12 ? 0.86 :
-                       velMs < 20 ? 0.72 : 0.62; // rad/s: leve p/ virar, firme a 90
+                       velMs < 20 ? 0.68 : 0.54; // rad/s: leve p/ virar, bem firme na reta a 90
       var entradaCurva = Math.sign(anguloDirecaoSuave) *
         Math.pow(Math.abs(anguloDirecaoSuave), 0.72);
       var giroAlvo = -entradaCurva * giroMaximo *
@@ -12417,6 +12520,42 @@
             var correcao = Math.max(-tetoCorrecao, Math.min(tetoCorrecao,
               diferencaRumo * 0.65)) * dtSeg;
             giro += correcao;
+          }
+        }
+      }
+      // reta sem zigue-zague também no livre sem GPS: com toque leve ou
+      // sem toque, alinha de leve ao rumo da pista real e à faixa da
+      // direita; toque firme/conversão sempre mandam, sem brigar.
+      if (Math.abs(entradaDirecao) < 0.28 && !setaConversao && velMs > 3 &&
+          typeof pistaMaisPerto === 'function') {
+        if (!animar.pistaAssist || tempo - animar.pistaAssistTempo > 140) {
+          animar.pistaAssist = pistaMaisPerto(onibus.position.x, onibus.position.z);
+          animar.pistaAssistTempo = tempo;
+        }
+        var infoAssist = animar.pistaAssist;
+        if (infoAssist && infoAssist.seg && infoAssist.folga < 2.0 &&
+            !zonaParadaPermitida(onibus.position.x, onibus.position.z)) {
+          var segA = infoAssist.seg;
+          var uxA = (segA.x2 - segA.x1) / segA.comp;
+          var uzA = (segA.z2 - segA.z1) / segA.comp;
+          var fxA = -Math.sin(onibus.rotation.y), fzA = -Math.cos(onibus.rotation.y);
+          if (uxA * fxA + uzA * fzA < 0) { uxA = -uxA; uzA = -uzA; }
+          var rumoPista = Math.atan2(-uxA, -uzA);
+          var difPista = rumoPista - onibus.rotation.y;
+          while (difPista > Math.PI) difPista -= Math.PI * 2;
+          while (difPista < -Math.PI) difPista += Math.PI * 2;
+          if (Math.abs(difPista) < 0.38) {
+            var dxLat = onibus.position.x - infoAssist.x;
+            var dzLat = onibus.position.z - infoAssist.z;
+            var lateralAtual = dxLat * -fzA + dzLat * fxA; // + = direita
+            var alvoLateral = segA.metade > 3.1
+              ? Math.min(segA.metade - 1.7, 2.2) : 0;
+            var difDesejada = -Math.atan2(alvoLateral - lateralAtual,
+              Math.max(26, velMs * 2.2));
+            var erroReta = difPista - difDesejada;
+            while (erroReta > Math.PI) erroReta -= Math.PI * 2;
+            while (erroReta < -Math.PI) erroReta += Math.PI * 2;
+            giro += Math.max(-0.055, Math.min(0.055, erroReta * 0.85)) * dtSeg;
           }
         }
       }
@@ -12475,16 +12614,26 @@
       var deslocZ = -Math.cos(onibus.rotation.y) * velocidade * passo * fracaoMovimento;
       var deslocTotal = Math.hypot(deslocX, deslocZ);
       var subPassos = Math.max(1, Math.ceil(deslocTotal / 0.45));
-      var bateuObstaculo = null;
+      var bateuObstaculo = null, contidoNaPista = false;
       for (var sp=1; sp<=subPassos; sp++) {
         var testeX = onibus.position.x + deslocX * sp / subPassos;
         var testeZ = onibus.position.z + deslocZ * sp / subPassos;
+        // não sair muito fora da pista; só ponto/posto/lanche/rodoviária
+        // liberam encostar fora. Na borda desliza, sem travar a viagem.
+        var contido = limitarForaDaPista(testeX, testeZ,
+          onibus.position.x, onibus.position.z);
+        testeX = contido.x; testeZ = contido.z;
+        if (contido.limitou) contidoNaPista = true;
         bateuObstaculo = obstaculoColidindo(testeX, testeZ, onibus.rotation.y);
         if (bateuObstaculo) break;
-        distanciaViagemMetros += deslocTotal / subPassos;
+        distanciaViagemMetros += Math.hypot(testeX - onibus.position.x,
+          testeZ - onibus.position.z);
         onibus.position.x = testeX;
         onibus.position.z = testeZ;
       }
+      if (contidoNaPista && Math.abs(velocidade) > 0.02 &&
+          statusEl.textContent.indexOf('Mantenha na pista') < 0)
+        statusEl.textContent = '🛣️ Mantenha na pista: encostar fora só em ponto de ônibus, posto, parada para lanche ou rodoviária.';
       if (bateuObstaculo) {
         registrarColisaoMissao(tempo);
         velocidade = 0;
