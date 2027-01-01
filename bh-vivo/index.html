@@ -389,7 +389,7 @@
   }
   #letreiroCabine {
     position:absolute; top:42px; left:50%; transform:translateX(-50%);
-    width:min(460px,42vw); padding:7px 14px 8px; border:3px solid #111;
+    width:min(400px,34vw); padding:5px 10px 6px; border:3px solid #111;
     border-radius:8px; background:#160f02; color:#ffb703; text-align:center;
     box-shadow:0 5px 16px rgba(0,0,0,.35), inset 0 0 18px rgba(255,183,3,.16);
   }
@@ -402,11 +402,11 @@
     text-shadow:0 0 8px rgba(255,183,3,.65);
   }
   #cabine .espelho {
-    position:absolute; top:92px; width:92px; height:132px; padding:7px;
+    position:absolute; top:84px; width:64px; height:96px; padding:7px;
     border-radius:16px; background:#141a21; box-shadow:0 8px 20px rgba(0,0,0,.4);
   }
-  #cabine .espelho.esq { left:42px; transform:perspective(300px) rotateY(14deg); }
-  #cabine .espelho.dir { right:42px; transform:perspective(300px) rotateY(-14deg); }
+  #cabine .espelho.esq { left:18px; transform:perspective(300px) rotateY(14deg); }
+  #cabine .espelho.dir { right:18px; transform:perspective(300px) rotateY(-14deg); }
   #cabine .espelho .vidroEspelho {
     position:relative; width:100%; height:100%; overflow:hidden; border-radius:11px;
     background:linear-gradient(#9fd3ef 0 42%,#6f9d68 42% 55%,#343a40 55% 100%);
@@ -630,13 +630,15 @@
     #setasConversao { bottom:calc(132px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
   }
   @media (max-width:640px) {
-    #cabine .coluna { width:18px; bottom:16vh; }
-    #cabine .teto { height:22px; }
-    #letreiroCabine { top:148px; width:min(300px,62vw); padding:5px 9px 6px; }
-    #letreiroCabine small { font-size:8px; }
-    #cabine .espelho { top:214px; width:54px; height:82px; padding:5px; border-radius:11px; }
-    #cabine .espelho.esq { left:16px; } #cabine .espelho.dir { right:16px; }
-    #painelCabine { height:17vh; min-height:104px; }
+    /* cabine limpa: coluna/espelho/letreiro nao tampam a rua (foto) */
+    #cabine .coluna { width:7px; bottom:14.5vh; }
+    #cabine .teto { height:10px; }
+    #letreiroCabine { top:104px; width:min(240px,52vw); padding:3px 6px 4px; border-width:2px; }
+    #letreiroCabine small { display:none; }
+    #cabineDestino { font-size:13px; }
+    #cabine .espelho { top:176px; width:36px; height:56px; padding:3px; border-radius:9px; opacity:.92; }
+    #cabine .espelho.esq { left:6px; } #cabine .espelho.dir { right:6px; }
+    #painelCabine { height:14.5vh; min-height:92px; }
     #quadroCabine { width:96vw; bottom:8px; gap:8px; }
     .mostrador { width:92px; border-width:5px; }
     .mostrador .numero { transform:rotate(var(--a)) translateY(-36px) rotate(calc(var(--a) * -1)) translate(-50%,-50%); }
@@ -675,7 +677,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus todas visoes padrao</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus motorista nomes marcacoes elevacao</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -972,11 +974,12 @@ return maplibregl$1;
   // chão fino que acompanha o ônibus: grade de 25 m, sempre abaixo da
   // pista (offset em atualizarChaoRelevo) p/ nunca cobrir rua/prédio
   var geoChao = new THREE.PlaneGeometry(2400, 2400,
-    aparelhoLeve ? 32 : 40, aparelhoLeve ? 32 : 40);
+    aparelhoLeve ? 64 : 80, aparelhoLeve ? 64 : 80);
   geoChao.setAttribute('color', new THREE.Float32BufferAttribute(
     new Float32Array(geoChao.getAttribute('position').count * 3), 3));
   var chao = new THREE.Mesh(geoChao,
     new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true,
+      transparent: true, opacity: 0.94, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })
   );
   chao.rotation.x = -Math.PI / 2;
@@ -1002,11 +1005,11 @@ return maplibregl$1;
 
   // ===== relevo real de BH (elevação gratuita, sem chave) =====
   // Fonte: AWS Terrain Tiles (formato Terrarium, base SRTM), tile z13.
-  // Altitude real (velocímetro) é a da fonte; no jogo a diferença p/ a
-  // Praça Sete entra reduzida (0,20) e bem suavizada: subida perceptível
-  // sem paredão de chão cobrindo a cidade. Se falhar, continua plano.
+  // Elevacao conforme a fonte (Terrarium/SRTM): diferenca real de
+  // altitude, sem reduzir nem inventar. Suavizacao curta (25 m) so
+  // apaga degrau de pixel; a ladeira e a do mapa. Se falhar, plano.
   var ALTITUDE_REFERENCIA = 882;
-  var ESCALA_RELEVO_JOGO = 0.20;
+  var ESCALA_RELEVO_JOGO = 1.0;
   var tilesRelevo = {}, tilesRelevoCarregando = {}, tilesRelevoPromessas = {};
   var relevoDisponivel = false, relevoAvisouFalha = false;
   var objetosRelevo = [], malhasRelevo = [], arvoresRelevo = [];
@@ -1099,7 +1102,7 @@ return maplibregl$1;
   // e câmera usam ela, então nada flutua nem enterra em relação ao resto.
   // Média ponderada numa janela larga (até 70 m) apaga degrau de pixel do
   // SRTM e a escala reduzida mantém a ladeira jogável.
-  var PASSO_GRADE_ALTURA = 15;
+  var PASSO_GRADE_ALTURA = 10;
   function alturaGradeTerreno(gx, gz) {
     var chaveCache = gx + ',' + gz;
     if (cacheAlturaTerreno.has(chaveCache)) return cacheAlturaTerreno.get(chaveCache);
@@ -1107,7 +1110,7 @@ return maplibregl$1;
     var alt = altitudeReal(x, z);
     if (alt === null) return 0;
     var soma = alt * 3, pesos = 3;
-    [[70,0,2],[-70,0,2],[0,70,2],[0,-70,2]].forEach(function (o) {
+    [[25,0,1],[-25,0,1],[0,25,1],[0,-25,1]].forEach(function (o) {
       var vizinha = altitudeReal(x + o[0], z + o[1]);
       if (vizinha !== null) { soma += vizinha * o[2]; pesos += o[2]; }
     });
@@ -1132,7 +1135,7 @@ return maplibregl$1;
     var frente = alturaTerreno(x + fx * metade, z + fz * metade);
     var tras = alturaTerreno(x - fx * metade, z - fz * metade);
     var angulo = Math.atan2(frente - tras, metade * 2);
-    return Math.max(-0.055, Math.min(0.055, angulo)); // pitch limitado e suave
+    return Math.max(-0.16, Math.min(0.16, angulo)); // pitch segue a ladeira real
   }
   // objetos posicionados no mundo (placas, postes, letreiros, nomes...)
   function registrarObjetoRelevo(obj) {
@@ -1199,8 +1202,8 @@ return maplibregl$1;
     var pos = chao.geometry.getAttribute('position');
     var coresChao = chao.geometry.getAttribute('color');
     var arr = pos.array;
-    var corBaixa = new THREE.Color(0x8fae6b);   // verde claro da base
-    var corUrbana = new THREE.Color(0xb7b0a2);  // solo urbano neutro
+    var corBaixa = new THREE.Color(0x7fa35f);   // verde da base
+    var corUrbana = new THREE.Color(0x9aa08d);  // solo urbano sem bege lavado
     var corMontanha = new THREE.Color(0x8a6844); // montanha marrom
     var corRocha = new THREE.Color(0x6f6258);
     for (var i = 0; i < arr.length; i += 3) {
@@ -1216,8 +1219,8 @@ return maplibregl$1;
         Math.abs(alturaTerreno(mundoX + 55, mundoZ) - alturaChao),
         Math.abs(alturaTerreno(mundoX, mundoZ + 55) - alturaChao));
       var fatorMontanha = Math.max(0, Math.min(1,
-        (inclinacaoChao - 1.15) / 3.4 + Math.max(0, alturaChao - 13) / 42));
-      var corFinal = corBaixa.clone().lerp(corUrbana, 0.42)
+        (inclinacaoChao - 4) / 12 + Math.max(0, alturaChao) / 160));
+      var corFinal = corBaixa.clone().lerp(corUrbana, 0.35)
         .lerp(corMontanha, fatorMontanha);
       if (fatorMontanha > 0.72) corFinal.lerp(corRocha, (fatorMontanha - 0.72) * 1.8);
       coresChao.setXYZ(i / 3, corFinal.r, corFinal.g, corFinal.b);
@@ -1351,7 +1354,7 @@ return maplibregl$1;
   function aplicarModoVetorial() {
     var caixa = document.getElementById('mapaVetorial');
     if (caixa) { caixa.style.display = 'block'; caixa.style.visibility = mapaVetorialAtivo ? 'visible' : 'hidden'; } // nunca nasce com tamanho zero: era isso que fazia o mapa nao aparecer na cena 3D
-    chao.visible = !mapaVetorialAtivo;
+    chao.visible = true; // terreno 3D na elevacao real sempre; vetor plano atras nao vira faixa bege
     ceu.visible = !mapaVetorialAtivo;
     // asfalto 3D SEMPRE visivel: e ele que ocupa 100% da rua em faixa
     // preta na geometria certa da camera (foto do motorista: so a linha
@@ -2809,19 +2812,40 @@ return maplibregl$1;
     return texturasNomeRua[nome];
   }
 
+  function reciclarPosicoesLonge(lista, x, z, raio) {
+    // teto global sem reciclagem era o comeca bem depois muda: os
+    // primeiros km enchiam o teto e a rua nova ficava sem nome/placa.
+    for (var i = lista.length - 1; i >= 0; i--) {
+      var e = lista[i];
+      if (Math.hypot(e.x - x, e.z - z) > raio) {
+        if (e.obj) { if (e.obj.parent) e.obj.parent.remove(e.obj);
+          if (e.obj.geometry) e.obj.geometry.dispose(); }
+        lista.splice(i, 1);
+      }
+    }
+  }
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
-    // nome da rua de volta, desenhado no nosso 3D ao longo da via:
-    // legivel na resolucao 3D, sem icone/numero gigante do mapa vetorial
-    if (nomesRuaPos.length >= (aparelhoLeve ? 1200 : 3600)) return;
+    // nome real do OSM no asfalto, em toda rua nomeada e toda camera;
+    // rua sem nome no mapa nao ganha nome inventado
+    if (nomesRuaPos.length >= (aparelhoLeve ? 950 : 3600)) {
+      reciclarPosicoesLonge(nomesRuaPos, (x1+x2)/2, (z1+z2)/2, 1500);
+      gradeNomesRua = {};
+      nomesRuaPos.forEach(function(e){
+        var k = Math.floor(e.x/32) + ',' + Math.floor(e.z/32);
+        if (!gradeNomesRua[k]) gradeNomesRua[k] = [];
+        gradeNomesRua[k].push(e);
+      });
+      if (nomesRuaPos.length >= (aparelhoLeve ? 1200 : 4200)) return;
+    }
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
-    if (comp < 8) return;
+    if (comp < 5) return;
     var ox = dx / comp, oz = dz / comp;
     if (ox < 0) { ox = -ox; oz = -oz; }
     // nome a todo momento: repete ao longo do trecho a cada ~62 m
     var posicoes = [];
     if (comp <= 85) posicoes.push(0.5);
-    else for (var dNome = 14; dNome < comp - 8; dNome += (aparelhoLeve ? 40 : 32)) posicoes.push(dNome / comp); // nome continua constante, sem milhares de placas
+    else for (var dNome = 12; dNome < comp - 6; dNome += (aparelhoLeve ? 34 : 28)) posicoes.push(dNome / comp); // nome continua constante, sem milhares de placas
     posicoes.forEach(function (fracao) {
       if (nomesRuaPos.length >= (aparelhoLeve ? 950 : 3600)) return;
       var mx = x1 + dx * fracao, mz = z1 + dz * fracao;
@@ -2833,20 +2857,20 @@ return maplibregl$1;
         for (var i = 0; i < celulaNome.length; i++) {
           var outro = celulaNome[i];
           var dist = Math.hypot(outro.x - mx, outro.z - mz);
-          if (outro.nome === nome && dist < 22) return;
-          if (dist < 11) return;
+          if (outro.nome === nome && dist < 18) return;
+          if (dist < 8) return;
         }
       }
       var info = texturaNomeRua(nome);
-      var altura = (tipo === 'residential' || tipo === 'living_street') ? 4.6 : 5.6; // nome grande na pista, le de dentro da cidade
+      var altura = (tipo === 'residential' || tipo === 'living_street' || tipo === 'service') ? 2.6 : 3.2; // legivel sem ocupar a faixa (foto)
       var largura = altura * info.aspecto;
-      var maxLargura = Math.min(comp * 0.92, 38);
+      var maxLargura = Math.min(comp * 0.85, 22);
       if (largura > maxLargura) {
         largura = maxLargura;
         altura = largura / info.aspecto;
-        if (altura < 2.0) return;
+        if (altura < 1.3) return;
       }
-      var geoNome = new THREE.PlaneGeometry(largura, altura, aparelhoLeve ? 4 : 10, 1);
+      var geoNome = new THREE.PlaneGeometry(largura, altura, aparelhoLeve ? 8 : 12, 1);
       geoNome.rotateX(-Math.PI / 2);
       var rotulo = new THREE.Mesh(geoNome,
         new THREE.MeshBasicMaterial({
@@ -2862,7 +2886,7 @@ return maplibregl$1;
       var itemNome = { mesh: rotulo, mx: mx, mz: mz, ox: ox, oz: oz };
       nomesRelevo.push(itemNome); aplicarNomeRelevo(itemNome);
       cena.add(registrarObjetoRelevo(rotulo));
-      var entradaNome = { nome: nome, x: mx, z: mz };
+      var entradaNome = { nome: nome, x: mx, z: mz, obj: rotulo };
       nomesRuaPos.push(entradaNome);
       var chaveNome = Math.floor(mx / 32) + ',' + Math.floor(mz / 32);
       if (!gradeNomesRua[chaveNome]) gradeNomesRua[chaveNome] = [];
@@ -2880,7 +2904,7 @@ return maplibregl$1;
     var px = -dz / comp * largura / 2, pz = dx / comp * largura / 2;
     // subdivide a pintura como a pista: sem isso o meio da faixa afunda
     // sob o asfalto subdividido quando a rua acompanha o relevo
-    var pedacos = Math.max(1, Math.ceil(comp / (aparelhoLeve ? 16 : 12)));
+    var pedacos = Math.max(1, Math.ceil(comp / (aparelhoLeve ? 10 : 8)));
     for (var i=0;i<pedacos;i++) {
       var ax=x1+dx*i/pedacos, az=z1+dz*i/pedacos;
       var bx=x1+dx*(i+1)/pedacos, bz=z1+dz*(i+1)/pedacos;
@@ -2897,12 +2921,12 @@ return maplibregl$1;
   }
   function faixaTracejada(vertices, x1, z1, x2, z2, desloc, largura, y) {
     var dx = x2 - x1, dz = z2 - z1, comp = Math.hypot(dx, dz);
-    if (comp < 7) return;
+    if (comp < 4) return;
     var ux = dx / comp, uz = dz / comp, rx = -uz, rz = ux;
-    for (var d = 1.2; d + 4 <= comp - 0.8; d += 8) {
+    for (var d = 0.6; d + 3 <= comp - 0.4; d += 6) {
       quadFaixa(vertices,
         x1 + ux * d + rx * desloc, z1 + uz * d + rz * desloc,
-        x1 + ux * (d + 4) + rx * desloc, z1 + uz * (d + 3) + rz * desloc,
+        x1 + ux * (d + 3) + rx * desloc, z1 + uz * (d + 3) + rz * desloc,
         largura, y);
     }
   }
@@ -2933,22 +2957,26 @@ return maplibregl$1;
   function sinalizarTrecho(vBranco, vAmarelo, vOnibus, x1, z1, x2, z2, metade, tags) {
     var tipo = tags.highway;
     if (['motorway','trunk','primary','secondary','tertiary','residential',
-         'unclassified','living_street','busway'].indexOf(tipo) < 0) return;
+         'unclassified','living_street','busway','service','motorway_link',
+         'trunk_link','primary_link','secondary_link','tertiary_link'].indexOf(tipo) < 0) return;
     var comp = Math.hypot(x2 - x1, z2 - z1);
-    if (comp < 9) return;
+    if (comp < 5) return;
     // recua a pintura das pontas: linha contínua atravessando cruzamento
     // dava impressão de barreira/obstrução no meio da pista
-    if (comp > 16) {
-      var uxS = (x2 - x1) / comp, uzS = (z2 - z1) / comp, recuoS = 2.6;
+    if (comp > 22) {
+      var uxS = (x2 - x1) / comp, uzS = (z2 - z1) / comp, recuoS = 1.6;
       x1 += uxS * recuoS; z1 += uzS * recuoS;
       x2 -= uxS * recuoS; z2 -= uzS * recuoS;
     }
     var sentidoUnico = tags.oneway === 'yes' || tags.oneway === 'true' ||
                        tags.oneway === '1' || tags.oneway === '-1';
-    var faixas = parseInt(tags.lanes, 10) || 0;
+    // lanes do mapa manda; sem cadastro, divisoria pela largura da via
+    // (marcacao em todo local, sem inventar sentido/proibicao)
+    var faixas = parseInt(tags.lanes, 10) ||
+      Math.max(1, Math.min(8, Math.round((2 * metade) / 3.6)));
     // linhas de bordo brancas
-    faixaContinua(vBranco, x1, z1, x2, z2, metade - 0.3, 0.3, 0.17);
-    faixaContinua(vBranco, x1, z1, x2, z2, -(metade - 0.3), 0.3, 0.17);
+    faixaContinua(vBranco, x1, z1, x2, z2, metade - 0.42, 0.26, 0.20);
+    faixaContinua(vBranco, x1, z1, x2, z2, -(metade - 0.42), 0.26, 0.20);
     var faixaBus = faixaOnibusDoMapa(tags);
     if (faixaBus && metade >= 3.4) {
       // faixa preferencial: piso avermelhado no bordo + divisória branca
@@ -2967,7 +2995,7 @@ return maplibregl$1;
       }
     }
     if (sentidoUnico) {
-      // divisórias brancas tracejadas entre as faixas cadastradas
+      // divisórias brancas tracejadas entre as faixas
       if (faixas >= 2) {
         for (var f = 1; f < faixas; f++) {
           var desloc = -metade + (2 * metade) * f / faixas;
@@ -2983,10 +3011,10 @@ return maplibregl$1;
       } else {
         faixaTracejada(vAmarelo, x1, z1, x2, z2, 0, 0.34, 0.18);
       }
-      // divisórias brancas quando o mapa cadastra 4+ faixas
-      if (faixas >= 4) {
+      // divisórias brancas dos dois sentidos, em toda rua larga o bastante
+      if (faixas >= 3) {
         for (var g = 1; g < faixas; g++) {
-          if (g * 2 === faixas) continue; // o eixo amarelo já marca o meio
+          if (Math.abs(g * 2 - faixas) < 1) continue; // o eixo amarelo já marca o meio
           var desloc2 = -metade + (2 * metade) * g / faixas;
           faixaTracejada(vBranco, x1, z1, x2, z2, desloc2, 0.32, 0.18);
         }
@@ -3059,7 +3087,7 @@ return maplibregl$1;
         (sentidoPlaca > 0 ? tags['maxspeed:forward'] : tags['maxspeed:backward']) ||
         tags['maxspeed:forward'] || tags['maxspeed:backward'], 10);
       if (!valor || valor < 10 || valor > 120) return;
-      if (placasVelocidadePos.length >= (aparelhoLeve ? 64 : 130)) return;
+      if (placasVelocidadePos.length >= (aparelhoLeve ? 64 : 130)) reciclarPosicoesLonge(placasVelocidadePos, (x1+x2)/2, (z1+z2)/2, 1600);
       var ux = (x2 - x1) / comp * sentidoPlaca;
       var uz = (z2 - z1) / comp * sentidoPlaca;
       var rx = -uz, rz = ux; // lado direito de quem vem neste sentido
@@ -3086,7 +3114,7 @@ return maplibregl$1;
       placa.rotation.y = Math.atan2(-ux, -uz);
       placa.renderOrder = 7; placa.userData.distanciaVisivel = aparelhoLeve ? 650 : 1000;
       cena.add(registrarObjetoRelevo(placa));
-      placasVelocidadePos.push({ x: px, z: pz, valor: valor, ux: ux, uz: uz });
+      placasVelocidadePos.push({ x: px, z: pz, valor: valor, ux: ux, uz: uz, obj: placa });
     });
   }
 
@@ -3174,7 +3202,7 @@ return maplibregl$1;
   }
   var placasSinalPos = [];
   function placaSinal(tipo, cx, cz, ux, uz, metade) {
-    if (placasSinalPos.length >= (aparelhoLeve ? 130 : 260)) return; // sem excesso de placas
+    if (placasSinalPos.length >= (aparelhoLeve ? 130 : 260)) reciclarPosicoesLonge(placasSinalPos, cx, cz, 1600); // recicla longe, sem excesso perto
     var rx = -uz, rz = ux; // direita de quem vem no sentido da placa
     // procura lugar livre na calçada da direita, afastando da pista;
     // só usa o outro lado se a direita estiver ocupada por outra via
@@ -3210,7 +3238,7 @@ return maplibregl$1;
     placaS.rotation.y = Math.atan2(-ux, -uz);
     placaS.renderOrder = 7; placaS.userData.distanciaVisivel = aparelhoLeve ? 650 : 1000;
     cena.add(registrarObjetoRelevo(placaS));
-    placasSinalPos.push({ x: px, z: pz, tipo: tipo, ux: ux, uz: uz });
+    placasSinalPos.push({ x: px, z: pz, tipo: tipo, ux: ux, uz: uz, obj: placaS });
   }
 
   var placasFluxoPos = [];
@@ -13002,7 +13030,7 @@ return maplibregl$1;
       for (var i = inicio; i < fim; i++) tratar(lista[i]);
       cursorLOD[chave] = fim >= lista.length ? 0 : fim;
     }
-    fatia(objetosRelevo, 'objetos', aparelhoLeve ? 100000 : 2200, function (entrada) {
+    fatia(objetosRelevo, 'objetos', aparelhoLeve ? 2500 : 2200, function (entrada) {
       var limite = entrada.obj.userData.distanciaVisivel || 560;
       var dxO = entrada.obj.position.x - focoX, dzO = entrada.obj.position.z - focoZ;
       var pertoO = dxO * dxO + dzO * dzO <= limite * limite;
@@ -13014,7 +13042,7 @@ return maplibregl$1;
     });
     // malhas de rua/pintura/água longe saem da cena (não da cidade):
     // acumular quilômetros desenhados pesava e atrasava o trecho novo
-    fatia(malhasRelevo, 'malhas', aparelhoLeve ? 100000 : 900, function (entrada) {
+    fatia(malhasRelevo, 'malhas', aparelhoLeve ? 700 : 900, function (entrada) {
       if (entrada.modo !== 'mundo') return;
       if (!entrada.centro) {
         entrada.mesh.geometry.computeBoundingSphere();
@@ -13031,7 +13059,7 @@ return maplibregl$1;
       }
     });
     var limitePredio = aparelhoLeve ? 1050 : 1600; // alem disso a neblina ja cobre; perto o realismo fica inteiro
-    fatia(prediosNaCena, 'predios', aparelhoLeve ? 100000 : 2200, function (item) {
+    fatia(prediosNaCena, 'predios', aparelhoLeve ? 2500 : 2200, function (item) {
       var dxP = item.centro.x - focoX, dzP = item.centro.z - focoZ;
       var perto = dxP * dxP + dzP * dzP <= limitePredio * limitePredio;
       if (perto && item.foraCenaLOD) {
@@ -13045,14 +13073,14 @@ return maplibregl$1;
       if (item.telhado) item.telhado.visible = perto;
     });
     var limiteVerde = aparelhoLeve ? 850 : 1400;
-    fatia(postesRelevo, 'postes', aparelhoLeve ? 100000 : 90, function (entrada) {
+    fatia(postesRelevo, 'postes', aparelhoLeve ? 140 : 90, function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeiroPoste = entrada.posicoes[0];
       var dx = primeiroPoste.x - focoX, dz = primeiroPoste.z - focoZ;
       var pertoPostes = dx * dx + dz * dz <= limiteVerde * limiteVerde;
       entrada.partes.forEach(function (parte) { parte.malha.visible = pertoPostes; });
     });
-    fatia(arvoresRelevo, 'arvores', aparelhoLeve ? 100000 : 90, function (entrada) {
+    fatia(arvoresRelevo, 'arvores', aparelhoLeve ? 140 : 90, function (entrada) {
       if (!entrada.posicoes.length) return;
       var primeira = entrada.posicoes[0];
       var dx = primeira[0] - focoX, dz = primeira[1] - focoZ;
@@ -13076,7 +13104,7 @@ return maplibregl$1;
       // nitidez adaptativa: sobe até 1,5x quando folga; sob carga desce
       // em degraus pequenos até o piso de 1,0 (nunca borra abaixo disso)
       var alvoPixel = aparelhoLeve
-        ? (mediaQuadro > 26 ? 1.35 : mediaQuadro > 20 ? 1.5 : 1.65) // asfalto nitido em toda camera; piso alto sem borrar
+        ? (mediaQuadro > 26 ? 1.45 : mediaQuadro > 20 ? 1.55 : 1.65) // piso alto: comeca e continua nitido // asfalto nitido em toda camera; piso alto sem borrar
         : (mediaQuadro > 34 ? 1.3 : mediaQuadro > 25 ? 1.5 :
            Math.min(devicePixelRatio || 1, 1.8)); // piso nítido: nunca borra a 1,0
       var passoPixel = Math.max(-0.15, Math.min(0.15, alvoPixel - qualidadePixel));
@@ -13422,8 +13450,7 @@ return maplibregl$1;
 
     // chão em grade de 25 m: acompanha sem nadar, seguindo o relevo
     var chaoX = Math.round(focoX / 100) * 100, chaoZ = Math.round(focoZ / 100) * 100;
-    if (!mapaVetorialAtivo &&
-        (chaoX !== chao.position.x || chaoZ !== chao.position.z)) {
+    if (chaoX !== chao.position.x || chaoZ !== chao.position.z) {
       chao.position.x = chaoX;
       chao.position.z = chaoZ;
       atualizarChaoRelevo();
