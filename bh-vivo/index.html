@@ -675,7 +675,7 @@
 </div>
 
 <div id="gps">
-  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus nitidez pista vista cima</small></h3>
+  <h3>🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus cenario colorido rua limpa</small></h3>
   <label for="modeloOnibus">🚌 Escolha o ônibus</label>
   <select id="modeloOnibus" aria-label="Escolher modelo do ônibus">
     <option value="bhtrans">BHTrans — Caio Apache VIP • Mercedes-Benz OF-1721/L</option>
@@ -1429,13 +1429,70 @@ return maplibregl$1;
     mapaVetorial.on('load', function () {
       clearTimeout(prazo);
       try {
-        // predio 3D do bloco vetorial mais presente: altura real do OSM
-        // sem duplicar: predio quem desenha e o cenario 3D nosso (o aprovado);
-        // o vetor fica com rua/quadra/nome nitidos por baixo
-        ['building-3d','building'].forEach(function (camada) {
-          if (mapaVetorial.getLayer(camada))
-            mapaVetorial.setLayoutProperty(camada, 'visibility', 'none');
+        // Pista limpa, so a rua: fora toda informacao pintada no chao
+        // (nome de rua, numero, icone de taxi/onibus/semaforo, placa de
+        // rodovia, lugar). Cenario colorido e nitido: verde vivo, agua
+        // azul, quadra quente, asfalto cinza com calcada clara na borda
+        // e predio 3D do bloco na pegada/altura exatas do OSM, colorido
+        // por altura, preenchendo onde o cenario nosso ainda nao chegou.
+        var pintar = function (id, prop, valor) {
+          try { if (mapaVetorial.getLayer(id))
+            mapaVetorial.setPaintProperty(id, prop, valor); } catch (e2) {}
+        };
+        (mapaVetorial.getStyle().layers || []).forEach(function (camada) {
+          var id = camada.id;
+          if (camada.type === 'symbol' || id === 'natural_earth' ||
+              id.indexOf('boundary') === 0 || id === 'road_area_pattern') {
+            try { mapaVetorial.setLayoutProperty(id, 'visibility', 'none'); }
+            catch (e2) {}
+            return;
+          }
+          if (camada.type === 'line' && id.indexOf('casing') >= 0)
+            pintar(id, 'line-color', '#f4efe2'); // borda = calcada clara
+          else if (camada.type === 'line' &&
+                   /^(road|bridge|tunnel)_/.test(id)) {
+            if (id.indexOf('rail') >= 0) pintar(id, 'line-color', '#7d838c');
+            else if (id.indexOf('path_pedestrian') >= 0)
+              pintar(id, 'line-color', '#e3d3ab');
+            else if (id.indexOf('motorway') >= 0)
+              pintar(id, 'line-color', '#333943'); // asfalto, sem informacao
+            else if (id.indexOf('trunk_primary') >= 0 || id.indexOf('link') >= 0)
+              pintar(id, 'line-color', '#3a4049');
+            else if (id.indexOf('secondary_tertiary') >= 0)
+              pintar(id, 'line-color', '#424852');
+            else pintar(id, 'line-color', '#4a5059');
+          }
         });
+        pintar('background', 'background-color', '#f0e0bc');
+        pintar('park', 'fill-color', '#74c95c'); pintar('park', 'fill-opacity', 0.9);
+        pintar('landcover_wood', 'fill-color', '#2f9e4f');
+        pintar('landcover_wood', 'fill-opacity', 0.62);
+        pintar('landcover_wood', 'fill-antialias', true);
+        pintar('landcover_grass', 'fill-color', '#8ed95e');
+        pintar('landcover_grass', 'fill-opacity', 0.55);
+        pintar('landcover_grass', 'fill-antialias', true);
+        pintar('landuse_residential', 'fill-color', '#f6dfae');
+        pintar('landuse_residential', 'fill-opacity', 0.7);
+        pintar('landuse_pitch', 'fill-color', '#4fbf63');
+        pintar('landuse_track', 'fill-color', '#4fbf63');
+        pintar('landuse_cemetery', 'fill-color', '#79bd5f');
+        pintar('landuse_hospital', 'fill-color', '#ffc7d6');
+        pintar('landuse_school', 'fill-color', '#ffe58a');
+        pintar('landcover_sand', 'fill-color', '#f7df8e');
+        pintar('water', 'fill-color', '#0f97dd');
+        ['waterway_river','waterway_other','waterway_tunnel'].forEach(function (id) {
+          pintar(id, 'line-color', '#0f97dd');
+        });
+        pintar('building', 'fill-color', '#f0c48f');
+        pintar('building', 'fill-outline-color', '#a9744f');
+        // predio 3D exato do bloco, colorido por altura
+        try { mapaVetorial.setLayoutProperty('building-3d', 'visibility', 'visible'); }
+        catch (e2) {}
+        pintar('building-3d', 'fill-extrusion-color',
+          ['interpolate', ['linear'], ['get', 'render_height'],
+           0, '#f6d7a8', 6, '#efb27d', 15, '#e58e6f',
+           30, '#c9d8e8', 60, '#9fc3e8']);
+        pintar('building-3d', 'fill-extrusion-opacity', 0.96);
       } catch (e) {}
       mapaVetorialAtivo = mapaVetorialLigado;
       aplicarModoVetorial();
@@ -1569,30 +1626,30 @@ return maplibregl$1;
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMeioFio = new THREE.MeshLambertMaterial({ color: 0xd6d3cb, side: THREE.DoubleSide,
     polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
-  var matGrama = new THREE.MeshLambertMaterial({ color: 0x7fae62, map: texturaProcedural('grama'),
+  var matGrama = new THREE.MeshLambertMaterial({ color: 0x86c65c, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0x43a047, map: texturaProcedural('grama'),
+  var matAreaVerde = new THREE.MeshLambertMaterial({ color: 0x3fae4a, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matMata = new THREE.MeshLambertMaterial({ color: 0x1f6b35, map: texturaProcedural('grama'),
+  var matMata = new THREE.MeshLambertMaterial({ color: 0x1e7a38, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matAgua = new THREE.MeshLambertMaterial({ color: 0x087fc4, transparent:true, opacity:0.92,
+  var matAgua = new THREE.MeshLambertMaterial({ color: 0x0796d8, transparent:true, opacity:0.92,
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   var matMargemAgua = new THREE.MeshLambertMaterial({ color: 0x5f7d55, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
-  var matCanteiro = new THREE.MeshLambertMaterial({ color: 0x4c9a45, map: texturaProcedural('grama'),
+  var matCanteiro = new THREE.MeshLambertMaterial({ color: 0x35a852, map: texturaProcedural('grama'),
     side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: 0 });
   var matGaragem = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texturaProcedural('garagem'),
     side: THREE.DoubleSide });
   var matPortaCasa = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   var matPoste = new THREE.MeshLambertMaterial({ color: 0x8a8f94 }); // poste de concreto
   var matLampadaPoste = new THREE.MeshBasicMaterial({ color: 0x9aa3a8 });
-  var coresPredio = [0xe8dcc8, 0xd9c7a7, 0xb8c4ce, 0xe6cfc0, 0xcfe0d8, 0xf2e2b6, 0xd8bfa8, 0xc4d2de];
+  var coresPredio = [0xf6d7a8, 0xefb27d, 0xe58e6f, 0xcfe3c0, 0xaed6e8, 0xf9e29c, 0xe8b4c8, 0xb8cfe8];
   var matsPredio = coresPredio.map(function (c) {
     return new THREE.MeshLambertMaterial({ color: c });
   });
   var matTronco = new THREE.MeshLambertMaterial({ color: 0x5d4630 });
-  var matCopa = new THREE.MeshLambertMaterial({ color: 0x1e6b34, flatShading: true });
-  var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x2e8f47, flatShading: true });
+  var matCopa = new THREE.MeshLambertMaterial({ color: 0x1f8a3d, flatShading: true });
+  var matCopa2 = new THREE.MeshLambertMaterial({ color: 0x35b558, flatShading: true });
   matAreaVerde.map.repeat.set(0.14,0.14); matMata.map.repeat.set(0.14,0.14);
   // base do mapa leve: cor neutra sem textura repetida; ruas, calcadas,
   // mata, agua e edificacoes reais desenham por cima com a mesma nitidez
@@ -2707,6 +2764,7 @@ return maplibregl$1;
   }
 
   function colocarNomeRua(nome, x1, z1, x2, z2, tipo) {
+    return; // pista limpa: sem nome/informacao pintada, so a rua
     if (nomesRuaPos.length >= (aparelhoLeve ? 950 : 3600)) return;
     var dx = x2 - x1, dz = z2 - z1;
     var comp = Math.hypot(dx, dz);
