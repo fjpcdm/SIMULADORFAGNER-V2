@@ -745,7 +745,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus DataBH linhas Barreiro</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus curva no mapa ponto passeio</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -6532,7 +6532,7 @@ return maplibregl$1;
     // e dos dois lados dele, em fila por prioridade/distância, sem inventar
     // nada fora do mapa. Amostra curta (210 m) p/ não pular célula do mapa
     // em curva/diagonal — era o buraco entre trechos.
-    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 9200 : 14000); d += 250) {
+    for (var d = Math.max(0, progresso - 200); d < progresso + (aparelhoLeve ? 2600 : 3600); d += 250) {
       var pt = pontoNaRota(d); if (!pt) break;
       var ll = paraLatLon(pt.x, pt.z);
       var adiante = d - progresso;
@@ -13094,7 +13094,7 @@ return maplibregl$1;
     }
     if (window.linesDatabase) { pronto(linhasDoDadosRotas(window.linesDatabase)); return; }
     var script = document.createElement('script');
-    script.src = 'dados_rotas.js?v=bhvivo138';
+    script.src = 'dados_rotas.js?v=bhvivo139';
     script.onload = function () {
       pronto(linhasDoDadosRotas(window.linesDatabase));
     };
@@ -13166,7 +13166,7 @@ return maplibregl$1;
   function carregarLinhasBarreiro() {
     if (linhasBarreiro.length || linhasBarreiroCarregando) return;
     linhasBarreiroCarregando = true;
-    fetch('linhas-barreiro.json?v=bhvivo138', { cache: 'no-cache' })
+    fetch('linhas-barreiro.json?v=bhvivo139', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (dados) {
         linhasBarreiro = ((dados && dados.linhas) || []).filter(function (l) {
@@ -13186,11 +13186,15 @@ return maplibregl$1;
           '<option value="">Não carregou as linhas do Barreiro; confira a internet</option>';
       });
   }
+  var barreiroEncaixadoCache = {};
+  // o trajeto oficial do DataBH e esparso (trechos longos entre
+  // coordenadas): ligando os pontos em linha reta, a curva cortava a
+  // quadra e o onibus saia do mapa. Encaixa nas ruas reais pelo
+  // roteador ja usado no jogo, amostrando as esquinas do trajeto
+  // oficial; sem rede, volta ao trajeto oficial como estava.
   function montarLinhaBarreiro(linha, indiceVariante) {
     var variante = linha.variantes[indiceVariante] || linha.variantes[0];
     if (!variante) return;
-    // ponto oficial sem nome no arquivo: importante pelo espacamento
-    // no trajeto (um a cada ~1,1 km), sem inventar nome de lugar
     var ultimoImportante = -1100;
     var paradas = (variante.pontos || []).map(function (progresso) {
       var prog = Number(progresso) || 0;
@@ -13200,10 +13204,111 @@ return maplibregl$1;
           ' — ' + linha.ref,
         progresso: prog };
     });
-    montarLinhaGenerica({ ref: linha.ref, nome: linha.nome,
-      de: linha.de, para: linha.para, terminalFinal: linha.para,
-      coords: variante.trajeto, fonte: 'DataBH/PBH • ' + variante.rotulo,
-      paradas: paradas });
+    function montar(coords, paradasMontar, fonte) {
+      montarLinhaGenerica({ ref: linha.ref, nome: linha.nome,
+        de: linha.de, para: linha.para, terminalFinal: linha.para,
+        coords: coords, fonte: fonte, paradas: paradasMontar });
+    }
+    var chaveCache = linha.ref + '|' + indiceVariante;
+    var encaixado = barreiroEncaixadoCache[chaveCache];
+    if (encaixado) {
+      montar(encaixado.coords, encaixado.paradas,
+        'DataBH/PBH • ' + variante.rotulo + ' • ruas reais');
+      return;
+    }
+    var coordsOficiais = variante.trajeto;
+    // amostras: esquinas do trajeto oficial + espacamento maximo
+    var amostras = [coordsOficiais[0]], distAmostra = 0;
+    for (var i = 1; i < coordsOficiais.length - 1; i++) {
+      var aC = coordsOficiais[i - 1], bC = coordsOficiais[i], cC = coordsOficiais[i + 1];
+      distAmostra += Math.hypot((bC[0] - aC[0]) * 104000, (bC[1] - aC[1]) * 111000);
+      var v1x = bC[0] - aC[0], v1y = bC[1] - aC[1];
+      var v2x = cC[0] - bC[0], v2y = cC[1] - bC[1];
+      var angEsquina = Math.atan2(Math.abs(v1x * v2y - v1y * v2x),
+        v1x * v2x + v1y * v2y);
+      if (distAmostra >= 320 || (angEsquina > 0.6 && distAmostra >= 70)) {
+        amostras.push(bC); distAmostra = 0;
+      }
+    }
+    amostras.push(coordsOficiais[coordsOficiais.length - 1]);
+    if (amostras.length < 3 || amostras.length > 95 ||
+        typeof buscarRotaOSRM !== 'function') {
+      montar(coordsOficiais, paradas, 'DataBH/PBH • ' + variante.rotulo);
+      return;
+    }
+    var info = document.getElementById('linhaInfo');
+    if (info) info.textContent = '🚌 ' + linha.nome +
+      ' — encaixando o trajeto do Barreiro nas ruas reais…';
+    var minhaBusca = ++linhaBuscaSequencia;
+    buscarRotaOSRM(amostras.map(function (c) {
+      return { lon: c[0], lat: c[1] };
+    })).then(function (resultado) {
+      if (minhaBusca !== linhaBuscaSequencia) return;
+      var coords = resultado.rota.geometry.coordinates;
+      var totalNovo = resultado.rota.distance || 0;
+      // progresso oficial -> coordenada -> progresso no trajeto novo,
+      // sempre avancando na ordem da viagem
+      var acumuladoOficial = [0];
+      for (var j = 1; j < coordsOficiais.length; j++) {
+        acumuladoOficial.push(acumuladoOficial[j - 1] + Math.hypot(
+          (coordsOficiais[j][0] - coordsOficiais[j - 1][0]) * 104000,
+          (coordsOficiais[j][1] - coordsOficiais[j - 1][1]) * 111000));
+      }
+      var totalOficial = acumuladoOficial[acumuladoOficial.length - 1];
+      if (!coords || coords.length < 2 || !totalNovo ||
+          totalNovo < totalOficial * 0.72 || totalNovo > totalOficial * 1.4) {
+        montar(coordsOficiais, paradas, 'DataBH/PBH • ' + variante.rotulo);
+        return;
+      }
+      var ptsNovos = coords.map(function (c) { return paraXZ(c[1], c[0]); });
+      var distNovos = [0];
+      for (var k = 1; k < ptsNovos.length; k++) {
+        distNovos.push(distNovos[k - 1] + Math.hypot(
+          ptsNovos[k][0] - ptsNovos[k - 1][0],
+          ptsNovos[k][1] - ptsNovos[k - 1][1]));
+      }
+      var progressoMinimo = 0;
+      var paradasNovas = paradas.map(function (parada) {
+        var alvoProg = Math.max(0, Math.min(totalOficial, parada.progresso));
+        var idx = 1;
+        while (idx < acumuladoOficial.length - 1 &&
+               acumuladoOficial[idx] < alvoProg) idx++;
+        var compSeg = acumuladoOficial[idx] - acumuladoOficial[idx - 1] || 1;
+        var tSeg = (alvoProg - acumuladoOficial[idx - 1]) / compSeg;
+        var lonP = coordsOficiais[idx - 1][0] +
+          (coordsOficiais[idx][0] - coordsOficiais[idx - 1][0]) * tSeg;
+        var latP = coordsOficiais[idx - 1][1] +
+          (coordsOficiais[idx][1] - coordsOficiais[idx - 1][1]) * tSeg;
+        var xzP = paraXZ(latP, lonP);
+        var melhor = null;
+        for (var m = 1; m < ptsNovos.length; m++) {
+          if (distNovos[m] < progressoMinimo - 60) continue;
+          if (distNovos[m - 1] > progressoMinimo + 2600) break;
+          var dxS = ptsNovos[m][0] - ptsNovos[m - 1][0];
+          var dzS = ptsNovos[m][1] - ptsNovos[m - 1][1];
+          var comp2 = dxS * dxS + dzS * dzS;
+          var tS = comp2 > 0 ? Math.max(0, Math.min(1,
+            ((xzP[0] - ptsNovos[m - 1][0]) * dxS +
+             (xzP[1] - ptsNovos[m - 1][1]) * dzS) / comp2)) : 0;
+          var dS = Math.hypot(ptsNovos[m - 1][0] + dxS * tS - xzP[0],
+                              ptsNovos[m - 1][1] + dzS * tS - xzP[1]);
+          var progS = distNovos[m - 1] +
+            (distNovos[m] - distNovos[m - 1]) * tS;
+          if (!melhor || dS < melhor.d) melhor = { d: dS, progresso: progS };
+        }
+        var progNovo = melhor ? Math.max(progressoMinimo, melhor.progresso)
+          : progressoMinimo;
+        progressoMinimo = progNovo;
+        return { nome: parada.nome, progresso: progNovo };
+      });
+      barreiroEncaixadoCache[chaveCache] =
+        { coords: coords, paradas: paradasNovas };
+      montar(coords, paradasNovas,
+        'DataBH/PBH • ' + variante.rotulo + ' • ruas reais');
+    }).catch(function () {
+      if (minhaBusca !== linhaBuscaSequencia) return;
+      montar(coordsOficiais, paradas, 'DataBH/PBH • ' + variante.rotulo);
+    });
   }
   function escolherLinhaBarreiro() {
     var lista = document.getElementById('linhaBarreiroLista');
@@ -13367,8 +13472,21 @@ return maplibregl$1;
     if (linhaParadaPreparada === linhaIndiceParada && servicoPonto) return;
     linhaParadaPreparada = linhaIndiceParada;
     var trecho = pontoNaRota(parada.progresso);
-    ponto.position.set(parada.x, alturaTerreno(parada.x, parada.z), parada.z);
-    if (trecho) ponto.rotation.y = Math.atan2(-trecho.uz, trecho.ux);
+    if (trecho) {
+      // passeio a direita do sentido da viagem, fora da pista: recuo
+      // pela metade da rua real mais perto do eixo do trajeto
+      var infoRuaPonto = typeof pistaMaisPerto === 'function'
+        ? pistaMaisPerto(trecho.x, trecho.z) : null;
+      var metadeRua = infoRuaPonto && infoRuaPonto.seg
+        ? (infoRuaPonto.seg.metade || 4.5) : 4.5;
+      var recuoPasseio = Math.max(4.6, Math.min(8.6, metadeRua + 1.15));
+      var pxPasseio = trecho.x - trecho.uz * recuoPasseio;
+      var pzPasseio = trecho.z + trecho.ux * recuoPasseio;
+      ponto.position.set(pxPasseio, alturaTerreno(pxPasseio, pzPasseio), pzPasseio);
+      ponto.rotation.y = Math.atan2(-trecho.uz, trecho.ux);
+    } else {
+      ponto.position.set(parada.x, alturaTerreno(parada.x, parada.z), parada.z);
+    }
     pontoLado = 1; banco.position.z = 0.8; teto.position.z = 0.55;
     ponto.visible = true; pontoPosicionado = true;
     prepararServicoPonto(parada.progresso, parada.nome || 'ponto de ônibus', !!parada.retorno);
@@ -13389,15 +13507,12 @@ return maplibregl$1;
       ? velocidadeMaximaAtual() * 216
       : velocidadePadraoAtual() * 216;
     // curva adiante: olha a mudanca de rumo do trajeto e reduz antes
-    var aqui = pontoNaRota(rotaProgressoAtual + 6);
-    var adiante = pontoNaRota(rotaProgressoAtual +
-      Math.max(46, Math.abs(velocidade) * 216 * 2.4));
-    if (aqui && adiante) {
-      var cosCurva = aqui.ux * adiante.ux + aqui.uz * adiante.uz;
-      if (cosCurva < 0.86) alvoKmh = Math.min(alvoKmh, 17);
-      else if (cosCurva < 0.96) alvoKmh = Math.min(alvoKmh, 25);
-      else if (cosCurva < 0.985) alvoKmh = Math.min(alvoKmh, 33);
-    }
+    var angCurva = curvaturaLinhaAdiante(
+      Math.max(80, Math.abs(velocidade) * 216 * 3.0));
+    if (angCurva > 0.85) alvoKmh = Math.min(alvoKmh, 14);
+    else if (angCurva > 0.55) alvoKmh = Math.min(alvoKmh, 18);
+    else if (angCurva > 0.32) alvoKmh = Math.min(alvoKmh, 24);
+    else if (angCurva > 0.18) alvoKmh = Math.min(alvoKmh, 30);
     var parada = proximaParadaLinha();
     if (parada) {
       var ateParada = parada.progresso - rotaProgressoAtual;
@@ -13464,28 +13579,45 @@ return maplibregl$1;
       velocidade = Math.max(alvo, velocidade - 0.030 * passo);
     }
   }
-  // direcao automatica: mira um ponto do trajeto adiante (faixa da
-  // direita); toque firme do Fagner sempre manda e depois ele volta
+  // maior mudanca de rumo do trajeto nos proximos metros: pega a
+  // esquina e a curva em S que o rumo final sozinho nao mostrava
+  function curvaturaLinhaAdiante(distancia) {
+    var base = pontoNaRota(rotaProgressoAtual + 4);
+    if (!base) return 0;
+    var maior = 0;
+    for (var d = 14; d <= distancia; d += 12) {
+      var pt = pontoNaRota(rotaProgressoAtual + d);
+      if (!pt) break;
+      var cos = Math.max(-1, Math.min(1, base.ux * pt.ux + base.uz * pt.uz));
+      var ang = Math.acos(cos);
+      if (ang > maior) maior = ang;
+    }
+    return maior;
+  }
+  // direcao automatica: segue o eixo do trajeto com mira curta na
+  // curva e correcao do afastamento lateral; mira longa cortava a
+  // esquina e jogava o onibus para fora do mapa. Toque firme manda.
   function entradaDirecaoLinha(velMs) {
-    // curva: mira mais perto e mais p/ o centro da pista, sem cortar a
-    // esquina nem jogar a traseira na construcao do meio-fio
-    var aquiL = pontoNaRota(rotaProgressoAtual + 6);
-    var adianteL = pontoNaRota(rotaProgressoAtual + 46);
-    var cosL = (aquiL && adianteL)
-      ? aquiL.ux * adianteL.ux + aquiL.uz * adianteL.uz : 1;
-    var emCurva = cosL < 0.985;
-    var mira = emCurva ? Math.max(13, Math.min(30, velMs * 1.35))
-      : Math.max(20, Math.min(58, velMs * 2.0));
+    var emCurva = curvaturaLinhaAdiante(64) > 0.16;
+    var base = pontoNaRota(rotaProgressoAtual);
+    var lateral = 0;
+    if (base) {
+      lateral = (onibus.position.x - base.x) * -base.uz +
+                (onibus.position.z - base.z) * base.ux; // + = direita
+    }
+    var mira = emCurva ? Math.max(10, Math.min(22, velMs * 1.1))
+      : Math.max(16, Math.min(38, velMs * 1.5));
+    if (Math.abs(lateral) > 3) mira = Math.min(mira, 14);
     var alvo = pontoNaRota(rotaProgressoAtual + mira);
     if (!alvo) return 0;
-    var afastamento = emCurva ? 0.75 : 1.55;
+    var afastamento = emCurva ? 0.75 : 1.35;
     var tx = alvo.x - alvo.uz * afastamento, tz = alvo.z + alvo.ux * afastamento;
     var rumoAlvo = Math.atan2(-(tx - onibus.position.x),
                               -(tz - onibus.position.z));
     var dif = rumoAlvo - onibus.rotation.y;
     while (dif > Math.PI) dif -= Math.PI * 2;
     while (dif < -Math.PI) dif += Math.PI * 2;
-    return Math.max(-1, Math.min(1, -dif * (emCurva ? 1.9 : 1.55)));
+    return Math.max(-1, Math.min(1, -dif * (emCurva ? 2.6 : 2.0)));
   }
   function alternarModoJogo(modo) {
     modoJogoAtual = modo === 'linha' ? 'linha' : 'livre';
@@ -14654,6 +14786,8 @@ return maplibregl$1;
       }
       var sinalEntrada = entradaDirecao > 0 ? 1 : entradaDirecao < 0 ? -1 : 0;
       if (sinalEntrada && ultimoSinalDirecao && sinalEntrada !== ultimoSinalDirecao &&
+          !(typeof linhaAutomaticaAtiva === 'function' &&
+            linhaAutomaticaAtiva()) &&
           tempo - ultimaInversaoDirecao < 380 && Math.abs(entradaDirecao) < 0.45) {
         entradaDirecao *= 0.10; ultimaInversaoDirecao = tempo; // só tremida leve alternada; virada clara é livre
       } else if (sinalEntrada && sinalEntrada !== ultimoSinalDirecao) {
@@ -14685,6 +14819,8 @@ return maplibregl$1;
       // assistência de faixa: com toque leve/sem toque, alinha de leve ao
       // rumo da rota adiante; nunca briga com virada firme nem recalcula
       if (Math.abs(entradaDirecao) < 0.35 && velMs > 2 &&
+          !(typeof linhaAutomaticaAtiva === 'function' &&
+            linhaAutomaticaAtiva()) &&
           typeof pontoNaRota === 'function' && rotaPontos.length > 1 &&
           !recalculandoRota) {
         var alvoRota = pontoNaRota(rotaProgressoAtual +
@@ -14709,6 +14845,8 @@ return maplibregl$1;
       // sem toque, alinha de leve ao rumo da pista real e à faixa da
       // direita; toque firme/conversão sempre mandam, sem brigar.
       if (Math.abs(entradaDirecao) < 0.12 && !setaConversao && velMs > 3 &&
+          !(typeof linhaAutomaticaAtiva === 'function' &&
+            linhaAutomaticaAtiva()) &&
           typeof pistaMaisPerto === 'function') {
         if (!animar.pistaAssist || tempo - animar.pistaAssistTempo > 140) {
           animar.pistaAssist = pistaMaisPerto(onibus.position.x, onibus.position.z);
@@ -14891,12 +15029,17 @@ return maplibregl$1;
 
     // a cidade acompanha você: carrega a região nova ao redor
     // (na pré-carga, nada compete com o corredor rastreado)
+    var mapaPorTrecho = (typeof modoLivreSemGps !== 'undefined' &&
+        modoLivreSemGps) ||
+      (typeof linhaAutomaticaAtiva === 'function' && linhaAutomaticaAtiva());
     if (!preCargaAtiva() && tempo - ultimoCheck >
-        (typeof modoLivreSemGps !== 'undefined' && modoLivreSemGps
-          ? 650 : (aparelhoLeve ? 1500 : 900))) {
+        (mapaPorTrecho ? 650 : (aparelhoLeve ? 1500 : 900))) {
       ultimoCheck = tempo;
-      if (typeof modoLivreSemGps !== 'undefined' && modoLivreSemGps &&
+      if (mapaPorTrecho &&
           typeof carregarMapaAoRedorLivre === 'function') {
+        // Modo Linha renderiza o mapa do mesmo jeito do Modo Livre:
+        // regiao completa ao redor (ruas que cortam o trajeto entram),
+        // ruas adiante e diagonais p/ a virada, sem camada municipal e leve
         carregarMapaAoRedorLivre();
         if (alinhamentoSaidaPendente && Math.abs(velocidade) < 0.001 &&
             ++alinhamentoSaidaPendente.tentativas <= 40 &&

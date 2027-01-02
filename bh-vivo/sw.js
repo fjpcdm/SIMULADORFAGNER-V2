@@ -1,7 +1,7 @@
 // Fagner Bus offline + super cache: pagina e dados no aparelho; mapa ja
 // baixado (rua, cenario, pegada, relevo e bloco vetorial) volta do cache
 // sem baixar de novo. Area nova precisa de internet na primeira vez.
-var CACHE='fagner-bus-v138';
+var CACHE='fagner-bus-v139';
 var ARQUIVOS=['./','./index.html','./locais.json','./dados_rotas.js','./linhas-barreiro.json','./manifest.webmanifest'];
 self.addEventListener('install',function(e){e.waitUntil(caches.open(CACHE).then(function(c){return c.addAll(ARQUIVOS)}).then(function(){return self.skipWaiting()}))});
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(ks){return Promise.all(ks.filter(function(k){return k.indexOf('fagner-bus-')===0&&k!==CACHE&&k!=='fagner-bus-api'&&k!=='fagner-bus-super'}).map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.claim()}))});
