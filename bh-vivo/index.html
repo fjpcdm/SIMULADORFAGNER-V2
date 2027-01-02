@@ -745,7 +745,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha automatica pontos importantes</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus dados rotas trajeto todo retorno 90</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -765,16 +765,10 @@
   <input id="numeroIdentificacao" placeholder="Ex.: 303M" autocomplete="off" maxlength="12">
   <div id="painelIdentificacao" style="background:#10243a;color:#fff;border-radius:10px;padding:9px 11px;margin:6px 0;font-weight:bold"></div>
   <div id="modoLinhaPainel" style="display:none">
-    <label for="linhaBhtransLista">🚌 Linha BHTrans (todas)</label>
-    <select id="linhaBhtransLista" aria-label="Escolher linha BHTrans"><option value="">Carregando linhas BHTrans…</option></select>
     <label for="linhaArquivoLista">🚌 Linha do arquivo dados_rotas (validado)</label>
     <select id="linhaArquivoLista" aria-label="Escolher linha do arquivo dados_rotas"><option value="">Carregando linhas do dados_rotas…</option></select>
-    <div id="linhaSentidoWrap" style="display:none">
-      <label for="linhaSentidoLista">↔️ Sentido</label>
-      <select id="linhaSentidoLista" aria-label="Escolher sentido da linha"></select>
-    </div>
-    <div class="ajudaLinha">Escolheu a linha, o mapa já abre no ponto inicial, com o ônibus parado e desligado. Aperte 🔑 Ligar e acelere: a viagem inicia e o ônibus segue automático pelo trajeto, parando sozinho nos pontos importantes.</div>
-    <div id="linhaInfo">BHTrans: itinerários e pontos oficiais da PBH. Outra lista: linhas do arquivo dados_rotas já validado (303M, 301C, 306R com pontos registrados; as demais só trajeto).</div>
+    <div class="ajudaLinha">Escolheu a linha, o mapa já abre no ponto inicial, com o ônibus parado e desligado. Aperte 🔑 Ligar e acelere: ele segue automático pelo trajeto todo, para 5 s nos pontos importantes, 90 s no ponto de retorno para desembarque e embarque, e arranca sozinho na volta.</div>
+    <div id="linhaInfo">Só linhas do arquivo dados_rotas já validado, com coordenadas e pontos dele (303M, 301C, 306R com pontos registrados; as demais pelo trajeto completo, com retorno no ponto mais distante do início).</div>
     <button id="iniciarLinha" type="button" disabled>▶ Iniciar linha automática</button>
   </div>
   <div id="modoLivrePainel">
@@ -10157,7 +10151,7 @@ return maplibregl$1;
     atualizarPassageirosInternos(true);
     return passageirosEmbarcados;
   }
-  function prepararServicoPonto(progressoPonto, nomePonto) {
+  function prepararServicoPonto(progressoPonto, nomePonto, ehRetorno) {
     var alvo = ocupacaoAlvoNaRota(progressoPonto);
     var total = (typeof rotaPontos !== 'undefined' && rotaPontos.length > 1)
       ? rotaPontos[rotaPontos.length - 1].dist : 0;
@@ -10168,7 +10162,18 @@ return maplibregl$1;
     var embarcam = Math.max(0, Math.min(capacidadeAtualOnibus() - (passageirosEmbarcados - desembarcam),
       alvo - (passageirosEmbarcados - desembarcam)));
     if (fracao > 0.96) { desembarcam = passageirosEmbarcados; embarcam = 0; alvo = 0; }
-    servicoPonto = { progresso: progressoPonto, nome: nomePonto || 'ponto de ônibus',
+    if (ehRetorno) {
+      // retorno: desembarca boa parte e embarca p/ a volta
+      desembarcam = Math.max(Math.min(passageirosEmbarcados, 5),
+        Math.round(passageirosEmbarcados * 0.65));
+      alvo = Math.max(alvo, Math.min(capacidadeAtualOnibus(),
+        passageirosEmbarcados - desembarcam + 8));
+      embarcam = Math.max(Math.min(8,
+        capacidadeAtualOnibus() - (passageirosEmbarcados - desembarcam)),
+        alvo - (passageirosEmbarcados - desembarcam));
+      embarcam = Math.max(0, embarcam);
+    }
+    servicoPonto = { progresso: progressoPonto, nome: nomePonto || 'ponto de ônibus', retorno: !!ehRetorno,
       alvo: alvo, embarcam: embarcam, desembarcam: desembarcam, feito: false };
     renovarPassageiros(Math.min(14, embarcam));
     return servicoPonto;
@@ -12017,14 +12022,27 @@ return maplibregl$1;
         servicoPonto.feito = true;
         registrarPontoMissao(servicoPonto.embarcam, servicoPonto.desembarcam);
         {
-          if (typeof painelOnibus !== 'undefined' && painelOnibus.portas) {
-            painelOnibus.portas = false; somPorta(false);
-            if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+          var esperaLinha = typeof linhaSaidaAutomaticaEm !== 'undefined' &&
+            linhaSaidaAutomaticaEm && tempo < linhaSaidaAutomaticaEm &&
+            typeof modoJogoAtual !== 'undefined' && modoJogoAtual === 'linha';
+          if (esperaLinha) {
+            // desembarque/embarque terminou, mas cumpre o tempo do
+            // ponto (90 s retorno / 5 s demais) de portas abertas;
+            // o animar fecha e arranca sozinho ao vencer o tempo
+            statusEl.textContent = '🚌 ' + servicoPonto.nome + ': ' +
+              (servicoPonto.retorno ? 'retorno, aguardando completar 90 s…'
+                                    : 'aguardando completar 5 s…');
+            servicoPonto = null;
+          } else {
+            if (typeof painelOnibus !== 'undefined' && painelOnibus.portas) {
+              painelOnibus.portas = false; somPorta(false);
+              if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+            }
+            statusEl.textContent = '✅ Ponto atendido: ' + passageirosEmbarcados + '/' +
+              capacidadeAtualOnibus() + ' a bordo. Portas fechadas, seguindo automático.';
+            servicoPonto = null;
+            ponto.visible = false; pontoPosicionado = false;
           }
-          statusEl.textContent = '✅ Ponto atendido: ' + passageirosEmbarcados + '/' +
-            capacidadeAtualOnibus() + ' a bordo. Portas fechadas, seguindo automático.';
-          servicoPonto = null;
-          ponto.visible = false; pontoPosicionado = false;
         }
       }
     } else if (servicoPonto && pontoPosicionado && distanciaAoPonto() < 30 &&
@@ -12658,7 +12676,22 @@ return maplibregl$1;
     // 80 ms pesava mais quanto mais longa a viagem
     var idxIni = Math.max(1, (atualizarSetasRota.idx || 1) - 90);
     var idxFim = Math.min(rotaPontos.length - 1, (atualizarSetasRota.idx || 1) + 240);
-    var varrerTudo = rotaPontos.length < 500;
+    // linha do dados_rotas e circuito ida+volta: varrer tudo fazia o
+    // progresso saltar p/ o trecho final perto do inicio e finalizar
+    // a viagem com menos de 1 km. No Modo Linha, so janela ao redor
+    // do trecho atual, com progresso monotono.
+    var emLinha = typeof linhaAutomaticaAtiva === 'function' &&
+      linhaAutomaticaAtiva();
+    var varrerTudo = !emLinha && rotaPontos.length < 500;
+    if (emLinha) {
+      // janela pelo progresso atual: inicio e fim do circuito ficam
+      // a poucos metros um do outro no terminal
+      idxIni = 1; idxFim = rotaPontos.length - 1;
+      while (idxIni < rotaPontos.length - 1 &&
+             rotaPontos[idxIni].dist < rotaProgressoAtual - 150) idxIni++;
+      while (idxFim > idxIni &&
+             rotaPontos[idxFim - 1].dist > rotaProgressoAtual + 520) idxFim--;
+    }
     if (varrerTudo) { idxIni = 1; idxFim = rotaPontos.length - 1; }
     for (var i = idxIni; i <= idxFim; i++) {
       var aR = rotaPontos[i - 1], bR = rotaPontos[i];
@@ -12675,7 +12708,7 @@ return maplibregl$1;
         atualizarSetasRota.idx = i;
       }
     }
-    if (!varrerTudo && (melhorDist > 60 ||
+    if (!emLinha && !varrerTudo && (melhorDist > 60 ||
         atualizarSetasRota.idx <= idxIni + 2 ||
         atualizarSetasRota.idx >= idxFim - 2)) {
       // saiu da janela (desvio/teleporte): uma varredura completa recoloca
@@ -12698,6 +12731,12 @@ return maplibregl$1;
     }
     // saiu da rota (mais de 26 m do caminho): recalcula imediatamente,
     // sem teleportar o ônibus nem desligar o motor
+    if (emLinha) {
+      // nunca salta p/ frente nem volta: segue o trajeto todo na ordem
+      progresso = Math.max(rotaProgressoAtual - 25,
+        Math.min(rotaProgressoAtual + 160, progresso));
+      if (progresso < rotaProgressoAtual - 25) progresso = rotaProgressoAtual;
+    }
     rotaProgressoAtual = progresso;
     if (entradaAsfaltoRota && progresso - ultimoAjusteAsfaltoRota > 120) {
       // viaduto que carregou depois levanta o asfalto imediato da rota
@@ -12847,8 +12886,9 @@ return maplibregl$1;
   function classificarMovimentoParadas(paradas, totalRota) {
     var fatorHora = fatorOcupacaoHorario();
     (paradas || []).forEach(function (parada, i) {
-      if (parada.terminal) {
-        parada.movimento = 100; parada.movimentoRotulo = 'terminal';
+      if (parada.terminal || parada.retorno) {
+        parada.movimento = 100;
+        parada.movimentoRotulo = parada.terminal ? 'terminal' : 'retorno';
         parada.pararAutomatico = true; return;
       }
       var fracao = totalRota > 0 ? parada.progresso / totalRota : 0;
@@ -12949,7 +12989,9 @@ return maplibregl$1;
       pontos.forEach(function (p) {
         var alvo = paraXZ(p.lat, p.lon), melhor = null;
         for (var i = 1; i < trajeto.length; i++) {
-          if (cum[i] < minimo - 150) continue;
+          // so o trecho seguinte da viagem: sem isso ponto da ida
+          // projetava no trecho de volta (mesma rua) e a ordem quebrava
+          if (cum[i] < minimo - 200 || cum[i] > minimo + 7000) continue;
           var a = paraXZ(trajeto[i - 1][1], trajeto[i - 1][0]);
           var b = paraXZ(trajeto[i][1], trajeto[i][0]);
           var dx = b[0] - a[0], dz = b[1] - a[1];
@@ -12972,7 +13014,6 @@ return maplibregl$1;
     linhas.sort(function (a, b) { return ordemNaturalLinha(a.ref, b.ref); });
     return linhas;
   }
-  var linhasBhtrans = [], linhaEscolhaAtual = null;
   function ordemNaturalLinha(a, b) {
     return String(a).localeCompare(String(b), 'pt-BR', { numeric: true });
   }
@@ -12990,30 +13031,6 @@ return maplibregl$1;
       opcao.textContent = linha.nome;
       lista.appendChild(opcao);
     });
-  }
-  function carregarListasLinhas() {
-    if (linhasBhtrans.length) return;
-    fetchComTimeout('linhas-bhtrans.json?v=bhvivo134', {}, 30000)
-      .then(function (r) { if (!r.ok) throw new Error('BHTrans HTTP ' + r.status); return r.json(); })
-      .then(function (dados) {
-        linhasBhtrans = (dados && dados.linhas) || [];
-        preencherSelectLinhas('linhaBhtransLista', linhasBhtrans, 'Escolha a linha BHTrans');
-      }).catch(function () {
-        var el = document.getElementById('linhaBhtransLista');
-        if (el) el.innerHTML = '<option value="">BHTrans não carregou — confira a internet</option>';
-      });
-  }
-  function mostrarSentidosLinha(rotulos) {
-    var wrap = document.getElementById('linhaSentidoWrap');
-    var lista = document.getElementById('linhaSentidoLista');
-    if (!wrap || !lista) return;
-    lista.innerHTML = '';
-    rotulos.forEach(function (rotulo, indice) {
-      var opcao = document.createElement('option');
-      opcao.value = String(indice); opcao.textContent = rotulo;
-      lista.appendChild(opcao);
-    });
-    wrap.style.display = rotulos.length > 1 ? '' : 'none';
   }
   function pontoNoTrajeto(coords, progresso) {
     var acumulado = 0;
@@ -13037,7 +13054,7 @@ return maplibregl$1;
       return { x: xz.x !== undefined ? xz.x : xz[0],
         z: xz.z !== undefined ? xz.z : xz[1],
         nome: p.nome || 'ponto de ônibus', progresso: p.progresso || 0,
-        progressoFixo: true, terminal: !!p.terminal };
+        progressoFixo: true, terminal: !!p.terminal, retorno: !!p.retorno };
     });
     linhaAtual = { ref: dados.ref, nome: dados.nome, de: dados.de,
       para: dados.para, terminalFinal: dados.terminalFinal || dados.para,
@@ -13049,37 +13066,7 @@ return maplibregl$1;
       paradas.length + ' pontos. Abrindo o mapa no ponto inicial…';
     iniciarLinhaAutomatica();
   }
-  function escolherLinhaBhtrans() {
-    var lista = document.getElementById('linhaBhtransLista');
-    if (!lista || lista.value === '') return;
-    var linha = linhasBhtrans[parseInt(lista.value, 10)];
-    if (!linha) return;
-    linhaEscolhaAtual = { sistema: 'bhtrans', linha: linha };
-    mostrarSentidosLinha(linha.variantes.map(function (v) { return v.rotulo; }));
-    montarVarianteBhtrans(0);
-  }
-  function montarVarianteBhtrans(indice) {
-    if (!linhaEscolhaAtual || linhaEscolhaAtual.sistema !== 'bhtrans') return;
-    var linha = linhaEscolhaAtual.linha;
-    var variante = linha.variantes[indice] || linha.variantes[0];
-    if (!variante) return;
-    montarLinhaGenerica({ ref: linha.ref, nome: linha.nome,
-      de: indice === 0 ? linha.de : linha.para,
-      para: indice === 0 ? linha.para : linha.de,
-      terminalFinal: indice === 0 ? linha.para : linha.de,
-      coords: variante.trajeto, fonte: 'PBH oficial',
-      paradas: (variante.pontos || []).map(function (s) {
-        return { nome: 'ponto de ônibus', progresso: s };
-      }) });
-  }
-  function escolherSentidoLinha() {
-    var lista = document.getElementById('linhaSentidoLista');
-    if (!lista || !linhaEscolhaAtual) return;
-    var indice = parseInt(lista.value, 10) || 0;
-    montarVarianteBhtrans(indice);
-  }
   function carregarLinhasArquivo() {
-    carregarListasLinhas();
     if (linhasArquivo.length || linhasArquivoCarregando) return;
     linhasArquivoCarregando = true;
     var reserva = normalizarLinhasArquivo(LINHAS_FALLBACK);
@@ -13093,7 +13080,7 @@ return maplibregl$1;
     }
     if (window.linesDatabase) { pronto(linhasDoDadosRotas(window.linesDatabase)); return; }
     var script = document.createElement('script');
-    script.src = 'dados_rotas.js?v=bhvivo134';
+    script.src = 'dados_rotas.js?v=bhvivo136';
     script.onload = function () {
       pronto(linhasDoDadosRotas(window.linesDatabase));
     };
@@ -13115,7 +13102,8 @@ return maplibregl$1;
           return { nome: p.nome || p.endereco || 'ponto de ônibus',
             progresso: isFinite(p.progresso) ? p.progresso : 0,
             lat: p.lat, lon: p.lon,
-            terminal: i === linha.pontos.length - 2 };
+            terminal: i === linha.pontos.length - 2,
+            retorno: /^ponto de retorno/i.test(p.nome || '') };
         }) });
       return;
     }
@@ -13200,6 +13188,26 @@ return maplibregl$1;
     base.paradas = (base.paradas || [])
       .filter(function (p) { return !p.terminal && p.progresso > 35 && p.progresso < totalRota - 25; })
       .sort(function (a, b) { return a.progresso - b.progresso; });
+    // retorno: explicito no dados_rotas (Ponto de Retorno) ou, nas
+    // linhas so trajeto, o ponto do proprio trajeto mais distante do
+    // inicio (virada ida->volta), sem inventar coordenada fora dele
+    if (!base.paradas.some(function (p) { return p.retorno; }) &&
+        rotaPontos.length > 2) {
+      var iniR = rotaPontos[0], melhorRet = null;
+      rotaPontos.forEach(function (rp) {
+        if (rp.dist < totalRota * 0.15 || rp.dist > totalRota * 0.85) return;
+        var dIni = Math.hypot(rp.x - iniR.x, rp.z - iniR.z);
+        if (!melhorRet || dIni > melhorRet.dIni)
+          melhorRet = { x: rp.x, z: rp.z, progresso: rp.dist, dIni: dIni };
+      });
+      if (melhorRet) {
+        base.paradas.push({ x: melhorRet.x, z: melhorRet.z,
+          nome: 'Ponto de retorno — ' + (base.para || base.nome),
+          progresso: melhorRet.progresso, progressoFixo: true,
+          terminal: false, retorno: true });
+        base.paradas.sort(function (a, b) { return a.progresso - b.progresso; });
+      }
+    }
     // terminal final: fim real do trajeto, todos descem
     var fimRota = pontoNaRota(totalRota);
     base.paradas.push({ x: fimRota.x, z: fimRota.z, nome: base.terminalFinal || base.para,
@@ -13246,7 +13254,7 @@ return maplibregl$1;
     document.getElementById('textoGuia').textContent =
       'Linha ' + base.ref + ' automática';
     document.getElementById('distGuia').textContent =
-      base.paradas.length + ' pontos • ' + base.pontosMovimentados + ' importantes • ' +
+      base.paradas.length + ' pontos • retorno 90 s • demais 5 s • ' +
       (totalRota / 1000).toFixed(1).replace('.', ',') + ' km';
     document.getElementById('setaGuia').textContent = '🚌';
     document.getElementById('gps').classList.add('fechado');
@@ -13256,7 +13264,7 @@ return maplibregl$1;
     statusEl.textContent = '🚌 Linha ' + base.ref + ' • ' + base.nome +
       ': ônibus no ponto inicial. Aperte L ou 🔑 Ligar e acelere para ' +
       'iniciar a viagem; depois ele segue automático e para sozinho ' +
-      'nos pontos importantes do trajeto.';
+      'nos pontos importantes (5 s), 90 s no retorno, e arranca sozinho.';
   }
   function proximaParadaLinha() {
     if (!linhaAtual || !linhaAtual.paradas) return null;
@@ -13277,7 +13285,7 @@ return maplibregl$1;
     if (trecho) ponto.rotation.y = Math.atan2(-trecho.uz, trecho.ux);
     pontoLado = 1; banco.position.z = 0.8; teto.position.z = 0.55;
     ponto.visible = true; pontoPosicionado = true;
-    prepararServicoPonto(parada.progresso, parada.nome || 'ponto de ônibus');
+    prepararServicoPonto(parada.progresso, parada.nome || 'ponto de ônibus', !!parada.retorno);
   }
   // velocidade automatica da linha: padrao da via (40 cidade / 32 BR),
   // pedal sobe, curva e ponto reduzem, semaforo/mapa seguram no animar
@@ -13328,27 +13336,32 @@ return maplibregl$1;
         velocidade = 0;
         if (!embarcando && servicoPonto) {
           linhaNoPontoTerminal = !!parada.terminal;
+          // tempo parado: 90 s no retorno, 5 s nos demais pontos
+          // importantes; depois fecha as portas e arranca sozinho
+          linhaSaidaAutomaticaEm = tempo + (parada.retorno ? 90000 : 5000);
           if (servicoPonto.embarcam + servicoPonto.desembarcam > 0) {
             statusEl.textContent = '🚌 ' + (parada.nome || 'Ponto') +
-              ': ponto importante, abrindo as portas… sai sozinho ao terminar.';
+              (parada.retorno
+                ? ': retorno, desembarque e embarque por 90 s; depois arranca sozinho na volta.'
+                : ': ponto importante, 5 s de desembarque/embarque; depois arranca sozinho.');
             embarcarPassageiros();
           } else {
             if (typeof painelOnibus !== 'undefined') {
               painelOnibus.portas = true; somPorta(true);
               if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
             }
-            linhaSaidaAutomaticaEm = tempo + 2600;
             statusEl.textContent = '🚌 ' + (parada.nome || 'Ponto') +
-              ': ponto importante, portas abertas um instante e seguindo automático.';
+              (parada.retorno
+                ? ': retorno, 90 s para desembarque e embarque; depois arranca sozinho na volta.'
+                : ': ponto importante, 5 s parado e seguindo automático.');
           }
           linhaIndiceParada++;
           linhaParadaPreparada = -1;
           aplicarDecisaoAutomaticaPonto();
           if (parada.terminal) {
-            linhaAutomatica = false;
             statusEl.textContent = '🏁 Fim da linha ' + linhaAtual.ref +
-              ' em ' + (linhaAtual.terminalFinal || linhaAtual.para) + ': todos descem. ' +
-              'Abra o menu para outra linha ou o Modo Livre.';
+              ' em ' + (linhaAtual.terminalFinal || linhaAtual.para) +
+              ': desembarque final; a viagem encerra ao fechar as portas.';
           }
         }
         return;
@@ -13408,12 +13421,8 @@ return maplibregl$1;
     botaoLinha.addEventListener('click', function () { alternarModoJogo('linha'); });
     document.getElementById('iniciarLinha')
       .addEventListener('click', iniciarLinhaAutomatica);
-    var listaBhtransEl = document.getElementById('linhaBhtransLista');
-    if (listaBhtransEl) listaBhtransEl.addEventListener('change', escolherLinhaBhtrans);
     var listaArquivoEl = document.getElementById('linhaArquivoLista');
     if (listaArquivoEl) listaArquivoEl.addEventListener('change', escolherLinhaArquivo);
-    var listaSentidoEl = document.getElementById('linhaSentidoLista');
-    if (listaSentidoEl) listaSentidoEl.addEventListener('change', escolherSentidoLinha);
     var modoSalvo = 'livre';
     try { modoSalvo = localStorage.getItem('fagner-bus-modo-jogo') || 'livre'; }
     catch (e) {}
@@ -14425,7 +14434,14 @@ return maplibregl$1;
           painelOnibus.portas = false; somPorta(false);
           refletirPainelOnibus();
           servicoPonto = null; ponto.visible = false; pontoPosicionado = false;
-          statusEl.textContent = '▶ Portas fechadas: seguindo automático na linha.';
+          if (typeof linhaNoPontoTerminal !== 'undefined' &&
+              linhaNoPontoTerminal) {
+            linhaNoPontoTerminal = false; linhaAutomatica = false;
+            statusEl.textContent = '🏁 Viagem encerrada no terminal final. ' +
+              'Abra o menu para outra linha ou o Modo Livre.';
+          } else {
+            statusEl.textContent = '▶ Portas fechadas: arrancando sozinho, seguindo automático na linha.';
+          }
         } else if ((teclas['w'] || teclas['arrowup']) && !animar.avisouPortas) {
           animar.avisouPortas = true;
           statusEl.textContent = '🚪 Portas abertas seguram o ônibus: feche no 🚪 para andar.';
@@ -14434,7 +14450,7 @@ return maplibregl$1;
       } else if (embarcando) {
         velocidade = 0; // embarque segura o ônibus no ponto
         // trava de segurança: embarque nunca segura o ônibus para sempre
-        if (embarcandoDesde && tempo - embarcandoDesde > 30000) {
+        if (embarcandoDesde && tempo - embarcandoDesde > ((typeof linhaSaidaAutomaticaEm !== 'undefined' && linhaSaidaAutomaticaEm) ? 120000 : 30000)) {
           embarcando = false; embarcandoDesde = 0;
           painelOnibus.portas = false; somPorta(false);
           refletirPainelOnibus();
