@@ -745,7 +745,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus dados rotas trajeto todo retorno 90</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus curva sem bater construcao recuada</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -2454,7 +2454,7 @@ return maplibregl$1;
   function poligonoInvadePista(coords, centro) {
     // exato e leve: aresta da planta x eixo das pistas vizinhas (grade),
     // sem amostrar perímetro de 1,5 em 1,5 m nem grade interior de 3 m
-    var margem = 0.85; // calçada livre: casa/prédio não encosta no asfalto
+    var margem = 2.35; // construcao recuada do meio-fio: na curva o onibus (11,2 m) balanca a traseira sem bater
     var infoC = pistaMaisPerto(centro.x, centro.z);
     if (infoC && infoC.folga < margem) return true;
     var minX = 1e12, maxX = -1e12, minZ = 1e12, maxZ = -1e12;
@@ -2927,7 +2927,7 @@ return maplibregl$1;
       var info=pistaMaisPerto(mx,mz); var folga=info?info.folga:99;
       if (!melhor || folga<melhor.folga) melhor={a:a,b:b,comp:comp,mx:mx,mz:mz,folga:folga};
     }
-    if (!melhor || melhor.folga<1.35 || melhor.folga>20) return;
+    if (!melhor || melhor.folga<2.45 || melhor.folga>20) return; // varanda nao avanca p/ cima da pista
     for (var j=0;j<casasDetalhePos.length;j++) {
       if (Math.hypot(casasDetalhePos[j].x-melhor.mx,casasDetalhePos[j].z-melhor.mz)<5.5) return;
     }
@@ -4251,7 +4251,16 @@ return maplibregl$1;
     // se já há building desenhado neste footprint, não duplica volume
     var chavePredio = Math.round(centro.x*2)+','+Math.round(centro.z*2)+','+Math.round(centro.area);
     if (prediosChaves[chavePredio]) return;
-    if (poligonoInvadePista(limpos, centro)) return;
+    if (poligonoInvadePista(limpos, centro)) {
+      var recuouRef = null;
+      [0.6, 1.2, 1.9, 2.7, 3.6, 4.6].forEach(function (recuoRef) {
+        if (recuouRef) return;
+        var tentativaRef = encolherPoligono(limpos, centro, recuoRef);
+        if (!poligonoInvadePista(tentativaRef, centro)) recuouRef = tentativaRef;
+      });
+      if (!recuouRef) return;
+      limpos = recuouRef;
+    }
     var alturas = {'Igreja':11,'Escola':9,'Saúde':14,'Estação':8,'Referência':9,'Público':10,'Comércio':6,'Posto de gasolina':5.2,'Supermercado':8,'Mercado':6,'Farmácia':5,'Banco':6,'Restaurante':5,'Café':4.5,'Padaria':4.5,'Hotel':14,'Esporte':10};
     var cores = {'Igreja':0xf2e8d5,'Escola':0xf0d9a8,'Saúde':0xe8f0f2,'Estação':0xd8dee6,'Referência':0xe6dcc8,'Público':0xe8dcc8,'Comércio':0xf5f0e1,'Posto de gasolina':0xd9e6f2,'Supermercado':0xbfe3dd,'Mercado':0xf7d154,'Farmácia':0xd9f2e6,'Banco':0xd9e6f2,'Restaurante':0xf4a261,'Café':0xe8dcc8,'Padaria':0xf2c14e,'Hotel':0xe8dcc8,'Esporte':0xb9c49a};
     var dadosAlt = dadosAlturaPredio(tags, tipoEsperadoLugar(tags, categoria), centro.area);
@@ -5274,7 +5283,7 @@ return maplibregl$1;
                         ',' + Math.round(centro.area);
       if (prediosChaves[chavePredio]) return; // mesmo corpo já desenhado
       // footprint real primeiro; recua em passos pequenos só se invadir
-      var recuos = [0, 0.35, 0.8, 1.3, 1.9, 2.6, 3.4];
+      var recuos = [0, 0.5, 1.1, 1.8, 2.6, 3.5, 4.5, 5.6];
       var aceita = null;
       for (var fi = 0; fi < recuos.length; fi++) {
         var tentativa = recuos[fi] === 0 ? coords :
@@ -5282,7 +5291,7 @@ return maplibregl$1;
         if (!poligonoInvadePista(tentativa, centro)) { aceita = tentativa; break; }
       }
       if (!aceita) {
-        var fatores = [0.96, 0.92, 0.88, 0.84];
+        var fatores = [0.96, 0.92, 0.88, 0.84, 0.80, 0.76];
         for (var fj = 0; fj < fatores.length; fj++) {
           var tentativa2 = coords.map(function (c) {
             return [centro.x + (c[0] - centro.x) * fatores[fj],
@@ -7043,7 +7052,7 @@ return maplibregl$1;
           cand.props || {}, cand.centro.area,
           parseFloat((cand.props || {}).height))) { cand.rejeitado = true; return; }
       if (overtureDuplicado(cand)) { cand.rejeitado = true; return; }
-      var planta = null, recuos = [0, 0.35, 0.8, 1.3, 1.9, 2.6, 3.4];
+      var planta = null, recuos = [0, 0.5, 1.1, 1.8, 2.6, 3.5, 4.5, 5.6];
       for (var r = 0; r < recuos.length; r++) {
         var tentativa = recuos[r] === 0 ? cand.planta :
           encolherPoligono(cand.planta, cand.centro, recuos[r]);
@@ -13080,7 +13089,7 @@ return maplibregl$1;
     }
     if (window.linesDatabase) { pronto(linhasDoDadosRotas(window.linesDatabase)); return; }
     var script = document.createElement('script');
-    script.src = 'dados_rotas.js?v=bhvivo136';
+    script.src = 'dados_rotas.js?v=bhvivo137';
     script.onload = function () {
       pronto(linhasDoDadosRotas(window.linesDatabase));
     };
@@ -13308,8 +13317,9 @@ return maplibregl$1;
       Math.max(46, Math.abs(velocidade) * 216 * 2.4));
     if (aqui && adiante) {
       var cosCurva = aqui.ux * adiante.ux + aqui.uz * adiante.uz;
-      if (cosCurva < 0.86) alvoKmh = Math.min(alvoKmh, 24);
-      else if (cosCurva < 0.96) alvoKmh = Math.min(alvoKmh, 31);
+      if (cosCurva < 0.86) alvoKmh = Math.min(alvoKmh, 17);
+      else if (cosCurva < 0.96) alvoKmh = Math.min(alvoKmh, 25);
+      else if (cosCurva < 0.985) alvoKmh = Math.min(alvoKmh, 33);
     }
     var parada = proximaParadaLinha();
     if (parada) {
@@ -13380,16 +13390,25 @@ return maplibregl$1;
   // direcao automatica: mira um ponto do trajeto adiante (faixa da
   // direita); toque firme do Fagner sempre manda e depois ele volta
   function entradaDirecaoLinha(velMs) {
-    var alvo = pontoNaRota(rotaProgressoAtual +
-      Math.max(20, Math.min(58, velMs * 2.0)));
+    // curva: mira mais perto e mais p/ o centro da pista, sem cortar a
+    // esquina nem jogar a traseira na construcao do meio-fio
+    var aquiL = pontoNaRota(rotaProgressoAtual + 6);
+    var adianteL = pontoNaRota(rotaProgressoAtual + 46);
+    var cosL = (aquiL && adianteL)
+      ? aquiL.ux * adianteL.ux + aquiL.uz * adianteL.uz : 1;
+    var emCurva = cosL < 0.985;
+    var mira = emCurva ? Math.max(13, Math.min(30, velMs * 1.35))
+      : Math.max(20, Math.min(58, velMs * 2.0));
+    var alvo = pontoNaRota(rotaProgressoAtual + mira);
     if (!alvo) return 0;
-    var tx = alvo.x - alvo.uz * 1.55, tz = alvo.z + alvo.ux * 1.55;
+    var afastamento = emCurva ? 0.75 : 1.55;
+    var tx = alvo.x - alvo.uz * afastamento, tz = alvo.z + alvo.ux * afastamento;
     var rumoAlvo = Math.atan2(-(tx - onibus.position.x),
                               -(tz - onibus.position.z));
     var dif = rumoAlvo - onibus.rotation.y;
     while (dif > Math.PI) dif -= Math.PI * 2;
     while (dif < -Math.PI) dif += Math.PI * 2;
-    return Math.max(-1, Math.min(1, -dif * 1.55));
+    return Math.max(-1, Math.min(1, -dif * (emCurva ? 1.9 : 1.55)));
   }
   function alternarModoJogo(modo) {
     modoJogoAtual = modo === 'linha' ? 'linha' : 'livre';
@@ -14754,6 +14773,24 @@ return maplibregl$1;
       }
       if (bateuObstaculo) {
         if (typeof linhaAutomaticaAtiva === 'function' &&
+            linhaAutomaticaAtiva() && bateuObstaculo.predio &&
+            !bateuObstaculo.predio.pilarEstrutura) {
+          // encostou numa construcao na curva: empurra de volta p/ o
+          // eixo do trajeto e realinha, p/ seguir tranquilo sem travar
+          var alvoRec = pontoNaRota(rotaProgressoAtual + 10);
+          if (alvoRec) {
+            var recX = alvoRec.x - alvoRec.uz * 0.75;
+            var recZ = alvoRec.z + alvoRec.ux * 0.75;
+            onibus.position.x += (recX - onibus.position.x) * 0.45;
+            onibus.position.z += (recZ - onibus.position.z) * 0.45;
+            var rumoRec = Math.atan2(-alvoRec.ux, -alvoRec.uz);
+            var difRec = rumoRec - onibus.rotation.y;
+            while (difRec > Math.PI) difRec -= Math.PI * 2;
+            while (difRec < -Math.PI) difRec += Math.PI * 2;
+            onibus.rotation.y += difRec * 0.55;
+          }
+          linhaBloqueadaAte = tempo + 700;
+        } else if (typeof linhaAutomaticaAtiva === 'function' &&
             linhaAutomaticaAtiva()) linhaBloqueadaAte = tempo + 2500;
         registrarColisaoMissao(tempo);
         velocidade = 0;
