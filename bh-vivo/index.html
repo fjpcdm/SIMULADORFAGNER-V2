@@ -745,7 +745,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linhas lista ponto inicial</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha 303M arquivo</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -765,22 +765,10 @@
   <input id="numeroIdentificacao" placeholder="Ex.: 303M" autocomplete="off" maxlength="12">
   <div id="painelIdentificacao" style="background:#10243a;color:#fff;border-radius:10px;padding:9px 11px;margin:6px 0;font-weight:bold"></div>
   <div id="modoLinhaPainel" style="display:none">
-    <label for="linhaLista">🚌 Escolha a linha pelo número</label>
-    <select id="linhaLista" aria-label="Escolher linha pelo número"><option value="">Carregando linhas do mapa…</option></select>
-    <label id="rotuloSentidoLinha" for="linhaSentidoLista" style="display:none">➡ Sentido da linha</label>
-    <select id="linhaSentidoLista" aria-label="Escolher sentido da linha" style="display:none" disabled><option value="">Escolha o sentido…</option></select>
-    <div class="ajudaLinha">Escolheu o número, o mapa já abre no ponto inicial da linha, com o ônibus parado e desligado. Aperte 🔑 Ligar para andar automático.</div>
-    <label for="linhaRef">🔢 Ou digite outra linha</label>
-    <input id="linhaRef" placeholder="Ex.: 2150 ou 303M" autocomplete="off" maxlength="12">
-    <button id="buscarLinha" type="button">🔎 Buscar rota e pontos no mapa</button>
-    <div id="opcoesLinha"></div>
-    <div id="linhaInfo">A lista vem das rotas reais do mapa (Overpass/OpenStreetMap). Linha que não está completa no mapa continua podendo ser montada pelos endereços abaixo, sem inventar ponto.</div>
-    <div class="ajudaLinha">Se a linha não estiver completa no mapa, pegue origem e destino (ex.: do Moovit) e monte aqui — sem inventar ponto:</div>
-    <label for="linhaOrigem">📍 Origem da linha</label>
-    <input id="linhaOrigem" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
-    <label for="linhaDestino">🏁 Destino da linha</label>
-    <input id="linhaDestino" placeholder="Ex.: BH" autocomplete="off">
-    <button id="montarLinhaEnderecos" type="button">Montar pelos endereços</button>
+    <label for="linhaArquivoLista">🚌 Escolha a linha</label>
+    <select id="linhaArquivoLista" aria-label="Escolher linha do arquivo"><option value="">Carregando linhas…</option></select>
+    <div class="ajudaLinha">Escolheu a linha, o mapa já abre no ponto inicial, com o ônibus parado e desligado. Aperte 🔑 Ligar para andar automático e parar nos pontos.</div>
+    <div id="linhaInfo">As linhas ficam no arquivo linhas.json; outras entram depois nesse mesmo arquivo.</div>
     <button id="iniciarLinha" type="button" disabled>▶ Iniciar linha automática</button>
   </div>
   <div id="modoLivrePainel">
@@ -12818,482 +12806,127 @@ return maplibregl$1;
     if (typeof garantirOverture === 'function') garantirOverture(aquiLivre.lat, aquiLivre.lon);
   }
 
-  // ===== Modo Linha (separado do Modo Livre): rota e pontos reais =====
-  // Fonte: relacao de rota do OpenStreetMap via Overpass (dado aberto).
-  // Linha sem relacao completa no mapa (ex.: varias metropolitanas):
-  // monta pelos enderecos de origem/destino que o Fagner passar (ex.:
-  // do Moovit), tracando pelas ruas reais e pegando os pontos reais do
-  // OSM ao longo do trajeto. Ponto que nao esta no mapa nao e inventado.
+  // ===== Modo Linha (separado do Modo Livre) =====
+  // As linhas ficam em linhas.json (303M primeiro; outras entram
+  // depois no mesmo arquivo). A rota e tracada pelas ruas reais
+  // entre os pontos do arquivo, na ordem passada; nenhum ponto e
+  // inventado. Fallback embutido identico ao arquivo para a lista
+  // nunca encolher se o JSON vier velho do cache.
   var modoJogoAtual = 'livre'; // 'livre' | 'linha'
-  var linhaAtual = null; // {ref,nome,de,para,coords,paradas,total,fonte}
+  var linhaAtual = null;
   var linhaAutomatica = false, linhaIndiceParada = 0;
   var linhaParadaPreparada = -1, linhaPausaAte = 0, linhaBloqueadaAte = 0;
   var linhaBuscaSequencia = 0;
-  var sentidosLinhaAtual = [];
-  var listaLinhasCarregada = false, listaLinhasCarregando = false;
-  var BBOX_LINHA = '-20.25,-44.40,-19.50,-43.50'; // regiao metropolitana BH
+  var linhasArquivo = [], linhasArquivoCarregando = false;
+  var LINHAS_FALLBACK = {"versao":1,"linhas":[{"ref":"303M","nome":"303M - Terminal Ibirité/Estação Eldorado","de":"Terminal Ibirité","para":"Estação Eldorado","terminalFinal":"Terminal Ibirité","pontos":[{"nome":"Terminal Ibirité | Troncais","endereco":"Terminal Ibirité","lat":-20.0175704,"lon":-44.066008},{"nome":"Upa De Ibirité | Sentido Centro De Ibirité","endereco":"Upa De Ibirité","lat":-20.018812,"lon":-44.067763},{"nome":"Rua Padre José Campos Taitson 820","endereco":"Rua Padre José Campos Taitson 820","lat":-20.020584,"lon":-44.065271},{"nome":"Rua Arthur Campos 501","endereco":"Rua Arthur Campos 501","lat":-20.020754,"lon":-44.064055},{"nome":"Av. Otacílio Negrão De Lima, 395","endereco":"Av. Otacílio Negrão De Lima, 395","lat":-20.022338,"lon":-44.06249},{"nome":"Avenida Otacílio Negrão de Lima 259","endereco":"Avenida Otacílio Negrão de Lima 259","lat":-20.0229856,"lon":-44.0612281},{"nome":"Avenida Otacílio Negrão de Lima 33","endereco":"Avenida Otacílio Negrão de Lima 33","lat":-20.023718,"lon":-44.059235},{"nome":"Rua José Maria Taitson, 26 | Clínica De Olhos/Ópticas Dias","endereco":"Rua José Maria Taitson, 26","lat":-20.023387,"lon":-44.058436},{"nome":"Rua José Maria Taitson Nº 298","endereco":"Rua José Maria Taitson Nº 298","lat":-20.021246,"lon":-44.058001},{"nome":"Av. São Paulo, 264","endereco":"Av. São Paulo, 264","lat":-20.020877,"lon":-44.058396},{"nome":"Avenida São Paulo 485","endereco":"Avenida São Paulo 485","lat":-20.02056,"lon":-44.060606},{"nome":"Avenida São Paulo, 602 | Ibirité Mall/Super Luna","endereco":"Avenida São Paulo, 602","lat":-20.0200536,"lon":-44.0615272},{"nome":"Avenida São Paulo 879","endereco":"Avenida São Paulo 879","lat":-20.018987,"lon":-44.064425},{"nome":"Av. Pinheiros, 1755 | Oposto A Entrada Do Serra Dourada","endereco":"Av. Pinheiros, 1755","lat":-20.00224,"lon":-44.05881},{"nome":"Rua Sessenta e Tres 56","endereco":"Rua Sessenta e Tres 56","lat":-20.007211,"lon":-44.0646694},{"nome":"Rodovia Renato Brandão Azeredo 1237","endereco":"Rodovia Renato Brandão Azeredo 1237","lat":-20.0056792,"lon":-44.0630402},{"nome":"Av. Pinheiros, 1153 | Oposto A Escola Vila Ideal Serra Dourada","endereco":"Av. Pinheiros, 1153","lat":-20.0003333,"lon":-44.0567457},{"nome":"Av. Pinheiros, 815 | Ibiritrans Sentido Barreiro","endereco":"Av. Pinheiros, 815","lat":-19.9992627,"lon":-44.0555866},{"nome":"Avenida Pinheiros 778","endereco":"Avenida Pinheiros 778","lat":-19.9991455,"lon":-44.0554598},{"nome":"Av. Pinheiros, 595","endereco":"Av. Pinheiros, 595","lat":-19.9985659,"lon":-44.0548322},{"nome":"Av. Pinheiros, 189 | Auto Escola Ciganos Sentido Barreiro","endereco":"Av. Pinheiros, 189","lat":-19.99728,"lon":-44.05344},{"nome":"Rua Júlio De Mesquita, 348","endereco":"Rua Júlio De Mesquita, 348","lat":-19.9960396,"lon":-44.0547207},{"nome":"Rua Júlio De Mesquita, 268","endereco":"Rua Júlio De Mesquita, 268","lat":-19.99622,"lon":-44.05427},{"nome":"Rua Júlio De Mesquita, 179","endereco":"Rua Júlio De Mesquita, 179","lat":-19.9963974,"lon":-44.0538238},{"nome":"Avenida Nelio Cerqueira 2069","endereco":"Avenida Nelio Cerqueira 2069","lat":-19.9947314,"lon":-44.0464525},{"nome":"Rua Lupércio Paixão, 219","endereco":"Rua Lupércio Paixão, 219","lat":-19.992788,"lon":-44.045118},{"nome":"Rua Lupércio Paixão, 75","endereco":"Rua Lupércio Paixão, 75","lat":-19.991274,"lon":-44.045084},{"nome":"Rua Antônio Eustáquio Piazza, 3785","endereco":"Rua Antônio Eustáquio Piazza, 3785","lat":-19.9891423,"lon":-44.043585},{"nome":"Rua Antônio Eustáquio Piazza, 3385","endereco":"Rua Antônio Eustáquio Piazza, 3385","lat":-19.98749,"lon":-44.040915},{"nome":"Rua Antônio Eustáquio Piazza, 3267","endereco":"Rua Antônio Eustáquio Piazza, 3267","lat":-19.987153,"lon":-44.039948},{"nome":"Rua Antônio Eustáquio Piazza, 2815","endereco":"Rua Antônio Eustáquio Piazza, 2815","lat":-19.985147,"lon":-44.036267},{"nome":"Rua Antonio Eustaquio Piazza 77","endereco":"Rua Antonio Eustaquio Piazza 77","lat":-19.9842768,"lon":-44.0341783},{"nome":"Av. Afonso Vaz De Melo, 2317","endereco":"Av. Afonso Vaz De Melo, 2317","lat":-19.9830077,"lon":-44.0317869},{"nome":"Av. Afonso Vaz De Melo, 1535 | Lado Oposto Ao Villefort Atacadista","endereco":"Av. Afonso Vaz De Melo, 1535","lat":-19.9797325,"lon":-44.0279316},{"nome":"Avenida Sinfrônio Brochado, 1281 | Colégio São Paulo Da Cruz","endereco":"Avenida Sinfrônio Brochado, 1281","lat":-19.9780924,"lon":-44.0247616},{"nome":"Avenida Sinfrônio Brochado, 1053 | Comercial Esporte Clube","endereco":"Avenida Sinfrônio Brochado, 1053","lat":-19.9776808,"lon":-44.0229737},{"nome":"Avenida Sinfrônio Brochado, 773 | Oposto A Toc Pneus","endereco":"Avenida Sinfrônio Brochado, 773","lat":-19.9769963,"lon":-44.0197797},{"nome":"Avenida Sinfrônio Brochado, 355 | Escola Estadual Rodrigues Campos E Oposto A Papelaria Milcopy","endereco":"Avenida Sinfrônio Brochado, 355","lat":-19.9761939,"lon":-44.0160451},{"nome":"Avenida Olinto Meireles, 321 | Oposto A Unimed","endereco":"Avenida Olinto Meireles, 321","lat":-19.9739685,"lon":-44.013039},{"nome":"Avenida Tito Fulgêncio 1131 | Hospital Santa Rita","endereco":"Avenida Tito Fulgêncio 1131","lat":-19.96664,"lon":-44.014751},{"nome":"Avenida Tito Fulgêncio, 861 | Altas Horas","endereco":"Avenida Tito Fulgêncio, 861","lat":-19.964107,"lon":-44.0158377},{"nome":"Avenida Tito Fulgêncio, 660 | Oposto Ao Super Tecidos Paraiso","endereco":"Avenida Tito Fulgêncio, 660","lat":-19.9626695,"lon":-44.0162041},{"nome":"Avenida Tito Fulgêncio, 353 | Garapão","endereco":"Avenida Tito Fulgêncio, 353","lat":-19.959618,"lon":-44.016222},{"nome":"Avenida Tito Fulgêncio, 69 | Car Vidros","endereco":"Avenida Tito Fulgêncio, 69","lat":-19.9589967,"lon":-44.0156945},{"nome":"Avenida General David Sarnoff 237 | Antiga Fábrica Aymore Antes Da Roma Fiat","endereco":"Avenida General David Sarnoff 237","lat":-19.9558577,"lon":-44.016697},{"nome":"Avenida General David Sarnoff 67","endereco":"Avenida General David Sarnoff 67","lat":-19.9545637,"lon":-44.0146872},{"nome":"Av. Gal. David Sarnoff, 6766 | Telhanorte (Ponto Provisório)","endereco":"Av. Gal. David Sarnoff, 6766","lat":-19.963595,"lon":-44.0293145},{"nome":"Avenida Babita Camargos 5230","endereco":"Avenida Babita Camargos 5230","lat":-19.9462626,"lon":-44.0251286},{"nome":"Estação Eldorado | Plataforma C6","endereco":"Estação Eldorado","lat":-19.93798,"lon":-44.0288085},{"nome":"Av. Gal. David Sarnoff, 4650 | Oposto Ao Telhanorte (Ponto Provisório)","endereco":"Av. Gal. David Sarnoff, 4650","lat":-19.949761,"lon":-44.019847},{"nome":"Avenida General David Sarnoff 55","endereco":"Avenida General David Sarnoff 55","lat":-19.948239,"lon":-44.0263666},{"nome":"Avenida General David Sarnoff, 237 | Estamparia Sentido Barreiro","endereco":"Avenida General David Sarnoff, 237","lat":-19.9558577,"lon":-44.016697},{"nome":"Avenida General David Sarnoff, 5547 | Antes Do Viaduto","endereco":"Avenida General David Sarnoff, 5547","lat":-19.9557244,"lon":-44.0171337},{"nome":"Avenida Tito Fulgêncio, 142 | Inss 1","endereco":"Avenida Tito Fulgêncio, 142","lat":-19.9578,"lon":-44.016327},{"nome":"Avenida Tito Fulgêncio, 306 | Transit Car","endereco":"Avenida Tito Fulgêncio, 306","lat":-19.9593135,"lon":-44.016247},{"nome":"Avenida Tito Fulgêncio, 860 | Industrial Tintas","endereco":"Avenida Tito Fulgêncio, 860","lat":-19.9642875,"lon":-44.0159936},{"nome":"Avenida Tito Fulgêncio 1134 | Ótica Sete (Próximo Ao Hospital Santa Rita)","endereco":"Avenida Tito Fulgêncio 1134","lat":-19.9666726,"lon":-44.0148704},{"nome":"Avenida Olinto Meireles, 304 | Unimed/Flaviokar Veículos/Fazendinha Do Barreiro","endereco":"Avenida Olinto Meireles, 304","lat":-19.973761,"lon":-44.013194},{"nome":"Avenida Sinfrônio Brochado, 196 | Lanchonete Pastelouco","endereco":"Avenida Sinfrônio Brochado, 196","lat":-19.975722,"lon":-44.014494},{"nome":"Avenida Visconde De Ibituruna, 94 | Magazine Luiza","endereco":"Avenida Visconde De Ibituruna, 94","lat":-19.9733955,"lon":-44.0163572},{"nome":"Avenida Afonso Vaz De Melo, 250 | Stepanie Colchões","endereco":"Avenida Afonso Vaz De Melo, 250","lat":-19.973147,"lon":-44.017791},{"nome":"Avenida Afonso Vaz De Melo, 460 | Via Shopping Antes Da Passarela","endereco":"Avenida Afonso Vaz De Melo, 460","lat":-19.9734794,"lon":-44.0189814},{"nome":"Av. Afonso Vaz De Melo, 1000 | Praça Cristo Reina","endereco":"Av. Afonso Vaz De Melo, 1000","lat":-19.9762212,"lon":-44.0244067},{"nome":"Avenida Afonso Vaz De Melo, 1256 | Puc Minas Campus Barreiro","endereco":"Avenida Afonso Vaz De Melo, 1256","lat":-19.9777871,"lon":-44.0261438},{"nome":"Av. Afonso Vaz De Melo, 1730 | Villefort Atacadista","endereco":"Av. Afonso Vaz De Melo, 1730","lat":-19.9799287,"lon":-44.0285801},{"nome":"Av. Do Canal, 53","endereco":"Av. Do Canal, 53","lat":-19.979268,"lon":-44.031114},{"nome":"Av. Do Canal, 313","endereco":"Av. Do Canal, 313","lat":-19.9788515,"lon":-44.0301519},{"nome":"Rua Antonio Eustaquio Piazza 2514","endereco":"Rua Antonio Eustaquio Piazza 2514","lat":-19.983952,"lon":-44.034291},{"nome":"Rua Antônio Eustáquio Piazza, 2240","endereco":"Rua Antônio Eustáquio Piazza, 2240","lat":-19.985162,"lon":-44.036331},{"nome":"Rua Braulio Gomes Nogueira 59","endereco":"Rua Braulio Gomes Nogueira 59","lat":-19.985167,"lon":-44.038999},{"nome":"Rua Caetano De Vasconcelos, 120","endereco":"Rua Caetano De Vasconcelos, 120","lat":-19.985951,"lon":-44.04009},{"nome":"Rua Antônio Eustáquio Piazza, 3242","endereco":"Rua Antônio Eustáquio Piazza, 3242","lat":-19.9870006,"lon":-44.0398774},{"nome":"Rua Antônio Eustáquio Piazza, 3482","endereco":"Rua Antônio Eustáquio Piazza, 3482","lat":-19.9877345,"lon":-44.0418904},{"nome":"Rua Antônio Eustáquio Piazza 3744","endereco":"Rua Antônio Eustáquio Piazza 3744","lat":-19.9885944,"lon":-44.0432786},{"nome":"Rua Antônio Eustáquio Piazza, 4020","endereco":"Rua Antônio Eustáquio Piazza, 4020","lat":-19.9906712,"lon":-44.0451215},{"nome":"Rua Lupércio Paixão, 226","endereco":"Rua Lupércio Paixão, 226","lat":-19.9928022,"lon":-44.0452401},{"nome":"Av. Nélio Cerqueira, 1800 | Depósito Portela, Auto Escola Ciganos","endereco":"Av. Nélio Cerqueira, 1800","lat":-19.9942763,"lon":-44.0459354},{"nome":"Rua Júlio Mesquita, 178 | Supermercado Dia","endereco":"Rua Júlio Mesquita, 178","lat":-19.9955277,"lon":-44.0484771},{"nome":"Rua Júlio De Mesquita, 273","endereco":"Rua Júlio De Mesquita, 273","lat":-19.996206,"lon":-44.050074},{"nome":"Rua Júlio De Mesquita, 143","endereco":"Rua Júlio De Mesquita, 143","lat":-19.9968182,"lon":-44.0505083},{"nome":"Av. Noraldino Lima, 20 | Trevo De Ibirité Sentido Ibirité/Contagem","endereco":"Av. Noraldino Lima, 20","lat":-19.99549,"lon":-44.05625},{"nome":"Av. Pinheiros, 200 | Oposto A Auto Escola Ciganos Sentido Centro De Ibirité","endereco":"Av. Pinheiros, 200","lat":-19.9973148,"lon":-44.0534777},{"nome":"Av. Pinheiros, 590 | Renascer Colchões E Móveis","endereco":"Av. Pinheiros, 590","lat":-19.9985501,"lon":-44.0548151},{"nome":"Avenida Pinheiros 780","endereco":"Avenida Pinheiros 780","lat":-19.9991519,"lon":-44.0554666},{"nome":"Av. Pinheiros, 1000","endereco":"Av. Pinheiros, 1000","lat":-19.9998487,"lon":-44.056221},{"nome":"Av. Pinheiros, 1140 | Escola Vila Ideal Serra Dourada","endereco":"Av. Pinheiros, 1140","lat":-20.0002921,"lon":-44.0567011},{"nome":"Rodovia Renato Brandão Azeredo 1302","endereco":"Rodovia Renato Brandão Azeredo 1302","lat":-20.006129,"lon":-44.0635934},{"nome":"Rodovia Renato Brandão Azeredo 1440","endereco":"Rodovia Renato Brandão Azeredo 1440","lat":-20.007084,"lon":-44.064768},{"nome":"Av. Pinheiros, 1700 | Entrada Para O Serra Dourada","endereco":"Av. Pinheiros, 1700","lat":-20.0020658,"lon":-44.0586214},{"nome":"Próximo A Upa De Ibirité | Sentido Centro De Ibirité E Volta Para O Terminal","endereco":"Próximo A Upa De Ibirité","lat":-20.018812,"lon":-44.067763},{"nome":"Avenida São Paulo 879","endereco":"Avenida São Paulo 879","lat":-20.018987,"lon":-44.064425},{"nome":"Avenida São Paulo, 265","endereco":"Avenida São Paulo, 265","lat":-20.0210225,"lon":-44.0585417},{"nome":"Rua José Maria Taitson 289","endereco":"Rua José Maria Taitson 289","lat":-20.021662,"lon":-44.058419},{"nome":"Rua José Maria Taitson, 25 | Cdl Ibirité","endereco":"Rua José Maria Taitson, 25","lat":-20.02033,"lon":-44.057022},{"nome":"Avenida Otacílio Negrão de Lima 32","endereco":"Avenida Otacílio Negrão de Lima 32","lat":-20.023598,"lon":-44.059271},{"nome":"Rua Arthur Campos 219a","endereco":"Rua Arthur Campos 219a","lat":-20.0218343,"lon":-44.0617336},{"nome":"Rua Arthur Campos 401","endereco":"Rua Arthur Campos 401","lat":-20.020938,"lon":-44.063586},{"nome":"Beco do Corrego 10","endereco":"Beco do Corrego 10","lat":-20.0193,"lon":-44.0648},{"nome":"Terminal Ibirité | Só Desembarque (Encerrando Viagem)","endereco":"Terminal Ibirité","lat":-20.0175704,"lon":-44.066008}]}]};
 
   function linhaAutomaticaAtiva() {
     return !!(linhaAutomatica && linhaAtual && rotaPontos.length > 1);
   }
-  function escaparRefOverpass(ref) {
-    return String(ref || '').replace(/["\\]/g, '').trim().toUpperCase();
+  function normalizarLinhasArquivo(dados) {
+    var lista = (dados && dados.linhas) || [];
+    return lista.filter(function (l) {
+      return l && l.ref && Array.isArray(l.pontos) && l.pontos.length > 1;
+    }).map(function (l) {
+      return { ref: String(l.ref), nome: String(l.nome || l.ref),
+        de: String(l.de || ''), para: String(l.para || ''),
+        terminalFinal: String(l.terminalFinal || l.para || ''),
+        pontos: l.pontos.filter(function (p) {
+          return p && isFinite(p.lat) && isFinite(p.lon);
+        }) };
+    }).filter(function (l) { return l.pontos.length > 1; });
   }
-  function consultarOverpassLinha(consulta, limiteMs) {
-    return fetchComTimeout('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded',
-        'Accept': 'application/json' },
-      body: 'data=' + encodeURIComponent(consulta)
-    }, limiteMs || 30000).then(function (r) {
-      if (!r.ok) throw new Error('Overpass HTTP ' + r.status);
-      return r.json();
-    });
-  }
-  function distLatLonM(a, b) {
-    var dy = (a.lat - b.lat) * 111320;
-    var dx = (a.lon - b.lon) * 104000;
-    return Math.hypot(dx, dy);
-  }
-  // encadeia as vias da relacao na ordem dos membros, virando cada via
-  // para encostar no fim anterior; buraco grande fica registrado
-  function encadearViasLinha(membros) {
-    var vias = membros.filter(function (m) {
-      return m.type === 'way' && m.geometry && m.geometry.length > 1 &&
-        (m.role === '' || m.role === 'forward' || m.role === 'backward' ||
-         m.role === 'route');
-    }).map(function (m) { return m.geometry.slice(); });
-    if (!vias.length) return { coords: [], buracos: 0, maiorBuraco: 0 };
-    var linha = vias[0].slice(), buracos = 0, maiorBuraco = 0;
-    for (var i = 1; i < vias.length; i++) {
-      var via = vias[i], fim = linha[linha.length - 1];
-      if (distLatLonM(fim, via[via.length - 1]) < distLatLonM(fim, via[0])) {
-        via = via.slice().reverse();
-      }
-      var buraco = distLatLonM(fim, via[0]);
-      if (buraco > 60) { buracos++; maiorBuraco = Math.max(maiorBuraco, buraco); }
-      linha = linha.concat(buraco < 2 ? via.slice(1) : via);
-    }
-    return { coords: linha.map(function (p) { return [p.lon, p.lat]; }),
-             buracos: buracos, maiorBuraco: maiorBuraco };
-  }
-  function nomeSentidoLinha(tags, ref) {
-    var nome = tags.name || (ref + ' - ' + (tags.from || '') + '/' + (tags.to || ''));
-    return nome;
-  }
-  function deParaDaRelacao(tags, nome) {
-    if (tags.from && tags.to) return { de: tags.from, para: tags.to };
-    var limpo = String(nome || '').replace(/^[^-]+-\s*/, '')
-      .replace(/\s*\((ida|volta|direta)\)\s*$/i, '');
-    var partes = limpo.split('/');
-    if (partes.length >= 2) {
-      return { de: partes[0].trim(), para: partes.slice(1).join('/').trim() };
-    }
-    return { de: tags.from || 'Origem', para: tags.to || 'Destino' };
-  }
-  // pontos reais do OSM ao longo do trajeto: busca ao redor de amostras
-  // da rota e fica so com ponto perto dela, ordenado pelo progresso
-  function buscarPontosReaisNaRota(coords) {
-    var amostras = [], acumulado = 0;
-    for (var i = 0; i < coords.length; i++) {
-      if (i > 0) {
-        acumulado += distLatLonM({ lat: coords[i - 1][1], lon: coords[i - 1][0] },
-                                 { lat: coords[i][1], lon: coords[i][0] });
-      }
-      if (!amostras.length || acumulado >= 650) {
-        amostras.push(coords[i]); acumulado = 0;
-      }
-    }
-    if (coords.length && amostras[amostras.length - 1] !== coords[coords.length - 1]) {
-      amostras.push(coords[coords.length - 1]);
-    }
-    if (amostras.length > 60) { // rota longa: amostra mais espacada
-      var passoA = Math.ceil(amostras.length / 60), filtradas = [];
-      for (var a = 0; a < amostras.length; a += passoA) filtradas.push(amostras[a]);
-      amostras = filtradas;
-    }
-    var aoRedor = amostras.map(function (c) {
-      return c[1].toFixed(5) + ',' + c[0].toFixed(5);
-    }).join(',');
-    var consulta = '[out:json][timeout:25];(' +
-      'node["highway"="bus_stop"](around:95,' + aoRedor + ');' +
-      'node["public_transport"~"platform|stop_position"]["bus"!="no"](around:95,' + aoRedor + ');' +
-      ');out body;';
-    return consultarOverpassLinha(consulta, 30000).then(function (dados) {
-      var elementos = (dados && dados.elements) || [];
-      // progresso de cada ponto sobre a polilinha (XZ do jogo)
-      var ptsXZ = coords.map(function (c) { return paraXZ(c[1], c[0]); });
-      var dists = [0];
-      for (var j = 1; j < ptsXZ.length; j++) {
-        dists.push(dists[j - 1] + Math.hypot(ptsXZ[j][0] - ptsXZ[j - 1][0],
-                                             ptsXZ[j][1] - ptsXZ[j - 1][1]));
-      }
-      var total = dists[dists.length - 1] || 0;
-      var paradas = [];
-      elementos.forEach(function (el) {
-        if (!isFinite(el.lat) || !isFinite(el.lon)) return;
-        var xz = paraXZ(el.lat, el.lon), melhorD = 1e18, melhorProg = 0;
-        for (var s = 1; s < ptsXZ.length; s++) {
-          var ax = ptsXZ[s - 1][0], az = ptsXZ[s - 1][1];
-          var dx = ptsXZ[s][0] - ax, dz = ptsXZ[s][1] - az;
-          var comp2 = dx * dx + dz * dz;
-          var t = comp2 > 0 ? ((xz[0] - ax) * dx + (xz[1] - az) * dz) / comp2 : 0;
-          t = Math.max(0, Math.min(1, t));
-          var d = Math.hypot(ax + dx * t - xz[0], az + dz * t - xz[1]);
-          if (d < melhorD) {
-            melhorD = d;
-            melhorProg = dists[s - 1] + (dists[s] - dists[s - 1]) * t;
-          }
-        }
-        if (melhorD > 42) return; // longe do trajeto: nao e ponto desta linha
-        if (melhorProg < 120 || melhorProg > total - 60) return;
-        paradas.push({ x: xz[0], z: xz[1], lat: el.lat, lon: el.lon,
-          nome: (el.tags && (el.tags.name || el.tags.ref)) || 'ponto de ônibus',
-          progresso: melhorProg, distRota: melhorD });
-      });
-      paradas.sort(function (a, b) { return a.progresso - b.progresso; });
-      // um ponto por trecho: duplicado dos dois lados da rua vira um so,
-      // ficando o mais perto do trajeto; espacamento minimo de 170 m
-      var limpas = [];
-      paradas.forEach(function (p) {
-        var ultima = limpas[limpas.length - 1];
-        if (ultima && p.progresso - ultima.progresso < 170) {
-          if (p.distRota < ultima.distRota) limpas[limpas.length - 1] = p;
-          return;
-        }
-        limpas.push(p);
-      });
-      return limpas;
-    });
-  }
-  function prepararLinhaEscolhida(base, sequencia) {
-    var info = document.getElementById('linhaInfo');
-    var botaoIniciar = document.getElementById('iniciarLinha');
-    if (info) info.textContent = '🚌 ' + base.nome + ' — buscando pontos reais no mapa…';
-    return buscarPontosReaisNaRota(base.coords).then(function (paradas) {
-      if (sequencia && sequencia !== linhaBuscaSequencia) return null;
-      base.paradas = paradas;
-      linhaAtual = base;
-      if (botaoIniciar) botaoIniciar.disabled = false;
-      var km = (base.total / 1000).toFixed(1).replace('.', ',');
-      if (info) {
-        info.textContent = '✅ ' + base.nome + ' • ' + km + ' km • ' +
-          paradas.length + ' ponto(s) real(is) do mapa' +
-          (base.buracos ? ' • atenção: ' + base.buracos +
-            ' trecho(s) com falha no cadastro da rota' : '') +
-          '. Abrindo o mapa no ponto inicial…';
-      }
-      statusEl.textContent = '🚌 Linha ' + base.ref + ' pronta: ' + base.nome +
-        ' (' + paradas.length + ' pontos reais).';
-      return base;
-    }, function () {
-      if (sequencia && sequencia !== linhaBuscaSequencia) return null;
-      base.paradas = [];
-      linhaAtual = base;
-      if (botaoIniciar) botaoIniciar.disabled = false;
-      if (info) {
-        info.textContent = '⚠️ ' + base.nome +
-          ' — rota achada, mas a busca de pontos falhou agora; ' +
-          'dá para iniciar e os pontos do mapa entram no caminho.';
-      }
-      return base;
-    });
-  }
-
-  // lista suspensa de linhas: numeros reais das relacoes de rota do
-  // OpenStreetMap na regiao (Overpass, so etiquetas: leve). Fica
-  // guardada no aparelho por 7 dias (super cache da lista).
-  function compararRefLinha(a, b) {
-    var na = parseInt(a, 10), nb = parseInt(b, 10);
-    var va = isNaN(na) ? 1e12 : na, vb = isNaN(nb) ? 1e12 : nb;
-    if (va !== vb) return va - vb;
-    return String(a).localeCompare(String(b), 'pt-BR');
-  }
-  function preencherListaLinhas(linhas) {
-    var lista = document.getElementById('linhaLista');
+  function preencherListaLinhasArquivo(linhas) {
+    linhasArquivo = linhas;
+    var lista = document.getElementById('linhaArquivoLista');
     if (!lista) return;
-    var atual = lista.value;
     lista.innerHTML = '';
     var primeira = document.createElement('option');
     primeira.value = '';
-    primeira.textContent = 'Escolha uma linha (' + linhas.length +
-      ' no mapa)…';
+    primeira.textContent = 'Escolha uma linha (' + linhas.length + ')…';
     lista.appendChild(primeira);
-    var tem303M = linhas.some(function (l) { return l.ref === '303M'; });
-    if (!tem303M) {
-      // 303M nao tem relacao completa no mapa: entra na lista para
-      // montar pelos enderecos reais, sem inventar rota nem ponto
-      var especial = document.createElement('option');
-      especial.value = '__303M__';
-      especial.textContent = '303M — Terminal Ibirité ⇄ BH (montar pelos endereços)';
-      lista.appendChild(especial);
-    }
-    linhas.forEach(function (linha) {
-      var opcao = document.createElement('option');
-      opcao.value = linha.ref;
-      opcao.textContent = linha.rotulo;
-      lista.appendChild(opcao);
-    });
-    if (atual) lista.value = atual;
-  }
-  function agruparLinhasDoMapa(elementos) {
-    var porRef = {};
-    (elementos || []).forEach(function (el) {
-      if (!el || el.type !== 'relation' || !el.tags) return;
-      var ref = escaparRefOverpass(el.tags.ref || '');
-      if (!ref || ref.length > 10 || /[;\/]/.test(ref)) return;
-      var de = String(el.tags.from || '').trim();
-      var para = String(el.tags.to || '').trim();
-      var nome = String(el.tags.name || '').trim();
-      var assinatura = (de + '|' + para + '|' + nome).toLowerCase();
-      if (!porRef[ref]) {
-        porRef[ref] = { ref: ref, assinaturas: {}, rotulo: ref };
-      }
-      var item = porRef[ref];
-      item.assinaturas[assinatura] = true;
-      if (item.rotulo === ref && de && para) {
-        item.rotulo = ref + ' — ' + de + ' → ' + para;
-      } else if (item.rotulo === ref && nome) {
-        item.rotulo = ref + ' — ' +
-          nome.replace(new RegExp('^' + ref + '\\s*-\\s*'), '');
-      }
-    });
-    return Object.keys(porRef).sort(compararRefLinha).map(function (ref) {
-      var item = porRef[ref];
-      var sentidos = Object.keys(item.assinaturas).length;
-      var rotulo = item.rotulo;
-      if (sentidos > 1 && rotulo.indexOf('sentido') < 0) {
-        rotulo += ' (' + sentidos + ' sentidos)';
-      }
-      return { ref: ref, rotulo: rotulo.slice(0, 110) };
-    });
-  }
-  function carregarListaLinhasOverpass() {
-    if (listaLinhasCarregada || listaLinhasCarregando) return;
-    var info = document.getElementById('linhaInfo');
-    try {
-      var guardada = JSON.parse(
-        localStorage.getItem('fagner-bus-linhas-overpass-v1') || 'null');
-      if (guardada && guardada.linhas && guardada.linhas.length &&
-          Date.now() - guardada.quando < 7 * 24 * 3600 * 1000) {
-        preencherListaLinhas(guardada.linhas);
-        listaLinhasCarregada = true;
-        if (info && !linhaAtual) {
-          info.textContent = '✅ ' + guardada.linhas.length +
-            ' linhas do mapa na lista (guardada no aparelho). ' +
-            'Escolha pelo número que o mapa abre no ponto inicial.';
-        }
-        return;
-      }
-    } catch (e) {}
-    listaLinhasCarregando = true;
-    var consulta = '[out:json][timeout:35];' +
-      'relation["type"="route"]["route"~"^(bus|trolleybus)$"]["ref"](' +
-      BBOX_LINHA + ');out tags;';
-    consultarOverpassLinha(consulta, 45000).then(function (dados) {
-      var linhas = agruparLinhasDoMapa(dados && dados.elements);
-      if (!linhas.length) throw new Error('lista vazia');
-      preencherListaLinhas(linhas);
-      listaLinhasCarregada = true;
-      try {
-        localStorage.setItem('fagner-bus-linhas-overpass-v1',
-          JSON.stringify({ quando: Date.now(), linhas: linhas }));
-      } catch (e) {}
-      if (info && !linhaAtual) {
-        info.textContent = '✅ ' + linhas.length +
-          ' linhas do mapa na lista. Escolha pelo número que o ' +
-          'mapa abre no ponto inicial.';
-      }
-    }).catch(function () {
-      var lista = document.getElementById('linhaLista');
-      if (lista) {
-        lista.innerHTML = '<option value="">Lista indisponível agora — digite a linha abaixo</option>';
-      }
-      if (info && !linhaAtual) {
-        info.textContent = '⚠️ A lista de linhas não carregou agora ' +
-          '(internet/Overpass). Digite o número abaixo ou monte ' +
-          'pelos endereços; ao voltar ao Modo Linha eu tento de novo.';
-      }
-    }).then(function () { listaLinhasCarregando = false; });
-  }
-  function preencherSentidosLinha(sentidos, selecionado) {
-    sentidosLinhaAtual = sentidos || [];
-    var rotulo = document.getElementById('rotuloSentidoLinha');
-    var lista = document.getElementById('linhaSentidoLista');
-    if (!lista) return;
-    lista.innerHTML = '';
-    sentidosLinhaAtual.forEach(function (sentido, indice) {
+    linhas.forEach(function (linha, indice) {
       var opcao = document.createElement('option');
       opcao.value = String(indice);
-      opcao.textContent = sentido.nome + (sentido.total
-        ? ' • ' + (sentido.total / 1000).toFixed(1).replace('.', ',') + ' km'
-        : '');
+      opcao.textContent = linha.nome + ' • ' + linha.pontos.length + ' pontos';
       lista.appendChild(opcao);
     });
-    var mostrar = sentidosLinhaAtual.length > 0;
-    if (rotulo) rotulo.style.display = mostrar ? '' : 'none';
-    lista.style.display = mostrar ? '' : 'none';
-    lista.disabled = !mostrar;
-    if (mostrar) {
-      lista.value = String(Math.max(0,
-        Math.min(selecionado || 0, sentidosLinhaAtual.length - 1)));
+    var info = document.getElementById('linhaInfo');
+    if (info && !linhaAtual) {
+      info.textContent = '✅ ' + linhas.length + ' linha(s) no arquivo. ' +
+        'Escolha que o mapa abre no ponto inicial.';
     }
   }
-  // escolheu numero/sentido: busca pontos reais e ja abre o mapa no
-  // ponto inicial, onibus parado e desligado esperando o Ligar
-  function abrirLinhaNoPontoInicial(base, sequencia) {
-    return prepararLinhaEscolhida(base, sequencia).then(function (preparada) {
-      if (!preparada) return;
-      if (sequencia && sequencia !== linhaBuscaSequencia) return;
-      iniciarLinhaAutomatica();
+  function carregarLinhasArquivo() {
+    if (linhasArquivo.length || linhasArquivoCarregando) return;
+    linhasArquivoCarregando = true;
+    var reserva = normalizarLinhasArquivo(LINHAS_FALLBACK);
+    fetchComTimeout('linhas.json?v=bhvivo130', {}, 10000)
+      .then(function (r) {
+        if (!r.ok) throw new Error('linhas HTTP ' + r.status);
+        return r.json();
+      })
+      .then(function (dados) {
+        var doArquivo = normalizarLinhasArquivo(dados);
+        var refs = {};
+        doArquivo.forEach(function (l) { refs[l.ref] = true; });
+        // arquivo manda; fallback so completa o que faltar (cache velho)
+        preencherListaLinhasArquivo(doArquivo.concat(
+          reserva.filter(function (l) { return !refs[l.ref]; })));
+      })
+      .catch(function () { preencherListaLinhasArquivo(reserva); })
+      .then(function () { linhasArquivoCarregando = false; });
+  }
+  function montarLinhaDoArquivo(linha) {
+    var info = document.getElementById('linhaInfo');
+    var botaoIniciar = document.getElementById('iniciarLinha');
+    var minhaBusca = ++linhaBuscaSequencia;
+    if (info) info.textContent = '🚌 ' + linha.nome +
+      ' — traçando pelas ruas reais entre os ' + linha.pontos.length +
+      ' pontos do arquivo…';
+    var pontos = linha.pontos.map(function (p) {
+      return { lat: p.lat, lon: p.lon, nome: p.nome || p.endereco || '' };
     });
-  }
-  function escolherSentidoLinha(indice) {
-    var sentido = sentidosLinhaAtual[indice];
-    if (!sentido) return;
-    var lista = document.getElementById('linhaSentidoLista');
-    if (lista) lista.value = String(indice);
-    if (!sentido.coords) { // montar pelos enderecos (ex.: 303M)
-      var campoRef = document.getElementById('linhaRef');
-      if (campoRef) campoRef.value = sentido.ref;
-      var origem = document.getElementById('linhaOrigem');
-      var destino = document.getElementById('linhaDestino');
-      if (origem) origem.value = sentido.de;
-      if (destino) destino.value = sentido.para;
-      montarLinhaPorEnderecos();
-      return;
-    }
-    var sequencia = ++linhaBuscaSequencia;
-    abrirLinhaNoPontoInicial(sentido, sequencia);
-  }
-  function escolherLinhaDaLista() {
-    var lista = document.getElementById('linhaLista');
-    if (!lista || !lista.value) return;
-    if (lista.value === '__303M__') {
-      preencherSentidosLinha([
-        { ref: '303M', nome: '303M - Terminal Ibirité/BH',
-          de: 'Terminal Ibirité', para: 'BH', total: 0 },
-        { ref: '303M', nome: '303M - BH/Terminal Ibirité',
-          de: 'BH', para: 'Terminal Ibirité', total: 0 }
-      ], 0);
-      escolherSentidoLinha(0);
-      return;
-    }
-    var campoRef = document.getElementById('linhaRef');
-    if (campoRef) campoRef.value = lista.value;
-    buscarLinhaOverpass();
-  }
-  function buscarLinhaOverpass() {
-    var campo = document.getElementById('linhaRef');
-    var ref = escaparRefOverpass(campo ? campo.value : '');
-    var info = document.getElementById('linhaInfo');
-    var opcoes = document.getElementById('opcoesLinha');
-    var botao = document.getElementById('buscarLinha');
-    if (!ref) {
-      if (info) info.textContent = 'Digite o número da linha, ex.: 2150 ou 303M.';
-      return;
-    }
-    var minhaBusca = ++linhaBuscaSequencia;
-    if (botao) botao.disabled = true;
-    if (opcoes) opcoes.innerHTML = '';
-    if (info) info.textContent = '🔎 Procurando a linha ' + ref + ' no mapa (Overpass)…';
-    var consulta = '[out:json][timeout:25];' +
-      'relation["type"="route"]["route"~"bus|trolleybus"]["ref"="' + ref + '"](' +
-      BBOX_LINHA + ');out geom;';
-    consultarOverpassLinha(consulta, 35000).then(function (dados) {
+    buscarRotaOSRM(pontos).then(function (resultado) {
       if (minhaBusca !== linhaBuscaSequencia) return;
-      var relacoes = ((dados && dados.elements) || []).filter(function (e) {
-        return e.type === 'relation' && e.members && e.members.length;
-      });
-      var sentidos = [];
-      relacoes.forEach(function (rel) {
-        var encadeada = encadearViasLinha(rel.members);
-        if (encadeada.coords.length < 2) return;
-        var nome = nomeSentidoLinha(rel.tags || {}, ref);
-        var dePara = deParaDaRelacao(rel.tags || {}, nome);
-        var total = 0;
-        for (var i = 1; i < encadeada.coords.length; i++) {
-          total += distLatLonM(
-            { lat: encadeada.coords[i - 1][1], lon: encadeada.coords[i - 1][0] },
-            { lat: encadeada.coords[i][1], lon: encadeada.coords[i][0] });
-        }
-        if (total < 800) return; // relacao curta demais: nao e a linha inteira
-        sentidos.push({ ref: ref, nome: nome, de: dePara.de, para: dePara.para,
-          coords: encadeada.coords, total: total, buracos: encadeada.buracos,
-          fonte: 'overpass' });
-      });
-      if (!sentidos.length) {
-        preencherSentidosLinha([], 0);
-        if (info) {
-          info.textContent = '⚠️ A linha ' + ref + ' não está completa no mapa ' +
-            '(acontece com várias metropolitanas). Não invento rota: ' +
-            'preencha origem e destino abaixo (pode pegar do Moovit) ' +
-            'e aperte “Montar pelos endereços”.';
-        }
-        statusEl.textContent = '🚌 Linha ' + ref +
-          ' sem rota completa no mapa: monte pelos endereços.';
-        return;
+      var rota = resultado.rota, coords = rota.geometry.coordinates;
+      var legs = rota.legs || [], waypoints = resultado.waypoints || [];
+      // progresso de cada ponto na ordem do arquivo (ida e volta pela
+      // mesma rua nao se confundem): soma das pernas da rota
+      var acumulado = 0, paradas = [];
+      for (var i = 1; i < pontos.length; i++) {
+        acumulado += (legs[i - 1] && legs[i - 1].distance) || 0;
+        var wp = waypoints[i] && waypoints[i].location;
+        var xz = wp ? paraXZ(wp[1], wp[0])
+                    : paraXZ(pontos[i].lat, pontos[i].lon);
+        paradas.push({ x: xz[0], z: xz[1], nome: pontos[i].nome,
+          progresso: acumulado, progressoFixo: true,
+          terminal: i === pontos.length - 1 });
       }
-      var listaNumeros = document.getElementById('linhaLista');
-      if (listaNumeros && listaNumeros.value !== ref) {
-        listaNumeros.value = ref;
-      }
-      preencherSentidosLinha(sentidos, 0);
+      linhaAtual = { ref: linha.ref, nome: linha.nome, de: linha.de,
+        para: linha.para, terminalFinal: linha.terminalFinal,
+        coords: coords, paradas: paradas,
+        total: rota.distance || acumulado, fonte: 'linhas-json' };
+      if (botaoIniciar) botaoIniciar.disabled = false;
       if (info) {
-        info.textContent = '🚌 Linha ' + ref + ': ' + sentidos.length +
-          ' sentido(s) no mapa. Abrindo no ponto inicial do primeiro; ' +
-          'para trocar, abra o menu e mude o sentido na lista.';
+        info.textContent = '✅ ' + linha.nome + ' • ' +
+          ((rota.distance || acumulado) / 1000).toFixed(1).replace('.', ',') +
+          ' km • ' + pontos.length +
+          ' pontos do arquivo. Abrindo o mapa no ponto inicial…';
       }
-      // ja abre o mapa no ponto inicial, sem outro toque
-      abrirLinhaNoPontoInicial(sentidos[0], minhaBusca);
-    }, function () {
-      if (minhaBusca !== linhaBuscaSequencia) return;
-      if (info) {
-        info.textContent = '⚠️ A busca no mapa falhou agora (internet/Overpass). ' +
-          'Tente de novo ou monte pelos endereços abaixo.';
-      }
-    }).then(function () { if (botao) botao.disabled = false; });
-  }
-  function montarLinhaPorEnderecos() {
-    var campoRef = document.getElementById('linhaRef');
-    var ref = escaparRefOverpass(campoRef ? campoRef.value : '') || 'Linha';
-    var origemTxt = (document.getElementById('linhaOrigem') || {}).value || '';
-    var destinoTxt = (document.getElementById('linhaDestino') || {}).value || '';
-    var info = document.getElementById('linhaInfo');
-    var botao = document.getElementById('montarLinhaEnderecos');
-    if (origemTxt.trim().length < 3 || destinoTxt.trim().length < 3) {
-      if (info) info.textContent = 'Preencha origem e destino da linha (ex.: Terminal Ibirité x BH).';
-      return;
-    }
-    var minhaBusca = ++linhaBuscaSequencia;
-    if (botao) botao.disabled = true;
-    if (info) info.textContent = '🔎 Achando os endereços e traçando pelas ruas reais…';
-    Promise.all([buscarEnderecos(origemTxt.trim()),
-                 buscarEnderecos(destinoTxt.trim())]).then(function (listas) {
-      if (!listas[0].length) throw new Error('origem não encontrada');
-      if (!listas[1].length) throw new Error('destino não encontrado');
-      var a = listas[0][0], b = listas[1][0];
-      var origem = { lat: parseFloat(a.lat), lon: parseFloat(a.lon),
-        nome: String(a.display_name || origemTxt).split(',')[0].trim() };
-      var destino = { lat: parseFloat(b.lat), lon: parseFloat(b.lon),
-        nome: String(b.display_name || destinoTxt).split(',')[0].trim() };
-      return buscarRotaOSRM([origem, destino]).then(function (resultado) {
-        if (minhaBusca !== linhaBuscaSequencia) return;
-        var coords = resultado.rota.geometry.coordinates;
-        var nome = ref + ' - ' + origem.nome + '/' + destino.nome;
-        return abrirLinhaNoPontoInicial({ ref: ref, nome: nome,
-          de: origem.nome, para: destino.nome, coords: coords,
-          total: resultado.rota.distance || 0, buracos: 0,
-          fonte: 'enderecos' }, minhaBusca);
-      });
+      iniciarLinhaAutomatica();
     }).catch(function (erro) {
       if (minhaBusca !== linhaBuscaSequencia) return;
-      if (info) {
-        info.textContent = '⚠️ Não consegui montar agora (' +
-          ((erro && erro.message) || 'falha de rede') +
-          '). Confira os endereços e tente de novo.';
-      }
-    }).then(function () { if (botao) botao.disabled = false; });
+      if (info) info.textContent = '⚠️ Não consegui traçar a linha agora (' +
+        ((erro && erro.message) || 'falha de rede') +
+        '). Confira a internet e escolha a linha de novo.';
+    });
+  }
+  function escolherLinhaArquivo() {
+    var lista = document.getElementById('linhaArquivoLista');
+    if (!lista || lista.value === '') return;
+    var linha = linhasArquivo[parseInt(lista.value, 10)];
+    if (linha) montarLinhaDoArquivo(linha);
   }
   function iniciarLinhaAutomatica() {
     if (!linhaAtual || !linhaAtual.coords || linhaAtual.coords.length < 2) {
@@ -13325,15 +12958,16 @@ return maplibregl$1;
     var totalRota = rotaPontos[rotaPontos.length - 1].dist;
     base.total = totalRota;
     (base.paradas || []).forEach(function (p) {
+      if (p.progressoFixo) return; // ordem do arquivo: ida/volta nao confunde
       var infoP = distanciaRotaXZ(p.x, p.z);
       if (infoP && isFinite(infoP.progresso)) p.progresso = infoP.progresso;
     });
     base.paradas = (base.paradas || [])
-      .filter(function (p) { return !p.terminal && p.progresso > 100 && p.progresso < totalRota - 40; })
+      .filter(function (p) { return !p.terminal && p.progresso > 35 && p.progresso < totalRota - 25; })
       .sort(function (a, b) { return a.progresso - b.progresso; });
     // terminal final: fim real do trajeto, todos descem
     var fimRota = pontoNaRota(totalRota);
-    base.paradas.push({ x: fimRota.x, z: fimRota.z, nome: base.para,
+    base.paradas.push({ x: fimRota.x, z: fimRota.z, nome: base.terminalFinal || base.para,
       progresso: totalRota - 6, terminal: true });
     linhaIndiceParada = 0; linhaParadaPreparada = -1;
     linhaPausaAte = 0; linhaBloqueadaAte = 0;
@@ -13447,7 +13081,7 @@ return maplibregl$1;
           if (parada.terminal) {
             linhaAutomatica = false;
             statusEl.textContent = '🏁 Fim da linha ' + linhaAtual.ref +
-              ' em ' + linhaAtual.para + ': todos descem. ' +
+              ' em ' + (linhaAtual.terminalFinal || linhaAtual.para) + ': todos descem. ' +
               'Abra o menu para outra linha ou o Modo Livre.';
           }
         }
@@ -13498,13 +13132,7 @@ return maplibregl$1;
       titulo.firstChild.textContent = modoJogoAtual === 'linha'
         ? '🚌 Modo Linha ' : '🚌 De onde vamos sair? ';
     }
-    if (modoJogoAtual === 'linha') {
-      carregarListaLinhasOverpass();
-      var campoRef = document.getElementById('linhaRef');
-      if (campoRef && !campoRef.value && numeroLinhaAtual) {
-        campoRef.value = numeroLinhaAtual;
-      }
-    }
+    if (modoJogoAtual === 'linha') carregarLinhasArquivo();
     try { localStorage.setItem('fagner-bus-modo-jogo', modoJogoAtual); } catch (e) {}
   }
   (function montarModoLinha() {
@@ -13513,26 +13141,12 @@ return maplibregl$1;
     if (!botaoLivre || !botaoLinha) return;
     botaoLivre.addEventListener('click', function () { alternarModoJogo('livre'); });
     botaoLinha.addEventListener('click', function () { alternarModoJogo('linha'); });
-    document.getElementById('buscarLinha')
-      .addEventListener('click', buscarLinhaOverpass);
-    document.getElementById('montarLinhaEnderecos')
-      .addEventListener('click', montarLinhaPorEnderecos);
     document.getElementById('iniciarLinha')
       .addEventListener('click', iniciarLinhaAutomatica);
-    var listaLinhasEl = document.getElementById('linhaLista');
-    if (listaLinhasEl) {
-      listaLinhasEl.addEventListener('change', escolherLinhaDaLista);
+    var listaArquivoEl = document.getElementById('linhaArquivoLista');
+    if (listaArquivoEl) {
+      listaArquivoEl.addEventListener('change', escolherLinhaArquivo);
     }
-    var listaSentidosEl = document.getElementById('linhaSentidoLista');
-    if (listaSentidosEl) {
-      listaSentidosEl.addEventListener('change', function () {
-        escolherSentidoLinha(parseInt(listaSentidosEl.value, 10) || 0);
-      });
-    }
-    var campoRef = document.getElementById('linhaRef');
-    campoRef.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); buscarLinhaOverpass(); }
-    });
     var modoSalvo = 'livre';
     try { modoSalvo = localStorage.getItem('fagner-bus-modo-jogo') || 'livre'; }
     catch (e) {}
