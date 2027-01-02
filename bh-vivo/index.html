@@ -745,7 +745,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha na pista mapa livre</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha fiel transito regras</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -4906,7 +4906,7 @@ return maplibregl$1;
         arvoresDesenhadas[id] = true;
         posicoesArvores.push(paraXZ(pontos[id].lat, pontos[id].lon));
       }
-      if (!somenteRuasRegiao && !sinalizacaoFeita[id] && (tagsNo.highway === 'crossing' ||
+      if (!sinalizacaoFeita[id] && (tagsNo.highway === 'crossing' ||
           tagsNo.highway === 'traffic_signals' || tagsNo.highway === 'stop' ||
           tagsNo.highway === 'give_way' || tagsNo.traffic_sign ||
           tagsNo.crossing)) {
@@ -5728,7 +5728,8 @@ return maplibregl$1;
     // ficando para tras no meio do trajeto)
     return {
       ruas: [etapaNos, etapaVias, etapaRuasImediatas],
-      detalhe: [etapaRelacoesPredios, etapaDetalhes, etapaPostes, etapaArvores, etapaSinais, etapaLugares]
+      detalhe: [etapaRelacoesPredios, etapaDetalhes, etapaPostes, etapaArvores, etapaSinais, etapaLugares],
+      sinais: [etapaSinais]
     };
   }
 
@@ -5817,9 +5818,15 @@ return maplibregl$1;
             }
           }
           if (tarefaRua.item.somenteRuas) {
-            // via rápida: só pista/pintura/nome/placa de fluxo; prédio e
-            // detalhe entram depois pela região completa, sem competir
-            desenhandoRuas = false; tarefaRua.resolve(); processarDesenhoCidade(); return;
+            // via rápida: pista/pintura/nome/placa de fluxo E semáforo/
+            // PARE/preferência/faixa já entram com a rua (Modo Linha
+            // igual ao Livre); prédio/detalhe depois, sem competir
+            executarEtapasCidade(partes.sinais || []).then(function () {
+              desenhandoRuas = false; tarefaRua.resolve(); processarDesenhoCidade();
+            }, function () {
+              desenhandoRuas = false; tarefaRua.resolve(); processarDesenhoCidade();
+            });
+            return;
           }
           // edificacoes sao essenciais do trecho; calcada/poste/arvore/
           // sinal/lugar sao secundarios e nao seguram a conclusao da
@@ -9808,9 +9815,16 @@ return maplibregl$1;
       var dx = px - focoAtualX, dz = pz - focoAtualZ;
       var dist = Math.hypot(dx,dz);
       var atras = dist > 0.1 && (dx/dist)*vista.x + (dz/dist)*vista.z < -0.42;
-      var distMin = atras ? 430 : DIST_NASCIMENTO_MIN;
-      if (dist < distMin || dist > DIST_NASCIMENTO_MAX) continue;
       var noConeVista = dist > 0.1 && (dx/dist)*vista.x + (dz/dist)*vista.z > 0.22;
+      // Modo Linha: transito circulando perto do trajeto (rua lateral/
+      // atras a partir de 380 m, fora da vista); na frente so alem da
+      // neblina, nunca surge do nada. Livre mantem como estava.
+      var emLinhaNasc = typeof linhaAutomaticaAtiva === 'function' &&
+        linhaAutomaticaAtiva();
+      var distMin = emLinhaNasc ? (noConeVista ? 860 : 380)
+        : (atras ? 430 : DIST_NASCIMENTO_MIN);
+      var distMaxNasc = emLinhaNasc ? 980 : DIST_NASCIMENTO_MAX;
+      if (dist < distMin || dist > distMaxNasc) continue;
       if (noConeVista && dist < 860) continue; // na frente só além da neblina/LOD: nunca surge do nada
       var livre = true;
       for (var i = 0; i < veiculos.length; i++) {
@@ -9833,7 +9847,7 @@ return maplibregl$1;
       var preferencia = (v.idTransito || 0) % 3;
       var bonusSentido = preferencia === 0 ? dotVista * 16 :
         preferencia === 1 ? -dotVista * 16 : (1 - Math.abs(dotVista)) * 16;
-      var nota = 100 - Math.abs(dist - 760) * 0.07 + lateral * 22 +
+      var nota = 100 - Math.abs(dist - (emLinhaNasc ? 620 : 760)) * 0.07 + lateral * 22 +
                  Math.max(-8, aproximacao * 14) + bonusSentido + Math.random() * 10;
       if (!melhor || nota > melhor.nota) {
         melhor = { seg:seg, dir:dir, t:t, nota:nota };
@@ -11515,17 +11529,20 @@ return maplibregl$1;
       atualizarSemaforos(tempo);
     }
     // nasce trânsito/moradores quando a cidade real já carregou ruas próximas
-    if (tempo - ultimoNascimento > 750 && segmentosRua.length) {
+    var emLinhaVida = typeof linhaAutomaticaAtiva === 'function' &&
+      linhaAutomaticaAtiva();
+    if (tempo - ultimoNascimento > (emLinhaVida ? 550 : 750) && segmentosRua.length) {
       ultimoNascimento = tempo;
       var reciclados = 0;
       veiculos.forEach(function(v){
-        if (reciclados >= 3) return;
+        if (reciclados >= (emLinhaVida ? 4 : 3)) return;
         var distReciclar = Math.hypot(v.grupo.position.x-focoAtualX,
                                       v.grupo.position.z-focoAtualZ);
         // reaproveita sem teleporte visível: só some/nasce longe da vista
-        if (!v.seg || distReciclar > 1350) {
+        var limiteReciclar = emLinhaVida ? 1100 : 1350;
+        if (!v.seg || distReciclar > limiteReciclar) {
           if (nascerVeiculo(v)) reciclados++;
-          else if (distReciclar > 1350) { v.seg = null; v.grupo.visible = false; }
+          else if (distReciclar > limiteReciclar) { v.seg = null; v.grupo.visible = false; }
         }
       });
       posicionarEstacionados();
@@ -13120,7 +13137,7 @@ return maplibregl$1;
     }
     if (window.linesDatabase) { pronto(linhasDoDadosRotas(window.linesDatabase)); return; }
     var script = document.createElement('script');
-    script.src = 'dados_rotas.js?v=bhvivo140';
+    script.src = 'dados_rotas.js?v=bhvivo141';
     script.onload = function () {
       pronto(linhasDoDadosRotas(window.linesDatabase));
     };
@@ -13192,7 +13209,7 @@ return maplibregl$1;
   function carregarLinhasBarreiro() {
     if (linhasBarreiro.length || linhasBarreiroCarregando) return;
     linhasBarreiroCarregando = true;
-    fetch('linhas-barreiro.json?v=bhvivo140', { cache: 'no-cache' })
+    fetch('linhas-barreiro.json?v=bhvivo141', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (dados) {
         linhasBarreiro = ((dados && dados.linhas) || []).filter(function (l) {
@@ -13252,13 +13269,12 @@ return maplibregl$1;
       var v2x = cC[0] - bC[0], v2y = cC[1] - bC[1];
       var angEsquina = Math.atan2(Math.abs(v1x * v2y - v1y * v2x),
         v1x * v2x + v1y * v2y);
-      if (distAmostra >= 320 || (angEsquina > 0.6 && distAmostra >= 70)) {
+      if (distAmostra >= 160 || (angEsquina > 0.3 && distAmostra >= 30)) {
         amostras.push(bC); distAmostra = 0;
       }
     }
     amostras.push(coordsOficiais[coordsOficiais.length - 1]);
-    if (amostras.length < 3 || amostras.length > 95 ||
-        typeof buscarRotaOSRM !== 'function') {
+    if (amostras.length < 3 || typeof buscarRotaOSRM !== 'function') {
       montar(coordsOficiais, paradas, 'DataBH/PBH • ' + variante.rotulo);
       return;
     }
@@ -13266,9 +13282,27 @@ return maplibregl$1;
     if (info) info.textContent = '🚌 ' + linha.nome +
       ' — encaixando o trajeto do Barreiro nas ruas reais…';
     var minhaBusca = ++linhaBuscaSequencia;
-    buscarRotaOSRM(amostras.map(function (c) {
-      return { lon: c[0], lat: c[1] };
-    })).then(function (resultado) {
+    // OSRM em trechos sobrepostos: amostra densa sem estourar o limite
+    // e sem atalho/desvio entre esquinas do trajeto oficial
+    var promessaEncaixe = Promise.resolve({ coords: [], distancia: 0 });
+    for (var iniTrecho = 0; iniTrecho < amostras.length - 1; iniTrecho += 55) {
+      (function (iniT) {
+        var fimT = Math.min(amostras.length, iniT + 56);
+        promessaEncaixe = promessaEncaixe.then(function (acum) {
+          return buscarRotaOSRM(amostras.slice(iniT, fimT).map(function (c) {
+            return { lon: c[0], lat: c[1] };
+          })).then(function (resT) {
+            var csT = resT.rota.geometry.coordinates;
+            acum.coords = acum.coords.concat(acum.coords.length ? csT.slice(1) : csT);
+            acum.distancia += resT.rota.distance || 0;
+            return acum;
+          });
+        });
+      })(iniTrecho);
+    }
+    promessaEncaixe.then(function (resultadoEncaixe) {
+      var resultado = { rota: { geometry: { coordinates: resultadoEncaixe.coords },
+        distance: resultadoEncaixe.distancia } };
       if (minhaBusca !== linhaBuscaSequencia) return;
       var coords = resultado.rota.geometry.coordinates;
       var totalNovo = resultado.rota.distance || 0;
@@ -13282,7 +13316,7 @@ return maplibregl$1;
       }
       var totalOficial = acumuladoOficial[acumuladoOficial.length - 1];
       if (!coords || coords.length < 2 || !totalNovo ||
-          totalNovo < totalOficial * 0.72 || totalNovo > totalOficial * 1.4) {
+          totalNovo < totalOficial * 0.8 || totalNovo > totalOficial * 1.25) {
         montar(coordsOficiais, paradas, 'DataBH/PBH • ' + variante.rotulo);
         return;
       }
