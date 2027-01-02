@@ -673,6 +673,29 @@
   #opcoesLinha button.selecionada { border-color:#f5a800; background:#fff8db; }
   #linhaInfo { font-size:14px; line-height:1.4; color:#243b53;
     background:#f2f7fc; border-radius:10px; padding:9px 11px; margin:6px 0; }
+  /* Modo Linha: onibus anda automatico, Fagner controla os pontos */
+  #controlePontoLinha { position:fixed; left:50%; transform:translateX(-50%);
+    bottom:calc(104px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    z-index:14; display:none; width:min(500px,94vw); padding:10px 12px;
+    border-radius:16px; color:#fff; text-align:center;
+    background:rgba(11,30,58,.92); border:2px solid rgba(255,183,3,.85);
+    box-shadow:0 12px 32px rgba(0,0,0,.35); }
+  #controlePontoLinha .tituloPontoLinha { font-size:14px; font-weight:bold;
+    line-height:1.25; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #controlePontoLinha .detalhePontoLinha { font-size:12.5px; color:#dbeafe;
+    margin:2px 0 8px; line-height:1.3; }
+  #controlePontoLinha .botoesPontoLinha { display:flex; gap:8px; }
+  #controlePontoLinha button { flex:1; min-height:48px; border:2px solid transparent;
+    border-radius:12px; font-size:15px; font-weight:bold; cursor:pointer;
+    touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #pontoPararLinha { background:#16a34a; color:#fff; }
+  #pontoPularLinha { background:#e2e8f0; color:#0b2a4a; }
+  #pontoSairLinha { background:linear-gradient(180deg,#ffc61a,#f5a800); color:#1c1602; }
+  #controlePontoLinha button.selecionado { border-color:#fff;
+    box-shadow:0 0 0 3px rgba(255,183,3,.75); }
+  @media (pointer:coarse) {
+    #controlePontoLinha { bottom:calc(172px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px))); }
+  }
   /* ===== capa inicial do simulador ===== */
   #capaInicial { position:fixed; inset:0; z-index:80; display:flex;
     align-items:center; justify-content:center; padding:20px;
@@ -736,6 +759,15 @@
   <button id="botaoPainelOnibus" type="button" aria-label="Abrir menu de opções do ônibus" aria-expanded="false" title="Opções">🎛️</button>
   <canvas id="minimapa" width="320" height="320" aria-label="Minimapa quadrado da região e da rota"></canvas>
 </div>
+<div id="controlePontoLinha" role="group" aria-label="Controle dos pontos da linha">
+  <div class="tituloPontoLinha" id="tituloPontoLinha">🚏 Próximo ponto</div>
+  <div class="detalhePontoLinha" id="detalhePontoLinha">O ônibus anda automático; você decide parar ou pular.</div>
+  <div class="botoesPontoLinha">
+    <button id="pontoPararLinha" type="button">🛑 Parar neste ponto</button>
+    <button id="pontoPularLinha" type="button">⏭️ Pular ponto</button>
+    <button id="pontoSairLinha" type="button" style="display:none">▶ Sair do ponto</button>
+  </div>
+</div>
 <div id="preCarga" role="status" aria-live="polite">
   <div id="preCargaTitulo">🗺️ Carregando o mapa da rota…</div>
   <div id="preCargaTexto">Processando os endereços e preparando ruas e edificações adiante. O ônibus fica desligado até terminar.</div>
@@ -745,7 +777,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha 303M arquivo</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha automatica voce controla pontos</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -767,7 +799,7 @@
   <div id="modoLinhaPainel" style="display:none">
     <label for="linhaArquivoLista">🚌 Escolha a linha</label>
     <select id="linhaArquivoLista" aria-label="Escolher linha do arquivo"><option value="">Carregando linhas…</option></select>
-    <div class="ajudaLinha">Escolheu a linha, o mapa já abre no ponto inicial, com o ônibus parado e desligado. Aperte 🔑 Ligar para andar automático e parar nos pontos.</div>
+    <div class="ajudaLinha">Escolheu a linha, o mapa já abre no ponto inicial, com o ônibus parado e desligado. Aperte 🔑 Ligar: o ônibus anda automático e você controla os pontos — parar, pular e sair do ponto quando mandar.</div>
     <div id="linhaInfo">As linhas ficam no arquivo linhas.json; outras entram depois nesse mesmo arquivo.</div>
     <button id="iniciarLinha" type="button" disabled>▶ Iniciar linha automática</button>
   </div>
@@ -12006,18 +12038,27 @@ return maplibregl$1;
         embarcando = false;
         passageirosEmbarcados = servicoPonto.alvo; // fecha na ocupação do trecho
         atualizarIndicadorOcupacao(); atualizarPassageirosInternos(true);
-        if (typeof painelOnibus !== 'undefined' && painelOnibus.portas) {
-          painelOnibus.portas = false; somPorta(false);
-          if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
-        }
         pontoEsgotadoEm = tempo;
         ultimoPontoAtendidoDist = servicoPonto.progresso;
         servicoPonto.feito = true;
         registrarPontoMissao(servicoPonto.embarcam, servicoPonto.desembarcam);
-        statusEl.textContent = '✅ Ponto atendido: ' + passageirosEmbarcados + '/' +
-          capacidadeAtualOnibus() + ' a bordo. Portas fechadas, pode seguir viagem.';
-        servicoPonto = null;
-        ponto.visible = false; pontoPosicionado = false;
+        if (typeof linhaAguardandoSaida !== 'undefined' && linhaAguardandoSaida) {
+          // Modo Linha: terminou o embarque, mas quem manda sair e o Fagner
+          statusEl.textContent = '✅ Ponto atendido: ' + passageirosEmbarcados + '/' +
+            capacidadeAtualOnibus() + ' a bordo. Portas abertas — aperte Sair do ponto.';
+          if (typeof atualizarControlePontoLinha === 'function') {
+            linhaUltimoHudPonto = ''; atualizarControlePontoLinha();
+          }
+        } else {
+          if (typeof painelOnibus !== 'undefined' && painelOnibus.portas) {
+            painelOnibus.portas = false; somPorta(false);
+            if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+          }
+          statusEl.textContent = '✅ Ponto atendido: ' + passageirosEmbarcados + '/' +
+            capacidadeAtualOnibus() + ' a bordo. Portas fechadas, pode seguir viagem.';
+          servicoPonto = null;
+          ponto.visible = false; pontoPosicionado = false;
+        }
       }
     } else if (servicoPonto && pontoPosicionado && distanciaAoPonto() < 30 &&
         !(typeof modoJogoAtual !== 'undefined' && modoJogoAtual === 'linha')) {
@@ -12816,12 +12857,109 @@ return maplibregl$1;
   var linhaAtual = null;
   var linhaAutomatica = false, linhaIndiceParada = 0;
   var linhaParadaPreparada = -1, linhaPausaAte = 0, linhaBloqueadaAte = 0;
+  // controle dos pontos pelo Fagner: decisao do proximo ponto, espera
+  // no ponto ate ele mandar sair (sem saida automatica)
+  var linhaDecisaoPonto = 'parar'; // 'parar' | 'pular'
+  var linhaAguardandoSaida = false, linhaNoPontoTerminal = false;
+  var linhaUltimoHudPonto = '';
   var linhaBuscaSequencia = 0;
   var linhasArquivo = [], linhasArquivoCarregando = false;
   var LINHAS_FALLBACK = {"versao":1,"linhas":[{"ref":"303M","nome":"303M - Terminal Ibirité/Estação Eldorado","de":"Terminal Ibirité","para":"Estação Eldorado","terminalFinal":"Terminal Ibirité","pontos":[{"nome":"Terminal Ibirité | Troncais","endereco":"Terminal Ibirité","lat":-20.0175704,"lon":-44.066008},{"nome":"Upa De Ibirité | Sentido Centro De Ibirité","endereco":"Upa De Ibirité","lat":-20.018812,"lon":-44.067763},{"nome":"Rua Padre José Campos Taitson 820","endereco":"Rua Padre José Campos Taitson 820","lat":-20.020584,"lon":-44.065271},{"nome":"Rua Arthur Campos 501","endereco":"Rua Arthur Campos 501","lat":-20.020754,"lon":-44.064055},{"nome":"Av. Otacílio Negrão De Lima, 395","endereco":"Av. Otacílio Negrão De Lima, 395","lat":-20.022338,"lon":-44.06249},{"nome":"Avenida Otacílio Negrão de Lima 259","endereco":"Avenida Otacílio Negrão de Lima 259","lat":-20.0229856,"lon":-44.0612281},{"nome":"Avenida Otacílio Negrão de Lima 33","endereco":"Avenida Otacílio Negrão de Lima 33","lat":-20.023718,"lon":-44.059235},{"nome":"Rua José Maria Taitson, 26 | Clínica De Olhos/Ópticas Dias","endereco":"Rua José Maria Taitson, 26","lat":-20.023387,"lon":-44.058436},{"nome":"Rua José Maria Taitson Nº 298","endereco":"Rua José Maria Taitson Nº 298","lat":-20.021246,"lon":-44.058001},{"nome":"Av. São Paulo, 264","endereco":"Av. São Paulo, 264","lat":-20.020877,"lon":-44.058396},{"nome":"Avenida São Paulo 485","endereco":"Avenida São Paulo 485","lat":-20.02056,"lon":-44.060606},{"nome":"Avenida São Paulo, 602 | Ibirité Mall/Super Luna","endereco":"Avenida São Paulo, 602","lat":-20.0200536,"lon":-44.0615272},{"nome":"Avenida São Paulo 879","endereco":"Avenida São Paulo 879","lat":-20.018987,"lon":-44.064425},{"nome":"Av. Pinheiros, 1755 | Oposto A Entrada Do Serra Dourada","endereco":"Av. Pinheiros, 1755","lat":-20.00224,"lon":-44.05881},{"nome":"Rua Sessenta e Tres 56","endereco":"Rua Sessenta e Tres 56","lat":-20.007211,"lon":-44.0646694},{"nome":"Rodovia Renato Brandão Azeredo 1237","endereco":"Rodovia Renato Brandão Azeredo 1237","lat":-20.0056792,"lon":-44.0630402},{"nome":"Av. Pinheiros, 1153 | Oposto A Escola Vila Ideal Serra Dourada","endereco":"Av. Pinheiros, 1153","lat":-20.0003333,"lon":-44.0567457},{"nome":"Av. Pinheiros, 815 | Ibiritrans Sentido Barreiro","endereco":"Av. Pinheiros, 815","lat":-19.9992627,"lon":-44.0555866},{"nome":"Avenida Pinheiros 778","endereco":"Avenida Pinheiros 778","lat":-19.9991455,"lon":-44.0554598},{"nome":"Av. Pinheiros, 595","endereco":"Av. Pinheiros, 595","lat":-19.9985659,"lon":-44.0548322},{"nome":"Av. Pinheiros, 189 | Auto Escola Ciganos Sentido Barreiro","endereco":"Av. Pinheiros, 189","lat":-19.99728,"lon":-44.05344},{"nome":"Rua Júlio De Mesquita, 348","endereco":"Rua Júlio De Mesquita, 348","lat":-19.9960396,"lon":-44.0547207},{"nome":"Rua Júlio De Mesquita, 268","endereco":"Rua Júlio De Mesquita, 268","lat":-19.99622,"lon":-44.05427},{"nome":"Rua Júlio De Mesquita, 179","endereco":"Rua Júlio De Mesquita, 179","lat":-19.9963974,"lon":-44.0538238},{"nome":"Avenida Nelio Cerqueira 2069","endereco":"Avenida Nelio Cerqueira 2069","lat":-19.9947314,"lon":-44.0464525},{"nome":"Rua Lupércio Paixão, 219","endereco":"Rua Lupércio Paixão, 219","lat":-19.992788,"lon":-44.045118},{"nome":"Rua Lupércio Paixão, 75","endereco":"Rua Lupércio Paixão, 75","lat":-19.991274,"lon":-44.045084},{"nome":"Rua Antônio Eustáquio Piazza, 3785","endereco":"Rua Antônio Eustáquio Piazza, 3785","lat":-19.9891423,"lon":-44.043585},{"nome":"Rua Antônio Eustáquio Piazza, 3385","endereco":"Rua Antônio Eustáquio Piazza, 3385","lat":-19.98749,"lon":-44.040915},{"nome":"Rua Antônio Eustáquio Piazza, 3267","endereco":"Rua Antônio Eustáquio Piazza, 3267","lat":-19.987153,"lon":-44.039948},{"nome":"Rua Antônio Eustáquio Piazza, 2815","endereco":"Rua Antônio Eustáquio Piazza, 2815","lat":-19.985147,"lon":-44.036267},{"nome":"Rua Antonio Eustaquio Piazza 77","endereco":"Rua Antonio Eustaquio Piazza 77","lat":-19.9842768,"lon":-44.0341783},{"nome":"Av. Afonso Vaz De Melo, 2317","endereco":"Av. Afonso Vaz De Melo, 2317","lat":-19.9830077,"lon":-44.0317869},{"nome":"Av. Afonso Vaz De Melo, 1535 | Lado Oposto Ao Villefort Atacadista","endereco":"Av. Afonso Vaz De Melo, 1535","lat":-19.9797325,"lon":-44.0279316},{"nome":"Avenida Sinfrônio Brochado, 1281 | Colégio São Paulo Da Cruz","endereco":"Avenida Sinfrônio Brochado, 1281","lat":-19.9780924,"lon":-44.0247616},{"nome":"Avenida Sinfrônio Brochado, 1053 | Comercial Esporte Clube","endereco":"Avenida Sinfrônio Brochado, 1053","lat":-19.9776808,"lon":-44.0229737},{"nome":"Avenida Sinfrônio Brochado, 773 | Oposto A Toc Pneus","endereco":"Avenida Sinfrônio Brochado, 773","lat":-19.9769963,"lon":-44.0197797},{"nome":"Avenida Sinfrônio Brochado, 355 | Escola Estadual Rodrigues Campos E Oposto A Papelaria Milcopy","endereco":"Avenida Sinfrônio Brochado, 355","lat":-19.9761939,"lon":-44.0160451},{"nome":"Avenida Olinto Meireles, 321 | Oposto A Unimed","endereco":"Avenida Olinto Meireles, 321","lat":-19.9739685,"lon":-44.013039},{"nome":"Avenida Tito Fulgêncio 1131 | Hospital Santa Rita","endereco":"Avenida Tito Fulgêncio 1131","lat":-19.96664,"lon":-44.014751},{"nome":"Avenida Tito Fulgêncio, 861 | Altas Horas","endereco":"Avenida Tito Fulgêncio, 861","lat":-19.964107,"lon":-44.0158377},{"nome":"Avenida Tito Fulgêncio, 660 | Oposto Ao Super Tecidos Paraiso","endereco":"Avenida Tito Fulgêncio, 660","lat":-19.9626695,"lon":-44.0162041},{"nome":"Avenida Tito Fulgêncio, 353 | Garapão","endereco":"Avenida Tito Fulgêncio, 353","lat":-19.959618,"lon":-44.016222},{"nome":"Avenida Tito Fulgêncio, 69 | Car Vidros","endereco":"Avenida Tito Fulgêncio, 69","lat":-19.9589967,"lon":-44.0156945},{"nome":"Avenida General David Sarnoff 237 | Antiga Fábrica Aymore Antes Da Roma Fiat","endereco":"Avenida General David Sarnoff 237","lat":-19.9558577,"lon":-44.016697},{"nome":"Avenida General David Sarnoff 67","endereco":"Avenida General David Sarnoff 67","lat":-19.9545637,"lon":-44.0146872},{"nome":"Av. Gal. David Sarnoff, 6766 | Telhanorte (Ponto Provisório)","endereco":"Av. Gal. David Sarnoff, 6766","lat":-19.963595,"lon":-44.0293145},{"nome":"Avenida Babita Camargos 5230","endereco":"Avenida Babita Camargos 5230","lat":-19.9462626,"lon":-44.0251286},{"nome":"Estação Eldorado | Plataforma C6","endereco":"Estação Eldorado","lat":-19.93798,"lon":-44.0288085},{"nome":"Av. Gal. David Sarnoff, 4650 | Oposto Ao Telhanorte (Ponto Provisório)","endereco":"Av. Gal. David Sarnoff, 4650","lat":-19.949761,"lon":-44.019847},{"nome":"Avenida General David Sarnoff 55","endereco":"Avenida General David Sarnoff 55","lat":-19.948239,"lon":-44.0263666},{"nome":"Avenida General David Sarnoff, 237 | Estamparia Sentido Barreiro","endereco":"Avenida General David Sarnoff, 237","lat":-19.9558577,"lon":-44.016697},{"nome":"Avenida General David Sarnoff, 5547 | Antes Do Viaduto","endereco":"Avenida General David Sarnoff, 5547","lat":-19.9557244,"lon":-44.0171337},{"nome":"Avenida Tito Fulgêncio, 142 | Inss 1","endereco":"Avenida Tito Fulgêncio, 142","lat":-19.9578,"lon":-44.016327},{"nome":"Avenida Tito Fulgêncio, 306 | Transit Car","endereco":"Avenida Tito Fulgêncio, 306","lat":-19.9593135,"lon":-44.016247},{"nome":"Avenida Tito Fulgêncio, 860 | Industrial Tintas","endereco":"Avenida Tito Fulgêncio, 860","lat":-19.9642875,"lon":-44.0159936},{"nome":"Avenida Tito Fulgêncio 1134 | Ótica Sete (Próximo Ao Hospital Santa Rita)","endereco":"Avenida Tito Fulgêncio 1134","lat":-19.9666726,"lon":-44.0148704},{"nome":"Avenida Olinto Meireles, 304 | Unimed/Flaviokar Veículos/Fazendinha Do Barreiro","endereco":"Avenida Olinto Meireles, 304","lat":-19.973761,"lon":-44.013194},{"nome":"Avenida Sinfrônio Brochado, 196 | Lanchonete Pastelouco","endereco":"Avenida Sinfrônio Brochado, 196","lat":-19.975722,"lon":-44.014494},{"nome":"Avenida Visconde De Ibituruna, 94 | Magazine Luiza","endereco":"Avenida Visconde De Ibituruna, 94","lat":-19.9733955,"lon":-44.0163572},{"nome":"Avenida Afonso Vaz De Melo, 250 | Stepanie Colchões","endereco":"Avenida Afonso Vaz De Melo, 250","lat":-19.973147,"lon":-44.017791},{"nome":"Avenida Afonso Vaz De Melo, 460 | Via Shopping Antes Da Passarela","endereco":"Avenida Afonso Vaz De Melo, 460","lat":-19.9734794,"lon":-44.0189814},{"nome":"Av. Afonso Vaz De Melo, 1000 | Praça Cristo Reina","endereco":"Av. Afonso Vaz De Melo, 1000","lat":-19.9762212,"lon":-44.0244067},{"nome":"Avenida Afonso Vaz De Melo, 1256 | Puc Minas Campus Barreiro","endereco":"Avenida Afonso Vaz De Melo, 1256","lat":-19.9777871,"lon":-44.0261438},{"nome":"Av. Afonso Vaz De Melo, 1730 | Villefort Atacadista","endereco":"Av. Afonso Vaz De Melo, 1730","lat":-19.9799287,"lon":-44.0285801},{"nome":"Av. Do Canal, 53","endereco":"Av. Do Canal, 53","lat":-19.979268,"lon":-44.031114},{"nome":"Av. Do Canal, 313","endereco":"Av. Do Canal, 313","lat":-19.9788515,"lon":-44.0301519},{"nome":"Rua Antonio Eustaquio Piazza 2514","endereco":"Rua Antonio Eustaquio Piazza 2514","lat":-19.983952,"lon":-44.034291},{"nome":"Rua Antônio Eustáquio Piazza, 2240","endereco":"Rua Antônio Eustáquio Piazza, 2240","lat":-19.985162,"lon":-44.036331},{"nome":"Rua Braulio Gomes Nogueira 59","endereco":"Rua Braulio Gomes Nogueira 59","lat":-19.985167,"lon":-44.038999},{"nome":"Rua Caetano De Vasconcelos, 120","endereco":"Rua Caetano De Vasconcelos, 120","lat":-19.985951,"lon":-44.04009},{"nome":"Rua Antônio Eustáquio Piazza, 3242","endereco":"Rua Antônio Eustáquio Piazza, 3242","lat":-19.9870006,"lon":-44.0398774},{"nome":"Rua Antônio Eustáquio Piazza, 3482","endereco":"Rua Antônio Eustáquio Piazza, 3482","lat":-19.9877345,"lon":-44.0418904},{"nome":"Rua Antônio Eustáquio Piazza 3744","endereco":"Rua Antônio Eustáquio Piazza 3744","lat":-19.9885944,"lon":-44.0432786},{"nome":"Rua Antônio Eustáquio Piazza, 4020","endereco":"Rua Antônio Eustáquio Piazza, 4020","lat":-19.9906712,"lon":-44.0451215},{"nome":"Rua Lupércio Paixão, 226","endereco":"Rua Lupércio Paixão, 226","lat":-19.9928022,"lon":-44.0452401},{"nome":"Av. Nélio Cerqueira, 1800 | Depósito Portela, Auto Escola Ciganos","endereco":"Av. Nélio Cerqueira, 1800","lat":-19.9942763,"lon":-44.0459354},{"nome":"Rua Júlio Mesquita, 178 | Supermercado Dia","endereco":"Rua Júlio Mesquita, 178","lat":-19.9955277,"lon":-44.0484771},{"nome":"Rua Júlio De Mesquita, 273","endereco":"Rua Júlio De Mesquita, 273","lat":-19.996206,"lon":-44.050074},{"nome":"Rua Júlio De Mesquita, 143","endereco":"Rua Júlio De Mesquita, 143","lat":-19.9968182,"lon":-44.0505083},{"nome":"Av. Noraldino Lima, 20 | Trevo De Ibirité Sentido Ibirité/Contagem","endereco":"Av. Noraldino Lima, 20","lat":-19.99549,"lon":-44.05625},{"nome":"Av. Pinheiros, 200 | Oposto A Auto Escola Ciganos Sentido Centro De Ibirité","endereco":"Av. Pinheiros, 200","lat":-19.9973148,"lon":-44.0534777},{"nome":"Av. Pinheiros, 590 | Renascer Colchões E Móveis","endereco":"Av. Pinheiros, 590","lat":-19.9985501,"lon":-44.0548151},{"nome":"Avenida Pinheiros 780","endereco":"Avenida Pinheiros 780","lat":-19.9991519,"lon":-44.0554666},{"nome":"Av. Pinheiros, 1000","endereco":"Av. Pinheiros, 1000","lat":-19.9998487,"lon":-44.056221},{"nome":"Av. Pinheiros, 1140 | Escola Vila Ideal Serra Dourada","endereco":"Av. Pinheiros, 1140","lat":-20.0002921,"lon":-44.0567011},{"nome":"Rodovia Renato Brandão Azeredo 1302","endereco":"Rodovia Renato Brandão Azeredo 1302","lat":-20.006129,"lon":-44.0635934},{"nome":"Rodovia Renato Brandão Azeredo 1440","endereco":"Rodovia Renato Brandão Azeredo 1440","lat":-20.007084,"lon":-44.064768},{"nome":"Av. Pinheiros, 1700 | Entrada Para O Serra Dourada","endereco":"Av. Pinheiros, 1700","lat":-20.0020658,"lon":-44.0586214},{"nome":"Próximo A Upa De Ibirité | Sentido Centro De Ibirité E Volta Para O Terminal","endereco":"Próximo A Upa De Ibirité","lat":-20.018812,"lon":-44.067763},{"nome":"Avenida São Paulo 879","endereco":"Avenida São Paulo 879","lat":-20.018987,"lon":-44.064425},{"nome":"Avenida São Paulo, 265","endereco":"Avenida São Paulo, 265","lat":-20.0210225,"lon":-44.0585417},{"nome":"Rua José Maria Taitson 289","endereco":"Rua José Maria Taitson 289","lat":-20.021662,"lon":-44.058419},{"nome":"Rua José Maria Taitson, 25 | Cdl Ibirité","endereco":"Rua José Maria Taitson, 25","lat":-20.02033,"lon":-44.057022},{"nome":"Avenida Otacílio Negrão de Lima 32","endereco":"Avenida Otacílio Negrão de Lima 32","lat":-20.023598,"lon":-44.059271},{"nome":"Rua Arthur Campos 219a","endereco":"Rua Arthur Campos 219a","lat":-20.0218343,"lon":-44.0617336},{"nome":"Rua Arthur Campos 401","endereco":"Rua Arthur Campos 401","lat":-20.020938,"lon":-44.063586},{"nome":"Beco do Corrego 10","endereco":"Beco do Corrego 10","lat":-20.0193,"lon":-44.0648},{"nome":"Terminal Ibirité | Só Desembarque (Encerrando Viagem)","endereco":"Terminal Ibirité","lat":-20.0175704,"lon":-44.066008}]}]};
 
   function linhaAutomaticaAtiva() {
     return !!(linhaAutomatica && linhaAtual && rotaPontos.length > 1);
+  }
+  function atualizarControlePontoLinha() {
+    var caixa = document.getElementById('controlePontoLinha');
+    if (!caixa) return;
+    var ativa = linhaAutomaticaAtiva() || linhaAguardandoSaida;
+    caixa.style.display = ativa ? 'block' : 'none';
+    if (!ativa) { linhaUltimoHudPonto = ''; return; }
+    var titulo = document.getElementById('tituloPontoLinha');
+    var detalhe = document.getElementById('detalhePontoLinha');
+    var botaoParar = document.getElementById('pontoPararLinha');
+    var botaoPular = document.getElementById('pontoPularLinha');
+    var botaoSair = document.getElementById('pontoSairLinha');
+    var parada = linhaAguardandoSaida ? null : proximaParadaLinha();
+    var chave;
+    if (linhaAguardandoSaida) {
+      chave = 'aguardando|' + (servicoPonto ? servicoPonto.nome : '');
+      if (chave !== linhaUltimoHudPonto) {
+        linhaUltimoHudPonto = chave;
+        titulo.textContent = '🚏 No ponto — você manda sair';
+        detalhe.textContent = embarcando
+          ? 'Passageiros subindo e descendo… quando terminar, aperte Sair do ponto.'
+          : 'Portas abertas. Aperte Sair do ponto (ou o acelerador) para seguir automático.';
+        botaoParar.style.display = 'none';
+        botaoPular.style.display = 'none';
+        botaoSair.style.display = '';
+        botaoSair.disabled = !!embarcando;
+        botaoSair.textContent = embarcando ? '⏳ Embarcando…' : '▶ Sair do ponto';
+      } else if (botaoSair.disabled !== !!embarcando) {
+        botaoSair.disabled = !!embarcando;
+        botaoSair.textContent = embarcando ? '⏳ Embarcando…' : '▶ Sair do ponto';
+        detalhe.textContent = embarcando
+          ? 'Passageiros subindo e descendo… quando terminar, aperte Sair do ponto.'
+          : 'Portas abertas. Aperte Sair do ponto (ou o acelerador) para seguir automático.';
+      }
+      return;
+    }
+    if (!parada) {
+      chave = 'sem-parada';
+      if (chave !== linhaUltimoHudPonto) {
+        linhaUltimoHudPonto = chave;
+        titulo.textContent = '🏁 Linha ' + (linhaAtual ? linhaAtual.ref : '') + ' automática';
+        detalhe.textContent = 'Sem próximo ponto: seguindo automático até o terminal.';
+        botaoParar.style.display = 'none';
+        botaoPular.style.display = 'none';
+        botaoSair.style.display = 'none';
+      }
+      return;
+    }
+    var ate = Math.max(0, Math.round(parada.progresso - rotaProgressoAtual));
+    chave = linhaIndiceParada + '|' + linhaDecisaoPonto + '|' + Math.round(ate / 10);
+    if (chave === linhaUltimoHudPonto) return;
+    linhaUltimoHudPonto = chave;
+    titulo.textContent = '🚏 Próximo ponto ' + (linhaIndiceParada + 1) + '/' +
+      linhaAtual.paradas.length + ': ' + (parada.nome || 'ponto de ônibus');
+    detalhe.textContent = 'Ônibus automático • faltam ' + ate + ' m • ' +
+      (linhaDecisaoPonto === 'pular'
+        ? 'você mandou PULAR este ponto.'
+        : 'vai PARAR neste ponto; pule se não quiser.');
+    botaoParar.style.display = '';
+    botaoPular.style.display = '';
+    botaoSair.style.display = 'none';
+    botaoParar.classList.toggle('selecionado', linhaDecisaoPonto === 'parar');
+    botaoPular.classList.toggle('selecionado', linhaDecisaoPonto === 'pular');
+    botaoParar.textContent = linhaDecisaoPonto === 'parar'
+      ? '✅ Parar neste ponto' : '🛑 Parar neste ponto';
+    botaoPular.textContent = linhaDecisaoPonto === 'pular'
+      ? '✅ Pular ponto' : '⏭️ Pular ponto';
+  }
+  function decidirPontoLinha(decisao) {
+    if (!linhaAutomaticaAtiva() || linhaAguardandoSaida) return;
+    linhaDecisaoPonto = decisao === 'pular' ? 'pular' : 'parar';
+    linhaUltimoHudPonto = '';
+    var parada = proximaParadaLinha();
+    statusEl.textContent = linhaDecisaoPonto === 'pular'
+      ? '⏭️ Você mandou pular' + (parada ? ' ' + (parada.nome || 'o próximo ponto') : ' o próximo ponto') +
+        ': o ônibus segue automático sem parar.'
+      : '🛑 Você mandou parar' + (parada ? ' em ' + (parada.nome || 'o próximo ponto') : ' no próximo ponto') + '.';
+    atualizarControlePontoLinha();
+  }
+  function sairDoPontoLinha() {
+    if (!linhaAguardandoSaida || embarcando) return false;
+    linhaAguardandoSaida = false;
+    linhaUltimoHudPonto = '';
+    if (typeof painelOnibus !== 'undefined' && painelOnibus.portas) {
+      painelOnibus.portas = false; somPorta(false);
+      if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+    }
+    ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
+    statusEl.textContent = '▶ Você mandou sair do ponto: ônibus seguindo automático na linha ' +
+      (linhaAtual ? linhaAtual.ref : '') + '.';
+    atualizarControlePontoLinha();
+    return true;
   }
   function normalizarLinhasArquivo(dados) {
     var lista = (dados && dados.linhas) || [];
@@ -12861,7 +12999,7 @@ return maplibregl$1;
     if (linhasArquivo.length || linhasArquivoCarregando) return;
     linhasArquivoCarregando = true;
     var reserva = normalizarLinhasArquivo(LINHAS_FALLBACK);
-    fetchComTimeout('linhas.json?v=bhvivo130', {}, 10000)
+    fetchComTimeout('linhas.json?v=bhvivo131', {}, 10000)
       .then(function (r) {
         if (!r.ok) throw new Error('linhas HTTP ' + r.status);
         return r.json();
@@ -12971,6 +13109,8 @@ return maplibregl$1;
       progresso: totalRota - 6, terminal: true });
     linhaIndiceParada = 0; linhaParadaPreparada = -1;
     linhaPausaAte = 0; linhaBloqueadaAte = 0;
+    linhaDecisaoPonto = 'parar'; linhaAguardandoSaida = false;
+    linhaNoPontoTerminal = false; linhaUltimoHudPonto = '';
     // nasce no inicio da linha, alinhado ao trajeto, faixa da direita
     var inicio = pontoNaRota(0);
     var rxI = -inicio.uz, rzI = inicio.ux;
@@ -13011,10 +13151,10 @@ return maplibregl$1;
     if (document.activeElement && document.activeElement.blur) {
       document.activeElement.blur();
     }
+    atualizarControlePontoLinha();
     statusEl.textContent = '🚌 Linha ' + base.ref + ' • ' + base.nome +
-      ': aperte L ou 🔑 Ligar que o ônibus anda automático, para nos ' +
-      base.paradas.length + ' pontos reais e os passageiros sobem e descem. ' +
-      'Você pode acelerar, frear e virar; soltando, ele volta para a rota.';
+      ': aperte L ou 🔑 Ligar que o ônibus anda automático. Você controla ' +
+      'os pontos: Parar neste ponto, Pular ponto e Sair do ponto quando mandar.';
   }
   function proximaParadaLinha() {
     if (!linhaAtual || !linhaAtual.paradas) return null;
@@ -13041,6 +13181,7 @@ return maplibregl$1;
   function aplicarVelocidadeLinha(passo, tempo) {
     paradoPorFreio = false; freioParadoDesde = 0;
     if (velocidade < 0) velocidade = 0;
+    if (linhaAguardandoSaida) { velocidade = 0; atualizarControlePontoLinha(); return; }
     if (tempo < linhaPausaAte || tempo < linhaBloqueadaAte) {
       velocidade = Math.max(0, velocidade - 0.05 * passo);
       if (velocidade <= 0.001) velocidade = 0;
@@ -13061,33 +13202,54 @@ return maplibregl$1;
       else if (cosCurva < 0.96) alvoKmh = Math.min(alvoKmh, 31);
     }
     var parada = proximaParadaLinha();
+    atualizarControlePontoLinha();
     if (parada) {
       var ateParada = parada.progresso - rotaProgressoAtual;
       if (ateParada < 520 && !embarcando) prepararParadaLinha(parada);
-      if (ateParada <= 7) {
+      if (linhaDecisaoPonto === 'pular' && !parada.terminal) {
+        if (ateParada <= 7) {
+          // Fagner mandou pular: nao para, nao abre porta, segue automatico
+          statusEl.textContent = '⏭️ Ponto pulado por você: ' +
+            (parada.nome || 'ponto de ônibus') + '. Seguindo automático.';
+          linhaIndiceParada++;
+          linhaParadaPreparada = -1;
+          linhaDecisaoPonto = 'parar'; // proximo ponto volta ao seu comando
+          linhaUltimoHudPonto = '';
+          ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
+          atualizarControlePontoLinha();
+        }
+        // pulando: sem reduzir para o ponto
+      } else if (ateParada <= 7) {
         velocidade = 0;
         if (!embarcando && servicoPonto) {
+          linhaNoPontoTerminal = !!parada.terminal;
+          linhaAguardandoSaida = !parada.terminal;
           if (servicoPonto.embarcam + servicoPonto.desembarcam > 0) {
             statusEl.textContent = '🚌 ' + (parada.nome || 'Ponto') +
-              ': abrindo as portas…';
+              ': abrindo as portas… você manda sair quando terminar.';
             embarcarPassageiros();
           } else {
-            linhaPausaAte = tempo + 2600; // para no ponto mesmo sem troca
+            if (typeof painelOnibus !== 'undefined') {
+              painelOnibus.portas = true; somPorta(true);
+              if (typeof refletirPainelOnibus === 'function') refletirPainelOnibus();
+            }
             statusEl.textContent = '🚌 ' + (parada.nome || 'Ponto') +
-              ': parada rápida, sem embarque agora.';
+              ': sem embarque agora. Portas abertas — aperte Sair do ponto para seguir.';
           }
           linhaIndiceParada++;
           linhaParadaPreparada = -1;
+          linhaDecisaoPonto = 'parar';
+          linhaUltimoHudPonto = '';
           if (parada.terminal) {
             linhaAutomatica = false;
             statusEl.textContent = '🏁 Fim da linha ' + linhaAtual.ref +
               ' em ' + (linhaAtual.terminalFinal || linhaAtual.para) + ': todos descem. ' +
               'Abra o menu para outra linha ou o Modo Livre.';
           }
+          atualizarControlePontoLinha();
         }
         return;
-      }
-      if (ateParada < 130) {
+      } else if (ateParada < 130) {
         alvoKmh = Math.min(alvoKmh, Math.max(7, ateParada * 0.42));
       }
     }
@@ -13143,6 +13305,17 @@ return maplibregl$1;
     botaoLinha.addEventListener('click', function () { alternarModoJogo('linha'); });
     document.getElementById('iniciarLinha')
       .addEventListener('click', iniciarLinhaAutomatica);
+    ['pontoPararLinha', 'pontoPularLinha', 'pontoSairLinha'].forEach(function (id) {
+      var botaoPonto = document.getElementById(id);
+      if (!botaoPonto) return;
+      botaoPonto.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        if (id === 'pontoPararLinha') decidirPontoLinha('parar');
+        else if (id === 'pontoPularLinha') decidirPontoLinha('pular');
+        else sairDoPontoLinha();
+        this.blur();
+      });
+    });
     var listaArquivoEl = document.getElementById('linhaArquivoLista');
     if (listaArquivoEl) {
       listaArquivoEl.addEventListener('change', escolherLinhaArquivo);
@@ -13194,6 +13367,8 @@ return maplibregl$1;
         if (setaGuiaLivre) setaGuiaLivre.textContent = '🚌';
         cancelarPreCarga();
         modoJogoAtual = 'livre'; linhaAutomatica = false; linhaAtual = null;
+        linhaAguardandoSaida = false; linhaUltimoHudPonto = '';
+        if (typeof atualizarControlePontoLinha === 'function') atualizarControlePontoLinha();
         modoLivreSemGps = true;
         ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
         var inicio = paraXZ(a.lat, a.lon);
@@ -13657,6 +13832,11 @@ return maplibregl$1;
         statusEl.textContent = '🚪 Pare o ônibus para abrir as portas.';
         return;
       }
+      if (painelOnibus.portas &&
+          typeof linhaAguardandoSaida !== 'undefined' && linhaAguardandoSaida &&
+          !embarcando && typeof sairDoPontoLinha === 'function') {
+        sairDoPontoLinha(); return;
+      }
       painelOnibus.portas = !painelOnibus.portas;
       if (painelOnibus.portas) {
         var embarqueComecou = embarcarPassageiros();
@@ -13902,6 +14082,10 @@ return maplibregl$1;
       painelOnibus.portas = false;
     }
     paradoPorFreio = true; freioParadoDesde = 0;
+    if (typeof linhaAutomatica !== 'undefined') {
+      linhaAutomatica = false; linhaAguardandoSaida = false; linhaUltimoHudPonto = '';
+      if (typeof atualizarControlePontoLinha === 'function') atualizarControlePontoLinha();
+    }
     desligarMotor();
     aplicarVisibilidadeDesign();
     document.getElementById('gps').classList.remove('fechado');
@@ -14146,7 +14330,11 @@ return maplibregl$1;
       } else if (painelOnibus.portas) {
         velocidade = Math.max(0, velocidade - 0.05 * passo); // porta aberta segura
         if (velocidade <= 0.001) velocidade = 0;
-        if ((teclas['w'] || teclas['arrowup']) && !animar.avisouPortas) {
+        if ((teclas['w'] || teclas['arrowup']) &&
+            typeof linhaAguardandoSaida !== 'undefined' && linhaAguardandoSaida &&
+            !embarcando && typeof sairDoPontoLinha === 'function') {
+          sairDoPontoLinha(); // acelerador = seu comando de sair do ponto
+        } else if ((teclas['w'] || teclas['arrowup']) && !animar.avisouPortas) {
           animar.avisouPortas = true;
           statusEl.textContent = '🚪 Portas abertas seguram o ônibus: feche no 🚪 para andar.';
           setTimeout(function () { animar.avisouPortas = false; }, 2500);
@@ -14154,7 +14342,8 @@ return maplibregl$1;
       } else if (embarcando) {
         velocidade = 0; // embarque segura o ônibus no ponto
         // trava de segurança: embarque nunca segura o ônibus para sempre
-        if (embarcandoDesde && tempo - embarcandoDesde > 30000) {
+        if (embarcandoDesde && tempo - embarcandoDesde > 30000 &&
+            !(typeof linhaAguardandoSaida !== 'undefined' && linhaAguardandoSaida)) {
           embarcando = false; embarcandoDesde = 0;
           painelOnibus.portas = false; somPorta(false);
           refletirPainelOnibus();
