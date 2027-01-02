@@ -12,596 +12,2642 @@
      "nome": "Terminal Ibirité | Troncais",
      "endereco": "Terminal Ibirité",
      "lat": -20.0175704,
-     "lon": -44.066008
+     "lon": -44.066008,
+     "progresso": 0
     },
     {
      "nome": "Upa De Ibirité | Sentido Centro De Ibirité",
      "endereco": "Upa De Ibirité",
      "lat": -20.018812,
-     "lon": -44.067763
+     "lon": -44.067763,
+     "progresso": 605
     },
     {
      "nome": "Rua Padre José Campos Taitson 820",
      "endereco": "Rua Padre José Campos Taitson 820",
      "lat": -20.020584,
-     "lon": -44.065271
+     "lon": -44.065271,
+     "progresso": 1010
     },
     {
      "nome": "Rua Arthur Campos 501",
      "endereco": "Rua Arthur Campos 501",
      "lat": -20.020754,
-     "lon": -44.064055
+     "lon": -44.064055,
+     "progresso": 1152
     },
     {
      "nome": "Av. Otacílio Negrão De Lima, 395",
      "endereco": "Av. Otacílio Negrão De Lima, 395",
      "lat": -20.022338,
-     "lon": -44.06249
+     "lon": -44.06249,
+     "progresso": 1467
     },
     {
      "nome": "Avenida Otacílio Negrão de Lima 259",
      "endereco": "Avenida Otacílio Negrão de Lima 259",
      "lat": -20.0229856,
-     "lon": -44.0612281
+     "lon": -44.0612281,
+     "progresso": 1617
     },
     {
      "nome": "Avenida Otacílio Negrão de Lima 33",
      "endereco": "Avenida Otacílio Negrão de Lima 33",
      "lat": -20.023718,
-     "lon": -44.059235
+     "lon": -44.059235,
+     "progresso": 1839
     },
     {
      "nome": "Rua José Maria Taitson, 26 | Clínica De Olhos/Ópticas Dias",
      "endereco": "Rua José Maria Taitson, 26",
      "lat": -20.023387,
-     "lon": -44.058436
+     "lon": -44.058436,
+     "progresso": 2048
     },
     {
      "nome": "Rua José Maria Taitson Nº 298",
      "endereco": "Rua José Maria Taitson Nº 298",
      "lat": -20.021246,
-     "lon": -44.058001
+     "lon": -44.058001,
+     "progresso": 2318
     },
     {
      "nome": "Av. São Paulo, 264",
      "endereco": "Av. São Paulo, 264",
      "lat": -20.020877,
-     "lon": -44.058396
+     "lon": -44.058396,
+     "progresso": 2428
     },
     {
      "nome": "Avenida São Paulo 485",
      "endereco": "Avenida São Paulo 485",
      "lat": -20.02056,
-     "lon": -44.060606
+     "lon": -44.060606,
+     "progresso": 2538
     },
     {
      "nome": "Avenida São Paulo, 602 | Ibirité Mall/Super Luna",
      "endereco": "Avenida São Paulo, 602",
      "lat": -20.0200536,
-     "lon": -44.0615272
+     "lon": -44.0615272,
+     "progresso": 2648
     },
     {
      "nome": "Avenida São Paulo 879",
      "endereco": "Avenida São Paulo 879",
      "lat": -20.018987,
-     "lon": -44.064425
+     "lon": -44.064425,
+     "progresso": 2758
     },
     {
      "nome": "Av. Pinheiros, 1755 | Oposto A Entrada Do Serra Dourada",
      "endereco": "Av. Pinheiros, 1755",
      "lat": -20.00224,
-     "lon": -44.05881
+     "lon": -44.05881,
+     "progresso": 5951
     },
     {
      "nome": "Rua Sessenta e Tres 56",
      "endereco": "Rua Sessenta e Tres 56",
      "lat": -20.007211,
-     "lon": -44.0646694
+     "lon": -44.0646694,
+     "progresso": 6061
     },
     {
      "nome": "Rodovia Renato Brandão Azeredo 1237",
      "endereco": "Rodovia Renato Brandão Azeredo 1237",
      "lat": -20.0056792,
-     "lon": -44.0630402
+     "lon": -44.0630402,
+     "progresso": 6171
     },
     {
      "nome": "Av. Pinheiros, 1153 | Oposto A Escola Vila Ideal Serra Dourada",
      "endereco": "Av. Pinheiros, 1153",
      "lat": -20.0003333,
-     "lon": -44.0567457
+     "lon": -44.0567457,
+     "progresso": 6281
     },
     {
      "nome": "Av. Pinheiros, 815 | Ibiritrans Sentido Barreiro",
      "endereco": "Av. Pinheiros, 815",
      "lat": -19.9992627,
-     "lon": -44.0555866
+     "lon": -44.0555866,
+     "progresso": 6391
     },
     {
      "nome": "Avenida Pinheiros 778",
      "endereco": "Avenida Pinheiros 778",
      "lat": -19.9991455,
-     "lon": -44.0554598
+     "lon": -44.0554598,
+     "progresso": 6501
     },
     {
      "nome": "Av. Pinheiros, 595",
      "endereco": "Av. Pinheiros, 595",
      "lat": -19.9985659,
-     "lon": -44.0548322
+     "lon": -44.0548322,
+     "progresso": 6611
     },
     {
      "nome": "Av. Pinheiros, 189 | Auto Escola Ciganos Sentido Barreiro",
      "endereco": "Av. Pinheiros, 189",
      "lat": -19.99728,
-     "lon": -44.05344
+     "lon": -44.05344,
+     "progresso": 6721
     },
     {
      "nome": "Rua Júlio De Mesquita, 348",
      "endereco": "Rua Júlio De Mesquita, 348",
      "lat": -19.9960396,
-     "lon": -44.0547207
+     "lon": -44.0547207,
+     "progresso": 6831
     },
     {
      "nome": "Rua Júlio De Mesquita, 268",
      "endereco": "Rua Júlio De Mesquita, 268",
      "lat": -19.99622,
-     "lon": -44.05427
+     "lon": -44.05427,
+     "progresso": 6941
     },
     {
      "nome": "Rua Júlio De Mesquita, 179",
      "endereco": "Rua Júlio De Mesquita, 179",
      "lat": -19.9963974,
-     "lon": -44.0538238
+     "lon": -44.0538238,
+     "progresso": 7051
     },
     {
      "nome": "Avenida Nelio Cerqueira 2069",
      "endereco": "Avenida Nelio Cerqueira 2069",
      "lat": -19.9947314,
-     "lon": -44.0464525
+     "lon": -44.0464525,
+     "progresso": 7161
     },
     {
      "nome": "Rua Lupércio Paixão, 219",
      "endereco": "Rua Lupércio Paixão, 219",
      "lat": -19.992788,
-     "lon": -44.045118
+     "lon": -44.045118,
+     "progresso": 7271
     },
     {
      "nome": "Rua Lupércio Paixão, 75",
      "endereco": "Rua Lupércio Paixão, 75",
      "lat": -19.991274,
-     "lon": -44.045084
+     "lon": -44.045084,
+     "progresso": 7381
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 3785",
      "endereco": "Rua Antônio Eustáquio Piazza, 3785",
      "lat": -19.9891423,
-     "lon": -44.043585
+     "lon": -44.043585,
+     "progresso": 7491
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 3385",
      "endereco": "Rua Antônio Eustáquio Piazza, 3385",
      "lat": -19.98749,
-     "lon": -44.040915
+     "lon": -44.040915,
+     "progresso": 7785
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 3267",
      "endereco": "Rua Antônio Eustáquio Piazza, 3267",
      "lat": -19.987153,
-     "lon": -44.039948
+     "lon": -44.039948,
+     "progresso": 7895
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 2815",
      "endereco": "Rua Antônio Eustáquio Piazza, 2815",
      "lat": -19.985147,
-     "lon": -44.036267
+     "lon": -44.036267,
+     "progresso": 8343
     },
     {
      "nome": "Rua Antonio Eustaquio Piazza 77",
      "endereco": "Rua Antonio Eustaquio Piazza 77",
      "lat": -19.9842768,
-     "lon": -44.0341783
+     "lon": -44.0341783,
+     "progresso": 8588
     },
     {
      "nome": "Av. Afonso Vaz De Melo, 2317",
      "endereco": "Av. Afonso Vaz De Melo, 2317",
      "lat": -19.9830077,
-     "lon": -44.0317869
+     "lon": -44.0317869,
+     "progresso": 8910
     },
     {
      "nome": "Av. Afonso Vaz De Melo, 1535 | Lado Oposto Ao Villefort Atacadista",
      "endereco": "Av. Afonso Vaz De Melo, 1535",
      "lat": -19.9797325,
-     "lon": -44.0279316
+     "lon": -44.0279316,
+     "progresso": 9451
     },
     {
      "nome": "Avenida Sinfrônio Brochado, 1281 | Colégio São Paulo Da Cruz",
      "endereco": "Avenida Sinfrônio Brochado, 1281",
      "lat": -19.9780924,
-     "lon": -44.0247616
+     "lon": -44.0247616,
+     "progresso": 9848
     },
     {
      "nome": "Avenida Sinfrônio Brochado, 1053 | Comercial Esporte Clube",
      "endereco": "Avenida Sinfrônio Brochado, 1053",
      "lat": -19.9776808,
-     "lon": -44.0229737
+     "lon": -44.0229737,
+     "progresso": 10040
     },
     {
      "nome": "Avenida Sinfrônio Brochado, 773 | Oposto A Toc Pneus",
      "endereco": "Avenida Sinfrônio Brochado, 773",
      "lat": -19.9769963,
-     "lon": -44.0197797
+     "lon": -44.0197797,
+     "progresso": 10383
     },
     {
      "nome": "Avenida Sinfrônio Brochado, 355 | Escola Estadual Rodrigues Campos E Oposto A Papelaria Milcopy",
      "endereco": "Avenida Sinfrônio Brochado, 355",
      "lat": -19.9761939,
-     "lon": -44.0160451
+     "lon": -44.0160451,
+     "progresso": 10783
     },
     {
      "nome": "Avenida Olinto Meireles, 321 | Oposto A Unimed",
      "endereco": "Avenida Olinto Meireles, 321",
      "lat": -19.9739685,
-     "lon": -44.013039
+     "lon": -44.013039,
+     "progresso": 11338
     },
     {
      "nome": "Avenida Tito Fulgêncio 1131 | Hospital Santa Rita",
      "endereco": "Avenida Tito Fulgêncio 1131",
      "lat": -19.96664,
-     "lon": -44.014751
+     "lon": -44.014751,
+     "progresso": 12280
     },
     {
      "nome": "Avenida Tito Fulgêncio, 861 | Altas Horas",
      "endereco": "Avenida Tito Fulgêncio, 861",
      "lat": -19.964107,
-     "lon": -44.0158377
+     "lon": -44.0158377,
+     "progresso": 12583
     },
     {
      "nome": "Avenida Tito Fulgêncio, 660 | Oposto Ao Super Tecidos Paraiso",
      "endereco": "Avenida Tito Fulgêncio, 660",
      "lat": -19.9626695,
-     "lon": -44.0162041
+     "lon": -44.0162041,
+     "progresso": 12747
     },
     {
      "nome": "Avenida Tito Fulgêncio, 353 | Garapão",
      "endereco": "Avenida Tito Fulgêncio, 353",
      "lat": -19.959618,
-     "lon": -44.016222
+     "lon": -44.016222,
+     "progresso": 13084
     },
     {
      "nome": "Avenida Tito Fulgêncio, 69 | Car Vidros",
      "endereco": "Avenida Tito Fulgêncio, 69",
      "lat": -19.9589967,
-     "lon": -44.0156945
+     "lon": -44.0156945,
+     "progresso": 13194
     },
     {
      "nome": "Avenida General David Sarnoff 237 | Antiga Fábrica Aymore Antes Da Roma Fiat",
      "endereco": "Avenida General David Sarnoff 237",
      "lat": -19.9558577,
-     "lon": -44.016697
+     "lon": -44.016697,
+     "progresso": 13508
     },
     {
      "nome": "Avenida General David Sarnoff 67",
      "endereco": "Avenida General David Sarnoff 67",
      "lat": -19.9545637,
-     "lon": -44.0146872
+     "lon": -44.0146872,
+     "progresso": 13618
     },
     {
      "nome": "Av. Gal. David Sarnoff, 6766 | Telhanorte (Ponto Provisório)",
      "endereco": "Av. Gal. David Sarnoff, 6766",
      "lat": -19.963595,
-     "lon": -44.0293145
+     "lon": -44.0293145,
+     "progresso": 13728
     },
     {
      "nome": "Avenida Babita Camargos 5230",
      "endereco": "Avenida Babita Camargos 5230",
      "lat": -19.9462626,
-     "lon": -44.0251286
+     "lon": -44.0251286,
+     "progresso": 15134
     },
     {
      "nome": "Estação Eldorado | Plataforma C6",
      "endereco": "Estação Eldorado",
      "lat": -19.93798,
-     "lon": -44.0288085
+     "lon": -44.0288085,
+     "progresso": 16263
     },
     {
      "nome": "Av. Gal. David Sarnoff, 4650 | Oposto Ao Telhanorte (Ponto Provisório)",
      "endereco": "Av. Gal. David Sarnoff, 4650",
      "lat": -19.949761,
-     "lon": -44.019847
+     "lon": -44.019847,
+     "progresso": 18398
     },
     {
      "nome": "Avenida General David Sarnoff 55",
      "endereco": "Avenida General David Sarnoff 55",
      "lat": -19.948239,
-     "lon": -44.0263666
+     "lon": -44.0263666,
+     "progresso": 18539
     },
     {
      "nome": "Avenida General David Sarnoff, 237 | Estamparia Sentido Barreiro",
      "endereco": "Avenida General David Sarnoff, 237",
      "lat": -19.9558577,
-     "lon": -44.016697
+     "lon": -44.016697,
+     "progresso": 19170
     },
     {
      "nome": "Avenida General David Sarnoff, 5547 | Antes Do Viaduto",
      "endereco": "Avenida General David Sarnoff, 5547",
      "lat": -19.9557244,
-     "lon": -44.0171337
+     "lon": -44.0171337,
+     "progresso": 19280
     },
     {
      "nome": "Avenida Tito Fulgêncio, 142 | Inss 1",
      "endereco": "Avenida Tito Fulgêncio, 142",
      "lat": -19.9578,
-     "lon": -44.016327
+     "lon": -44.016327,
+     "progresso": 19390
     },
     {
      "nome": "Avenida Tito Fulgêncio, 306 | Transit Car",
      "endereco": "Avenida Tito Fulgêncio, 306",
      "lat": -19.9593135,
-     "lon": -44.016247
+     "lon": -44.016247,
+     "progresso": 19554
     },
     {
      "nome": "Avenida Tito Fulgêncio, 860 | Industrial Tintas",
      "endereco": "Avenida Tito Fulgêncio, 860",
      "lat": -19.9642875,
-     "lon": -44.0159936
+     "lon": -44.0159936,
+     "progresso": 20105
     },
     {
      "nome": "Avenida Tito Fulgêncio 1134 | Ótica Sete (Próximo Ao Hospital Santa Rita)",
      "endereco": "Avenida Tito Fulgêncio 1134",
      "lat": -19.9666726,
-     "lon": -44.0148704
+     "lon": -44.0148704,
+     "progresso": 20394
     },
     {
      "nome": "Avenida Olinto Meireles, 304 | Unimed/Flaviokar Veículos/Fazendinha Do Barreiro",
      "endereco": "Avenida Olinto Meireles, 304",
      "lat": -19.973761,
-     "lon": -44.013194
+     "lon": -44.013194,
+     "progresso": 21310
     },
     {
      "nome": "Avenida Sinfrônio Brochado, 196 | Lanchonete Pastelouco",
      "endereco": "Avenida Sinfrônio Brochado, 196",
      "lat": -19.975722,
-     "lon": -44.014494
+     "lon": -44.014494,
+     "progresso": 21699
     },
     {
      "nome": "Avenida Visconde De Ibituruna, 94 | Magazine Luiza",
      "endereco": "Avenida Visconde De Ibituruna, 94",
      "lat": -19.9733955,
-     "lon": -44.0163572
+     "lon": -44.0163572,
+     "progresso": 22119
     },
     {
      "nome": "Avenida Afonso Vaz De Melo, 250 | Stepanie Colchões",
      "endereco": "Avenida Afonso Vaz De Melo, 250",
      "lat": -19.973147,
-     "lon": -44.017791
+     "lon": -44.017791,
+     "progresso": 22383
     },
     {
      "nome": "Avenida Afonso Vaz De Melo, 460 | Via Shopping Antes Da Passarela",
      "endereco": "Avenida Afonso Vaz De Melo, 460",
      "lat": -19.9734794,
-     "lon": -44.0189814
+     "lon": -44.0189814,
+     "progresso": 22511
     },
     {
      "nome": "Av. Afonso Vaz De Melo, 1000 | Praça Cristo Reina",
      "endereco": "Av. Afonso Vaz De Melo, 1000",
      "lat": -19.9762212,
-     "lon": -44.0244067
+     "lon": -44.0244067,
+     "progresso": 23154
     },
     {
      "nome": "Avenida Afonso Vaz De Melo, 1256 | Puc Minas Campus Barreiro",
      "endereco": "Avenida Afonso Vaz De Melo, 1256",
      "lat": -19.9777871,
-     "lon": -44.0261438
+     "lon": -44.0261438,
+     "progresso": 23405
     },
     {
      "nome": "Av. Afonso Vaz De Melo, 1730 | Villefort Atacadista",
      "endereco": "Av. Afonso Vaz De Melo, 1730",
      "lat": -19.9799287,
-     "lon": -44.0285801
+     "lon": -44.0285801,
+     "progresso": 23753
     },
     {
      "nome": "Av. Do Canal, 53",
      "endereco": "Av. Do Canal, 53",
      "lat": -19.979268,
-     "lon": -44.031114
+     "lon": -44.031114,
+     "progresso": 24142
     },
     {
      "nome": "Av. Do Canal, 313",
      "endereco": "Av. Do Canal, 313",
      "lat": -19.9788515,
-     "lon": -44.0301519
+     "lon": -44.0301519,
+     "progresso": 24252
     },
     {
      "nome": "Rua Antonio Eustaquio Piazza 2514",
      "endereco": "Rua Antonio Eustaquio Piazza 2514",
      "lat": -19.983952,
-     "lon": -44.034291
+     "lon": -44.034291,
+     "progresso": 24795
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 2240",
      "endereco": "Rua Antônio Eustáquio Piazza, 2240",
      "lat": -19.985162,
-     "lon": -44.036331
+     "lon": -44.036331,
+     "progresso": 25047
     },
     {
      "nome": "Rua Braulio Gomes Nogueira 59",
      "endereco": "Rua Braulio Gomes Nogueira 59",
      "lat": -19.985167,
-     "lon": -44.038999
+     "lon": -44.038999,
+     "progresso": 25350
     },
     {
      "nome": "Rua Caetano De Vasconcelos, 120",
      "endereco": "Rua Caetano De Vasconcelos, 120",
      "lat": -19.985951,
-     "lon": -44.04009
+     "lon": -44.04009,
+     "progresso": 25690
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 3242",
      "endereco": "Rua Antônio Eustáquio Piazza, 3242",
      "lat": -19.9870006,
-     "lon": -44.0398774
+     "lon": -44.0398774,
+     "progresso": 25890
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 3482",
      "endereco": "Rua Antônio Eustáquio Piazza, 3482",
      "lat": -19.9877345,
-     "lon": -44.0418904
+     "lon": -44.0418904,
+     "progresso": 26116
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza 3744",
      "endereco": "Rua Antônio Eustáquio Piazza 3744",
      "lat": -19.9885944,
-     "lon": -44.0432786
+     "lon": -44.0432786,
+     "progresso": 26292
     },
     {
      "nome": "Rua Antônio Eustáquio Piazza, 4020",
      "endereco": "Rua Antônio Eustáquio Piazza, 4020",
      "lat": -19.9906712,
-     "lon": -44.0451215
+     "lon": -44.0451215,
+     "progresso": 26586
     },
     {
      "nome": "Rua Lupércio Paixão, 226",
      "endereco": "Rua Lupércio Paixão, 226",
      "lat": -19.9928022,
-     "lon": -44.0452401
+     "lon": -44.0452401,
+     "progresso": 26821
     },
     {
      "nome": "Av. Nélio Cerqueira, 1800 | Depósito Portela, Auto Escola Ciganos",
      "endereco": "Av. Nélio Cerqueira, 1800",
      "lat": -19.9942763,
-     "lon": -44.0459354
+     "lon": -44.0459354,
+     "progresso": 27025
     },
     {
      "nome": "Rua Júlio Mesquita, 178 | Supermercado Dia",
      "endereco": "Rua Júlio Mesquita, 178",
      "lat": -19.9955277,
-     "lon": -44.0484771
+     "lon": -44.0484771,
+     "progresso": 27330
     },
     {
      "nome": "Rua Júlio De Mesquita, 273",
      "endereco": "Rua Júlio De Mesquita, 273",
      "lat": -19.996206,
-     "lon": -44.050074
+     "lon": -44.050074,
+     "progresso": 27525
     },
     {
      "nome": "Rua Júlio De Mesquita, 143",
      "endereco": "Rua Júlio De Mesquita, 143",
      "lat": -19.9968182,
-     "lon": -44.0505083
+     "lon": -44.0505083,
+     "progresso": 27635
     },
     {
      "nome": "Av. Noraldino Lima, 20 | Trevo De Ibirité Sentido Ibirité/Contagem",
      "endereco": "Av. Noraldino Lima, 20",
      "lat": -19.99549,
-     "lon": -44.05625
+     "lon": -44.05625,
+     "progresso": 27895
     },
     {
      "nome": "Av. Pinheiros, 200 | Oposto A Auto Escola Ciganos Sentido Centro De Ibirité",
      "endereco": "Av. Pinheiros, 200",
      "lat": -19.9973148,
-     "lon": -44.0534777
+     "lon": -44.0534777,
+     "progresso": 28005
     },
     {
      "nome": "Av. Pinheiros, 590 | Renascer Colchões E Móveis",
      "endereco": "Av. Pinheiros, 590",
      "lat": -19.9985501,
-     "lon": -44.0548151
+     "lon": -44.0548151,
+     "progresso": 28115
     },
     {
      "nome": "Avenida Pinheiros 780",
      "endereco": "Avenida Pinheiros 780",
      "lat": -19.9991519,
-     "lon": -44.0554666
+     "lon": -44.0554666,
+     "progresso": 28225
     },
     {
      "nome": "Av. Pinheiros, 1000",
      "endereco": "Av. Pinheiros, 1000",
      "lat": -19.9998487,
-     "lon": -44.056221
+     "lon": -44.056221,
+     "progresso": 28335
     },
     {
      "nome": "Av. Pinheiros, 1140 | Escola Vila Ideal Serra Dourada",
      "endereco": "Av. Pinheiros, 1140",
      "lat": -20.0002921,
-     "lon": -44.0567011
+     "lon": -44.0567011,
+     "progresso": 28445
     },
     {
      "nome": "Rodovia Renato Brandão Azeredo 1302",
      "endereco": "Rodovia Renato Brandão Azeredo 1302",
      "lat": -20.006129,
-     "lon": -44.0635934
+     "lon": -44.0635934,
+     "progresso": 29083
     },
     {
      "nome": "Rodovia Renato Brandão Azeredo 1440",
      "endereco": "Rodovia Renato Brandão Azeredo 1440",
      "lat": -20.007084,
-     "lon": -44.064768
+     "lon": -44.064768,
+     "progresso": 29193
     },
     {
      "nome": "Av. Pinheiros, 1700 | Entrada Para O Serra Dourada",
      "endereco": "Av. Pinheiros, 1700",
      "lat": -20.0020658,
-     "lon": -44.0586214
+     "lon": -44.0586214,
+     "progresso": 29303
     },
     {
      "nome": "Próximo A Upa De Ibirité | Sentido Centro De Ibirité E Volta Para O Terminal",
      "endereco": "Próximo A Upa De Ibirité",
      "lat": -20.018812,
-     "lon": -44.067763
+     "lon": -44.067763,
+     "progresso": 32626
     },
     {
      "nome": "Avenida São Paulo 879",
      "endereco": "Avenida São Paulo 879",
      "lat": -20.018987,
-     "lon": -44.064425
+     "lon": -44.064425,
+     "progresso": 32736
     },
     {
      "nome": "Avenida São Paulo, 265",
      "endereco": "Avenida São Paulo, 265",
      "lat": -20.0210225,
-     "lon": -44.0585417
+     "lon": -44.0585417,
+     "progresso": 32846
     },
     {
      "nome": "Rua José Maria Taitson 289",
      "endereco": "Rua José Maria Taitson 289",
      "lat": -20.021662,
-     "lon": -44.058419
+     "lon": -44.058419,
+     "progresso": 32956
     },
     {
      "nome": "Rua José Maria Taitson, 25 | Cdl Ibirité",
      "endereco": "Rua José Maria Taitson, 25",
      "lat": -20.02033,
-     "lon": -44.057022
+     "lon": -44.057022,
+     "progresso": 33066
     },
     {
      "nome": "Avenida Otacílio Negrão de Lima 32",
      "endereco": "Avenida Otacílio Negrão de Lima 32",
      "lat": -20.023598,
-     "lon": -44.059271
+     "lon": -44.059271,
+     "progresso": 33176
     },
     {
      "nome": "Rua Arthur Campos 219a",
      "endereco": "Rua Arthur Campos 219a",
      "lat": -20.0218343,
-     "lon": -44.0617336
+     "lon": -44.0617336,
+     "progresso": 33286
     },
     {
      "nome": "Rua Arthur Campos 401",
      "endereco": "Rua Arthur Campos 401",
      "lat": -20.020938,
-     "lon": -44.063586
+     "lon": -44.063586,
+     "progresso": 33396
     },
     {
      "nome": "Beco do Corrego 10",
      "endereco": "Beco do Corrego 10",
      "lat": -20.0193,
-     "lon": -44.0648
+     "lon": -44.0648,
+     "progresso": 33506
     },
     {
      "nome": "Terminal Ibirité | Só Desembarque (Encerrando Viagem)",
      "endereco": "Terminal Ibirité",
      "lat": -20.0175704,
-     "lon": -44.066008
+     "lon": -44.066008,
+     "progresso": 33616
     }
+   ],
+   "fonte": "IDE-Sisema/ARMBH linhas metropolitanas RMBH (trajeto) + pontos passados pelo Fagner",
+   "trajeto": [
+    [
+     -44.06632,
+     -20.01756
+    ],
+    [
+     -44.06602,
+     -20.01802
+    ],
+    [
+     -44.0659,
+     -20.01812
+    ],
+    [
+     -44.06547,
+     -20.01793
+    ],
+    [
+     -44.06538,
+     -20.01787
+    ],
+    [
+     -44.06566,
+     -20.01719
+    ],
+    [
+     -44.06585,
+     -20.0168
+    ],
+    [
+     -44.066,
+     -20.01658
+    ],
+    [
+     -44.06627,
+     -20.01653
+    ],
+    [
+     -44.06652,
+     -20.01665
+    ],
+    [
+     -44.06688,
+     -20.01697
+    ],
+    [
+     -44.06722,
+     -20.01726
+    ],
+    [
+     -44.06738,
+     -20.01752
+    ],
+    [
+     -44.06737,
+     -20.01794
+    ],
+    [
+     -44.06716,
+     -20.01855
+    ],
+    [
+     -44.06701,
+     -20.01888
+    ],
+    [
+     -44.0667,
+     -20.01879
+    ],
+    [
+     -44.06643,
+     -20.01874
+    ],
+    [
+     -44.06633,
+     -20.01954
+    ],
+    [
+     -44.06626,
+     -20.02001
+    ],
+    [
+     -44.06619,
+     -20.02027
+    ],
+    [
+     -44.06626,
+     -20.02037
+    ],
+    [
+     -44.0662,
+     -20.02051
+    ],
+    [
+     -44.0661,
+     -20.02054
+    ],
+    [
+     -44.066,
+     -20.02052
+    ],
+    [
+     -44.06595,
+     -20.02046
+    ],
+    [
+     -44.06593,
+     -20.0204
+    ],
+    [
+     -44.06563,
+     -20.0204
+    ],
+    [
+     -44.06522,
+     -20.02035
+    ],
+    [
+     -44.06488,
+     -20.02034
+    ],
+    [
+     -44.06465,
+     -20.0204
+    ],
+    [
+     -44.06372,
+     -20.02084
+    ],
+    [
+     -44.06273,
+     -20.02133
+    ],
+    [
+     -44.06309,
+     -20.02212
+    ],
+    [
+     -44.06203,
+     -20.02257
+    ],
+    [
+     -44.06074,
+     -20.02316
+    ],
+    [
+     -44.0598,
+     -20.0236
+    ],
+    [
+     -44.05912,
+     -20.02393
+    ],
+    [
+     -44.05906,
+     -20.02398
+    ],
+    [
+     -44.0591,
+     -20.02406
+    ],
+    [
+     -44.05908,
+     -20.02414
+    ],
+    [
+     -44.05901,
+     -20.02417
+    ],
+    [
+     -44.05895,
+     -20.02415
+    ],
+    [
+     -44.0589,
+     -20.02409
+    ],
+    [
+     -44.05867,
+     -20.02407
+    ],
+    [
+     -44.05826,
+     -20.02399
+    ],
+    [
+     -44.05846,
+     -20.02326
+    ],
+    [
+     -44.05878,
+     -20.02229
+    ],
+    [
+     -44.05877,
+     -20.02215
+    ],
+    [
+     -44.0581,
+     -20.02139
+    ],
+    [
+     -44.05757,
+     -20.02084
+    ],
+    [
+     -44.05741,
+     -20.02063
+    ],
+    [
+     -44.05652,
+     -20.01983
+    ],
+    [
+     -44.05528,
+     -20.01878
+    ],
+    [
+     -44.05425,
+     -20.01793
+    ],
+    [
+     -44.05386,
+     -20.01772
+    ],
+    [
+     -44.05262,
+     -20.01749
+    ],
+    [
+     -44.05133,
+     -20.01723
+    ],
+    [
+     -44.05104,
+     -20.01711
+    ],
+    [
+     -44.04979,
+     -20.01606
+    ],
+    [
+     -44.04959,
+     -20.0158
+    ],
+    [
+     -44.0493,
+     -20.01543
+    ],
+    [
+     -44.0489,
+     -20.01522
+    ],
+    [
+     -44.04848,
+     -20.01505
+    ],
+    [
+     -44.04835,
+     -20.01487
+    ],
+    [
+     -44.04813,
+     -20.01417
+    ],
+    [
+     -44.0481,
+     -20.01382
+    ],
+    [
+     -44.04812,
+     -20.0136
+    ],
+    [
+     -44.04829,
+     -20.01318
+    ],
+    [
+     -44.04822,
+     -20.01283
+    ],
+    [
+     -44.04811,
+     -20.01251
+    ],
+    [
+     -44.04815,
+     -20.01161
+    ],
+    [
+     -44.04821,
+     -20.01088
+    ],
+    [
+     -44.04833,
+     -20.01038
+    ],
+    [
+     -44.04832,
+     -20.01016
+    ],
+    [
+     -44.04815,
+     -20.00969
+    ],
+    [
+     -44.04815,
+     -20.00932
+    ],
+    [
+     -44.04842,
+     -20.0089
+    ],
+    [
+     -44.04891,
+     -20.00833
+    ],
+    [
+     -44.04926,
+     -20.00803
+    ],
+    [
+     -44.0497,
+     -20.00773
+    ],
+    [
+     -44.04983,
+     -20.00755
+    ],
+    [
+     -44.04985,
+     -20.00741
+    ],
+    [
+     -44.04965,
+     -20.00697
+    ],
+    [
+     -44.04959,
+     -20.00667
+    ],
+    [
+     -44.04976,
+     -20.00598
+    ],
+    [
+     -44.04995,
+     -20.00502
+    ],
+    [
+     -44.05005,
+     -20.00472
+    ],
+    [
+     -44.05023,
+     -20.00449
+    ],
+    [
+     -44.05035,
+     -20.00427
+    ],
+    [
+     -44.05037,
+     -20.00412
+    ],
+    [
+     -44.05015,
+     -20.00351
+    ],
+    [
+     -44.05014,
+     -20.00317
+    ],
+    [
+     -44.05035,
+     -20.00217
+    ],
+    [
+     -44.05031,
+     -20.00207
+    ],
+    [
+     -44.0502,
+     -20.00196
+    ],
+    [
+     -44.04972,
+     -20.0017
+    ],
+    [
+     -44.04959,
+     -20.00152
+    ],
+    [
+     -44.04953,
+     -20.00136
+    ],
+    [
+     -44.04953,
+     -20.00123
+    ],
+    [
+     -44.04958,
+     -20.00114
+    ],
+    [
+     -44.04968,
+     -20.00107
+    ],
+    [
+     -44.04982,
+     -20.00099
+    ],
+    [
+     -44.05003,
+     -20.00077
+    ],
+    [
+     -44.05037,
+     -19.99997
+    ],
+    [
+     -44.05039,
+     -19.99974
+    ],
+    [
+     -44.05033,
+     -19.99956
+    ],
+    [
+     -44.05022,
+     -19.99942
+    ],
+    [
+     -44.04994,
+     -19.99922
+    ],
+    [
+     -44.04972,
+     -19.99903
+    ],
+    [
+     -44.04959,
+     -19.99883
+    ],
+    [
+     -44.04956,
+     -19.99859
+    ],
+    [
+     -44.04959,
+     -19.99841
+    ],
+    [
+     -44.04972,
+     -19.99823
+    ],
+    [
+     -44.04995,
+     -19.99803
+    ],
+    [
+     -44.05016,
+     -19.99795
+    ],
+    [
+     -44.05042,
+     -19.99795
+    ],
+    [
+     -44.05066,
+     -19.99802
+    ],
+    [
+     -44.05093,
+     -19.99806
+    ],
+    [
+     -44.05124,
+     -19.99799
+    ],
+    [
+     -44.05218,
+     -19.9975
+    ],
+    [
+     -44.05234,
+     -19.99736
+    ],
+    [
+     -44.05233,
+     -19.99722
+    ],
+    [
+     -44.05213,
+     -19.9971
+    ],
+    [
+     -44.05194,
+     -19.9971
+    ],
+    [
+     -44.05143,
+     -19.99727
+    ],
+    [
+     -44.05116,
+     -19.99727
+    ],
+    [
+     -44.05073,
+     -19.99711
+    ],
+    [
+     -44.05053,
+     -19.99694
+    ],
+    [
+     -44.04992,
+     -19.99612
+    ],
+    [
+     -44.04974,
+     -19.99589
+    ],
+    [
+     -44.04941,
+     -19.99567
+    ],
+    [
+     -44.04912,
+     -19.99556
+    ],
+    [
+     -44.04855,
+     -19.99551
+    ],
+    [
+     -44.04777,
+     -19.99543
+    ],
+    [
+     -44.04707,
+     -19.99518
+    ],
+    [
+     -44.04576,
+     -19.99445
+    ],
+    [
+     -44.04524,
+     -19.99408
+    ],
+    [
+     -44.04515,
+     -19.99245
+    ],
+    [
+     -44.0451,
+     -19.99153
+    ],
+    [
+     -44.04505,
+     -19.99081
+    ],
+    [
+     -44.04459,
+     -19.9902
+    ],
+    [
+     -44.04378,
+     -19.98927
+    ],
+    [
+     -44.04302,
+     -19.98842
+    ],
+    [
+     -44.04265,
+     -19.9881
+    ],
+    [
+     -44.0421,
+     -19.98788
+    ],
+    [
+     -44.04069,
+     -19.98736
+    ],
+    [
+     -44.0391,
+     -19.98678
+    ],
+    [
+     -44.0383,
+     -19.9865
+    ],
+    [
+     -44.03764,
+     -19.98625
+    ],
+    [
+     -44.03733,
+     -19.98609
+    ],
+    [
+     -44.03715,
+     -19.98594
+    ],
+    [
+     -44.03641,
+     -19.98526
+    ],
+    [
+     -44.036,
+     -19.98486
+    ],
+    [
+     -44.03563,
+     -19.98465
+    ],
+    [
+     -44.03514,
+     -19.98448
+    ],
+    [
+     -44.03458,
+     -19.98429
+    ],
+    [
+     -44.03411,
+     -19.98418
+    ],
+    [
+     -44.03336,
+     -19.98431
+    ],
+    [
+     -44.033,
+     -19.98428
+    ],
+    [
+     -44.03267,
+     -19.98407
+    ],
+    [
+     -44.03229,
+     -19.98341
+    ],
+    [
+     -44.032,
+     -19.98306
+    ],
+    [
+     -44.03134,
+     -19.98251
+    ],
+    [
+     -44.03015,
+     -19.9815
+    ],
+    [
+     -44.029,
+     -19.98052
+    ],
+    [
+     -44.02815,
+     -19.97978
+    ],
+    [
+     -44.02722,
+     -19.97892
+    ],
+    [
+     -44.02674,
+     -19.97851
+    ],
+    [
+     -44.02612,
+     -19.97827
+    ],
+    [
+     -44.02515,
+     -19.97807
+    ],
+    [
+     -44.02387,
+     -19.97778
+    ],
+    [
+     -44.02275,
+     -19.97756
+    ],
+    [
+     -44.0212,
+     -19.97726
+    ],
+    [
+     -44.01985,
+     -19.97694
+    ],
+    [
+     -44.01854,
+     -19.97666
+    ],
+    [
+     -44.01702,
+     -19.97633
+    ],
+    [
+     -44.01552,
+     -19.97598
+    ],
+    [
+     -44.01382,
+     -19.97565
+    ],
+    [
+     -44.01243,
+     -19.97536
+    ],
+    [
+     -44.01303,
+     -19.97407
+    ],
+    [
+     -44.01356,
+     -19.97339
+    ],
+    [
+     -44.01424,
+     -19.97286
+    ],
+    [
+     -44.01504,
+     -19.97207
+    ],
+    [
+     -44.01526,
+     -19.97172
+    ],
+    [
+     -44.01536,
+     -19.97136
+    ],
+    [
+     -44.01541,
+     -19.97095
+    ],
+    [
+     -44.01534,
+     -19.97045
+    ],
+    [
+     -44.01474,
+     -19.96945
+    ],
+    [
+     -44.0145,
+     -19.96913
+    ],
+    [
+     -44.01431,
+     -19.96857
+    ],
+    [
+     -44.01428,
+     -19.96812
+    ],
+    [
+     -44.01437,
+     -19.96748
+    ],
+    [
+     -44.01473,
+     -19.9666
+    ],
+    [
+     -44.0155,
+     -19.96506
+    ],
+    [
+     -44.01592,
+     -19.96413
+    ],
+    [
+     -44.01603,
+     -19.96364
+    ],
+    [
+     -44.01608,
+     -19.96218
+    ],
+    [
+     -44.0161,
+     -19.96071
+    ],
+    [
+     -44.01612,
+     -19.95917
+    ],
+    [
+     -44.01613,
+     -19.9577
+    ],
+    [
+     -44.01621,
+     -19.95718
+    ],
+    [
+     -44.01636,
+     -19.95679
+    ],
+    [
+     -44.01703,
+     -19.95541
+    ],
+    [
+     -44.01771,
+     -19.9541
+    ],
+    [
+     -44.01824,
+     -19.95312
+    ],
+    [
+     -44.01835,
+     -19.95277
+    ],
+    [
+     -44.01827,
+     -19.95253
+    ],
+    [
+     -44.01839,
+     -19.95227
+    ],
+    [
+     -44.01869,
+     -19.95219
+    ],
+    [
+     -44.01935,
+     -19.951
+    ],
+    [
+     -44.02016,
+     -19.9494
+    ],
+    [
+     -44.0205,
+     -19.94866
+    ],
+    [
+     -44.02065,
+     -19.94843
+    ],
+    [
+     -44.02097,
+     -19.94836
+    ],
+    [
+     -44.02288,
+     -19.94822
+    ],
+    [
+     -44.02479,
+     -19.94813
+    ],
+    [
+     -44.02512,
+     -19.9481
+    ],
+    [
+     -44.02544,
+     -19.94778
+    ],
+    [
+     -44.02534,
+     -19.9463
+    ],
+    [
+     -44.02527,
+     -19.94478
+    ],
+    [
+     -44.02531,
+     -19.94448
+    ],
+    [
+     -44.02553,
+     -19.94406
+    ],
+    [
+     -44.02597,
+     -19.94344
+    ],
+    [
+     -44.02624,
+     -19.94283
+    ],
+    [
+     -44.02638,
+     -19.94187
+    ],
+    [
+     -44.02661,
+     -19.94021
+    ],
+    [
+     -44.02678,
+     -19.9395
+    ],
+    [
+     -44.02699,
+     -19.93885
+    ],
+    [
+     -44.02719,
+     -19.93829
+    ],
+    [
+     -44.02744,
+     -19.93824
+    ],
+    [
+     -44.02762,
+     -19.93836
+    ],
+    [
+     -44.02776,
+     -19.93855
+    ],
+    [
+     -44.02795,
+     -19.9386
+    ],
+    [
+     -44.02804,
+     -19.9386
+    ],
+    [
+     -44.02849,
+     -19.93816
+    ],
+    [
+     -44.02909,
+     -19.93776
+    ],
+    [
+     -44.02939,
+     -19.93762
+    ],
+    [
+     -44.02956,
+     -19.93764
+    ],
+    [
+     -44.02964,
+     -19.93774
+    ],
+    [
+     -44.02961,
+     -19.93791
+    ],
+    [
+     -44.02899,
+     -19.93839
+    ],
+    [
+     -44.02834,
+     -19.93885
+    ],
+    [
+     -44.02798,
+     -19.93912
+    ],
+    [
+     -44.02792,
+     -19.93932
+    ],
+    [
+     -44.0278,
+     -19.93934
+    ],
+    [
+     -44.02756,
+     -19.93929
+    ],
+    [
+     -44.02729,
+     -19.93925
+    ],
+    [
+     -44.02708,
+     -19.93935
+    ],
+    [
+     -44.02694,
+     -19.93952
+    ],
+    [
+     -44.02678,
+     -19.94015
+    ],
+    [
+     -44.02657,
+     -19.94175
+    ],
+    [
+     -44.02637,
+     -19.94289
+    ],
+    [
+     -44.02615,
+     -19.94345
+    ],
+    [
+     -44.02576,
+     -19.94401
+    ],
+    [
+     -44.02563,
+     -19.9442
+    ],
+    [
+     -44.02546,
+     -19.94454
+    ],
+    [
+     -44.02543,
+     -19.94476
+    ],
+    [
+     -44.02544,
+     -19.94536
+    ],
+    [
+     -44.02552,
+     -19.94671
+    ],
+    [
+     -44.02562,
+     -19.94778
+    ],
+    [
+     -44.02563,
+     -19.94821
+    ],
+    [
+     -44.0248,
+     -19.94825
+    ],
+    [
+     -44.0229,
+     -19.94835
+    ],
+    [
+     -44.02121,
+     -19.94848
+    ],
+    [
+     -44.02066,
+     -19.94877
+    ],
+    [
+     -44.02027,
+     -19.94955
+    ],
+    [
+     -44.0195,
+     -19.95102
+    ],
+    [
+     -44.01887,
+     -19.95223
+    ],
+    [
+     -44.01897,
+     -19.95251
+    ],
+    [
+     -44.01886,
+     -19.95276
+    ],
+    [
+     -44.01856,
+     -19.95284
+    ],
+    [
+     -44.01836,
+     -19.95321
+    ],
+    [
+     -44.01786,
+     -19.95417
+    ],
+    [
+     -44.01716,
+     -19.95553
+    ],
+    [
+     -44.01662,
+     -19.95646
+    ],
+    [
+     -44.01636,
+     -19.95706
+    ],
+    [
+     -44.01623,
+     -19.95763
+    ],
+    [
+     -44.0162,
+     -19.95871
+    ],
+    [
+     -44.01618,
+     -19.96001
+    ],
+    [
+     -44.01617,
+     -19.96123
+    ],
+    [
+     -44.01616,
+     -19.96265
+    ],
+    [
+     -44.01612,
+     -19.96365
+    ],
+    [
+     -44.016,
+     -19.96416
+    ],
+    [
+     -44.01529,
+     -19.96572
+    ],
+    [
+     -44.01481,
+     -19.96664
+    ],
+    [
+     -44.01443,
+     -19.96752
+    ],
+    [
+     -44.01437,
+     -19.96814
+    ],
+    [
+     -44.01439,
+     -19.96855
+    ],
+    [
+     -44.01457,
+     -19.96901
+    ],
+    [
+     -44.01478,
+     -19.96929
+    ],
+    [
+     -44.01541,
+     -19.97045
+    ],
+    [
+     -44.0155,
+     -19.97095
+    ],
+    [
+     -44.01545,
+     -19.97138
+    ],
+    [
+     -44.01532,
+     -19.97177
+    ],
+    [
+     -44.01512,
+     -19.97213
+    ],
+    [
+     -44.01434,
+     -19.97293
+    ],
+    [
+     -44.01363,
+     -19.97351
+    ],
+    [
+     -44.01316,
+     -19.9741
+    ],
+    [
+     -44.01259,
+     -19.97538
+    ],
+    [
+     -44.01407,
+     -19.97566
+    ],
+    [
+     -44.01567,
+     -19.97598
+    ],
+    [
+     -44.01603,
+     -19.97443
+    ],
+    [
+     -44.01638,
+     -19.9729
+    ],
+    [
+     -44.0165,
+     -19.97243
+    ],
+    [
+     -44.01787,
+     -19.97307
+    ],
+    [
+     -44.01929,
+     -19.97368
+    ],
+    [
+     -44.0203,
+     -19.97415
+    ],
+    [
+     -44.02157,
+     -19.97473
+    ],
+    [
+     -44.02294,
+     -19.97532
+    ],
+    [
+     -44.02416,
+     -19.97616
+    ],
+    [
+     -44.02542,
+     -19.97724
+    ],
+    [
+     -44.02635,
+     -19.97809
+    ],
+    [
+     -44.02736,
+     -19.97901
+    ],
+    [
+     -44.02797,
+     -19.97957
+    ],
+    [
+     -44.02875,
+     -19.98025
+    ],
+    [
+     -44.02995,
+     -19.97894
+    ],
+    [
+     -44.03024,
+     -19.97864
+    ],
+    [
+     -44.03101,
+     -19.97915
+    ],
+    [
+     -44.03132,
+     -19.9795
+    ],
+    [
+     -44.03154,
+     -19.98013
+    ],
+    [
+     -44.03163,
+     -19.98061
+    ],
+    [
+     -44.03191,
+     -19.98108
+    ],
+    [
+     -44.03211,
+     -19.98145
+    ],
+    [
+     -44.03229,
+     -19.98201
+    ],
+    [
+     -44.03251,
+     -19.98248
+    ],
+    [
+     -44.03281,
+     -19.98292
+    ],
+    [
+     -44.03342,
+     -19.98361
+    ],
+    [
+     -44.03364,
+     -19.98389
+    ],
+    [
+     -44.03404,
+     -19.98407
+    ],
+    [
+     -44.03467,
+     -19.98417
+    ],
+    [
+     -44.03563,
+     -19.98458
+    ],
+    [
+     -44.03603,
+     -19.98484
+    ],
+    [
+     -44.03644,
+     -19.98525
+    ],
+    [
+     -44.03693,
+     -19.98553
+    ],
+    [
+     -44.03744,
+     -19.98562
+    ],
+    [
+     -44.03818,
+     -19.9855
+    ],
+    [
+     -44.03894,
+     -19.9851
+    ],
+    [
+     -44.03962,
+     -19.98492
+    ],
+    [
+     -44.04021,
+     -19.98493
+    ],
+    [
+     -44.04095,
+     -19.98513
+    ],
+    [
+     -44.04027,
+     -19.98582
+    ],
+    [
+     -44.03923,
+     -19.98678
+    ],
+    [
+     -44.04074,
+     -19.98733
+    ],
+    [
+     -44.04213,
+     -19.98783
+    ],
+    [
+     -44.04268,
+     -19.98805
+    ],
+    [
+     -44.04298,
+     -19.9883
+    ],
+    [
+     -44.0434,
+     -19.98878
+    ],
+    [
+     -44.04436,
+     -19.98988
+    ],
+    [
+     -44.04501,
+     -19.99067
+    ],
+    [
+     -44.04515,
+     -19.99195
+    ],
+    [
+     -44.04522,
+     -19.99333
+    ],
+    [
+     -44.04525,
+     -19.99391
+    ],
+    [
+     -44.04668,
+     -19.99487
+    ],
+    [
+     -44.04709,
+     -19.99514
+    ],
+    [
+     -44.04778,
+     -19.99538
+    ],
+    [
+     -44.04856,
+     -19.99545
+    ],
+    [
+     -44.04915,
+     -19.99554
+    ],
+    [
+     -44.04945,
+     -19.99564
+    ],
+    [
+     -44.04978,
+     -19.99588
+    ],
+    [
+     -44.05058,
+     -19.9969
+    ],
+    [
+     -44.05078,
+     -19.99707
+    ],
+    [
+     -44.0512,
+     -19.99723
+    ],
+    [
+     -44.05147,
+     -19.99721
+    ],
+    [
+     -44.05185,
+     -19.99708
+    ],
+    [
+     -44.05258,
+     -19.99687
+    ],
+    [
+     -44.05279,
+     -19.99682
+    ],
+    [
+     -44.053,
+     -19.99699
+    ],
+    [
+     -44.05305,
+     -19.99722
+    ],
+    [
+     -44.05286,
+     -19.99729
+    ],
+    [
+     -44.05259,
+     -19.99731
+    ],
+    [
+     -44.0522,
+     -19.99751
+    ],
+    [
+     -44.05125,
+     -19.99802
+    ],
+    [
+     -44.05092,
+     -19.9981
+    ],
+    [
+     -44.05065,
+     -19.99805
+    ],
+    [
+     -44.05041,
+     -19.99798
+    ],
+    [
+     -44.05015,
+     -19.998
+    ],
+    [
+     -44.04995,
+     -19.99808
+    ],
+    [
+     -44.04976,
+     -19.99826
+    ],
+    [
+     -44.04963,
+     -19.99843
+    ],
+    [
+     -44.0496,
+     -19.99858
+    ],
+    [
+     -44.04962,
+     -19.9988
+    ],
+    [
+     -44.04975,
+     -19.99899
+    ],
+    [
+     -44.04996,
+     -19.99917
+    ],
+    [
+     -44.05023,
+     -19.99936
+    ],
+    [
+     -44.05037,
+     -19.99951
+    ],
+    [
+     -44.05044,
+     -19.99973
+    ],
+    [
+     -44.05041,
+     -19.99999
+    ],
+    [
+     -44.05007,
+     -20.00079
+    ],
+    [
+     -44.04985,
+     -20.00104
+    ],
+    [
+     -44.04969,
+     -20.00111
+    ],
+    [
+     -44.04958,
+     -20.00124
+    ],
+    [
+     -44.04957,
+     -20.00132
+    ],
+    [
+     -44.04963,
+     -20.00151
+    ],
+    [
+     -44.04975,
+     -20.00166
+    ],
+    [
+     -44.05023,
+     -20.00193
+    ],
+    [
+     -44.05036,
+     -20.00204
+    ],
+    [
+     -44.05039,
+     -20.00216
+    ],
+    [
+     -44.05019,
+     -20.00318
+    ],
+    [
+     -44.05021,
+     -20.00354
+    ],
+    [
+     -44.05041,
+     -20.00412
+    ],
+    [
+     -44.05042,
+     -20.0043
+    ],
+    [
+     -44.05026,
+     -20.00452
+    ],
+    [
+     -44.0501,
+     -20.00474
+    ],
+    [
+     -44.04999,
+     -20.00502
+    ],
+    [
+     -44.0499,
+     -20.00563
+    ],
+    [
+     -44.04979,
+     -20.00598
+    ],
+    [
+     -44.04965,
+     -20.00665
+    ],
+    [
+     -44.04971,
+     -20.00696
+    ],
+    [
+     -44.04989,
+     -20.00742
+    ],
+    [
+     -44.04988,
+     -20.00756
+    ],
+    [
+     -44.04973,
+     -20.00779
+    ],
+    [
+     -44.04928,
+     -20.00808
+    ],
+    [
+     -44.04893,
+     -20.00837
+    ],
+    [
+     -44.04845,
+     -20.00894
+    ],
+    [
+     -44.04819,
+     -20.00933
+    ],
+    [
+     -44.0482,
+     -20.0097
+    ],
+    [
+     -44.04837,
+     -20.01017
+    ],
+    [
+     -44.04838,
+     -20.0104
+    ],
+    [
+     -44.04828,
+     -20.0109
+    ],
+    [
+     -44.0482,
+     -20.01162
+    ],
+    [
+     -44.04817,
+     -20.01247
+    ],
+    [
+     -44.04829,
+     -20.01283
+    ],
+    [
+     -44.04833,
+     -20.0132
+    ],
+    [
+     -44.04817,
+     -20.01362
+    ],
+    [
+     -44.04814,
+     -20.01381
+    ],
+    [
+     -44.04818,
+     -20.01418
+    ],
+    [
+     -44.04838,
+     -20.01484
+    ],
+    [
+     -44.0485,
+     -20.01502
+    ],
+    [
+     -44.04893,
+     -20.01517
+    ],
+    [
+     -44.04933,
+     -20.01539
+    ],
+    [
+     -44.04963,
+     -20.01576
+    ],
+    [
+     -44.04982,
+     -20.01604
+    ],
+    [
+     -44.05109,
+     -20.01708
+    ],
+    [
+     -44.05136,
+     -20.01717
+    ],
+    [
+     -44.05239,
+     -20.01737
+    ],
+    [
+     -44.05387,
+     -20.01767
+    ],
+    [
+     -44.05429,
+     -20.01789
+    ],
+    [
+     -44.05499,
+     -20.01846
+    ],
+    [
+     -44.05602,
+     -20.01934
+    ],
+    [
+     -44.05711,
+     -20.0203
+    ],
+    [
+     -44.05742,
+     -20.02057
+    ],
+    [
+     -44.05768,
+     -20.02085
+    ],
+    [
+     -44.05814,
+     -20.02136
+    ],
+    [
+     -44.0588,
+     -20.02211
+    ],
+    [
+     -44.05888,
+     -20.02215
+    ],
+    [
+     -44.05893,
+     -20.02219
+    ],
+    [
+     -44.0589,
+     -20.02225
+    ],
+    [
+     -44.05883,
+     -20.02228
+    ],
+    [
+     -44.05849,
+     -20.02334
+    ],
+    [
+     -44.05834,
+     -20.02395
+    ],
+    [
+     -44.05867,
+     -20.02403
+    ],
+    [
+     -44.0589,
+     -20.02405
+    ],
+    [
+     -44.05903,
+     -20.02396
+    ],
+    [
+     -44.0591,
+     -20.0239
+    ],
+    [
+     -44.05999,
+     -20.02347
+    ],
+    [
+     -44.05967,
+     -20.0228
+    ],
+    [
+     -44.05965,
+     -20.02272
+    ],
+    [
+     -44.0597,
+     -20.02267
+    ],
+    [
+     -44.05977,
+     -20.02262
+    ],
+    [
+     -44.06071,
+     -20.0222
+    ],
+    [
+     -44.06213,
+     -20.02156
+    ],
+    [
+     -44.06372,
+     -20.02081
+    ],
+    [
+     -44.06464,
+     -20.02037
+    ],
+    [
+     -44.06487,
+     -20.0203
+    ],
+    [
+     -44.06506,
+     -20.02031
+    ],
+    [
+     -44.06524,
+     -20.02031
+    ],
+    [
+     -44.06563,
+     -20.02036
+    ],
+    [
+     -44.06594,
+     -20.02036
+    ],
+    [
+     -44.06602,
+     -20.02031
+    ],
+    [
+     -44.06615,
+     -20.02025
+    ],
+    [
+     -44.06621,
+     -20.02
+    ],
+    [
+     -44.06628,
+     -20.01953
+    ],
+    [
+     -44.06638,
+     -20.01872
+    ],
+    [
+     -44.0659,
+     -20.01872
+    ],
+    [
+     -44.06568,
+     -20.01862
+    ],
+    [
+     -44.06544,
+     -20.01839
+    ],
+    [
+     -44.06538,
+     -20.01812
+    ],
+    [
+     -44.06544,
+     -20.01782
+    ],
+    [
+     -44.06571,
+     -20.01718
+    ],
+    [
+     -44.06589,
+     -20.01686
+    ],
+    [
+     -44.06612,
+     -20.01675
+    ],
+    [
+     -44.06636,
+     -20.01682
+    ],
+    [
+     -44.06659,
+     -20.017
+    ],
+    [
+     -44.06659,
+     -20.01716
+    ],
+    [
+     -44.06634,
+     -20.01754
+    ]
    ]
   }
  ]
