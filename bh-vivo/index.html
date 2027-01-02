@@ -777,7 +777,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus BHTrans dados rotas</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus pontos movimentados</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -12865,6 +12865,7 @@ return maplibregl$1;
   // controle dos pontos pelo Fagner: decisao do proximo ponto, espera
   // no ponto ate ele mandar sair (sem saida automatica)
   var linhaDecisaoPonto = 'parar'; // 'parar' | 'pular'
+  var linhaDecisaoManualPonto = false; // comando do Fagner vence o automatico
   var linhaAguardandoSaida = false, linhaNoPontoTerminal = false;
   var linhaUltimoHudPonto = '';
   var linhaBuscaSequencia = 0;
@@ -12873,6 +12874,55 @@ return maplibregl$1;
 
   function linhaAutomaticaAtiva() {
     return !!(linhaAutomatica && linhaAtual && rotaPontos.length > 1);
+  }
+  // Movimento estimado do ponto existente: nao inventa ponto nem diz
+  // que e demanda oficial. Usa nome do arquivo (terminal, estacao,
+  // hospital, escola, shopping...), trecho da viagem, horario/dia e
+  // espacamento entre pontos. Movimentado para por padrao; tranquilo
+  // passa direto, salvo comando manual do Fagner nos botoes.
+  function textoSemAcentoLinha(texto) {
+    return String(texto || '').toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  function classificarMovimentoParadas(paradas, totalRota) {
+    var fatorHora = fatorOcupacaoHorario();
+    (paradas || []).forEach(function (parada, i) {
+      if (parada.terminal) {
+        parada.movimento = 100; parada.movimentoRotulo = 'terminal';
+        parada.pararAutomatico = true; return;
+      }
+      var fracao = totalRota > 0 ? parada.progresso / totalRota : 0;
+      var nome = textoSemAcentoLinha(parada.nome);
+      var pontos = formaOcupacaoRota(fracao) * 34 + fatorHora * 20;
+      if (/terminal|estacao|metro|rodoviaria|aeroporto/.test(nome)) pontos += 34;
+      else if (/hospital|upa|pronto|clinica|saude/.test(nome)) pontos += 27;
+      else if (/escola|universidade|faculdade|colegio|puc|senai|senac/.test(nome)) pontos += 23;
+      else if (/shopping|mercado|supermercado|atacad|mall|feira/.test(nome)) pontos += 23;
+      else if (/praca|centro|prefeitura|forum|delegacia/.test(nome)) pontos += 17;
+      else if (/igreja|paroquia|santuario/.test(nome)) pontos += 9;
+      var antes = i > 0 ? parada.progresso - paradas[i - 1].progresso : 9999;
+      var depois = i < paradas.length - 1
+        ? paradas[i + 1].progresso - parada.progresso : 9999;
+      var vizinho = Math.min(antes, depois);
+      if (vizinho >= 520) pontos += 11;
+      else if (vizinho >= 360) pontos += 7;
+      else if (vizinho < 170) pontos -= 10;
+      parada.movimento = Math.max(0, Math.min(100, Math.round(pontos)));
+      parada.movimentoRotulo = parada.movimento >= 58 ? 'movimentado'
+        : parada.movimento >= 44 ? 'medio' : 'tranquilo';
+      parada.pararAutomatico = parada.movimentoRotulo === 'movimentado' ||
+        (parada.movimentoRotulo === 'medio' && fatorHora >= 0.55);
+    });
+    return paradas;
+  }
+  function aplicarDecisaoAutomaticaPonto() {
+    linhaDecisaoManualPonto = false;
+    var parada = linhaAtual && linhaAtual.paradas
+      ? linhaAtual.paradas[linhaIndiceParada] : null;
+    linhaDecisaoPonto = !parada || parada.terminal || parada.pararAutomatico
+      ? 'parar' : 'pular';
+    linhaUltimoHudPonto = '';
+    return linhaDecisaoPonto;
   }
   function atualizarControlePontoLinha() {
     var caixa = document.getElementById('controlePontoLinha');
@@ -12922,15 +12972,24 @@ return maplibregl$1;
       return;
     }
     var ate = Math.max(0, Math.round(parada.progresso - rotaProgressoAtual));
-    chave = linhaIndiceParada + '|' + linhaDecisaoPonto + '|' + Math.round(ate / 10);
+    chave = linhaIndiceParada + '|' + linhaDecisaoPonto + '|' + linhaDecisaoManualPonto + '|' + (parada.movimentoRotulo || '') + '|' + Math.round(ate / 10);
     if (chave === linhaUltimoHudPonto) return;
     linhaUltimoHudPonto = chave;
     titulo.textContent = '🚏 Próximo ponto ' + (linhaIndiceParada + 1) + '/' +
       linhaAtual.paradas.length + ': ' + (parada.nome || 'ponto de ônibus');
+    var movimentoTexto = parada.terminal ? '🏁 terminal'
+      : parada.movimentoRotulo === 'movimentado' ? '🔥 ponto movimentado'
+      : parada.movimentoRotulo === 'medio' ? '👥 movimento médio'
+      : '🌿 ponto tranquilo';
     detalhe.textContent = 'Ônibus automático • faltam ' + ate + ' m • ' +
-      (linhaDecisaoPonto === 'pular'
-        ? 'você mandou PULAR este ponto.'
-        : 'vai PARAR neste ponto; pule se não quiser.');
+      movimentoTexto + ' • ' +
+      (linhaDecisaoManualPonto
+        ? (linhaDecisaoPonto === 'pular'
+          ? 'você mandou PULAR este ponto.'
+          : 'você mandou PARAR neste ponto.')
+        : (linhaDecisaoPonto === 'pular'
+          ? 'vai passar direto; aperte Parar se quiser descer/subir.'
+          : 'vai PARAR neste ponto; pule se não quiser.'));
     botaoParar.style.display = '';
     botaoPular.style.display = '';
     botaoSair.style.display = 'none';
@@ -12944,6 +13003,7 @@ return maplibregl$1;
   function decidirPontoLinha(decisao) {
     if (!linhaAutomaticaAtiva() || linhaAguardandoSaida) return;
     linhaDecisaoPonto = decisao === 'pular' ? 'pular' : 'parar';
+    linhaDecisaoManualPonto = true;
     linhaUltimoHudPonto = '';
     var parada = proximaParadaLinha();
     statusEl.textContent = linhaDecisaoPonto === 'pular'
@@ -13077,7 +13137,7 @@ return maplibregl$1;
   }
   function carregarListasLinhas() {
     if (linhasBhtrans.length) return;
-    fetchComTimeout('linhas-bhtrans.json?v=bhvivo133', {}, 30000)
+    fetchComTimeout('linhas-bhtrans.json?v=bhvivo134', {}, 30000)
       .then(function (r) { if (!r.ok) throw new Error('BHTrans HTTP ' + r.status); return r.json(); })
       .then(function (dados) {
         linhasBhtrans = (dados && dados.linhas) || [];
@@ -13177,7 +13237,7 @@ return maplibregl$1;
     }
     if (window.linesDatabase) { pronto(linhasDoDadosRotas(window.linesDatabase)); return; }
     var script = document.createElement('script');
-    script.src = 'dados_rotas.js?v=bhvivo133';
+    script.src = 'dados_rotas.js?v=bhvivo134';
     script.onload = function () {
       pronto(linhasDoDadosRotas(window.linesDatabase));
     };
@@ -13288,9 +13348,13 @@ return maplibregl$1;
     var fimRota = pontoNaRota(totalRota);
     base.paradas.push({ x: fimRota.x, z: fimRota.z, nome: base.terminalFinal || base.para,
       progresso: totalRota - 6, terminal: true });
+    classificarMovimentoParadas(base.paradas, totalRota);
+    base.pontosMovimentados = base.paradas.filter(function (p) {
+      return !p.terminal && p.movimentoRotulo === 'movimentado';
+    }).length;
     linhaIndiceParada = 0; linhaParadaPreparada = -1;
     linhaPausaAte = 0; linhaBloqueadaAte = 0;
-    linhaDecisaoPonto = 'parar'; linhaAguardandoSaida = false;
+    aplicarDecisaoAutomaticaPonto(); linhaAguardandoSaida = false;
     linhaNoPontoTerminal = false; linhaUltimoHudPonto = '';
     // nasce no inicio da linha, alinhado ao trajeto, faixa da direita
     var inicio = pontoNaRota(0);
@@ -13325,7 +13389,7 @@ return maplibregl$1;
     document.getElementById('textoGuia').textContent =
       'Linha ' + base.ref + ' automática';
     document.getElementById('distGuia').textContent =
-      base.paradas.length + ' pontos • ' +
+      base.paradas.length + ' pontos • ' + base.pontosMovimentados + ' movimentados • ' +
       (totalRota / 1000).toFixed(1).replace('.', ',') + ' km';
     document.getElementById('setaGuia').textContent = '🚌';
     document.getElementById('gps').classList.add('fechado');
@@ -13334,8 +13398,9 @@ return maplibregl$1;
     }
     atualizarControlePontoLinha();
     statusEl.textContent = '🚌 Linha ' + base.ref + ' • ' + base.nome +
-      ': aperte L ou 🔑 Ligar que o ônibus anda automático. Você controla ' +
-      'os pontos: Parar neste ponto, Pular ponto e Sair do ponto quando mandar.';
+      ': aperte L ou 🔑 Ligar que o ônibus anda automático e para de ' +
+      'preferência nos pontos movimentados. Você controla cada ponto: ' +
+      'Parar neste ponto, Pular ponto e Sair do ponto quando mandar.';
   }
   function proximaParadaLinha() {
     if (!linhaAtual || !linhaAtual.paradas) return null;
@@ -13344,6 +13409,7 @@ return maplibregl$1;
              rotaProgressoAtual - 28 &&
            linhaParadaPreparada !== linhaIndiceParada) {
       linhaIndiceParada++; // ponto ficou para tras (desvio): nao volta
+      aplicarDecisaoAutomaticaPonto();
     }
     return linhaAtual.paradas[linhaIndiceParada] || null;
   }
@@ -13386,15 +13452,23 @@ return maplibregl$1;
     atualizarControlePontoLinha();
     if (parada) {
       var ateParada = parada.progresso - rotaProgressoAtual;
-      if (ateParada < 520 && !embarcando) prepararParadaLinha(parada);
+      if (ateParada < 520 && !embarcando && linhaDecisaoPonto === 'parar') {
+        prepararParadaLinha(parada);
+      } else if (linhaDecisaoPonto === 'pular' && !parada.terminal &&
+                 linhaParadaPreparada === linhaIndiceParada) {
+        linhaParadaPreparada = -1;
+        ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
+      }
       if (linhaDecisaoPonto === 'pular' && !parada.terminal) {
         if (ateParada <= 7) {
           // Fagner mandou pular: nao para, nao abre porta, segue automatico
-          statusEl.textContent = '⏭️ Ponto pulado por você: ' +
-            (parada.nome || 'ponto de ônibus') + '. Seguindo automático.';
+          statusEl.textContent = (linhaDecisaoManualPonto
+            ? '⏭️ Ponto pulado por você: '
+            : '🌿 Ponto tranquilo, seguindo automático: ') +
+            (parada.nome || 'ponto de ônibus') + '.';
           linhaIndiceParada++;
           linhaParadaPreparada = -1;
-          linhaDecisaoPonto = 'parar'; // proximo ponto volta ao seu comando
+          aplicarDecisaoAutomaticaPonto(); // proximo segue movimento/comando
           linhaUltimoHudPonto = '';
           ponto.visible = false; pontoPosicionado = false; servicoPonto = null;
           atualizarControlePontoLinha();
@@ -13419,7 +13493,7 @@ return maplibregl$1;
           }
           linhaIndiceParada++;
           linhaParadaPreparada = -1;
-          linhaDecisaoPonto = 'parar';
+          aplicarDecisaoAutomaticaPonto();
           linhaUltimoHudPonto = '';
           if (parada.terminal) {
             linhaAutomatica = false;
