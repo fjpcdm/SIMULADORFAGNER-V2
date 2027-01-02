@@ -745,7 +745,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha fiel transito regras</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linha mapa igual livre</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -5726,10 +5726,13 @@ return maplibregl$1;
     // ruas separadas do detalhe: a rua da frente NUNCA espera predio,
     // calcada, arvore e poste das regioes anteriores (era o corredor
     // ficando para tras no meio do trajeto)
+    // semaforo/PARE/preferencia/faixa/placa de no entram JUNTO com a
+    // rua (nao no detalhe secundario): era a Linha sem sinais/placas
+    // enquanto o detalhe esperava atras do corredor. Uma vez so.
     return {
-      ruas: [etapaNos, etapaVias, etapaRuasImediatas],
-      detalhe: [etapaRelacoesPredios, etapaDetalhes, etapaPostes, etapaArvores, etapaSinais, etapaLugares],
-      sinais: [etapaSinais]
+      ruas: [etapaNos, etapaVias, etapaRuasImediatas, etapaSinais],
+      detalhe: [etapaRelacoesPredios, etapaDetalhes, etapaPostes, etapaArvores, etapaLugares],
+      sinais: []
     };
   }
 
@@ -5754,7 +5757,10 @@ return maplibregl$1;
       if (rel < -600) return 10000000 - rel; // atras da viagem: por ultimo
       // centro da rota manda: rua da frente até ~2,6 km antes de qualquer
       // lado; lado perto nunca segura o próximo trecho da pista
-      if (item.somenteRuas) return -9000 + Math.max(0, rel);
+      // regiao completa perto (-5000+dist) desenha antes da rua rapida
+      // longe do corredor: marcacao/placa/semaforo do trecho atual nao
+      // esperam quilometros de corredor (mapa da Linha igual ao Livre)
+      if (item.somenteRuas) return -4200 + Math.max(0, rel);
       return Math.max(0, rel) + (item.centroRota ? 0 : 2600);
     }
     var pos = paraXZ(item.lat, item.lon);
@@ -5956,7 +5962,12 @@ return maplibregl$1;
         filaDesenhoDetalhe.splice(iD, 1)[0].resolve();
       }
     }
-    if (coberturaRuasAdiante() < 2200) {
+    var emLinhaVigia = typeof linhaAutomaticaAtiva === 'function' &&
+      linhaAutomaticaAtiva();
+    // Linha: corredor curto (mapa ao redor igual ao Livre manda); limiar
+    // de 2200 recolocava o corredor na fila a cada 1,2 s e ele passava
+    // na frente da regiao completa perto para sempre
+    if (coberturaRuasAdiante() < (emLinhaVigia ? 850 : 2200)) {
       ultimoCorredorRota = -99999;
       carregarCorredorRota(prog, true);
     }
@@ -6318,7 +6329,7 @@ return maplibregl$1;
           if (relOrdem < -600) return 10000000 - relOrdem;
           // pista continua manda: rua de todo o corredor adiante baixa
           // antes da regiao completa/detalhe; completa so perto, depois
-          if (item.somenteRuas) return -9000 + Math.max(0, relOrdem);
+          if (item.somenteRuas) return -4200 + Math.max(0, relOrdem);
           return Math.max(0, relOrdem) + (item.centroRota ? 0 : 2600);
         }
         var p = paraXZ(item.lat, item.lon);
@@ -6562,7 +6573,7 @@ return maplibregl$1;
     // carregamento ao redor igual ao Modo Livre (ruas que cortam,
     // faixas, nome da rua e semaforos perto). Corredor longo enchia a
     // fila e o detalhe ao redor nunca entrava.
-    var alcanceCorredor = emLinhaCorredor ? (aparelhoLeve ? 1500 : 2200)
+    var alcanceCorredor = emLinhaCorredor ? (aparelhoLeve ? 950 : 1400)
       : (aparelhoLeve ? 2600 : 3600);
     for (var d = Math.max(0, progresso - 200); d < progresso + alcanceCorredor; d += 250) {
       var pt = pontoNaRota(d); if (!pt) break;
@@ -9796,9 +9807,17 @@ return maplibregl$1;
                     v.tipo === 'onibus' ? 3.4 : 0;
     var vista = direcaoVistaJogador();
     var melhor = null;
+    var emLinhaPool = typeof linhaAutomaticaAtiva === 'function' &&
+      linhaAutomaticaAtiva();
+    // candidatos perto do onibus: sortear na cidade inteira (milhares de
+    // segmentos de trechos passados) quase nunca caia a 380-980 m e a
+    // Linha ficava sem transito visivel
+    var poolNascimento = segmentosPertoDe(focoAtualX, focoAtualZ,
+      emLinhaPool ? 1050 : 1200);
+    if (poolNascimento.length < 20) poolNascimento = segmentosRua;
     for (var tentativa = 0; tentativa < (aparelhoLeve ? 55 : 110); tentativa++) {
-      if (!segmentosRua.length) break;
-      var seg = segmentosRua[Math.floor(Math.random() * segmentosRua.length)];
+      if (!poolNascimento.length) break;
+      var seg = poolNascimento[Math.floor(Math.random() * poolNascimento.length)];
       if (!seg || (seg.metade || 0) < metadeMin || seg.comp < 22) continue;
       if (v.tipo !== 'onibus' && seg.exclusivaOnibus) continue;
       var dirs = seg.sentido === 0 ? [1,-1] : [seg.sentido];
@@ -12516,8 +12535,8 @@ return maplibregl$1;
           var taS = pcS / pedS, tbS = (pcS + 1) / pedS;
           var axS = pa.x + dxS * taS, azS = pa.z + dzS * taS;
           var bxS = pa.x + dxS * tbS, bzS = pa.z + dzS * tbS;
-          var yAS = 0.015 + alturaEstruturaEm(axS, azS, uxS, uzS);
-          var yBS = 0.015 + alturaEstruturaEm(bxS, bzS, uxS, uzS);
+          var yAS = 0.004 + alturaEstruturaEm(axS, azS, uxS, uzS);
+          var yBS = 0.004 + alturaEstruturaEm(bxS, bzS, uxS, uzS);
           var baseS = vRota.length / 3;
           vRota.push(axS + pxS, yAS, azS + pzS, axS - pxS, yAS, azS - pzS,
                      bxS + pxS, yBS, bzS + pzS, bxS - pxS, yBS, bzS - pzS);
@@ -12539,6 +12558,7 @@ return maplibregl$1;
         geoRota.setIndex(iRota);
         geoRota.computeVertexNormals();
         asfaltoRotaImediato = new THREE.Mesh(geoRota, matRua);
+        asfaltoRotaImediato.renderOrder = -1; // reserva sob o asfalto OSM: nunca cobre marcacao/nome
         cena.add(registrarMalhaRelevo(asfaltoRotaImediato, 'mundo'));
         entradaAsfaltoRota = malhasRelevo[malhasRelevo.length - 1];
         entradaAsfaltoRota.dirsRota = dirRota;
@@ -13137,7 +13157,7 @@ return maplibregl$1;
     }
     if (window.linesDatabase) { pronto(linhasDoDadosRotas(window.linesDatabase)); return; }
     var script = document.createElement('script');
-    script.src = 'dados_rotas.js?v=bhvivo141';
+    script.src = 'dados_rotas.js?v=bhvivo142';
     script.onload = function () {
       pronto(linhasDoDadosRotas(window.linesDatabase));
     };
@@ -13209,7 +13229,7 @@ return maplibregl$1;
   function carregarLinhasBarreiro() {
     if (linhasBarreiro.length || linhasBarreiroCarregando) return;
     linhasBarreiroCarregando = true;
-    fetch('linhas-barreiro.json?v=bhvivo141', { cache: 'no-cache' })
+    fetch('linhas-barreiro.json?v=bhvivo142', { cache: 'no-cache' })
       .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
       .then(function (dados) {
         linhasBarreiro = ((dados && dados.linhas) || []).filter(function (l) {
@@ -13497,10 +13517,11 @@ return maplibregl$1;
     embarcando = false;
     var llInicio = paraLatLon(onibus.position.x, onibus.position.z);
     limparFilaLonge(llInicio.lat, llInicio.lon);
+    linhaAutomatica = true; // antes de carregar: corredor curto da Linha
     carregarSaidaExata(llInicio.lat, llInicio.lon);
+    carregarMapaAoRedorLivre(); // mapa igual ao Modo Livre ja na abertura
     carregarCorredorRota(0, true);
     iniciarOcupacaoViagem();
-    linhaAutomatica = true;
     var guia = document.getElementById('guiaGps');
     if (guia) guia.style.display = 'flex';
     document.getElementById('textoGuia').textContent =
