@@ -745,7 +745,7 @@
 </div>
 
 <div id="gps">
-  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus modo linha overpass</small></h3>
+  <h3 id="tituloMenuJogo">🚌 De onde vamos sair? <small style="color:#b77900">v Fagner Bus linhas lista ponto inicial</small></h3>
   <div id="abasModoJogo" role="tablist" aria-label="Modo de jogo">
     <button id="abaModoLivre" type="button">🧭 Modo Livre</button>
     <button id="abaModoLinha" type="button">🚌 Modo Linha</button>
@@ -765,11 +765,16 @@
   <input id="numeroIdentificacao" placeholder="Ex.: 303M" autocomplete="off" maxlength="12">
   <div id="painelIdentificacao" style="background:#10243a;color:#fff;border-radius:10px;padding:9px 11px;margin:6px 0;font-weight:bold"></div>
   <div id="modoLinhaPainel" style="display:none">
-    <label for="linhaRef">🔢 Número da linha</label>
+    <label for="linhaLista">🚌 Escolha a linha pelo número</label>
+    <select id="linhaLista" aria-label="Escolher linha pelo número"><option value="">Carregando linhas do mapa…</option></select>
+    <label id="rotuloSentidoLinha" for="linhaSentidoLista" style="display:none">➡ Sentido da linha</label>
+    <select id="linhaSentidoLista" aria-label="Escolher sentido da linha" style="display:none" disabled><option value="">Escolha o sentido…</option></select>
+    <div class="ajudaLinha">Escolheu o número, o mapa já abre no ponto inicial da linha, com o ônibus parado e desligado. Aperte 🔑 Ligar para andar automático.</div>
+    <label for="linhaRef">🔢 Ou digite outra linha</label>
     <input id="linhaRef" placeholder="Ex.: 2150 ou 303M" autocomplete="off" maxlength="12">
     <button id="buscarLinha" type="button">🔎 Buscar rota e pontos no mapa</button>
     <div id="opcoesLinha"></div>
-    <div id="linhaInfo">Digite a linha e busque: a rota e os pontos vêm do mapa real (Overpass/OpenStreetMap). O ônibus anda automático e para nos pontos.</div>
+    <div id="linhaInfo">A lista vem das rotas reais do mapa (Overpass/OpenStreetMap). Linha que não está completa no mapa continua podendo ser montada pelos endereços abaixo, sem inventar ponto.</div>
     <div class="ajudaLinha">Se a linha não estiver completa no mapa, pegue origem e destino (ex.: do Moovit) e monte aqui — sem inventar ponto:</div>
     <label for="linhaOrigem">📍 Origem da linha</label>
     <input id="linhaOrigem" placeholder="Ex.: Terminal Ibirité" autocomplete="off">
@@ -12824,6 +12829,8 @@ return maplibregl$1;
   var linhaAutomatica = false, linhaIndiceParada = 0;
   var linhaParadaPreparada = -1, linhaPausaAte = 0, linhaBloqueadaAte = 0;
   var linhaBuscaSequencia = 0;
+  var sentidosLinhaAtual = [];
+  var listaLinhasCarregada = false, listaLinhasCarregando = false;
   var BBOX_LINHA = '-20.25,-44.40,-19.50,-43.50'; // regiao metropolitana BH
 
   function linhaAutomaticaAtiva() {
@@ -12959,11 +12966,12 @@ return maplibregl$1;
       return limpas;
     });
   }
-  function prepararLinhaEscolhida(base) {
+  function prepararLinhaEscolhida(base, sequencia) {
     var info = document.getElementById('linhaInfo');
     var botaoIniciar = document.getElementById('iniciarLinha');
     if (info) info.textContent = '🚌 ' + base.nome + ' — buscando pontos reais no mapa…';
     return buscarPontosReaisNaRota(base.coords).then(function (paradas) {
+      if (sequencia && sequencia !== linhaBuscaSequencia) return null;
       base.paradas = paradas;
       linhaAtual = base;
       if (botaoIniciar) botaoIniciar.disabled = false;
@@ -12973,12 +12981,13 @@ return maplibregl$1;
           paradas.length + ' ponto(s) real(is) do mapa' +
           (base.buracos ? ' • atenção: ' + base.buracos +
             ' trecho(s) com falha no cadastro da rota' : '') +
-          '. Aperte “Iniciar linha automática”.';
+          '. Abrindo o mapa no ponto inicial…';
       }
       statusEl.textContent = '🚌 Linha ' + base.ref + ' pronta: ' + base.nome +
         ' (' + paradas.length + ' pontos reais).';
       return base;
     }, function () {
+      if (sequencia && sequencia !== linhaBuscaSequencia) return null;
       base.paradas = [];
       linhaAtual = base;
       if (botaoIniciar) botaoIniciar.disabled = false;
@@ -12989,6 +12998,190 @@ return maplibregl$1;
       }
       return base;
     });
+  }
+
+  // lista suspensa de linhas: numeros reais das relacoes de rota do
+  // OpenStreetMap na regiao (Overpass, so etiquetas: leve). Fica
+  // guardada no aparelho por 7 dias (super cache da lista).
+  function compararRefLinha(a, b) {
+    var na = parseInt(a, 10), nb = parseInt(b, 10);
+    var va = isNaN(na) ? 1e12 : na, vb = isNaN(nb) ? 1e12 : nb;
+    if (va !== vb) return va - vb;
+    return String(a).localeCompare(String(b), 'pt-BR');
+  }
+  function preencherListaLinhas(linhas) {
+    var lista = document.getElementById('linhaLista');
+    if (!lista) return;
+    var atual = lista.value;
+    lista.innerHTML = '';
+    var primeira = document.createElement('option');
+    primeira.value = '';
+    primeira.textContent = 'Escolha uma linha (' + linhas.length +
+      ' no mapa)…';
+    lista.appendChild(primeira);
+    var tem303M = linhas.some(function (l) { return l.ref === '303M'; });
+    if (!tem303M) {
+      // 303M nao tem relacao completa no mapa: entra na lista para
+      // montar pelos enderecos reais, sem inventar rota nem ponto
+      var especial = document.createElement('option');
+      especial.value = '__303M__';
+      especial.textContent = '303M — Terminal Ibirité ⇄ BH (montar pelos endereços)';
+      lista.appendChild(especial);
+    }
+    linhas.forEach(function (linha) {
+      var opcao = document.createElement('option');
+      opcao.value = linha.ref;
+      opcao.textContent = linha.rotulo;
+      lista.appendChild(opcao);
+    });
+    if (atual) lista.value = atual;
+  }
+  function agruparLinhasDoMapa(elementos) {
+    var porRef = {};
+    (elementos || []).forEach(function (el) {
+      if (!el || el.type !== 'relation' || !el.tags) return;
+      var ref = escaparRefOverpass(el.tags.ref || '');
+      if (!ref || ref.length > 10 || /[;\/]/.test(ref)) return;
+      var de = String(el.tags.from || '').trim();
+      var para = String(el.tags.to || '').trim();
+      var nome = String(el.tags.name || '').trim();
+      var assinatura = (de + '|' + para + '|' + nome).toLowerCase();
+      if (!porRef[ref]) {
+        porRef[ref] = { ref: ref, assinaturas: {}, rotulo: ref };
+      }
+      var item = porRef[ref];
+      item.assinaturas[assinatura] = true;
+      if (item.rotulo === ref && de && para) {
+        item.rotulo = ref + ' — ' + de + ' → ' + para;
+      } else if (item.rotulo === ref && nome) {
+        item.rotulo = ref + ' — ' +
+          nome.replace(new RegExp('^' + ref + '\\s*-\\s*'), '');
+      }
+    });
+    return Object.keys(porRef).sort(compararRefLinha).map(function (ref) {
+      var item = porRef[ref];
+      var sentidos = Object.keys(item.assinaturas).length;
+      var rotulo = item.rotulo;
+      if (sentidos > 1 && rotulo.indexOf('sentido') < 0) {
+        rotulo += ' (' + sentidos + ' sentidos)';
+      }
+      return { ref: ref, rotulo: rotulo.slice(0, 110) };
+    });
+  }
+  function carregarListaLinhasOverpass() {
+    if (listaLinhasCarregada || listaLinhasCarregando) return;
+    var info = document.getElementById('linhaInfo');
+    try {
+      var guardada = JSON.parse(
+        localStorage.getItem('fagner-bus-linhas-overpass-v1') || 'null');
+      if (guardada && guardada.linhas && guardada.linhas.length &&
+          Date.now() - guardada.quando < 7 * 24 * 3600 * 1000) {
+        preencherListaLinhas(guardada.linhas);
+        listaLinhasCarregada = true;
+        if (info && !linhaAtual) {
+          info.textContent = '✅ ' + guardada.linhas.length +
+            ' linhas do mapa na lista (guardada no aparelho). ' +
+            'Escolha pelo número que o mapa abre no ponto inicial.';
+        }
+        return;
+      }
+    } catch (e) {}
+    listaLinhasCarregando = true;
+    var consulta = '[out:json][timeout:35];' +
+      'relation["type"="route"]["route"~"^(bus|trolleybus)$"]["ref"](' +
+      BBOX_LINHA + ');out tags;';
+    consultarOverpassLinha(consulta, 45000).then(function (dados) {
+      var linhas = agruparLinhasDoMapa(dados && dados.elements);
+      if (!linhas.length) throw new Error('lista vazia');
+      preencherListaLinhas(linhas);
+      listaLinhasCarregada = true;
+      try {
+        localStorage.setItem('fagner-bus-linhas-overpass-v1',
+          JSON.stringify({ quando: Date.now(), linhas: linhas }));
+      } catch (e) {}
+      if (info && !linhaAtual) {
+        info.textContent = '✅ ' + linhas.length +
+          ' linhas do mapa na lista. Escolha pelo número que o ' +
+          'mapa abre no ponto inicial.';
+      }
+    }).catch(function () {
+      var lista = document.getElementById('linhaLista');
+      if (lista) {
+        lista.innerHTML = '<option value="">Lista indisponível agora — digite a linha abaixo</option>';
+      }
+      if (info && !linhaAtual) {
+        info.textContent = '⚠️ A lista de linhas não carregou agora ' +
+          '(internet/Overpass). Digite o número abaixo ou monte ' +
+          'pelos endereços; ao voltar ao Modo Linha eu tento de novo.';
+      }
+    }).then(function () { listaLinhasCarregando = false; });
+  }
+  function preencherSentidosLinha(sentidos, selecionado) {
+    sentidosLinhaAtual = sentidos || [];
+    var rotulo = document.getElementById('rotuloSentidoLinha');
+    var lista = document.getElementById('linhaSentidoLista');
+    if (!lista) return;
+    lista.innerHTML = '';
+    sentidosLinhaAtual.forEach(function (sentido, indice) {
+      var opcao = document.createElement('option');
+      opcao.value = String(indice);
+      opcao.textContent = sentido.nome + (sentido.total
+        ? ' • ' + (sentido.total / 1000).toFixed(1).replace('.', ',') + ' km'
+        : '');
+      lista.appendChild(opcao);
+    });
+    var mostrar = sentidosLinhaAtual.length > 0;
+    if (rotulo) rotulo.style.display = mostrar ? '' : 'none';
+    lista.style.display = mostrar ? '' : 'none';
+    lista.disabled = !mostrar;
+    if (mostrar) {
+      lista.value = String(Math.max(0,
+        Math.min(selecionado || 0, sentidosLinhaAtual.length - 1)));
+    }
+  }
+  // escolheu numero/sentido: busca pontos reais e ja abre o mapa no
+  // ponto inicial, onibus parado e desligado esperando o Ligar
+  function abrirLinhaNoPontoInicial(base, sequencia) {
+    return prepararLinhaEscolhida(base, sequencia).then(function (preparada) {
+      if (!preparada) return;
+      if (sequencia && sequencia !== linhaBuscaSequencia) return;
+      iniciarLinhaAutomatica();
+    });
+  }
+  function escolherSentidoLinha(indice) {
+    var sentido = sentidosLinhaAtual[indice];
+    if (!sentido) return;
+    var lista = document.getElementById('linhaSentidoLista');
+    if (lista) lista.value = String(indice);
+    if (!sentido.coords) { // montar pelos enderecos (ex.: 303M)
+      var campoRef = document.getElementById('linhaRef');
+      if (campoRef) campoRef.value = sentido.ref;
+      var origem = document.getElementById('linhaOrigem');
+      var destino = document.getElementById('linhaDestino');
+      if (origem) origem.value = sentido.de;
+      if (destino) destino.value = sentido.para;
+      montarLinhaPorEnderecos();
+      return;
+    }
+    var sequencia = ++linhaBuscaSequencia;
+    abrirLinhaNoPontoInicial(sentido, sequencia);
+  }
+  function escolherLinhaDaLista() {
+    var lista = document.getElementById('linhaLista');
+    if (!lista || !lista.value) return;
+    if (lista.value === '__303M__') {
+      preencherSentidosLinha([
+        { ref: '303M', nome: '303M - Terminal Ibirité/BH',
+          de: 'Terminal Ibirité', para: 'BH', total: 0 },
+        { ref: '303M', nome: '303M - BH/Terminal Ibirité',
+          de: 'BH', para: 'Terminal Ibirité', total: 0 }
+      ], 0);
+      escolherSentidoLinha(0);
+      return;
+    }
+    var campoRef = document.getElementById('linhaRef');
+    if (campoRef) campoRef.value = lista.value;
+    buscarLinhaOverpass();
   }
   function buscarLinhaOverpass() {
     var campo = document.getElementById('linhaRef');
@@ -13030,6 +13223,7 @@ return maplibregl$1;
           fonte: 'overpass' });
       });
       if (!sentidos.length) {
+        preencherSentidosLinha([], 0);
         if (info) {
           info.textContent = '⚠️ A linha ' + ref + ' não está completa no mapa ' +
             '(acontece com várias metropolitanas). Não invento rota: ' +
@@ -13040,26 +13234,18 @@ return maplibregl$1;
           ' sem rota completa no mapa: monte pelos endereços.';
         return;
       }
-      if (info) {
-        info.textContent = '🚌 Linha ' + ref + ': escolha o sentido (' +
-          sentidos.length + ' achado(s) no mapa):';
+      var listaNumeros = document.getElementById('linhaLista');
+      if (listaNumeros && listaNumeros.value !== ref) {
+        listaNumeros.value = ref;
       }
-      sentidos.forEach(function (sentido) {
-        var b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'opcaoSentidoLinha';
-        b.textContent = '➡ ' + sentido.nome + ' • ' +
-          (sentido.total / 1000).toFixed(1).replace('.', ',') + ' km';
-        b.addEventListener('click', function () {
-          Array.prototype.forEach.call(
-            opcoes.querySelectorAll('button'),
-            function (outro) { outro.classList.remove('selecionada'); });
-          b.classList.add('selecionada');
-          prepararLinhaEscolhida(sentido);
-        });
-        opcoes.appendChild(b);
-      });
-      if (sentidos.length === 1) opcoes.querySelector('button').click();
+      preencherSentidosLinha(sentidos, 0);
+      if (info) {
+        info.textContent = '🚌 Linha ' + ref + ': ' + sentidos.length +
+          ' sentido(s) no mapa. Abrindo no ponto inicial do primeiro; ' +
+          'para trocar, abra o menu e mude o sentido na lista.';
+      }
+      // ja abre o mapa no ponto inicial, sem outro toque
+      abrirLinhaNoPontoInicial(sentidos[0], minhaBusca);
     }, function () {
       if (minhaBusca !== linhaBuscaSequencia) return;
       if (info) {
@@ -13095,10 +13281,10 @@ return maplibregl$1;
         if (minhaBusca !== linhaBuscaSequencia) return;
         var coords = resultado.rota.geometry.coordinates;
         var nome = ref + ' - ' + origem.nome + '/' + destino.nome;
-        return prepararLinhaEscolhida({ ref: ref, nome: nome,
+        return abrirLinhaNoPontoInicial({ ref: ref, nome: nome,
           de: origem.nome, para: destino.nome, coords: coords,
           total: resultado.rota.distance || 0, buracos: 0,
-          fonte: 'enderecos' });
+          fonte: 'enderecos' }, minhaBusca);
       });
     }).catch(function (erro) {
       if (minhaBusca !== linhaBuscaSequencia) return;
@@ -13143,7 +13329,7 @@ return maplibregl$1;
       if (infoP && isFinite(infoP.progresso)) p.progresso = infoP.progresso;
     });
     base.paradas = (base.paradas || [])
-      .filter(function (p) { return p.progresso > 100 && p.progresso < totalRota - 40; })
+      .filter(function (p) { return !p.terminal && p.progresso > 100 && p.progresso < totalRota - 40; })
       .sort(function (a, b) { return a.progresso - b.progresso; });
     // terminal final: fim real do trajeto, todos descem
     var fimRota = pontoNaRota(totalRota);
@@ -13313,6 +13499,7 @@ return maplibregl$1;
         ? '🚌 Modo Linha ' : '🚌 De onde vamos sair? ';
     }
     if (modoJogoAtual === 'linha') {
+      carregarListaLinhasOverpass();
       var campoRef = document.getElementById('linhaRef');
       if (campoRef && !campoRef.value && numeroLinhaAtual) {
         campoRef.value = numeroLinhaAtual;
@@ -13332,6 +13519,16 @@ return maplibregl$1;
       .addEventListener('click', montarLinhaPorEnderecos);
     document.getElementById('iniciarLinha')
       .addEventListener('click', iniciarLinhaAutomatica);
+    var listaLinhasEl = document.getElementById('linhaLista');
+    if (listaLinhasEl) {
+      listaLinhasEl.addEventListener('change', escolherLinhaDaLista);
+    }
+    var listaSentidosEl = document.getElementById('linhaSentidoLista');
+    if (listaSentidosEl) {
+      listaSentidosEl.addEventListener('change', function () {
+        escolherSentidoLinha(parseInt(listaSentidosEl.value, 10) || 0);
+      });
+    }
     var campoRef = document.getElementById('linhaRef');
     campoRef.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); buscarLinhaOverpass(); }
